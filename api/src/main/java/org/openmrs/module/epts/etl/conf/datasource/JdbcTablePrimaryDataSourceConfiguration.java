@@ -27,8 +27,8 @@ import org.openmrs.module.epts.etl.conf.interfaces.ParentTable;
 import org.openmrs.module.epts.etl.conf.interfaces.TableConfiguration;
 import org.openmrs.module.epts.etl.conf.types.ActionOnEtlIssue;
 import org.openmrs.module.epts.etl.conf.types.ConditionClauseScope;
-import org.openmrs.module.epts.etl.conf.types.EtlSide;
 import org.openmrs.module.epts.etl.conf.types.EtlDstType;
+import org.openmrs.module.epts.etl.conf.types.EtlSide;
 import org.openmrs.module.epts.etl.conf.types.JoinType;
 import org.openmrs.module.epts.etl.connector.ConnectorResource;
 import org.openmrs.module.epts.etl.connector.ConnectorType;
@@ -407,7 +407,7 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 
 	@Override
 	public void fullLoad(Connection conn) throws DBException {
-		this.init(getParentConf(), conn, conn);
+		this.init(this.getParentConf(), conn, conn);
 
 		if (!this.hasManualMapPrimaryKeyOnField()) {
 			this.setManualMapPrimaryKeyOnField(this.getRelatedEtlConf().getManualMapPrimaryKeyOnField());
@@ -904,7 +904,7 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 
 	@Override
 	public EtlItemConfiguration getParentConf() {
-		return (EtlItemConfiguration) super.getParentConf();
+		return this.getParentEtlItemConf();
 	}
 
 	@Override
@@ -1090,7 +1090,7 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 
 	@Override
 	public EtlItemConfiguration getParentEtlItemConf() {
-		return this.getParentConf();
+		return (EtlItemConfiguration) this.getParentSource().getParentConf();
 	}
 
 	@Override

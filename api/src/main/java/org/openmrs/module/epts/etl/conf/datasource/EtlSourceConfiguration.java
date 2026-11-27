@@ -266,6 +266,7 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 		}
 
 		TableConfiguration table = additional.retrieveRelatedTableConf();
+
 		if (table != null) {
 
 			if (table.hasAlias()) {
@@ -285,17 +286,17 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 			return;
 		}
 
-		initializeDataSources();
+		this.initializeDataSources();
 
-		primaryDataSource.fullLoad();
+		this.primaryDataSource.fullLoad();
 
-		loadAdditionalDataSources(null);
+		this.loadAdditionalDataSources(null);
 
-		if (primaryDataSource instanceof JdbcTablePrimaryDataSourceConfiguration) {
-			loadEtlFields((JdbcTablePrimaryDataSourceConfiguration) primaryDataSource);
+		if (this.primaryDataSource instanceof JdbcTablePrimaryDataSourceConfiguration) {
+			this.loadEtlFields((JdbcTablePrimaryDataSourceConfiguration) primaryDataSource);
 		}
 
-		fullLoaded = true;
+		this.fullLoaded = true;
 	}
 
 	private void loadAdditionalDataSources(EtlDatabaseObject schemaInfo) throws DBException {
