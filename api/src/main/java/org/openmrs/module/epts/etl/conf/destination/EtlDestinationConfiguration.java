@@ -201,10 +201,12 @@ public class EtlDestinationConfiguration extends AbstractEtlDataConfiguration
 		throw new EtlConfException("destination.connector is not supported; use destination.resource.connector");
 	}
 
+	@Override
 	public ConnectorResourceConfiguration getResource() {
 		return resource;
 	}
 
+	@Override
 	public void setResource(ConnectorResourceConfiguration resource) {
 		this.resource = resource;
 	}
@@ -214,7 +216,7 @@ public class EtlDestinationConfiguration extends AbstractEtlDataConfiguration
 	}
 
 	public FieldsMapping getMappingUsingDstField(String dstFieldName) throws FieldsMappingException {
-		List<FieldsMapping> matchedFields = new ArrayList<FieldsMapping>();
+		List<FieldsMapping> matchedFields = new ArrayList<>();
 
 		for (FieldsMapping field : this.allMapping) {
 
@@ -240,7 +242,7 @@ public class EtlDestinationConfiguration extends AbstractEtlDataConfiguration
 	}
 
 	public String getMappedField(String srcField) {
-		List<FieldsMapping> machedFields = new ArrayList<FieldsMapping>();
+		List<FieldsMapping> machedFields = new ArrayList<>();
 
 		for (FieldsMapping field : this.allMapping) {
 
@@ -932,23 +934,27 @@ public class EtlDestinationConfiguration extends AbstractEtlDataConfiguration
 	}
 
 	private void loadJoinFields(Connection conn) throws DBException {
-		loadConfiguredJoinFields();
+		this.loadConfiguredJoinFields();
 
-		if (!isJdbcDestination() || getPrimaryDataSource() == null || !getPrimaryDataSource().isJdbc()) {
+		if (!this.isJdbcDestination() || this.getPrimaryDataSource() == null || !this.getPrimaryDataSource().isJdbc()) {
 			return;
 		}
 
-		AbstractTableConfiguration destinationTable = requireJdbcTableDestination();
-		AbstractTableConfiguration sourceTable = getPrimaryDataSource().requireJdbc();
+		AbstractTableConfiguration destinationTable = this.requireJdbcTableDestination();
+		AbstractTableConfiguration sourceTable = this.getPrimaryDataSource().requireJdbc();
 
-		if (destinationTable.hasUniqueKeys()) {
-			tryToAutoGenerateJoinFields(destinationTable, sourceTable, conn);
+		// Do not try to auto-generate joining field on different named tables
+		if (destinationTable.getTableName().equals(sourceTable.getTableName())) {
 
-			if (!hasJoinFields() && sourceTable.hasUniqueKeys()) {
-				tryToAutoGenerateJoinFields(sourceTable, destinationTable, conn);
+			if (destinationTable.hasUniqueKeys()) {
+				this.tryToAutoGenerateJoinFields(destinationTable, sourceTable, conn);
+
+				if (!hasJoinFields() && sourceTable.hasUniqueKeys()) {
+					this.tryToAutoGenerateJoinFields(sourceTable, destinationTable, conn);
+				}
+			} else if (sourceTable.hasUniqueKeys()) {
+				this.tryToAutoGenerateJoinFields(sourceTable, destinationTable, conn);
 			}
-		} else if (sourceTable.hasUniqueKeys()) {
-			tryToAutoGenerateJoinFields(sourceTable, destinationTable, conn);
 		}
 	}
 
@@ -975,7 +981,7 @@ public class EtlDestinationConfiguration extends AbstractEtlDataConfiguration
 				for (Key key : uniqueKey.getFields()) {
 					generated.add(FieldsMapping.fastCreate(this, key.getName(), conn));
 				}
-				addGeneratedJoinFields(generated);
+				this.addGeneratedJoinFields(generated);
 			}
 		}
 	}
@@ -1339,6 +1345,7 @@ public class EtlDestinationConfiguration extends AbstractEtlDataConfiguration
 		return resolvedResource;
 	}
 
+	@Override
 	@JsonIgnore
 	public void setResolvedResource(ConnectorResource resolvedResource) {
 		this.resolvedResource = resolvedResource;
@@ -1514,6 +1521,7 @@ public class EtlDestinationConfiguration extends AbstractEtlDataConfiguration
 
 		if (resource != null && utilities.stringHasValue(resource.getName())) {
 			tableDataDestination.setTableName(resource.getName());
+
 			if (utilities.stringHasValue(resource.getAlias())) {
 				tableDataDestination.setTableAlias(resource.getAlias());
 			}

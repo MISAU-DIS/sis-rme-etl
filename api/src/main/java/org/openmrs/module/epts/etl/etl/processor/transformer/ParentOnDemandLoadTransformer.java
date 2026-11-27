@@ -857,35 +857,35 @@ public class ParentOnDemandLoadTransformer extends AbstractEtlFieldTransformer {
 
 	@Override
 	public void init() throws DBException {
-		EtlItemConfiguration item = getRelatedEtlTransformTarget().getParentEtlItemConf();
-
 		OpenConnection srcConn = null;
 		OpenConnection dstConn = null;
 
 		try {
-			ConnectorResource sourceResource = onDemandInfo.resolveSourceResource();
+			ConnectorResource sourceResource = this.onDemandInfo.resolveSourceResource();
+
 			srcConn = getRelatedEtlTransformTarget().getRelatedEtlConf()
-					.openResolvedSourceConnectorConnection(sourceResource, onDemandInfo);
-			dstConn = getRelatedEtlTransformTarget().openConnection(getRelatedEtlTransformTarget());
+					.openResolvedSourceConnectorConnection(sourceResource, this);
+			dstConn = getRelatedEtlTransformTarget().openConnection(this);
+
 			ConnectorRecordReader<?> reader = JdbcConnectorRuntimeAdapters.reader(srcConn);
 			ConnectorRecordWriter<?> writer = JdbcConnectorRuntimeAdapters.writer(dstConn);
 
 			if (sourceParentMayExists()) {
-				ensureEtlTransformTargetForExistingSrcParentInitialized(reader, writer);
+				this.ensureEtlTransformTargetForExistingSrcParentInitialized(reader, writer);
 			}
 
-			ensureEtlTransformTargetForNonExistingSrcParentInitialized(true, reader, writer);
+			this.ensureEtlTransformTargetForNonExistingSrcParentInitialized(true, reader, writer);
 
 			srcConn.markAsSuccessifullyTerminated();
 			dstConn.markAsSuccessifullyTerminated();
 		} finally {
 
 			if (srcConn != null) {
-				srcConn.finalizeConnection(item);
+				this.finalizeConnection(dstConn, this);
 			}
 
 			if (dstConn != null) {
-				dstConn.finalizeConnection(getRelatedEtlTransformTarget());
+				this.finalizeConnection(dstConn, this);
 			}
 		}
 	}
