@@ -3,7 +3,6 @@ package org.openmrs.module.epts.etl.conf;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
@@ -18,15 +17,14 @@ import org.openmrs.module.epts.etl.conf.interfaces.EtlDstConf;
 import org.openmrs.module.epts.etl.conf.interfaces.EtlItemConfigurationComponent;
 import org.openmrs.module.epts.etl.conf.interfaces.EtlTransformTarget;
 import org.openmrs.module.epts.etl.conf.interfaces.ParentTable;
-import org.openmrs.module.epts.etl.conf.interfaces.TableConfiguration;
 import org.openmrs.module.epts.etl.conf.types.ActionOnEtlIssue;
 import org.openmrs.module.epts.etl.conf.types.ActionOnLoad;
 import org.openmrs.module.epts.etl.conf.types.EtlDstType;
 import org.openmrs.module.epts.etl.conf.types.EtlSide;
 import org.openmrs.module.epts.etl.conf.types.FieldMappingResolutionStrategy;
-import org.openmrs.module.epts.etl.connector.capability.writer.ConnectorWriteMode;
 import org.openmrs.module.epts.etl.connector.ConnectorResource;
 import org.openmrs.module.epts.etl.connector.ConnectorType;
+import org.openmrs.module.epts.etl.connector.capability.writer.ConnectorWriteMode;
 import org.openmrs.module.epts.etl.controller.conf.tablemapping.FieldsMapping;
 import org.openmrs.module.epts.etl.etl.processor.transformer.DefaultRecordTransformer;
 import org.openmrs.module.epts.etl.etl.processor.transformer.EtlRecordTransformer;
@@ -34,12 +32,7 @@ import org.openmrs.module.epts.etl.etl.processor.transformer.ParentOnDemandLoadT
 import org.openmrs.module.epts.etl.exceptions.DatabaseResourceDoesNotExists;
 import org.openmrs.module.epts.etl.exceptions.EtlConfException;
 import org.openmrs.module.epts.etl.exceptions.EtlExceptionImpl;
-import org.openmrs.module.epts.etl.exceptions.FieldAvaliableInMultipleDataSources;
-import org.openmrs.module.epts.etl.exceptions.FieldNotAvaliableInAnyDataSource;
-import org.openmrs.module.epts.etl.exceptions.FieldsMappingException;
 import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
-import org.openmrs.module.epts.etl.exceptions.IncompleteFieldsMappingException;
-import org.openmrs.module.epts.etl.exceptions.InvalidDataSourceOnFieldDefifitionException;
 import org.openmrs.module.epts.etl.exceptions.RequireJdbcException;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
 import org.openmrs.module.epts.etl.model.Field;
@@ -72,6 +65,7 @@ public class JdbcTableDestinationConfiguration extends AbstractTableConfiguratio
 	}
 
 	private EtlDestinationConfiguration logicalDestination() {
+
 		if (parentDestination == null) {
 			throw new EtlConfException("JDBC table destination '" + getTableName()
 					+ "' is not attached to an EtlDestinationConfiguration");
@@ -397,10 +391,6 @@ public class JdbcTableDestinationConfiguration extends AbstractTableConfiguratio
 
 	public Boolean getFieldsMappingAlredyGenerated() {
 		return logicalDestination().getFieldsMappingAlreadyGenerated();
-	}
-
-	private boolean fieldsMappingAlredyGenerated() {
-		return !this.useDefaultTransformer() || isTrue(this.getFieldsMappingAlredyGenerated());
 	}
 
 	public FieldMappingResolutionStrategy getMappingResolutionStrategy() {

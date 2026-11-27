@@ -172,6 +172,7 @@ public class StringTranformer extends AbstractEtlFieldTransformer {
 				}
 
 				if (paramName.equals("null_operand_behavior")) {
+
 					try {
 						this.nullOperandBehavior = ActionOnEtlIssue.valueOf(paramValue);
 					} catch (Exception e) {
@@ -179,6 +180,7 @@ public class StringTranformer extends AbstractEtlFieldTransformer {
 								+ " on transformer:  " + getTransformerDsc());
 					}
 				} else if (paramName.equals("input")) {
+
 					try {
 						this.setInputExpression(paramValue);
 					} catch (Exception e) {
@@ -227,6 +229,7 @@ public class StringTranformer extends AbstractEtlFieldTransformer {
 		String key = buildCacheKey(relatedEtlTransformTarget, field, parameters);
 
 		return INSTANCES.computeIfAbsent(key, k -> {
+
 			try {
 				return new StringTranformer(parameters, relatedEtlTransformTarget, field);
 			} catch (FieldAvaliableInMultipleDataSources | DBException e) {
@@ -249,7 +252,6 @@ public class StringTranformer extends AbstractEtlFieldTransformer {
 		}
 
 		try {
-
 			Object result = this.transformerElements.evaluate(processor, srcObject, transformedRecord,
 					additionalSrcObjects, field, reader, writer);
 
@@ -260,9 +262,6 @@ public class StringTranformer extends AbstractEtlFieldTransformer {
 			return transformingInfo;
 
 		} catch (Exception e) {
-
-			transform(processor, srcObject, transformedRecord, additionalSrcObjects, field, reader, writer);
-
 			throw new EtlTransformationException("Failed to evaluate string expression: " + field.getValueToTransform(),
 					e, srcObject, ActionOnEtlIssue.ABORT_PROCESS);
 		} finally {

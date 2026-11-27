@@ -57,7 +57,7 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 
 	protected List<Engine<T>> enginesActivititieMonitor;
 
-	protected List<Engine<T>> allGeneratedEngineMonitor;
+	protected volatile Engine<T> currentActivititieMonitor;
 
 	protected OperationController<? extends EtlDatabaseObject> child;
 
@@ -155,7 +155,7 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 		return LOG;
 	}
 
-	public OperationController<? extends EtlDatabaseObject> getParentConf() {
+	public OperationController<? extends EtlDatabaseObject> getParentController() {
 		return parent;
 	}
 
@@ -201,14 +201,6 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 
 	public boolean isParallelModeProcessing() {
 		return this.getOperationConfig().isParallelModeProcessing();
-	}
-
-	public List<Engine<T>> getAllGeneratedEngineMonitor() {
-		return allGeneratedEngineMonitor;
-	}
-
-	public void setAllGeneratedEngineMonitor(List<Engine<T>> allGeneratedEngineMonitor) {
-		this.allGeneratedEngineMonitor = allGeneratedEngineMonitor;
 	}
 
 	void basicInitAllConfElements() throws DBException {
@@ -337,6 +329,7 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 				}
 
 				this.enginesActivititieMonitor.add(engine);
+				this.currentActivititieMonitor = engine;
 
 				try {
 					engine.run();
@@ -364,6 +357,10 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 		} else {
 			changeStatusToStopped();
 		}
+	}
+
+	public Engine<T> getCurrentActivititieMonitor() {
+		return currentActivititieMonitor;
 	}
 
 	protected synchronized void runInParallelMode() throws DBException {
@@ -550,6 +547,7 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 
 	private void startAndAddToEnginesActivititieMonitor(Engine<T> activitityMonitor) {
 		this.getEnginesActivititieMonitor().add(activitityMonitor);
+		this.currentActivititieMonitor = activitityMonitor;
 
 		ThreadPoolService.getInstance().createNewThreadPoolExecutor(activitityMonitor.getEngineId())
 				.execute(activitityMonitor);
@@ -1045,5 +1043,4 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 	public boolean isDisabled() {
 		return this.getOperationConfig().isDisabled();
 	}
-
 }

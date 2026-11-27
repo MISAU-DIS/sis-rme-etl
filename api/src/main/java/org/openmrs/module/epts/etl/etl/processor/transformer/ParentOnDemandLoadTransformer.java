@@ -20,9 +20,9 @@ import org.openmrs.module.epts.etl.conf.interfaces.EtlDataSource;
 import org.openmrs.module.epts.etl.conf.interfaces.EtlTransformTarget;
 import org.openmrs.module.epts.etl.conf.interfaces.TransformableField;
 import org.openmrs.module.epts.etl.conf.types.ActionOnEtlIssue;
+import org.openmrs.module.epts.etl.connector.ConnectorResource;
 import org.openmrs.module.epts.etl.connector.capability.ConnectorRecordReader;
 import org.openmrs.module.epts.etl.connector.capability.ConnectorRecordWriter;
-import org.openmrs.module.epts.etl.connector.ConnectorResource;
 import org.openmrs.module.epts.etl.connector.conf.ConnectorResourceConfiguration;
 import org.openmrs.module.epts.etl.connector.jdbc.JdbcConnectorRuntimeAdapters;
 import org.openmrs.module.epts.etl.controller.conf.tablemapping.FieldsMapping;
@@ -253,6 +253,11 @@ public class ParentOnDemandLoadTransformer extends AbstractEtlFieldTransformer {
 	}
 
 	@Override
+	public List<String> getSkipRelationshipResolutionForFields() {
+		return onDemandInfo.getSkipRelationshipResolutionForFields();
+	}
+
+	@Override
 	public FieldTransformingInfo transform(EtlProcessor processor, EtlDatabaseObject srcObject,
 			EtlDatabaseObject transformedRecord, List<EtlDatabaseObject> additionalSrcObjects, TransformableField field,
 			ConnectorRecordReader<?> reader, ConnectorRecordWriter<?> writer)
@@ -285,6 +290,7 @@ public class ParentOnDemandLoadTransformer extends AbstractEtlFieldTransformer {
 			return new FieldTransformingInfo(field, dstParent != null ? dstParent.getObjectId().asSimpleValue() : null,
 					dstParent != null ? (EtlDataSource) dstParent.getRelatedConfiguration() : null);
 		} finally {
+
 			if (ownedSourceConnection != null) {
 				ownedSourceConnection.markAsSuccessifullyTerminated();
 				ownedSourceConnection.finalizeConnection(onDemandInfo);

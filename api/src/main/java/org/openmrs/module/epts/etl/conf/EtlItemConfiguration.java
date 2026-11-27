@@ -488,11 +488,17 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 
 	@JsonIgnore
 	public boolean usesLegacyDestinationResource(JdbcTableDestinationConfiguration jdbcAdapter) {
-		return jdbcAdapter instanceof JdbcTableDestinationConfiguration && usesLegacyDestinationResource(
-				((JdbcTableDestinationConfiguration) jdbcAdapter).getParentDestination());
+		return jdbcAdapter instanceof JdbcTableDestinationConfiguration
+				&& usesLegacyDestinationResource(jdbcAdapter.getParentDestination());
 	}
 
-	private void initializeConnectorResources() {
+	private void initializeConnectorResources() throws DBException {
+
+		if (!this.hasDestinations()) {
+			this.setDestinations(utilities.parseList(JdbcTableDestinationConfiguration.generateDefaultDstConf(this),
+					EtlDestinationConfiguration.class));
+		}
+
 		prepareSourceConfiguration();
 		ConnectorRegistry registry = getRelatedEtlConf().getInitializedConnectorRegistry();
 		ConnectorResource source = resolveSrcResource(registry);
@@ -757,13 +763,13 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 	 * throws DBException { ConnectorResource resource =
 	 * getEtlDatabaseDataSource().getResolvedResource(); OpenConnection
 	 * sourceConnection = null;
-	 * 
+	 *
 	 * try { sourceConnection =
 	 * getRelatedEtlConf().openSourceConnectorConnection(resource, openedFrom);
-	 * 
+	 *
 	 * return ConnectorRecordReaderFactory.create(resource, searchParams,
 	 * sourceConnection); } catch (RuntimeException exception) {
-	 * 
+	 *
 	 * if (sourceConnection != null) {
 	 * sourceConnection.finalizeConnection(openedFrom); } throw exception; } }
 	 */
@@ -772,8 +778,11 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 	 * Creates the lazy connection scope for this item's destinations. No JDBC
 	 * connection is opened until a destination is requested from the returned
 	 * aggregator.
+	 * 
+	 * @throws DBException
 	 */
-	public DestinationConnectorConnections createDestinationConnections(BaseConfiguration openedFrom) {
+	public DestinationConnectorConnections createDestinationConnections(BaseConfiguration openedFrom)
+			throws DBException {
 		prepareDestinationConfigurationsForConnectorFullLoad();
 
 		return new DestinationConnectorConnections(getRelatedEtlConf(), getDestinations(), openedFrom);
@@ -1239,21 +1248,21 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 		}
 	}
 
-	private void prepareDestinationConfigurationsForConnectorFullLoad() {
+	private void prepareDestinationConfigurationsForConnectorFullLoad() throws DBException {
 		prepareSourceConfiguration();
 
-		if (!hasDestinations() && (utilities.stringHasValue(generatedDestinationConnector)
-				|| getRelatedEtlConf().hasDstConnInfo()
-				|| utilities.stringHasValue(getRelatedEtlConf().getDefaultDestinationConnector()))) {
+		if (!hasDestinations()
+				&& (utilities.stringHasValue(generatedDestinationConnector) || getRelatedEtlConf().hasDstConnInfo()
+						|| utilities.stringHasValue(getRelatedEtlConf().getDefaultDestinationConnector()))) {
 			ConnectorEndpoint endpoint = selectConnector(getRelatedEtlConf().getInitializedConnectorRegistry(),
-					generatedDestinationConnector,
-					EtlSide.DST, true);
+					generatedDestinationConnector, EtlSide.DST, true);
 
 			if (endpoint.getType() == ConnectorType.JDBC) {
 				EtlDestinationConfiguration destination = new EtlDestinationConfiguration();
 				ConnectorResourceConfiguration resource = new ConnectorResourceConfiguration();
-				resource.setConnector(utilities.stringHasValue(generatedDestinationConnector)
-						? generatedDestinationConnector : getRelatedEtlConf().getDefaultDestinationConnector());
+				resource.setConnector(
+						utilities.stringHasValue(generatedDestinationConnector) ? generatedDestinationConnector
+								: getRelatedEtlConf().getDefaultDestinationConnector());
 				resource.setName(getPrimaryDataSource().getName());
 				destination.setResource(resource);
 				JdbcTableDestinationConfiguration table = new JdbcTableDestinationConfiguration(

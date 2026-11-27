@@ -11,10 +11,10 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 
 import org.openmrs.module.epts.etl.conf.AbstractBaseConfiguration;
-import org.openmrs.module.epts.etl.conf.JdbcTableDestinationConfiguration;
 import org.openmrs.module.epts.etl.conf.EtlConfiguration;
 import org.openmrs.module.epts.etl.conf.EtlItemConfiguration;
 import org.openmrs.module.epts.etl.conf.EtlOperationConfig;
+import org.openmrs.module.epts.etl.conf.JdbcTableDestinationConfiguration;
 import org.openmrs.module.epts.etl.conf.datasource.JdbcTablePrimaryDataSourceConfiguration;
 import org.openmrs.module.epts.etl.conf.datasource.PrimaryDataSourceConfiguration;
 import org.openmrs.module.epts.etl.conf.interfaces.BaseConfiguration;
@@ -56,7 +56,7 @@ import org.openmrs.module.epts.etl.utilities.io.FileUtilities;
 /**
  * This class monitor all {@link TaskProcessor}s of an
  * {@link OperationController}
- * 
+ *
  * @author jpboane
  */
 public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfiguration implements MonitoredOperation {
@@ -292,6 +292,7 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 		return this.tableOperationProgressInfo != null ? this.tableOperationProgressInfo.getProgressMeter() : null;
 	}
 
+	@Override
 	public EtlConfiguration getRelatedEtlConf() {
 		return this.getEtlItemConfiguration().getRelatedEtlConf();
 	}
@@ -1400,6 +1401,9 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 	}
 
 	void stopOperationDueError(Exception e) {
+
+		this.getProgressMeter().setLastException(e);
+
 		getRelatedOperationController().requestStopDueError(this, e);
 	}
 
@@ -1532,6 +1536,7 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 		LOG.warn(msg, arguments);
 	}
 
+	@Override
 	public void logWarn(String msg) {
 		LOG.warn(msg);
 	}
@@ -1602,8 +1607,9 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 
 	@Override
 	public boolean isStopped() {
-		if (isNotInitialized())
+		if (isNotInitialized()) {
 			return false;
+		}
 
 		return MonitoredOperation.super.isStopped();
 	}
@@ -1704,7 +1710,8 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 		return String.format("%-22s : %s%n", label, value);
 	}
 
-	public synchronized void requestDisplayOfEtlResult(JdbcTableDestinationConfiguration dstConf, List<EtlDatabaseObject> resultObjs) {
+	public synchronized void requestDisplayOfEtlResult(JdbcTableDestinationConfiguration dstConf,
+			List<EtlDatabaseObject> resultObjs) {
 
 		if (this.getRecordsToDisplay() == null) {
 			this.setRecordsToDisplay(new HashMap<>());
@@ -1751,8 +1758,9 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 						displayResultInConsole(this.getRecordsToDisplay().get(dstConf.getTableName()));
 					} else if (dstConf.getDstType().isPopUp()) {
 						displayResultInPopUp(this.getRecordsToDisplay().get(dstConf.getTableName()));
-					} else
+					} else {
 						throw new ForbiddenOperationException("Unsupported display method " + dstConf.getDstType());
+					}
 				}
 			}
 

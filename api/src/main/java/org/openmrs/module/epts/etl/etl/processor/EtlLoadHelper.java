@@ -20,8 +20,8 @@ import org.openmrs.module.epts.etl.connector.ConnectorResource;
 import org.openmrs.module.epts.etl.connector.capability.ConnectorRecordReader;
 import org.openmrs.module.epts.etl.connector.capability.ConnectorRecordWriter;
 import org.openmrs.module.epts.etl.connector.capability.reader.ConnectorRecordReadersAggregator;
-import org.openmrs.module.epts.etl.connector.capability.writer.ConnectorRecordWritersAggregator;
 import org.openmrs.module.epts.etl.connector.capability.writer.ConnectorRecordWriterFactory;
+import org.openmrs.module.epts.etl.connector.capability.writer.ConnectorRecordWritersAggregator;
 import org.openmrs.module.epts.etl.connector.capability.writer.ConnectorWriteMode;
 import org.openmrs.module.epts.etl.connector.capability.writer.ConnectorWriteRequest;
 import org.openmrs.module.epts.etl.engine.Engine;
@@ -74,7 +74,7 @@ public class EtlLoadHelper {
 
 				for (EtlDatabaseObject dst : obj.getDestinationObjects()) {
 
-					if (!this.dstConf.contains((EtlDestinationConfiguration) dst.getRelatedConfiguration())) {
+					if (!this.dstConf.contains(dst.getRelatedConfiguration())) {
 						this.dstConf.add((EtlDestinationConfiguration) dst.getRelatedConfiguration());
 					}
 				}
@@ -430,8 +430,9 @@ public class EtlLoadHelper {
 		List<EtlDatabaseObject> allOfDst = new ArrayList<>();
 
 		for (EtlDatabaseObject obj : this.getSrcObjects()) {
-			if (!obj.hasDestinationRecords())
+			if (!obj.hasDestinationRecords()) {
 				continue;
+			}
 
 			allOfDst.addAll(obj.getDestinationObjects());
 		}
@@ -476,8 +477,9 @@ public class EtlLoadHelper {
 
 		for (EtlDatabaseObject obj : toLoad) {
 
-			if (obj.getEtlInfo().hasExceptionOnEtl())
+			if (obj.getEtlInfo().hasExceptionOnEtl()) {
 				continue;
+			}
 
 			EtlInfo etlInfo = obj.getEtlInfo();
 
@@ -658,8 +660,7 @@ public class EtlLoadHelper {
 				destinationResources);
 
 		return processor.performTransformationAndLoading(conf, dstConf, utilities.parseToList(srcRecord), null,
-				LoadingType.PARENT, (ConnectorRecordReadersAggregator) reader.getAggregator(),
-				scopedWriters);
+				LoadingType.PARENT, (ConnectorRecordReadersAggregator) reader.getAggregator(), scopedWriters);
 	}
 
 	private static ConnectorRecordWriter<? extends EtlDatabaseObject> createOnDemandWriter(

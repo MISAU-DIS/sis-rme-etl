@@ -795,6 +795,7 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 
 	@JsonIgnore
 	public String getPojoPackage(EtlSide side) {
+
 		if (side == null) {
 			throw new ForbiddenOperationException("Cannot resolve the POJO package without an ETL side");
 		}
@@ -803,6 +804,7 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 
 	@JsonIgnore
 	public String getDataModelId(EtlSide side) {
+
 		if (side == null) {
 			throw new ForbiddenOperationException("Cannot resolve the data-model identity without an ETL side");
 		}
@@ -810,16 +812,13 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 	}
 
 	@JsonIgnore
-	public DatabaseModelGenerationContext createDatabaseModelGenerationContext(EtlSide side,
-			Connection connection) {
+	public DatabaseModelGenerationContext createDatabaseModelGenerationContext(EtlSide side, Connection connection) {
 
 		if (side == null) {
-			throw new ForbiddenOperationException(
-					"Cannot create a data-model generation context without an ETL side");
+			throw new ForbiddenOperationException("Cannot create a data-model generation context without an ETL side");
 		}
 
-		return side.isDst()
-				? DatabaseModelGenerationContext.destination(getDataModel(), connection)
+		return side.isDst() ? DatabaseModelGenerationContext.destination(getDataModel(), connection)
 				: DatabaseModelGenerationContext.source(getDataModel(), connection);
 	}
 
