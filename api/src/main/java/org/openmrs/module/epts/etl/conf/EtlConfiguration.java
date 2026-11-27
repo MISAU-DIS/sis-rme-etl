@@ -905,6 +905,17 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 			if (this.srcConnInfo == null) {
 				this.srcConnInfo = resolveRequiredSrcConnInfo(this.connectorRegistry);
 			}
+
+			// Startup scripts, schema restoration and specialised processors still
+			// use the JDBC destination view even when endpoints are configured only
+			// through the connector catalog. FILE destinations have no such view.
+			if (this.dstConnInfo == null && utilities.stringHasValue(this.defaultDestinationConnector)) {
+				ConnectorEndpoint destination = this.connectorRegistry.select(this.defaultDestinationConnector,
+						null, EtlSide.DST, false);
+				if (destination.getType() == ConnectorType.JDBC) {
+					this.dstConnInfo = destination.unwrap(DBConnectionInfo.class);
+				}
+			}
 		}
 	}
 

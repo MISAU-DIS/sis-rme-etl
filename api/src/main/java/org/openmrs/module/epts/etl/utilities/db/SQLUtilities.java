@@ -2907,7 +2907,7 @@ public class SQLUtilities {
 								}
 
 								map = generateMapping(transformingTarget, candidatePreviousElement,
-										candidateAdjustedElement, conn);
+										candidateAdjustedElement);
 
 								if (!map.hasTransformer()) {
 

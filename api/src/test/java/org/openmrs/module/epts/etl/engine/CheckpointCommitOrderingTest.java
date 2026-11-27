@@ -143,6 +143,15 @@ public class CheckpointCommitOrderingTest {
 		final EtlOperationConfig operation = new EtlOperationConfig();
 		final EtlItemConfiguration item = new EtlItemConfiguration() {
 			@Override
+			public <R extends EtlDatabaseObject> ConnectorRecordReadersAggregator createSourceReaders(
+					AbstractEtlSearchParams<R> searchParams, BaseConfiguration openedFrom,
+					ConnectorRecordWritersAggregator writers) {
+				ConnectorRecordReader<R> primary = createSourceReader(searchParams, openedFrom, null, writers);
+				return new ConnectorRecordReadersAggregator(primary.unwrap(OpenConnection.class), primary,
+						Collections.emptyMap(), Collections.emptyMap());
+			}
+
+			@Override
 			public <R extends EtlDatabaseObject> ConnectorRecordReader<R> createSourceReader(
 					AbstractEtlSearchParams<R> searchParams, BaseConfiguration openedFrom, OpenConnection etlSrcConn,
 					ConnectorRecordWritersAggregator writers) {
@@ -179,8 +188,11 @@ public class CheckpointCommitOrderingTest {
 
 			@Override
 			public ConnectorRecordWritersAggregator createDestinationWriters(BaseConfiguration openedFrom) {
-				Connection dst = connection("dst");
+				OpenConnection dst = noDestinationConnection ? null : connection("dst");
 				Map<ConnectorResource, ConnectorRecordWriter<? extends EtlDatabaseObject>> writers = new IdentityHashMap<>();
+				if (dst == null) {
+					return new ConnectorRecordWritersAggregator(writers, new IdentityHashMap<>());
+				}
 				writers.put(null, new AbstractConnectorRecordWriter<EtlDatabaseObject>() {
 					@Override
 					public ConnectorResource getResource() {
@@ -200,14 +212,12 @@ public class CheckpointCommitOrderingTest {
 
 					@Override
 					public void finalizeCapability(BaseConfiguration openedFrom) {
-						// TODO Auto-generated method stub
-
+						dst.finalizeConnection(openedFrom);
 					}
 
 					@Override
 					public void markAsSuccessifullyTerminected() {
-						// TODO Auto-generated method stub
-
+						dst.markAsSuccessifullyTerminated();
 					}
 				});
 				return new ConnectorRecordWritersAggregator(writers, new IdentityHashMap<>());

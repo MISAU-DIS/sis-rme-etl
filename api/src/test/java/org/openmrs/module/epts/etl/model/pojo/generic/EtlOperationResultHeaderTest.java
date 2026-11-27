@@ -150,12 +150,14 @@ public class EtlOperationResultHeaderTest {
 	@Test public void documentsTheActualInconsistences() throws Exception {
 		AtomicInteger saves = new AtomicInteger();
 		EtlOperationResultHeader<EtlDatabaseObject> result = header();
-		result.addOrUpdate(new EtlOperationItemResult<>(record(1), new InconsistenceInfo() {
+		result.addOrUpdate(new EtlOperationItemResult<>(record(Oid.fastCreate("id", 1),
+				new org.openmrs.module.epts.etl.conf.GenericTableConfiguration("patient")), new InconsistenceInfo() {
 			@Override public Object getDefaultParentId() { return null; }
 			@Override public void save(org.openmrs.module.epts.etl.conf.interfaces.TableConfiguration conf,
 					java.sql.Connection conn) { saves.incrementAndGet(); }
 		}));
-		result.documentErrors(null, null);
+		result.documentErrors(new org.openmrs.module.epts.etl.connector.capability.reader.ConnectorRecordReadersAggregator(
+				null, java.util.Collections.emptyMap(), java.util.Collections.emptyMap()), null);
 		assertEquals(1, saves.get());
 	}
 

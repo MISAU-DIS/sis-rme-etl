@@ -18,6 +18,7 @@ import org.openmrs.module.epts.etl.connector.UnsupportedConnectorCapabilityExcep
 import org.openmrs.module.epts.etl.connector.capability.ConnectorCapability;
 import org.openmrs.module.epts.etl.utilities.ObjectMapperProvider;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBConnectionInfo;
+import org.openmrs.module.epts.etl.utilities.db.conn.DBConnectionIsolationLevel;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -42,6 +43,58 @@ class ConnectorConfigurationResolverTest {
 		assertEquals("com.mysql.cj.jdbc.Driver", jdbc.getDriveClassName());
 		assertEquals("openmrs", jdbc.getSchema());
 		assertFalse(configured.toString().contains("secret"));
+	}
+
+	@Test
+	void shouldPreserveOperationalJdbcPropertiesFromConnectorConfiguration() throws Exception {
+		ConnectorEndpointConfiguration configured = mapper.readValue("{\"properties\":{"
+				+ "\"isolationLevel\":\"TRANSACTION_READ_COMMITTED\",\"defaultAutoCommit\":false,"
+				+ "\"maxActiveConnections\":\"24\",\"maxIdleConnections\":8,\"minIdleConnections\":\"2\","
+				+ "\"databaseSchemaPath\":\"sis-rme-empty-db.sql\"}}", ConnectorEndpointConfiguration.class);
+		DBConnectionInfo resolved = ConnectorConfigurationResolver.resolveEndpoint(configured, null)
+				.unwrap(DBConnectionInfo.class);
+
+		assertEquals(DBConnectionIsolationLevel.TRANSACTION_READ_COMMITTED, resolved.getIsolationLevel());
+		assertEquals(Boolean.FALSE, resolved.getDefaultAutoCommit());
+		assertEquals(24, resolved.getMaxActiveConnections());
+		assertEquals(8, resolved.getMaxIdleConnections());
+		assertEquals(2, resolved.getMinIdleConnections());
+		assertEquals("sis-rme-empty-db.sql", resolved.getDatabaseSchemaPath());
+	}
+
+	@Test
+	void shouldKeepLegacyTransactionSettingsUnlessExplicitlyOverridden() throws Exception {
+		DBConnectionInfo legacy = new DBConnectionInfo();
+		legacy.setIsolationLevel(DBConnectionIsolationLevel.TRANSACTION_SERIALIZABLE);
+		legacy.setDefaultAutoCommit(Boolean.TRUE);
+		legacy.setMaxActiveConnections(12);
+		ConnectorEndpointConfiguration configured = mapper.readValue(
+				"{\"properties\":{\"maxIdleConnections\":3}}", ConnectorEndpointConfiguration.class);
+		DBConnectionInfo resolved = ConnectorConfigurationResolver.resolveEndpoint(configured, legacy)
+				.unwrap(DBConnectionInfo.class);
+		assertEquals(DBConnectionIsolationLevel.TRANSACTION_SERIALIZABLE, resolved.getIsolationLevel());
+		assertEquals(Boolean.TRUE, resolved.getDefaultAutoCommit());
+		assertEquals(12, resolved.getMaxActiveConnections());
+		assertEquals(3, resolved.getMaxIdleConnections());
+
+		configured = mapper.readValue("{\"properties\":{\"isolationLevel\":\"TRANSACTION_READ_COMMITTED\","
+				+ "\"defaultAutoCommit\":false}}", ConnectorEndpointConfiguration.class);
+		resolved = ConnectorConfigurationResolver.resolveEndpoint(configured, legacy).unwrap(DBConnectionInfo.class);
+		assertEquals(DBConnectionIsolationLevel.TRANSACTION_READ_COMMITTED, resolved.getIsolationLevel());
+		assertEquals(Boolean.FALSE, resolved.getDefaultAutoCommit());
+		assertEquals(DBConnectionIsolationLevel.TRANSACTION_SERIALIZABLE, legacy.getIsolationLevel());
+	}
+
+	@Test
+	void shouldRejectInvalidOperationalPropertiesInsteadOfSilentlyUsingDefaults() throws Exception {
+		ConnectorEndpointConfiguration invalidIsolation = mapper.readValue(
+				"{\"properties\":{\"isolationLevel\":\"UNKNOWN\"}}", ConnectorEndpointConfiguration.class);
+		assertThrows(IllegalArgumentException.class,
+				() -> ConnectorConfigurationResolver.resolveEndpoint(invalidIsolation, null));
+		ConnectorEndpointConfiguration invalidPool = mapper.readValue(
+				"{\"properties\":{\"maxActiveConnections\":\"not-a-number\"}}", ConnectorEndpointConfiguration.class);
+		assertThrows(IllegalArgumentException.class,
+				() -> ConnectorConfigurationResolver.resolveEndpoint(invalidPool, null));
 	}
 
 	@Test

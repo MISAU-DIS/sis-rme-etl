@@ -493,13 +493,8 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 	}
 
 	private void initializeConnectorResources() throws DBException {
-
-		if (!this.hasDestinations()) {
-			this.setDestinations(utilities.parseList(JdbcTableDestinationConfiguration.generateDefaultDstConf(this),
-					EtlDestinationConfiguration.class));
-		}
-
 		prepareSourceConfiguration();
+		ensureDefaultConnectorDestination();
 		ConnectorRegistry registry = getRelatedEtlConf().getInitializedConnectorRegistry();
 		ConnectorResource source = resolveSrcResource(registry);
 		List<ConnectorResource> destinationResources = Collections.unmodifiableList(resolveDstResources(registry));
@@ -931,6 +926,7 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 		}
 
 		for (EtlDestinationConfiguration destination : destinations) {
+			destination.initialize(this);
 			ConnectorResourceConfiguration configured = destination.getResource();
 
 			String connectorId = configured == null ? null : configured.getConnector();
@@ -1249,6 +1245,10 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 	}
 
 	private void prepareDestinationConfigurationsForConnectorFullLoad() throws DBException {
+		initializeConnectorResources();
+	}
+
+	private void ensureDefaultConnectorDestination() {
 		prepareSourceConfiguration();
 
 		if (!hasDestinations()
@@ -1267,6 +1267,16 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 				destination.setResource(resource);
 				JdbcTableDestinationConfiguration table = new JdbcTableDestinationConfiguration(
 						getPrimaryDataSource().getName());
+				if (getPrimaryDataSource() instanceof JdbcTablePrimaryDataSourceConfiguration) {
+					JdbcTablePrimaryDataSourceConfiguration jdbc = getPrimaryDataSource().requireJdbc();
+					table.setDstType(jdbc.getDstType());
+					table.setObservationDateFields(jdbc.getObservationDateFields());
+					table.setRemoveForbidden(jdbc.isRemoveForbidden());
+					table.setOnConflict(jdbc.onConflict());
+					table.setWinningRecordFieldsInfo(jdbc.getWinningRecordFieldsInfo());
+					table.setManualMapPrimaryKeyOnField(jdbc.getManualMapPrimaryKeyOnField());
+				}
+				table.setAutomaticalyGenerated(true);
 				Object schema = null;
 
 				if (getRelatedEtlConf().getConnectors() != null) {
@@ -1288,8 +1298,6 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 				setDestinations(Collections.singletonList(destination));
 			}
 		}
-
-		initializeConnectorResources();
 	}
 
 	private void fullLoad(EtlOperationConfig operationConfig, JdbcTablePrimaryDataSourceConfiguration jdbcSource,

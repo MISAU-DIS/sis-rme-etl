@@ -190,7 +190,7 @@ public interface EtlDataConfiguration extends BaseConfiguration {
 
 				int modifiers = field.getModifiers();
 
-				if (Modifier.isStatic(modifiers) || Modifier.isFinal(modifiers)) {
+				if (Modifier.isStatic(modifiers) || Modifier.isFinal(modifiers) || Modifier.isTransient(modifiers)) {
 					continue;
 				}
 

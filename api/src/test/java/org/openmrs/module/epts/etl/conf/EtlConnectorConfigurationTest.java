@@ -445,6 +445,8 @@ class EtlConnectorConfigurationTest {
 		item.setRelatedEtlConf(configuration);
 		JdbcTablePrimaryDataSourceConfiguration source = new JdbcTablePrimaryDataSourceConfiguration();
 		source.setTableName("patient");
+		source.setOnConflict(org.openmrs.module.epts.etl.conf.types.ConflictResolutionType.UPDATE_EXISTING);
+		source.setRemoveForbidden(true);
 		setJdbcSource(item, source);
 
 		initializeConnectors(configuration);
@@ -456,6 +458,8 @@ class EtlConnectorConfigurationTest {
 		assertEquals(1, item.getDestinations().size());
 		JdbcTableDestinationConfiguration generated = item.getDestinations().get(0).requireJdbcTableDestination();
 		assertEquals("patient", generated.getTableName());
+		assertEquals(org.openmrs.module.epts.etl.conf.types.ConflictResolutionType.UPDATE_EXISTING, generated.onConflict());
+		assertTrue(generated.isRemoveForbidden());
 		assertEquals("target_schema", generated.getSchema());
 		assertEquals("jdbc:invalid:must-not-open", generated.getRelatedConnInfo().getConnectionURI());
 		assertSame(generated.getResolvedResource(), item.getResolvedDstResource(item.getDestinations().get(0)));
@@ -478,6 +482,100 @@ class EtlConnectorConfigurationTest {
 		initializeResources(item);
 		assertSame(configuration.getSrcConnInfo(),
 				item.getResolvedSrcResource().getEndpoint().unwrap(DBConnectionInfo.class));
+	}
+
+	@Test
+	void shouldResolveGlobalPropertiesAlongsideDeclaredTemplateParameters() throws Exception {
+		String previous = System.getProperty("etlTestTracking");
+		try {
+			System.setProperty("etlTestTracking", "true");
+			EtlTemplateConfiguration template = new EtlTemplateConfiguration();
+			template.setName("source-template");
+			template.setParameters(java.util.Collections.singleton("table"));
+			template.setTemplate(new ObjectMapperProvider().getContext(EtlSourceConfiguration.class).readTree(
+					"{\"tableDataSource\":{\"tableName\":\"${table}\"},"
+					+ "\"processingPolicy\":{\"trackProcessingState\":\"${etlTestTracking}\"}}"));
+			EtlSourceConfiguration source = template.parseToEtlDataConfiguration(EtlSourceConfiguration.class,
+					new EtlTemplateInfo("source-template", java.util.Collections.singletonMap("table", "patient")));
+			assertEquals("patient", source.getTableDataSource().getTableName());
+			assertEquals(Boolean.TRUE, source.getProcessingPolicy().getTrackProcessingState());
+		} finally {
+			if (previous == null) {
+				System.clearProperty("etlTestTracking");
+			} else {
+				System.setProperty("etlTestTracking", previous);
+			}
+		}
+	}
+
+	@Test
+	void shouldExpandSourceAndDestinationTemplatesBeforeResolvingResources(
+			@org.junit.jupiter.api.io.TempDir java.nio.file.Path directory) throws Exception {
+		String templates = "[{\"name\":\"source-template\",\"parameters\":[\"alias\"],\"template\":{"
+				+ "\"resource\":{\"connector\":\"source-db\",\"name\":\"patient\",\"alias\":\"${alias}\"},"
+				+ "\"tableDataSource\":{\"tableName\":\"patient\"}}},"
+				+ "{\"name\":\"destination-template\",\"template\":{"
+				+ "\"resource\":{\"connector\":\"destination-db\",\"name\":\"person\",\"alias\":\"person_dst\"},"
+				+ "\"tableDataDestination\":{\"onConflict\":\"UPDATE_EXISTING\"}}}]";
+		java.nio.file.Files.write(directory.resolve("templates.json"), templates.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+		EtlConfiguration configuration = new EtlConfiguration();
+		configuration.setEtlConfDir(directory.toString());
+		configuration.setTemplatesDir("templates.json");
+		configuration.setConnectors(java.util.Arrays.asList(
+				jdbcConnector("source-db", "jdbc:invalid:must-not-open"),
+				jdbcConnector("destination-db", "jdbc:invalid:must-not-open")));
+		configuration.setDefaultSourceConnector("source-db");
+		configuration.setDefaultDestinationConnector("destination-db");
+		EtlItemConfiguration item = new ObjectMapperProvider().getContext(EtlItemConfiguration.class).readValue(
+				"{\"source\":{\"template\":{\"name\":\"source-template\",\"parameters\":{\"alias\":\"patient_src\"}}},"
+				+ "\"destinations\":[{\"template\":{\"name\":\"destination-template\"}}]}", EtlItemConfiguration.class);
+		item.setRelatedEtlConf(configuration);
+		initializeConnectors(configuration);
+		initializeResources(item);
+		assertEquals("patient_src", item.getResolvedSrcResource().getAlias());
+		assertEquals("person", item.getResolvedDstResources().get(0).getName());
+		assertEquals("person", item.getDestinations().get(0).requireJdbcTableDestination().getTableName());
+		assertEquals("person_dst", item.getDestinations().get(0).requireJdbcTableDestination().getTableAlias());
+		// A second binding must not copy template collections or mappings again.
+		initializeResources(item);
+		assertEquals(1, item.getDestinations().size());
+	}
+
+	@Test
+	void shouldExposeJdbcDestinationForStartupScriptsWhenOnlyConnectorsAreConfigured() throws Exception {
+		EtlConfiguration configuration = new EtlConfiguration();
+		configuration.setConnectors(java.util.Arrays.asList(
+				jdbcConnector("source-db", "jdbc:mysql://source/openmrs"),
+				jdbcConnector("destination-db", "jdbc:mysql://destination/openmrs")));
+		configuration.setDefaultSourceConnector("source-db");
+		configuration.setDefaultDestinationConnector("destination-db");
+		initializeConnectors(configuration);
+		assertSame(configuration.getInitializedConnectorRegistry().get("destination-db")
+				.unwrap(DBConnectionInfo.class), configuration.getDstConnInfo());
+	}
+
+	@Test
+	void shouldKeepExplicitJdbcDestinationAndLeaveFileDestinationWithoutJdbcView() throws Exception {
+		EtlConfiguration configuration = new EtlConfiguration();
+		configuration.setSrcConnInfo(new DBConnectionInfo());
+		ConnectorEndpointConfiguration file = new ConnectorEndpointConfiguration();
+		file.setId("output");
+		file.setType(ConnectorType.FILE);
+		file.setUri("data/output.jsonl");
+		configuration.setConnectors(java.util.Collections.singletonList(file));
+		configuration.setDefaultDestinationConnector("output");
+		initializeConnectors(configuration);
+		assertNull(configuration.getDstConnInfo());
+
+		EtlConfiguration explicit = new EtlConfiguration();
+		explicit.setSrcConnInfo(new DBConnectionInfo());
+		DBConnectionInfo legacy = new DBConnectionInfo();
+		explicit.setDstConnInfo(legacy);
+		explicit.setConnectors(java.util.Collections.singletonList(
+				jdbcConnector("destination-db", "jdbc:mysql://destination/openmrs")));
+		explicit.setDefaultDestinationConnector("destination-db");
+		initializeConnectors(explicit);
+		assertSame(legacy, explicit.getDstConnInfo());
 	}
 
 	@Test

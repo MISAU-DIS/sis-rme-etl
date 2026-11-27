@@ -12,6 +12,7 @@ import org.openmrs.module.epts.etl.connector.jdbc.JdbcConnectorEndpoint;
 import org.openmrs.module.epts.etl.connector.jdbc.JdbcTableResource;
 import org.openmrs.module.epts.etl.utilities.CommonUtilities;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBConnectionInfo;
+import org.openmrs.module.epts.etl.utilities.db.conn.DBConnectionIsolationLevel;
 
 /** Resolves new configuration while retaining the legacy JDBC fallback. */
 public final class ConnectorConfigurationResolver {
@@ -55,6 +56,8 @@ public final class ConnectorConfigurationResolver {
 
 		if (legacyJdbc != null) {
 			jdbc.copyFromOther(legacyJdbc);
+			jdbc.setIsolationLevel(legacyJdbc.getIsolationLevel());
+			jdbc.setDefaultAutoCommit(legacyJdbc.getDefaultAutoCommit());
 		}
 
 		if (UTILITIES.stringHasValue(configured.getUri())) {
@@ -93,6 +96,27 @@ public final class ConnectorConfigurationResolver {
 
 		if (autoCommit != null) {
 			jdbc.setDefaultAutoCommit(Boolean.valueOf(String.valueOf(autoCommit)));
+		}
+
+		Object isolation = configured.getProperty("isolationLevel");
+		if (isolation != null) {
+			jdbc.setIsolationLevel(DBConnectionIsolationLevel.valueOf(String.valueOf(isolation)));
+		}
+		Object maxActive = configured.getProperty("maxActiveConnections");
+		if (maxActive != null) {
+			jdbc.setMaxActiveConnections(Integer.parseInt(String.valueOf(maxActive)));
+		}
+		Object maxIdle = configured.getProperty("maxIdleConnections");
+		if (maxIdle != null) {
+			jdbc.setMaxIdleConnections(Integer.parseInt(String.valueOf(maxIdle)));
+		}
+		Object minIdle = configured.getProperty("minIdleConnections");
+		if (minIdle != null) {
+			jdbc.setMinIdleConnections(Integer.parseInt(String.valueOf(minIdle)));
+		}
+		Object schemaPath = configured.getProperty("databaseSchemaPath");
+		if (schemaPath != null) {
+			jdbc.setDatabaseSchemaPath(String.valueOf(schemaPath));
 		}
 	}
 

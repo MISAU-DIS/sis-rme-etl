@@ -24,7 +24,9 @@ import org.openmrs.module.epts.etl.conf.types.EtlTotalRecordsCountStrategy;
 import org.openmrs.module.epts.etl.conf.types.ParallelProcessingStrategyType;
 import org.openmrs.module.epts.etl.connector.ConnectorReadRequest;
 import org.openmrs.module.epts.etl.connector.ConnectorType;
+import org.openmrs.module.epts.etl.connector.capability.ConnectorCapabilityProvider;
 import org.openmrs.module.epts.etl.connector.capability.ConnectorRecordReader;
+import org.openmrs.module.epts.etl.connector.capability.ConnectorRecordWriter;
 import org.openmrs.module.epts.etl.connector.capability.reader.ConnectorRecordReadersAggregator;
 import org.openmrs.module.epts.etl.connector.capability.writer.ConnectorRecordWritersAggregator;
 import org.openmrs.module.epts.etl.controller.OperationController;
@@ -710,8 +712,59 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 	}
 
 	void finalizeConnections(ConnectorRecordReadersAggregator readers, ConnectorRecordWritersAggregator writers) {
-		readers.finalizeAvaliableCapabilities(this);
-		writers.finalizeAvaliableCapabilities(this);
+		// Persist destinations before committing source processing state. A failed
+		// capability must still close the remaining resources and must not allow
+		// their JDBC transactions to commit.
+		List<ConnectorCapabilityProvider<?>> capabilities = new ArrayList<>();
+		if (writers != null) {
+			capabilities.addAll(writers.collectAvaliableCapabilities());
+		}
+		if (readers != null) {
+			capabilities.addAll(readers.collectAvaliableCapabilities());
+		}
+		RuntimeException failure = null;
+		for (ConnectorCapabilityProvider<?> capability : capabilities) {
+			try {
+				if (failure != null) {
+					try {
+						OpenConnection connection = capability instanceof ConnectorRecordReader
+								? ((ConnectorRecordReader<?>) capability).unwrap(OpenConnection.class)
+								: capability instanceof ConnectorRecordWriter
+										? ((ConnectorRecordWriter<?>) capability).unwrap(OpenConnection.class) : null;
+						if (connection != null) {
+							connection.setOperationTerminatedSuccessifully(false);
+						}
+					} catch (IllegalArgumentException ignored) {
+						// Non-JDBC capabilities still need their normal finalization.
+					}
+				}
+				capability.finalizeCapability(this);
+			} catch (RuntimeException exception) {
+				if (failure == null) {
+					failure = exception;
+				} else if (failure != exception) {
+					failure.addSuppressed(exception);
+				}
+			}
+		}
+		if (readers != null && readers.getEtlSrcConn() instanceof OpenConnection) {
+			OpenConnection stateConnection = (OpenConnection) readers.getEtlSrcConn();
+			try {
+				if (failure != null) {
+					stateConnection.setOperationTerminatedSuccessifully(false);
+				}
+				stateConnection.finalizeConnection(this);
+			} catch (RuntimeException exception) {
+				if (failure == null) {
+					failure = exception;
+				} else if (failure != exception) {
+					failure.addSuppressed(exception);
+				}
+			}
+		}
+		if (failure != null) {
+			throw failure;
+		}
 	}
 
 	void markConnectionsAsSuccessfullyTerminated(ConnectorRecordReadersAggregator readers,
@@ -1179,8 +1232,7 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 		try {
 			this.flushDefaultParents(readers, writers);
 		} finally {
-			writers.finalizeAvaliableCapabilities(this);
-			readers.finalizeAvaliableCapabilities(this);
+			finalizeConnections(readers, writers);
 		}
 
 	}
@@ -1313,8 +1365,7 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 		} finally {
 
 			if (persistTheWork) {
-				readers.finalizeAvaliableCapabilities(this);
-				writers.finalizeAvaliableCapabilities(this);
+				finalizeConnections(readers, writers);
 			}
 		}
 	}

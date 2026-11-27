@@ -198,6 +198,7 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 
 		this.parentItem = parentItem;
 
+		tryToLoadFromTemplate();
 		applyIncludes();
 		resolvePrimaryDataSource();
 		primaryDataSource.setEtlSide(EtlSide.SRC);

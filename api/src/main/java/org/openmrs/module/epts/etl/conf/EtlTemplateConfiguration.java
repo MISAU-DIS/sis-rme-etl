@@ -103,7 +103,7 @@ public class EtlTemplateConfiguration {
 			}
 
 			json = EtlDataConfiguration.resolvePlaceholders(this.template != null ? this.template.toString() : "{}",
-					this.getParameters(), inputParams, true);
+					null, inputParams, true);
 
 			EtlDataConfiguration parentFromTemplate = null;
 			EtlTemplateInfo extendsTemplateInfo = null;

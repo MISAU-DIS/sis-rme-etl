@@ -1365,6 +1365,7 @@ public class EtlDestinationConfiguration extends AbstractEtlDataConfiguration
 
 		this.parentItem = parentItem;
 
+		tryToLoadFromTemplate();
 		applyIncludes();
 		initializeConfiguredMappings();
 
@@ -1509,6 +1510,13 @@ public class EtlDestinationConfiguration extends AbstractEtlDataConfiguration
 
 		if (parentItem != null) {
 			tableDataDestination.setParentConf(parentItem);
+		}
+
+		if (resource != null && utilities.stringHasValue(resource.getName())) {
+			tableDataDestination.setTableName(resource.getName());
+			if (utilities.stringHasValue(resource.getAlias())) {
+				tableDataDestination.setTableAlias(resource.getAlias());
+			}
 		}
 
 		if (primaryKey != null) {
