@@ -1002,16 +1002,13 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 			boolean useMainEtlTableAsPrimarySourceIfNotExists, Connection conn) throws DBException {
 
 		EtlItemConfiguration etl = new EtlItemConfiguration();
-		JdbcTablePrimaryDataSourceConfiguration jdbcSource;
+		etl.setRelatedEtlConfig(tableConfig.getRelatedEtlConf());
 
 		if (tableConfig instanceof JdbcTablePrimaryDataSourceConfiguration) {
-			jdbcSource = (JdbcTablePrimaryDataSourceConfiguration) tableConfig;
+			etl.setSource(sourceWithJdbcPrimary((JdbcTablePrimaryDataSourceConfiguration) tableConfig));
 		} else {
-			jdbcSource = JdbcTablePrimaryDataSourceConfiguration.fastCreate(tableConfig, etl, conn);
+			JdbcTablePrimaryDataSourceConfiguration.fastCreate(tableConfig, etl, conn);
 		}
-		etl.setSource(sourceWithJdbcPrimary(jdbcSource));
-
-		etl.setRelatedEtlConfig(tableConfig.getRelatedEtlConf());
 
 		return etl;
 

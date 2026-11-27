@@ -31,6 +31,13 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
  */
 public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 
+	public EtlSourceConfiguration() {
+	}
+
+	public EtlSourceConfiguration(EtlItemConfiguration parentItem) {
+		this.parentItem = parentItem;
+	}
+
 	private String connector;
 
 	private SourceResourceConfiguration resource;

@@ -36,7 +36,7 @@ public class EtlChildItemConfiguration extends EtlItemConfiguration implements E
 	private EtlDestinationConfiguration relatedParentDstConf;
 
 	private String relatedParentDstConfName;
-
+	
 	private List<String> prefferredDataSource;
 
 	private List<EtlDataSource> allAvaliableDataSource;

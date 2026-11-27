@@ -546,6 +546,13 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 			EtlItemConfiguration itemConf, Connection conn) throws DBException {
 		JdbcTablePrimaryDataSourceConfiguration src = new JdbcTablePrimaryDataSourceConfiguration();
 
+		EtlSourceConfiguration source = itemConf.getSource();
+		if (source == null) {
+			source = new EtlSourceConfiguration(itemConf);
+			source.setTableDataSource(src);
+			itemConf.setSource(source);
+		}
+		src.setParentSource(source);
 		src.copyFromOther(tableConfig, null, itemConf, conn);
 
 		return src;
