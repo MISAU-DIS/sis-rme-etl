@@ -2798,6 +2798,8 @@ public interface TableConfiguration extends EtlDataSource {
 				clonedParent.setChildTableConf(tableToCloneTo);
 				clonedParent.setTableName(parentToCloneFrom.getTableName());
 				clonedParent.setSchema(tableToCloneTo.getSchema());
+				clonedParent.setEtlSide(tableToCloneTo.requireEtlSide());
+				clonedParent.setResolvedResource(tableToCloneTo.getResolvedResource());
 				clonedParent.loadFields(conn);
 				clonedParent.setConditionalFields(parentToCloneFrom.getConditionalFields());
 				clonedParent.setDefaultValueDueInconsistency(parentToCloneFrom.getDefaultValueDueInconsistency());
