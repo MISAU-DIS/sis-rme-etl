@@ -108,7 +108,7 @@ public class RecordWithDefaultParentInfo extends GenericDatabaseObject {
 		return Long.parseLong(this.getFieldValue("src_parent_id").toString());
 	}
 
-	public void fullLoad(EtlItemConfiguration relatedItemConf, ConnectorRecordReadersAggregator readers,
+	public void loadChildRecords(EtlItemConfiguration relatedItemConf, ConnectorRecordReadersAggregator readers,
 			ConnectorRecordWritersAggregator writers) throws DBException, ForbiddenOperationException {
 
 		TableConfiguration relatedSource = relatedItemConf.getPrimaryDataSource().requireJdbc();
@@ -121,7 +121,7 @@ public class RecordWithDefaultParentInfo extends GenericDatabaseObject {
 
 		this.parentRefInfo = relatedSource.getFieldIsRelatedParent(Field.fastCreateField(this.getParentField()));
 
-		Connection dstConn = writers.get(dstConf).unwrap(Connection.class);
+		Connection dstConn = writers.get(dstConf.getParentDestination()).unwrap(Connection.class);
 		Connection srcConn = readers.get(relatedSource).unwrap(Connection.class);
 
 		// The srcObject and dstRelatedObject should be the same for multiple default
@@ -145,9 +145,13 @@ public class RecordWithDefaultParentInfo extends GenericDatabaseObject {
 			throw new RecordNotFoundException(dstConf, this.getDstRecId());
 		}
 
-		this.parentRecordInOrigin = DatabaseObjectDAO.getByOid(this.parentRefInfo,
-				Oid.fastCreate(this.parentRefInfo.getPrimaryKey().asSimpleKey().getName(), this.getSrcParentId()),
-				srcConn);
+	}
+
+	public EtlDatabaseObject loadParentRecordInOrigin(TableConfiguration parentSource, Connection connection)
+			throws DBException {
+		this.parentRecordInOrigin = DatabaseObjectDAO.getByOid(parentSource,
+				Oid.fastCreate(parentSource.getPrimaryKey().asSimpleKey().getName(), getSrcParentId()), connection);
+		return this.parentRecordInOrigin;
 	}
 
 	public EtlDatabaseObject getParentRecordInOrigin() {

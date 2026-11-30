@@ -4,10 +4,12 @@ import java.sql.Connection;
 import java.util.List;
 
 import org.openmrs.module.epts.etl.conf.EtlItemConfiguration;
+import org.openmrs.module.epts.etl.conf.JdbcTableDestinationConfiguration;
 import org.openmrs.module.epts.etl.conf.datasource.PrimaryDataSourceConfiguration;
 import org.openmrs.module.epts.etl.conf.destination.EtlDestinationConfiguration;
 import org.openmrs.module.epts.etl.conf.interfaces.ParentTable;
 import org.openmrs.module.epts.etl.connector.capability.reader.ConnectorRecordReadersAggregator;
+import org.openmrs.module.epts.etl.connector.capability.ConnectorRecordWriter;
 import org.openmrs.module.epts.etl.connector.capability.writer.ConnectorRecordWritersAggregator;
 import org.openmrs.module.epts.etl.engine.AbstractEtlSearchParams;
 import org.openmrs.module.epts.etl.engine.Engine;
@@ -75,7 +77,6 @@ public class ReloadRecordsWithDefaultParentProcessor extends EtlProcessor {
 			ConnectorRecordWritersAggregator writers) throws DBException {
 
 		Connection srcConn = readers.getPrimary().unwrap(Connection.class);
-		Connection dstConn = writers.unwrapShared(Connection.class);
 
 		try {
 
@@ -89,6 +90,10 @@ public class ReloadRecordsWithDefaultParentProcessor extends EtlProcessor {
 				EtlDatabaseObject dstObject = this.reloadDefaultsParents(primarySource, etlObj, readers, writers);
 
 				if (dstObject != null) {
+					EtlDestinationConfiguration destination = dstObject.getRelatedConfiguration() instanceof JdbcTableDestinationConfiguration
+							? ((JdbcTableDestinationConfiguration) dstObject.getRelatedConfiguration()).getParentDestination()
+							: (EtlDestinationConfiguration) dstObject.getRelatedConfiguration();
+					Connection dstConn = writers.get(destination).unwrap(Connection.class);
 					dstObject.update(dstObject.getRelatedConfiguration().requireRelatedTableConf(), dstConn);
 				}
 			}
@@ -106,7 +111,6 @@ public class ReloadRecordsWithDefaultParentProcessor extends EtlProcessor {
 			ConnectorRecordWritersAggregator writers) throws DBException, ForbiddenOperationException {
 
 		Connection srcConn = readers.getEtlSrcConn();
-		Connection dstConn = null;
 
 		List<RecordWithDefaultParentInfo> rcs = RecordWithDefaultParentInfo.getAllOfSrcRecord(primarySource,
 				etlObj.getObjectId().asSimpleNumericValue(), srcConn);
@@ -122,7 +126,7 @@ public class ReloadRecordsWithDefaultParentProcessor extends EtlProcessor {
 			}
 
 			try {
-				recWithDefaultParentInfo.fullLoad(this.getRelatedEtlItemConfiguration(), readers, writers);
+				recWithDefaultParentInfo.loadChildRecords(this.getRelatedEtlItemConfiguration(), readers, writers);
 			} catch (RecordNotFoundException e) {
 				logWarn("A issue happened while processing record with default values: " + e.getLocalizedMessage());
 
@@ -151,58 +155,25 @@ public class ReloadRecordsWithDefaultParentProcessor extends EtlProcessor {
 								+ parentRefInfo.getTableName() + " as source and destination!");
 			}
 
-			EtlDatabaseObject dstParent = null;
-			EtlDatabaseObject parentAsSrc = null;
-
 			for (PrimaryDataSourceConfiguration source : availableSourcesForCurrentParent) {
-				EtlDestinationConfiguration dst = source.getParentItemConfiguration()
-						.findDestination(parentRefInfo.getTableName());
-
-				dstConn = writers.get(dst.getResolvedResource()).unwrap(Connection.class);
-
-				parentAsSrc = source.newInstance();
-				parentAsSrc.setRelatedConfiguration(source);
-
-				parentAsSrc.copyFrom(recWithDefaultParentInfo.getParentRecordInOrigin());
-
-				dstParent = dst.getTransformerInstance().transform(this, parentAsSrc, dst, null,
-						TransformationType.INNER, readers.get(source), writers.get(dst));
+				EtlDatabaseObject dstParent = reloadParent(source, recWithDefaultParentInfo, parentRefInfo);
 
 				if (dstParent != null) {
-					DBException exception = null;
-					parentAsSrc.addDestinationRecord(dstParent);
+					dstObject.changeParentValue(parentRefInfo, dstParent);
 
-					try {
-						EtlLoadHelper.performeParentLoading(parentAsSrc, readers, writers);
+					if (dstParent.getEtlInfo() != null && dstParent.getEtlInfo().hasParentsWithDefaultValues()) {
+						String msg = "The parent for default for parent ["
+								+ recWithDefaultParentInfo.getParentRecordInOrigin()
+								+ "] could not be loaded. The dstRecord [" + dstObject + "]";
 
-						dstParent = parentAsSrc.getDestinationObjects().get(0);
+						logDebug(msg);
 
-						dstObject.changeParentValue(recWithDefaultParentInfo.getParentRefInfo(), dstParent);
-					} catch (DBException e) {
+						InconsistenceInfo incInfo = InconsistenceInfo.generate(dstObject, parentRefInfo,
+								primarySource.getParentItemConfiguration().getOriginAppLocationCode());
 
-						if (e.isDuplicatePrimaryOrUniqueKeyException()) {
-							dstParent = DatabaseObjectDAO.getByUniqueKeys(dstParent, dstConn);
-							dstObject.changeParentValue(recWithDefaultParentInfo.getParentRefInfo(), dstParent);
-						} else
-							throw new EtlExceptionImpl(e);
-					} finally {
+						incInfo.save(primarySource.requireJdbc(), srcConn);
 
-						if (dstParent.getEtlInfo() != null && dstParent.getEtlInfo().hasParentsWithDefaultValues()
-								|| (exception != null && exception.isIntegrityConstraintViolationException())) {
-
-							String msg = "The parent for default for parent ["
-									+ recWithDefaultParentInfo.getParentRecordInOrigin()
-									+ "] could not be loaded. The dstRecord [" + dstObject + "]";
-
-							logDebug(msg);
-
-							InconsistenceInfo incInfo = InconsistenceInfo.generate(dstObject, parentRefInfo,
-									primarySource.getParentItemConfiguration().getOriginAppLocationCode());
-
-							incInfo.save(primarySource.requireJdbc(), srcConn);
-
-							recWithDefaultParentInfo.setAsInconsistent(srcConn);
-						}
+						recWithDefaultParentInfo.setAsInconsistent(srcConn);
 					}
 
 					break;
@@ -212,6 +183,51 @@ public class ReloadRecordsWithDefaultParentProcessor extends EtlProcessor {
 		}
 
 		return dstObject;
+	}
+
+	private EtlDatabaseObject reloadParent(PrimaryDataSourceConfiguration source, RecordWithDefaultParentInfo record,
+			ParentTable parentRefInfo) throws DBException {
+		EtlItemConfiguration parentItem = source.getParentItemConfiguration();
+		EtlDestinationConfiguration destination = parentItem.findDestination(parentRefInfo.getTableName());
+		ConnectorRecordWritersAggregator parentWriters = parentItem.createDestinationWriters(this);
+		ConnectorRecordReadersAggregator parentReaders = null;
+
+		try {
+			parentReaders = parentItem.createSourceReaders(new EtlDatabaseObjectSearchParams(source, null), this,
+					parentWriters);
+			var parentReader = parentReaders.get(source);
+			EtlDatabaseObject parentAsSrc = record.loadParentRecordInOrigin(source.requireJdbc(),
+					parentReader.unwrap(Connection.class));
+			if (parentAsSrc == null) {
+				return null;
+			}
+			ConnectorRecordWriter<?> parentWriter = parentWriters.get(destination);
+			EtlDatabaseObject parent = destination.getTransformerInstance().transform(this, parentAsSrc, destination,
+					null, TransformationType.INNER, parentReader, parentWriter);
+			if (parent != null) {
+				parentAsSrc.addDestinationRecord(parent);
+				try {
+					EtlLoadHelper.performeParentLoading(parentAsSrc, parentReaders, parentWriters);
+					parent = parentAsSrc.getDestinationObjects().get(0);
+				} catch (DBException e) {
+					if (!e.isDuplicatePrimaryOrUniqueKeyException()) {
+						throw new EtlExceptionImpl(e);
+					}
+					parent = DatabaseObjectDAO.getByUniqueKeys(parent, parentWriter.unwrap(Connection.class));
+				}
+			}
+			parentReaders.markAvaliableCapabilitiesAsSuccessifullyTerminected();
+			parentWriters.markAvaliableCapabilitiesAsSuccessifullyTerminected();
+			return parent;
+		} finally {
+			try {
+				if (parentReaders != null) {
+					parentReaders.finalizeAvaliableCapabilities(this);
+				}
+			} finally {
+				parentWriters.finalizeAvaliableCapabilities(this);
+			}
+		}
 	}
 
 	@Override
