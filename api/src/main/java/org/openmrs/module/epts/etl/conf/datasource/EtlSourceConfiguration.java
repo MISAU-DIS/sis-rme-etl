@@ -86,7 +86,15 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 	}
 
 	public ActionOnEtlIssue missingRequiredObjectBehavior() {
-		return this.missingRequiredObjectBehavior;
+		if (processingPolicy != null && processingPolicy.getMissingRequiredObjectBehavior() != null) {
+			return processingPolicy.getMissingRequiredObjectBehavior();
+		}
+		if (missingRequiredObjectBehavior != null) {
+			return missingRequiredObjectBehavior;
+		}
+		return primaryDataSource instanceof JdbcTablePrimaryDataSourceConfiguration
+				? ((JdbcTablePrimaryDataSourceConfiguration) primaryDataSource).getMissingRequiredObjectBehavior()
+				: null;
 	}
 
 	public String getConnector() {

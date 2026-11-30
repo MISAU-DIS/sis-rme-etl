@@ -1,6 +1,7 @@
 package org.openmrs.module.epts.etl.etl.processor.transformer;
 
 import java.sql.Connection;
+import org.openmrs.module.epts.etl.conf.types.EtlSide;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -336,6 +337,7 @@ public class UuidOnDemanTransformer extends AbstractEtlFieldTransformer {
 
 					TableConfiguration conf = new GenericTableConfiguration(this.getTable(),
 							this.getRelatedEtlTransformTarget().requireRelatedTableConf());
+					conf.setEtlSide(EtlSide.DST);
 
 					if (this.tableAlias != null) {
 						conf.setTableAlias(this.tableAlias);

@@ -10,6 +10,7 @@ import java.util.UUID;
 import org.openmrs.module.epts.etl.conf.datasource.PrimaryDataSourceConfiguration;
 import org.openmrs.module.epts.etl.conf.destination.EtlDestinationConfiguration;
 import org.openmrs.module.epts.etl.conf.interfaces.EtlAdditionalDataSource;
+import org.openmrs.module.epts.etl.conf.datasource.ParentAsSrcDataSource;
 import org.openmrs.module.epts.etl.conf.interfaces.EtlDataSource;
 import org.openmrs.module.epts.etl.conf.interfaces.ParentTable;
 import org.openmrs.module.epts.etl.conf.types.ActionOnEtlIssue;
@@ -401,8 +402,9 @@ public class DefaultRecordTransformer implements EtlRecordTransformer {
 			if (!srcConf.doNotUseAsDatasource()) {
 
 				for (EtlAdditionalDataSource ds : srcConf.getParentSource().getAvailableAdditionalDataSources()) {
-					ConnectorRecordReader<?> reader = (ConnectorRecordReader<?>) mainReader.getAggregator()
-							.get(ds);
+					// A shared-PK parent is already hydrated with the primary record.
+					ConnectorRecordReader<?> reader = ds instanceof ParentAsSrcDataSource ? mainReader
+							: (ConnectorRecordReader<?>) mainReader.getAggregator().get(ds);
 
 					List<EtlDatabaseObject> avaliableObjects = srcObjects.stream()
 							.collect(java.util.stream.Collectors.toList());
@@ -422,7 +424,7 @@ public class DefaultRecordTransformer implements EtlRecordTransformer {
 						 */
 						if (ds.isRequired() && transformationType.isPrincipal()) {
 							throw new MissingRequiredTransformationObject(srcObject, ds,
-									srcConf.getParentSource().getMissingRequiredObjectBehavior());
+									srcConf.getParentSource().missingRequiredObjectBehavior());
 						} else if (!transformationType.isPrincipal()) {
 							relatedSrcObject = ds.newInstance();
 							relatedSrcObject.setRelatedConfiguration(ds);

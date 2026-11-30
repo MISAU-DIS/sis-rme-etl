@@ -279,9 +279,6 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 				jdbc.setTrackProcessingState(policy.getTrackProcessingState());
 			}
 
-			if (policy.getMissingRequiredObjectBehavior() != null) {
-				jdbc.setMissingRequiredObjectBehavior(policy.getMissingRequiredObjectBehavior());
-			}
 		}
 	}
 

@@ -157,7 +157,7 @@ initialization.
 | `extraJsonDataSource` | Additional JSON-derived objects. |
 | `extraJsonRecordDataSource` | Nested records extracted from the primary JSON record. |
 | `processingPolicy` | Source policies such as result limiting and processing-state tracking. |
-| `missingRequiredObjectBehavior` | Behaviour when a required source object is absent. |
+| `missingRequiredObjectBehavior` | Behaviour when a required source object is absent. `processingPolicy.missingRequiredObjectBehavior` takes precedence. If both are omitted, JDBC uses its primary-source setting when available. |
 
 All primary variants expose `name`, `alias`, `fields` where applicable and the
 common ETL record-model capabilities. JDBC retains its relational properties

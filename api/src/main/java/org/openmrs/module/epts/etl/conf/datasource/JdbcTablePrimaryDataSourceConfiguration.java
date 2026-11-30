@@ -33,6 +33,7 @@ import org.openmrs.module.epts.etl.conf.types.JoinType;
 import org.openmrs.module.epts.etl.connector.ConnectorResource;
 import org.openmrs.module.epts.etl.connector.ConnectorType;
 import org.openmrs.module.epts.etl.connector.capability.ConnectorRecordReader;
+import org.openmrs.module.epts.etl.connector.jdbc.JdbcTableResource;
 import org.openmrs.module.epts.etl.controller.conf.tablemapping.FieldsMapping;
 import org.openmrs.module.epts.etl.engine.Engine;
 import org.openmrs.module.epts.etl.etl.model.EtlDatabaseObjectSearchParams;
@@ -49,6 +50,7 @@ import org.openmrs.module.epts.etl.model.Field;
 import org.openmrs.module.epts.etl.utilities.db.SQLUtilities;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBConnectionInfo;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
+import org.openmrs.module.epts.etl.utilities.db.conn.OpenConnection;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
@@ -553,6 +555,13 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 			itemConf.setSource(source);
 		}
 		src.setParentSource(source);
+		src.setEtlSide(EtlSide.SRC);
+		if (conn instanceof OpenConnection) {
+			src.setResolvedResource(new JdbcTableResource(src, EtlSide.SRC, ((OpenConnection) conn).getDbConnInfo()));
+		} else if (source.getResolvedResource() != null
+				&& source.getResolvedResource().getEndpoint().getType() == ConnectorType.JDBC) {
+			src.setResolvedResource(new JdbcTableResource(src, EtlSide.SRC, source.getResolvedResource().getEndpoint()));
+		}
 		src.copyFromOther(tableConfig, null, itemConf, conn);
 
 		return src;
