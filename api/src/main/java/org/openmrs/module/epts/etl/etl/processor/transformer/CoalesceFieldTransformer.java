@@ -14,6 +14,7 @@ import org.openmrs.module.epts.etl.exceptions.EtlTransformationException;
 import org.openmrs.module.epts.etl.exceptions.FieldAvaliableInMultipleDataSources;
 import org.openmrs.module.epts.etl.exceptions.FieldNotAvaliableInAnyDataSource;
 import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
+import org.openmrs.module.epts.etl.exceptions.InvalidDataSourceOnFieldDefifitionException;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
 
@@ -68,13 +69,20 @@ public class CoalesceFieldTransformer extends AbstractEtlFieldTransformer {
 
 	private static final Map<String, CoalesceFieldTransformer> INSTANCES = new ConcurrentHashMap<>();
 
-	private final List<FieldsMapping> coalesceFields;
+	private List<FieldsMapping> coalesceFields;
 
 	public CoalesceFieldTransformer(List<Object> parameters, EtlTransformTarget transformTarget,
 			TransformableField field)
 			throws FieldNotAvaliableInAnyDataSource, FieldAvaliableInMultipleDataSources, DBException {
 
 		super(parameters, transformTarget, field);
+	}
+
+	@Override
+	protected void loadParameters()
+			throws InvalidDataSourceOnFieldDefifitionException, FieldAvaliableInMultipleDataSources, DBException {
+
+		EtlTransformTarget transformTarget = this.getRelatedEtlTransformTarget();
 
 		this.coalesceFields = new ArrayList<>();
 
@@ -125,6 +133,7 @@ public class CoalesceFieldTransformer extends AbstractEtlFieldTransformer {
 		String key = buildCacheKey(EtlTransformTarget, field, parameters);
 
 		return INSTANCES.computeIfAbsent(key, k -> {
+
 			try {
 				return new CoalesceFieldTransformer(parameters, EtlTransformTarget, field);
 			} catch (DBException e) {
@@ -143,6 +152,7 @@ public class CoalesceFieldTransformer extends AbstractEtlFieldTransformer {
 		traceTransformationInitialization(field);
 
 		try {
+
 			for (FieldsMapping map : this.getCoalesceFields()) {
 
 				FieldTransformingInfo transformingInfo = null;

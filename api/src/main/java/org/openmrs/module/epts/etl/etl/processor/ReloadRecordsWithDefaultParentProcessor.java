@@ -7,9 +7,6 @@ import org.openmrs.module.epts.etl.conf.EtlItemConfiguration;
 import org.openmrs.module.epts.etl.conf.datasource.PrimaryDataSourceConfiguration;
 import org.openmrs.module.epts.etl.conf.destination.EtlDestinationConfiguration;
 import org.openmrs.module.epts.etl.conf.interfaces.ParentTable;
-import org.openmrs.module.epts.etl.conf.interfaces.TableConfiguration;
-import org.openmrs.module.epts.etl.connector.capability.ConnectorRecordReader;
-import org.openmrs.module.epts.etl.connector.capability.ConnectorRecordWriter;
 import org.openmrs.module.epts.etl.connector.capability.reader.ConnectorRecordReadersAggregator;
 import org.openmrs.module.epts.etl.connector.capability.writer.ConnectorRecordWritersAggregator;
 import org.openmrs.module.epts.etl.engine.AbstractEtlSearchParams;
@@ -108,9 +105,6 @@ public class ReloadRecordsWithDefaultParentProcessor extends EtlProcessor {
 			EtlDatabaseObject etlObj, ConnectorRecordReadersAggregator readers,
 			ConnectorRecordWritersAggregator writers) throws DBException, ForbiddenOperationException {
 
-		ConnectorRecordReader<EtlDatabaseObject> reader = null;
-		ConnectorRecordWriter<EtlDatabaseObject> writer = null;
-
 		Connection srcConn = readers.getEtlSrcConn();
 		Connection dstConn = null;
 
@@ -128,15 +122,15 @@ public class ReloadRecordsWithDefaultParentProcessor extends EtlProcessor {
 			}
 
 			try {
-				recWithDefaultParentInfo.fullLoad(this.getRelatedEtlItemConfiguration(), reader, writer);
+				recWithDefaultParentInfo.fullLoad(this.getRelatedEtlItemConfiguration(), readers, writers);
 			} catch (RecordNotFoundException e) {
 				logWarn("A issue happened while processing record with default values: " + e.getLocalizedMessage());
 
 				recWithDefaultParentInfo.setFieldValue("status", "ERR");
 				recWithDefaultParentInfo.setFieldValue("last_err", e.getLocalizedMessage());
 
-				recWithDefaultParentInfo.save(recWithDefaultParentInfo.getRelatedConfiguration().requireRelatedTableConf(),
-						srcConn);
+				recWithDefaultParentInfo
+						.save(recWithDefaultParentInfo.getRelatedConfiguration().requireRelatedTableConf(), srcConn);
 
 				continue;
 			} catch (Exception e) {
@@ -172,7 +166,7 @@ public class ReloadRecordsWithDefaultParentProcessor extends EtlProcessor {
 				parentAsSrc.copyFrom(recWithDefaultParentInfo.getParentRecordInOrigin());
 
 				dstParent = dst.getTransformerInstance().transform(this, parentAsSrc, dst, null,
-						TransformationType.INNER, reader, writer);
+						TransformationType.INNER, readers.get(source), writers.get(dst));
 
 				if (dstParent != null) {
 					DBException exception = null;

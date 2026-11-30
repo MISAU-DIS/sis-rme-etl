@@ -1,7 +1,6 @@
 package org.openmrs.module.epts.etl.conf;
 
 import java.sql.Connection;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -111,27 +110,33 @@ public class EtlChildItemConfiguration extends EtlItemConfiguration implements E
 	public List<EtlDataSource> collectAllAvaliableDataSources(Connection conn) {
 		List<EtlDataSource> ds = super.collectAllAvaliableDataSources(conn);
 
-		if (ds == null) {
-			ds = new ArrayList<>();
+		if (!hasParentItemConf()) {
+			return ds;
 		}
 
-		List<EtlDataSource> allFromParent = this.getParentItemConf().collectAllAvaliableDataSources(conn);
+		resolveRelatedParentDestination();
+		EtlDestinationConfiguration parentDestination = getRelatedParentDstConf();
 
-		if (utilities.listHasElement(allFromParent)) {
-			// ds.addAll(allFromParent);
+		if (parentDestination == null) {
+			throw new ForbiddenOperationException("Parent destination '" + getRelatedParentDstConfName()
+					+ "' was not found");
 		}
 
-		JdbcTableDestinationConfiguration parentDstConf = this.getParentItemConf()
-				.findJdbcDestination(this.relatedParentDstConfName);
-
-		if (!parentDstConf.isDisabled()) {
-			ds.add(parentDstConf);
-
-			ds.addAll(parentDstConf.getAllAvaliableDataSource());
+		List<EtlDataSource> inherited;
+		if (parentDestination.isDisabled()) {
+			inherited = getParentItemConf().collectAllAvaliableDataSources(conn);
 		} else {
-			ds.addAll(parentDstConf.getParentEtlItemConf().collectAllAvaliableDataSources(conn));
+			ds.add(parentDestination);
+			inherited = parentDestination.getAllAvaliableDataSource();
 		}
 
+		if (inherited != null) {
+			for (EtlDataSource candidate : inherited) {
+				if (ds.stream().noneMatch(existing -> existing == candidate)) {
+					ds.add(candidate);
+				}
+			}
+		}
 		return ds;
 	}
 

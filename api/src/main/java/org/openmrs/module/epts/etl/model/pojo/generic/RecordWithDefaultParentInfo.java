@@ -3,14 +3,14 @@ package org.openmrs.module.epts.etl.model.pojo.generic;
 import java.sql.Connection;
 import java.util.List;
 
-import org.openmrs.module.epts.etl.conf.JdbcTableDestinationConfiguration;
 import org.openmrs.module.epts.etl.conf.EtlConfigurationTableConf;
 import org.openmrs.module.epts.etl.conf.EtlItemConfiguration;
+import org.openmrs.module.epts.etl.conf.JdbcTableDestinationConfiguration;
 import org.openmrs.module.epts.etl.conf.datasource.PrimaryDataSourceConfiguration;
 import org.openmrs.module.epts.etl.conf.interfaces.ParentTable;
 import org.openmrs.module.epts.etl.conf.interfaces.TableConfiguration;
-import org.openmrs.module.epts.etl.connector.capability.ConnectorRecordReader;
-import org.openmrs.module.epts.etl.connector.capability.ConnectorRecordWriter;
+import org.openmrs.module.epts.etl.connector.capability.reader.ConnectorRecordReadersAggregator;
+import org.openmrs.module.epts.etl.connector.capability.writer.ConnectorRecordWritersAggregator;
 import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
 import org.openmrs.module.epts.etl.exceptions.RecordNotFoundException;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
@@ -108,13 +108,10 @@ public class RecordWithDefaultParentInfo extends GenericDatabaseObject {
 		return Long.parseLong(this.getFieldValue("src_parent_id").toString());
 	}
 
-	public void fullLoad(EtlItemConfiguration relatedItemConf, ConnectorRecordReader<EtlDatabaseObject> reader,
-			ConnectorRecordWriter<EtlDatabaseObject> writer) throws DBException, ForbiddenOperationException {
+	public void fullLoad(EtlItemConfiguration relatedItemConf, ConnectorRecordReadersAggregator readers,
+			ConnectorRecordWritersAggregator writers) throws DBException, ForbiddenOperationException {
 
 		TableConfiguration relatedSource = relatedItemConf.getPrimaryDataSource().requireJdbc();
-
-		Connection srcConn = reader.unwrap(Connection.class);
-		Connection dstConn = writer.unwrap(Connection.class);
 
 		if (!relatedItemConf.isFullLoaded()) {
 			throw new ForbiddenOperationException("The relatedItemConf must be full loaded!!!");
@@ -123,6 +120,9 @@ public class RecordWithDefaultParentInfo extends GenericDatabaseObject {
 		JdbcTableDestinationConfiguration dstConf = relatedItemConf.findJdbcDestination(null, this.getDstTableName());
 
 		this.parentRefInfo = relatedSource.getFieldIsRelatedParent(Field.fastCreateField(this.getParentField()));
+
+		Connection dstConn = writers.get(dstConf).unwrap(Connection.class);
+		Connection srcConn = readers.get(relatedSource).unwrap(Connection.class);
 
 		// The srcObject and dstRelatedObject should be the same for multiple default
 		// parents for same record
