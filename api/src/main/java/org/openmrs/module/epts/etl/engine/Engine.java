@@ -662,7 +662,7 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 			if (flushWorkerPersistence) {
 
 				try {
-					flushStageAreaUsingDedicatedConnection(processor, readers, writers);
+					flushStageAreaUsingDedicatedConnection(processor);
 				} catch (Exception e) {
 					failRangeProcessor(processor, e, false);
 				}
@@ -1237,8 +1237,7 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 
 	}
 
-	private void flushStageAreaUsingDedicatedConnection(TaskProcessor<?> owner,
-			ConnectorRecordReadersAggregator readers, ConnectorRecordWritersAggregator writers) throws DBException {
+	private void flushStageAreaUsingDedicatedConnection(TaskProcessor<?> owner) throws DBException {
 		int pending = getPersistenceCoordinator().pendingCount(owner, PersistenceType.STAGE_AREA);
 
 		if (pending == 0) {
@@ -1247,7 +1246,15 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 
 		logInfo("Persisting {} pending StageArea records for processor {}", pending, owner.getProcessorId());
 
-		this.getPersistenceCoordinator().flush(owner, PersistenceType.STAGE_AREA, readers, writers);
+		OpenConnection connection = getRelatedEtlConf().openSrcConn(this);
+		try {
+			ConnectorRecordReadersAggregator stageReaders = new ConnectorRecordReadersAggregator(connection,
+					java.util.Collections.emptyMap(), java.util.Collections.emptyMap());
+			getPersistenceCoordinator().flush(owner, PersistenceType.STAGE_AREA, stageReaders, null);
+			connection.markAsSuccessifullyTerminated();
+		} finally {
+			connection.finalizeConnection(this);
+		}
 
 		logDebug("Pending StageArea records persisted for processor {}", owner.getProcessorId());
 	}
