@@ -46,8 +46,15 @@ public class DefaultRecordTransformer implements EtlRecordTransformer {
 			TransformationType transformationType, ConnectorRecordReader<?> reader, ConnectorRecordWriter<?> writer)
 			throws DBException, EtlTransformationException {
 
-		Set<EtlDatabaseObject> srcObjects = collectSourceObjects(processor, srcObject, null, null, migratedDstParent,
-				dstConf, transformationType, reader, writer);
+		EtlDatabaseObject transitionalTransformedObject = dstConf.createRecordInstance();
+
+		transitionalTransformedObject.markAsNotCollactable();
+
+		transitionalTransformedObject
+				.setEtlInfo(EtlInfo.initEtlRecord(processor, srcObject, transitionalTransformedObject));
+
+		Set<EtlDatabaseObject> srcObjects = collectSourceObjects(processor, srcObject, null,
+				transitionalTransformedObject, migratedDstParent, dstConf, transformationType, reader, writer);
 
 		try {
 

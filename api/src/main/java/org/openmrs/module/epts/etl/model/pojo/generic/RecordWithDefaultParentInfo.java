@@ -121,7 +121,7 @@ public class RecordWithDefaultParentInfo extends GenericDatabaseObject {
 
 		this.parentRefInfo = relatedSource.getFieldIsRelatedParent(Field.fastCreateField(this.getParentField()));
 
-		Connection dstConn = writers.get(dstConf.getParentDestination()).unwrap(Connection.class);
+		Connection dstConn = writers.get(dstConf.getMainDestination()).unwrap(Connection.class);
 		Connection srcConn = readers.get(relatedSource).unwrap(Connection.class);
 
 		// The srcObject and dstRelatedObject should be the same for multiple default

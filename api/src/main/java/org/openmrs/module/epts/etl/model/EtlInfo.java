@@ -295,7 +295,7 @@ public class EtlInfo extends AbstractEtlDataConfiguration {
 		getRelatedEtlConf().debug("Starting relationship resolution on object: {}", this.transformedObject);
 
 		Connection srcConn = readers.get(this.getRelatedSrcObject().getRelatedConfiguration()).unwrap(Connection.class);
-		
+
 		Connection dstConn = ((ConnectorRecordWriter<EtlDatabaseObject>) writers.get(this.getDstConf()))
 				.unwrap(Connection.class);
 
@@ -815,7 +815,7 @@ public class EtlInfo extends AbstractEtlDataConfiguration {
 		EtlInfo inf = new EtlInfo(srcObj, dstObj, etlProcessor);
 
 		EtlDestinationConfiguration dstConf = ((DestinationDataConfiguration) dstObj.getRelatedConfiguration())
-				.getParentDestination();
+				.getMainDestination();
 
 		for (Field f : dstObj.getFields()) {
 

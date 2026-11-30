@@ -11,6 +11,7 @@ import org.openmrs.module.epts.etl.conf.interfaces.EtlTransformTarget;
 import org.openmrs.module.epts.etl.conf.interfaces.TableConfiguration;
 import org.openmrs.module.epts.etl.conf.interfaces.TransformableField;
 import org.openmrs.module.epts.etl.conf.types.ActionOnEtlIssue;
+import org.openmrs.module.epts.etl.conf.types.EtlSide;
 import org.openmrs.module.epts.etl.connector.jdbc.JdbcConnectorRuntimeAdapters;
 import org.openmrs.module.epts.etl.controller.conf.tablemapping.FieldsMapping;
 import org.openmrs.module.epts.etl.etl.processor.EtlProcessor;
@@ -118,26 +119,22 @@ public class MappingFieldTransformer extends AbstractEtlFieldTransformer {
 
 	private final Object lock = new Object();
 
-	private List<String> rawParameterDefinitions;
-
 	public MappingFieldTransformer(List<Object> parameters, EtlTransformTarget relatedEtlTransformTarget,
 			TransformableField field) throws FieldAvaliableInMultipleDataSources, DBException {
 
 		super(parameters, relatedEtlTransformTarget, field);
-
-		validateParams(parameters);
-
-		this.onMissing = ActionOnEtlIssue.ABORT_PROCESS;
-		this.mappingTable = parameters.get(0).toString();
-		this.mappingSrcField = parameters.get(1).toString();
-		this.mappingDstField = parameters.get(2).toString();
 	}
 
 	@Override
 	protected void loadParameters()
 			throws InvalidDataSourceOnFieldDefifitionException, FieldAvaliableInMultipleDataSources, DBException {
 
-		this.rawParameterDefinitions = parameters.size() > 3 ? parameters.subList(3, parameters.size()).stream()
+		this.onMissing = ActionOnEtlIssue.ABORT_PROCESS;
+		this.mappingTable = parameters.get(0).toString();
+		this.mappingSrcField = parameters.get(1).toString();
+		this.mappingDstField = parameters.get(2).toString();
+
+		List<String> rawParameterDefinitions = parameters.size() > 3 ? parameters.subList(3, parameters.size()).stream()
 				.map(Object::toString).collect(java.util.stream.Collectors.toList()) : null;
 
 		if (utilities.listHasElement(rawParameterDefinitions)) {
@@ -201,6 +198,7 @@ public class MappingFieldTransformer extends AbstractEtlFieldTransformer {
 
 					this.tableConfig = new GenericTableConfiguration(mappingTable,
 							additionalSrcObjects.get(0).getRelatedConfiguration().requireRelatedTableConf());
+					this.tableConfig.setEtlSide(EtlSide.SRC);
 
 					this.tableConfig.setExtraConditionForExtract(utilities.removeEscapedQuotes(this.extraCondition));
 

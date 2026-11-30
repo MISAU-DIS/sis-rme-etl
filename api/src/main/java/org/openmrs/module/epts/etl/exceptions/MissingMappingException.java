@@ -5,14 +5,14 @@ import org.openmrs.module.epts.etl.etl.processor.transformer.MappingFieldTransfo
 import org.openmrs.module.epts.etl.model.base.EtlObject;
 
 public class MissingMappingException extends EtlTransformationException {
-	
+
 	private static final long serialVersionUID = 1L;
-	
-	public MissingMappingException(EtlObject etlObject, String srcField, Object srcValue, MappingFieldTransformer transformer,
-	    ActionOnEtlIssue actionOnException) {
-		
-		super("No mapping found for srcValue (" + srcField + "): " + srcValue + " on mapping: " + transformer.getMappingTable(), etlObject,
-		        actionOnException);
+
+	public MissingMappingException(EtlObject etlObject, String srcField, Object srcValue,
+			MappingFieldTransformer transformer, ActionOnEtlIssue actionOnException) {
+
+		super("No mapping found for srcValue (" + srcField + "): " + srcValue + " within transformer: " + transformer,
+				etlObject, actionOnException);
 	}
-	
+
 }

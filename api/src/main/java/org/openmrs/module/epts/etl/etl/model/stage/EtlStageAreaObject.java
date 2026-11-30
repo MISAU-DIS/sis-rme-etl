@@ -140,8 +140,8 @@ public class EtlStageAreaObject extends GenericDatabaseObject {
 
 			this.setFieldValue("last_sync_try_err",
 					!status.isFullLoaded()
-							? utilities.garantirXCaracteres(obj.getEtlInfo().getExceptionOnEtl().getLocalizedMessage(),
-									500)
+							? utilities.garantirXCaracteres(
+									obj.getEtlInfo().getExceptionOnEtl().getSuperLocalizedMessage(), 500)
 							: null);
 
 			this.setFieldValue("etl_confing_id", operation_id);

@@ -35,7 +35,7 @@ public interface DestinationDataConfiguration {
 		return null;
 	}
 
-	EtlDestinationConfiguration getParentDestination();
+	EtlDestinationConfiguration getMainDestination();
 
 	void setParentDestination(EtlDestinationConfiguration parentDestination);
 
@@ -46,6 +46,6 @@ public interface DestinationDataConfiguration {
 	}
 
 	default ActionOnEtlIssue getInconsistencyBehavior() {
-		return this.getParentDestination().getGeneralBehaviourOnEtlException();
+		return this.getMainDestination().getGeneralBehaviourOnEtlException();
 	}
 }

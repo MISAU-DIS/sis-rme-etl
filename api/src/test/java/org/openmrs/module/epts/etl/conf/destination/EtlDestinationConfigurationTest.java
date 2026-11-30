@@ -48,7 +48,7 @@ class EtlDestinationConfigurationTest {
 		destination.initialize(new EtlItemConfiguration());
 
 		assertTrue(destination.getDestinationDataConfiguration() instanceof JdbcTableDestinationConfiguration);
-		assertSame(destination, destination.getDestinationDataConfiguration().getParentDestination());
+		assertSame(destination, destination.getDestinationDataConfiguration().getMainDestination());
 		assertEquals("patient", destination.getName());
 		assertTrue(destination.getDestinationDataConfiguration().supports(ConnectorWriteMode.UPDATE));
 		assertEquals(EtlDstType.db, destination.requireJdbcTableDestination().getDstType());
@@ -293,7 +293,7 @@ class EtlDestinationConfigurationTest {
 
 		assertTrue(destination.getDestinationDataConfiguration() instanceof JdbcTableDestinationConfiguration);
 		assertEquals("patient", destination.getTableDataDestination().getTableName());
-		assertSame(destination, destination.getTableDataDestination().getParentDestination());
+		assertSame(destination, destination.getTableDataDestination().getMainDestination());
 		assertSame(connectionInfo, destination.getTableDataDestination().getRelatedConnInfo());
 	}
 

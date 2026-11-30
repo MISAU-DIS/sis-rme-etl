@@ -338,4 +338,9 @@ public class DBException extends SQLException implements EtlException {
 		}
 
 	}
+
+	@Override
+	public String getSuperLocalizedMessage() {
+		return this.getLocalizedMessage();
+	}
 }

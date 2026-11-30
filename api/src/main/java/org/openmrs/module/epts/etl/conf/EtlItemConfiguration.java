@@ -489,7 +489,7 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 	@JsonIgnore
 	public boolean usesLegacyDestinationResource(JdbcTableDestinationConfiguration jdbcAdapter) {
 		return jdbcAdapter instanceof JdbcTableDestinationConfiguration
-				&& usesLegacyDestinationResource(jdbcAdapter.getParentDestination());
+				&& usesLegacyDestinationResource(jdbcAdapter.getMainDestination());
 	}
 
 	private void initializeConnectorResources() throws DBException {

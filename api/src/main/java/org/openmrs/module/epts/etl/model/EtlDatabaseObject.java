@@ -10,6 +10,7 @@ import java.util.Set;
 
 import org.openmrs.module.epts.etl.common.model.EtlStageRecordVO;
 import org.openmrs.module.epts.etl.conf.GenericTableConfiguration;
+import org.openmrs.module.epts.etl.conf.types.EtlSide;
 import org.openmrs.module.epts.etl.conf.Key;
 import org.openmrs.module.epts.etl.conf.ParentTableImpl;
 import org.openmrs.module.epts.etl.conf.PrimaryKey;
@@ -642,14 +643,19 @@ public interface EtlDatabaseObject extends EtlObject {
 		TableConfiguration tabConfInSrc = src.findFullConfiguredConfInAllRelatedTable(
 				refInfo.generateFullTableNameOnSchema(src.getSchema()), new ArrayList<>());
 
-		if (tabConfInSrc == null) {
+		boolean needsSourceTable = tabConfInSrc == null || tabConfInSrc.getEtlSide() == EtlSide.DST;
+		if (needsSourceTable) {
 			tabConfInSrc = new GenericTableConfiguration(refInfo.getTableName(), src);
-
-			tabConfInSrc.fullLoad(srcConn);
 		}
 
+		if (tabConfInSrc.getEtlSide() == null) {
+			tabConfInSrc.setEtlSide(EtlSide.SRC);
+		}
 		if (tabConfInSrc.getParentConf() == null) {
-			tabConfInSrc.setParentConf(refInfo.getParentConf());
+			tabConfInSrc.setParentConf(src.getParentConf());
+		}
+		if (needsSourceTable) {
+			tabConfInSrc.fullLoad(srcConn);
 		}
 
 		return DatabaseObjectDAO.getByOid(tabConfInSrc, prentOid, srcConn);

@@ -892,7 +892,7 @@ public class JdbcTableDestinationConfiguration extends AbstractTableConfiguratio
 	}
 
 	@Override
-	public EtlDestinationConfiguration getParentDestination() {
+	public EtlDestinationConfiguration getMainDestination() {
 		return this.parentDestination;
 	}
 

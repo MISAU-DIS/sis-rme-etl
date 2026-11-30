@@ -907,9 +907,9 @@ public interface TableConfiguration extends EtlDataSource {
 											if (dstConf.hasParentDstConf()) {
 												// Try to retrieve parent from the parent etlItemConf
 
-												if (dstConf.getParentDestination().getParentDstConf().getName()
+												if (dstConf.getMainDestination().getParentDstConf().getName()
 														.equals(this.getSharePkWith())) {
-													parentTabConf.setIgnorableFields(dstConf.getParentDestination()
+													parentTabConf.setIgnorableFields(dstConf.getMainDestination()
 															.getParentDstConf().getIgnorableFields());
 												}
 											}

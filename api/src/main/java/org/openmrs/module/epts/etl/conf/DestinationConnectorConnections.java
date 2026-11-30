@@ -116,7 +116,7 @@ public final class DestinationConnectorConnections implements AutoCloseable {
 		if (!(jdbcAdapter instanceof JdbcTableDestinationConfiguration)) {
 			throw new IllegalArgumentException("Legacy DstConf is not registered as a destination adapter");
 		}
-		return getIfJdbc(((JdbcTableDestinationConfiguration) jdbcAdapter).getParentDestination());
+		return getIfJdbc(((JdbcTableDestinationConfiguration) jdbcAdapter).getMainDestination());
 	}
 
 	public synchronized List<OpenConnection> getOpenedConnections() {

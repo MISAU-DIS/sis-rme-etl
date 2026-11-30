@@ -19,6 +19,7 @@ import org.openmrs.module.epts.etl.connector.ConnectorType;
 import org.openmrs.module.epts.etl.connector.conf.ConnectorResourceConfiguration;
 import org.openmrs.module.epts.etl.databasemodelgeneration.model.DatabaseModelGenerationContext;
 import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
+import org.openmrs.module.epts.etl.exceptions.MissingEtlSideException;
 import org.openmrs.module.epts.etl.exceptions.PojoNotFoundException;
 import org.openmrs.module.epts.etl.exceptions.RequireJdbcException;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
@@ -61,7 +62,7 @@ public interface EtlObjectConfiguration extends EtlDataConfiguration {
 	default EtlSide requireEtlSide() {
 
 		if (getEtlSide() == null) {
-			throw new ForbiddenOperationException(
+			throw new MissingEtlSideException(
 					"The ETL side is not initialized for object configuration '" + getObjectName() + "'");
 		}
 		return getEtlSide();
@@ -456,8 +457,8 @@ public interface EtlObjectConfiguration extends EtlDataConfiguration {
 	}
 
 	/**
-	 * Requires a physical JDBC table for an operation that cannot be performed by
-	 * a generic connector.
+	 * Requires a physical JDBC table for an operation that cannot be performed by a
+	 * generic connector.
 	 */
 	default TableConfiguration requireRelatedTableConf() {
 		TableConfiguration table = retrieveRelatedTableConf();

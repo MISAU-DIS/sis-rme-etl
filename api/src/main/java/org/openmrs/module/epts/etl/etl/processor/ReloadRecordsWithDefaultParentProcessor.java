@@ -91,7 +91,7 @@ public class ReloadRecordsWithDefaultParentProcessor extends EtlProcessor {
 
 				if (dstObject != null) {
 					EtlDestinationConfiguration destination = dstObject.getRelatedConfiguration() instanceof JdbcTableDestinationConfiguration
-							? ((JdbcTableDestinationConfiguration) dstObject.getRelatedConfiguration()).getParentDestination()
+							? ((JdbcTableDestinationConfiguration) dstObject.getRelatedConfiguration()).getMainDestination()
 							: (EtlDestinationConfiguration) dstObject.getRelatedConfiguration();
 					Connection dstConn = writers.get(destination).unwrap(Connection.class);
 					dstObject.update(dstObject.getRelatedConfiguration().requireRelatedTableConf(), dstConn);

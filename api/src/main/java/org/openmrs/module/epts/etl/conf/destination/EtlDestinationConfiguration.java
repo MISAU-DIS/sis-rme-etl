@@ -1372,13 +1372,21 @@ public class EtlDestinationConfiguration extends AbstractEtlDataConfiguration
 
 		this.parentItem = parentItem;
 
-		tryToLoadFromTemplate();
-		applyIncludes();
-		initializeConfiguredMappings();
+		this.tryToLoadFromTemplate();
+		this.applyIncludes();
+		this.initializeConfiguredMappings();
 
-		resolveDestinationDataConfiguration();
+		this.resolveDestinationDataConfiguration();
 
-		markAsInitialized();
+		if (this.inconsistencyBehavior == null && this.isJdbcDestination()) {
+			this.inconsistencyBehavior = this.requireJdbcTableDestination().getInconsistencyBehavior();
+		}
+
+		if (this.inconsistencyBehavior == null) {
+			this.inconsistencyBehavior = ActionOnEtlIssue.ABORT_PROCESS;
+		}
+
+		this.markAsInitialized();
 	}
 
 	private void initializeConfiguredMappings() {
