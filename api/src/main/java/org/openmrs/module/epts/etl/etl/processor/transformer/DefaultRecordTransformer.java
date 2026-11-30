@@ -402,7 +402,7 @@ public class DefaultRecordTransformer implements EtlRecordTransformer {
 
 				for (EtlAdditionalDataSource ds : srcConf.getParentSource().getAvailableAdditionalDataSources()) {
 					ConnectorRecordReader<?> reader = (ConnectorRecordReader<?>) mainReader.getAggregator()
-							.get(ds.getResolvedResource());
+							.get(ds);
 
 					List<EtlDatabaseObject> avaliableObjects = srcObjects.stream()
 							.collect(java.util.stream.Collectors.toList());

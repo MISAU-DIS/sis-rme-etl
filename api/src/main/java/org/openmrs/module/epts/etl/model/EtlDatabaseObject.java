@@ -644,6 +644,7 @@ public interface EtlDatabaseObject extends EtlObject {
 				refInfo.generateFullTableNameOnSchema(src.getSchema()), new ArrayList<>());
 
 		boolean needsSourceTable = tabConfInSrc == null || tabConfInSrc.getEtlSide() == EtlSide.DST;
+
 		if (needsSourceTable) {
 			tabConfInSrc = new GenericTableConfiguration(refInfo.getTableName(), src);
 		}
@@ -651,9 +652,11 @@ public interface EtlDatabaseObject extends EtlObject {
 		if (tabConfInSrc.getEtlSide() == null) {
 			tabConfInSrc.setEtlSide(EtlSide.SRC);
 		}
+
 		if (tabConfInSrc.getParentConf() == null) {
 			tabConfInSrc.setParentConf(src.getParentConf());
 		}
+
 		if (needsSourceTable) {
 			tabConfInSrc.fullLoad(srcConn);
 		}
