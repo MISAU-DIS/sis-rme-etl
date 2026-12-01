@@ -111,6 +111,7 @@ public class RecordWithDefaultParentInfo extends GenericDatabaseObject {
 	public void loadChildRecords(EtlItemConfiguration relatedItemConf, ConnectorRecordReadersAggregator readers,
 			ConnectorRecordWritersAggregator writers) throws DBException, ForbiddenOperationException {
 
+		relatedItemConf = resolveRelatedItem(relatedItemConf);
 		TableConfiguration relatedSource = relatedItemConf.getPrimaryDataSource().requireJdbc();
 
 		if (!relatedItemConf.isFullLoaded()) {
@@ -145,6 +146,32 @@ public class RecordWithDefaultParentInfo extends GenericDatabaseObject {
 			throw new RecordNotFoundException(dstConf, this.getDstRecId());
 		}
 
+	}
+
+	EtlItemConfiguration resolveRelatedItem(EtlItemConfiguration root) {
+		java.util.List<EtlItemConfiguration> matches = new java.util.ArrayList<>();
+		collectRelatedItems(root, matches);
+		if (matches.size() != 1) {
+			throw new ForbiddenOperationException("Expected one ETL item for default-parent record source '"
+					+ getSrcTableName() + "' and destination '" + getDstTableName() + "', found " + matches.size());
+		}
+		return matches.get(0);
+	}
+
+	private void collectRelatedItems(EtlItemConfiguration item, List<EtlItemConfiguration> matches) {
+		if (item.isDisabled()) {
+			return;
+		}
+		if (item.getSource() != null && item.getPrimaryDataSource() instanceof TableConfiguration
+				&& getSrcTableName().equals(item.getPrimaryDataSource().requireJdbc().getTableName())
+				&& item.findDestination(getDstTableName()) != null) {
+			matches.add(item);
+		}
+		if (item.hasChildItemConf()) {
+			for (EtlItemConfiguration child : item.getChildItemConf()) {
+				collectRelatedItems(child, matches);
+			}
+		}
 	}
 
 	public EtlDatabaseObject loadParentRecordInOrigin(TableConfiguration parentSource, Connection connection)

@@ -87,15 +87,7 @@ public class ReloadRecordsWithDefaultParentProcessor extends EtlProcessor {
 			}
 
 			for (EtlDatabaseObject etlObj : etlObjects) {
-				EtlDatabaseObject dstObject = this.reloadDefaultsParents(primarySource, etlObj, readers, writers);
-
-				if (dstObject != null) {
-					EtlDestinationConfiguration destination = dstObject.getRelatedConfiguration() instanceof JdbcTableDestinationConfiguration
-							? ((JdbcTableDestinationConfiguration) dstObject.getRelatedConfiguration()).getMainDestination()
-							: (EtlDestinationConfiguration) dstObject.getRelatedConfiguration();
-					Connection dstConn = writers.get(destination).unwrap(Connection.class);
-					dstObject.update(dstObject.getRelatedConfiguration().requireRelatedTableConf(), dstConn);
-				}
+				this.reloadDefaultsParents(primarySource, etlObj, readers, writers);
 			}
 		} catch (Exception e) {
 			logWarn("Error ocurred on thread " + getProcessorId() + " On Records [" + getLimits() + "]... \n");
@@ -115,15 +107,9 @@ public class ReloadRecordsWithDefaultParentProcessor extends EtlProcessor {
 		List<RecordWithDefaultParentInfo> rcs = RecordWithDefaultParentInfo.getAllOfSrcRecord(primarySource,
 				etlObj.getObjectId().asSimpleNumericValue(), srcConn);
 
-		EtlDatabaseObject srcObject = null;
 		EtlDatabaseObject dstObject = null;
 
 		for (RecordWithDefaultParentInfo recWithDefaultParentInfo : rcs) {
-
-			if (srcObject != null) {
-				recWithDefaultParentInfo.setSrcRelatedObject(srcObject);
-				recWithDefaultParentInfo.setDstRelatedObject(dstObject);
-			}
 
 			try {
 				recWithDefaultParentInfo.loadChildRecords(this.getRelatedEtlItemConfiguration(), readers, writers);
@@ -141,7 +127,6 @@ public class ReloadRecordsWithDefaultParentProcessor extends EtlProcessor {
 				throw e;
 			}
 
-			srcObject = recWithDefaultParentInfo.getSrcRelatedObject();
 			dstObject = recWithDefaultParentInfo.getDstRelatedObject();
 
 			ParentTable parentRefInfo = recWithDefaultParentInfo.getParentRefInfo();
@@ -180,6 +165,11 @@ public class ReloadRecordsWithDefaultParentProcessor extends EtlProcessor {
 				}
 
 			}
+			EtlDestinationConfiguration destination = dstObject.getRelatedConfiguration() instanceof JdbcTableDestinationConfiguration
+					? ((JdbcTableDestinationConfiguration) dstObject.getRelatedConfiguration()).getMainDestination()
+					: (EtlDestinationConfiguration) dstObject.getRelatedConfiguration();
+			dstObject.update(dstObject.getRelatedConfiguration().requireRelatedTableConf(),
+					writers.get(destination).unwrap(Connection.class));
 		}
 
 		return dstObject;
