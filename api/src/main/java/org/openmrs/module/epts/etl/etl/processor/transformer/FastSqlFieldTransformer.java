@@ -199,13 +199,11 @@ public class FastSqlFieldTransformer extends AbstractEtlFieldTransformer {
 				if (this.dataSourceConfig == null) {
 					validateSqlField("sqlQuery", conn);
 
-					EtlConfiguration relatedEtlConfiguration = field.getTransformationTargetObject()
-							.getPrimaryDataSource() != null
-									? field.getTransformationTargetObject().getPrimaryDataSource().getRelatedEtlConf()
-									: field.getTransformationTargetObject().getRelatedEtlConf();
+					EtlTransformTarget target = getRelatedEtlTransformTarget();
+					EtlConfiguration relatedEtlConfiguration = target.getRelatedEtlConf();
 
 					QueryDataSourceConfig conf = new QueryDataSourceConfig(this.sqlQuery,
-							field.getTransformationTargetObject().getPrimaryDataSource());
+							target.getPrimaryDataSource());
 
 					conf.setRelatedEtlConf(relatedEtlConfiguration);
 					/*

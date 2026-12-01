@@ -202,6 +202,9 @@ If *connectionToUse* is not specified, the finalizer will default to using *srcC
 ```
 
 ## The Validator
+
+For validators configured by connector ID, see
+[Validator connectors](README.md#validator-connectors).
 Defines a list of validation rules that are executed during the ETL process.
 
 Validators allow dynamic validation of data, configuration values, or database state. They can be applied at any level of the ETL configuration and are useful for enforcing data integrity and business rules.

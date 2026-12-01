@@ -11,21 +11,49 @@ import org.openmrs.module.epts.etl.conf.interfaces.EtlValidator;
 import org.openmrs.module.epts.etl.conf.interfaces.ValidationRule;
 import org.openmrs.module.epts.etl.conf.types.ActionOnEtlIssue;
 import org.openmrs.module.epts.etl.conf.types.EtlDBConnectionType;
+import org.openmrs.module.epts.etl.conf.types.EtlSide;
 import org.openmrs.module.epts.etl.conf.types.ValidationPhase;
+import org.openmrs.module.epts.etl.connector.ConnectorEndpoint;
+import org.openmrs.module.epts.etl.connector.ConnectorResource;
+import org.openmrs.module.epts.etl.connector.ConnectorType;
+import org.openmrs.module.epts.etl.connector.conf.ConnectorConfigurationResolver;
+import org.openmrs.module.epts.etl.connector.conf.ConnectorResourceConfiguration;
+import org.openmrs.module.epts.etl.connector.jdbc.JdbcConnectorRuntimeAdapters;
 import org.openmrs.module.epts.etl.etl.processor.EtlProcessor;
 import org.openmrs.module.epts.etl.etl.processor.transformer.FieldTransformingInfo;
 import org.openmrs.module.epts.etl.exceptions.EmptyTransformedValueException;
+import org.openmrs.module.epts.etl.exceptions.EtlConfException;
 import org.openmrs.module.epts.etl.exceptions.EtlExceptionImpl;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
 import org.openmrs.module.epts.etl.model.pojo.generic.GenericDatabaseObject;
 import org.openmrs.module.epts.etl.utilities.CommonUtilities;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
+import org.openmrs.module.epts.etl.utilities.db.conn.OpenConnection;
 
 public class DefaultEtlValidator extends AbstractEtlDataConfiguration implements EtlValidator {
 
 	public static final CommonUtilities utilities = CommonUtilities.getInstance();
 
 	private static Object lock = new Object();
+
+	public static void tryToValidate(EtlDataConfiguration conf, Connection srcConn, Connection dstConn)
+			throws EtlExceptionImpl, DBException {
+
+		if (conf.hasValidator()) {
+
+			for (EtlValidator validator : conf.getValidators()) {
+
+				if (validator.isDisabled()) {
+					continue;
+				}
+
+				validator.init(conf, srcConn);
+
+				validator.validate(null, null, null, null, srcConn, dstConn);
+			}
+		}
+
+	}
 
 	private DefaultValidationRule rule;
 
@@ -43,6 +71,8 @@ public class DefaultEtlValidator extends AbstractEtlDataConfiguration implements
 
 	private EtlDBConnectionType connectionToUse;
 
+	private String connector;
+
 	private EtlDataConfiguration relatedEtlDataConf;
 
 	private Boolean disabled;
@@ -53,17 +83,14 @@ public class DefaultEtlValidator extends AbstractEtlDataConfiguration implements
 		connectionToUse = EtlDBConnectionType.srcConnInfo;
 	}
 
-	public Boolean getDisabled() {
-		return disabled;
-	}
-
-	public void setDisabled(Boolean disabled) {
-		this.disabled = disabled;
+	private String buildMessage() {
+		return "Validator: " + getName() + " failed"
+				+ (utilities.stringHasValue(this.getMessage()) ? " due:" + this.getMessage() + "!" : "!");
 	}
 
 	@Override
-	public boolean isDisabled() {
-		return isTrue(disabled);
+	public ActionOnEtlIssue getBehavior() {
+		return this.behavior;
 	}
 
 	@Override
@@ -71,13 +98,63 @@ public class DefaultEtlValidator extends AbstractEtlDataConfiguration implements
 		return this.connectionToUse;
 	}
 
-	public void setConnectionToUse(EtlDBConnectionType connectionToUse) {
-		this.connectionToUse = connectionToUse;
+	public String getConnector() {
+		return connector;
+	}
+
+	public Boolean getDisabled() {
+		return disabled;
+	}
+
+	@Override
+	public String getMessage() {
+		return this.message;
+	}
+
+	@Override
+	public String getName() {
+		return this.name;
+	}
+
+	@Override
+	public EtlDataConfiguration getParentConf() {
+		return this.relatedEtlDataConf;
+	}
+
+	@Override
+	public ValidationPhase getPhase() {
+		return this.phase;
 	}
 
 	@Override
 	public EtlConfiguration getRelatedEtlConf() {
 		return this.relatedEtlDataConf.getRelatedEtlConf();
+	}
+
+	@Override
+	public ValidationRule getRule() {
+		return rule;
+	}
+
+	@Override
+	public TransformableDataSourceField getValue() {
+		return this.value;
+	}
+
+	private void handleFailure(EtlDatabaseObject transformedRecord) {
+		EtlExceptionImpl e = new EtlExceptionImpl(buildMessage());
+
+		switch (behavior) {
+		case MARK_RECORD_AS_FAILED:
+			transformedRecord.getEtlInfo().setExceptionOnEtl(e);
+			break;
+
+		case ABORT_PROCESS:
+			throw e;
+
+		default:
+			throw new EtlExceptionImpl("Unsupported validation fail behavior: " + behavior);
+		}
 	}
 
 	@Override
@@ -114,91 +191,24 @@ public class DefaultEtlValidator extends AbstractEtlDataConfiguration implements
 	}
 
 	@Override
-	public void validate(EtlProcessor processor, EtlDatabaseObject srcObject, EtlDatabaseObject transformedRecord,
-			List<EtlDatabaseObject> additionalSrcObjects, Connection srcConn, Connection dstConn)
-			throws EtlExceptionImpl, DBException {
-
-		if (!initialized)
-			throw new EtlExceptionImpl("The Validator is not initialized!");
-
-		if (connectionToUse.isDst()) {
-			getValue().getTransformerInstance().setOverrideConnection(dstConn);
-		}
-
-		boolean valid;
-		try {
-			FieldTransformingInfo value = getValue().transform(processor, srcObject, transformedRecord,
-					additionalSrcObjects,
-					org.openmrs.module.epts.etl.connector.jdbc.JdbcConnectorRuntimeAdapters.reader(srcConn),
-					org.openmrs.module.epts.etl.connector.jdbc.JdbcConnectorRuntimeAdapters.writer(dstConn));
-
-			valid = this.getRule().evaluate(value.getTransformedValue());
-		} catch (EmptyTransformedValueException e) {
-			valid = false;
-		}
-
-		if (!valid) {
-			handleFailure(transformedRecord);
-		}
-	}
-
-	private void handleFailure(EtlDatabaseObject transformedRecord) {
-		EtlExceptionImpl e = new EtlExceptionImpl(buildMessage());
-
-		switch (behavior) {
-		case MARK_RECORD_AS_FAILED:
-			transformedRecord.getEtlInfo().setExceptionOnEtl(e);
-			break;
-
-		case ABORT_PROCESS:
-			throw e;
-
-		default:
-			throw new EtlExceptionImpl("Unsupported validation fail behavior: " + behavior);
-		}
-	}
-
-	private String buildMessage() {
-		return "Validator: " + getName() + " failed"
-				+ (utilities.stringHasValue(this.getMessage()) ? " due:" + this.getMessage() + "!" : "!");
-	}
-
-	@Override
-	public String getName() {
-		return this.name;
-	}
-
-	@Override
-	public ValidationPhase getPhase() {
-		return this.phase;
-	}
-
-	@Override
-	public ActionOnEtlIssue getBehavior() {
-		return this.behavior;
-	}
-
-	@Override
-	public TransformableDataSourceField getValue() {
-		return this.value;
-	}
-
-	@Override
-	public String getMessage() {
-		return this.message;
-	}
-
-	@Override
-	public ValidationRule getRule() {
-		return rule;
-	}
-
-	public void setRule(DefaultValidationRule rule) {
-		this.rule = rule;
+	public boolean isDisabled() {
+		return isTrue(disabled);
 	}
 
 	public void setBehavior(ActionOnEtlIssue behavior) {
 		this.behavior = behavior;
+	}
+
+	public void setConnectionToUse(EtlDBConnectionType connectionToUse) {
+		this.connectionToUse = connectionToUse;
+	}
+
+	public void setConnector(String connector) {
+		this.connector = connector;
+	}
+
+	public void setDisabled(Boolean disabled) {
+		this.disabled = disabled;
 	}
 
 	public void setMessage(String message) {
@@ -213,33 +223,81 @@ public class DefaultEtlValidator extends AbstractEtlDataConfiguration implements
 		this.phase = phase;
 	}
 
+	public void setRule(DefaultValidationRule rule) {
+		this.rule = rule;
+	}
+
 	public void setValue(TransformableDataSourceField value) {
 		this.value = value;
-	}
-
-	public static void tryToValidate(EtlDataConfiguration conf, Connection srcConn, Connection dstConn)
-			throws EtlExceptionImpl, DBException {
-		if (conf.hasValidator()) {
-			for (EtlValidator validator : conf.getValidators()) {
-				if (validator.isDisabled()) {
-					continue;
-				}
-
-				validator.init(conf, srcConn);
-
-				validator.validate(null, null, null, null, srcConn, dstConn);
-			}
-		}
-
-	}
-
-	@Override
-	public EtlDataConfiguration getParentConf() {
-		return this.relatedEtlDataConf;
 	}
 
 	@Override
 	public void tryToReplacePlaceholders(EtlDatabaseObject schemaInfoSrc) {
 
+	}
+
+	@Override
+	public void validate(EtlProcessor processor, EtlDatabaseObject srcObject, EtlDatabaseObject transformedRecord,
+			List<EtlDatabaseObject> additionalSrcObjects, Connection srcConn, Connection dstConn)
+			throws EtlExceptionImpl, DBException {
+
+		if (!initialized)
+			throw new EtlExceptionImpl("The Validator is not initialized!");
+
+		if (utilities.stringHasValue(connector)) {
+			EtlConfiguration etl = getRelatedEtlConf();
+			ConnectorEndpoint endpoint = etl.getInitializedConnectorRegistry().get(connector);
+
+			if (endpoint.getType() != ConnectorType.JDBC) {
+				throw new EtlConfException("Validator connector '" + connector + "' must be JDBC");
+			}
+			ConnectorConfigurationResolver.requireDirectionCapability(endpoint, EtlSide.SRC);
+			ConnectorResourceConfiguration configuration = new ConnectorResourceConfiguration();
+			configuration.setConnector(connector);
+			configuration.setName(utilities.stringHasValue(name) ? name : "validator");
+			ConnectorResource resource = ConnectorConfigurationResolver.resolveResource(configuration, null,
+					EtlSide.SRC, endpoint);
+			OpenConnection connection = etl.openResolvedSourceConnectorConnection(resource, this);
+
+			try {
+				validateValue(processor, srcObject, transformedRecord, additionalSrcObjects, connection, connection);
+				connection.markAsSuccessifullyTerminated();
+			} finally {
+				connection.finalizeConnection(this);
+			}
+			return;
+		}
+
+		if (connectionToUse != null && connectionToUse.isDst()) {
+			getValue().getTransformerInstance().setOverrideConnection(dstConn);
+		}
+
+		try {
+			validateValue(processor, srcObject, transformedRecord, additionalSrcObjects, srcConn, dstConn);
+		} finally {
+
+			if (connectionToUse != null && connectionToUse.isDst()) {
+				getValue().getTransformerInstance().setOverrideConnection(null);
+			}
+		}
+	}
+
+	private void validateValue(EtlProcessor processor, EtlDatabaseObject srcObject, EtlDatabaseObject transformedRecord,
+			List<EtlDatabaseObject> additionalSrcObjects, Connection srcConn, Connection dstConn) throws DBException {
+		boolean valid;
+
+		try {
+			FieldTransformingInfo value = getValue().transform(processor, srcObject, transformedRecord,
+					additionalSrcObjects, JdbcConnectorRuntimeAdapters.reader(srcConn),
+					JdbcConnectorRuntimeAdapters.writer(dstConn));
+
+			valid = this.getRule().evaluate(value.getTransformedValue());
+		} catch (EmptyTransformedValueException e) {
+			valid = false;
+		}
+
+		if (!valid) {
+			handleFailure(transformedRecord);
+		}
 	}
 }

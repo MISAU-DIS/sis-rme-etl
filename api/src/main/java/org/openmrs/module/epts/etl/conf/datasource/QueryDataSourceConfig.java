@@ -777,7 +777,8 @@ public class QueryDataSourceConfig extends AbstractEtlDataConfiguration
 
 	@Override
 	public ActionOnEtlIssue getGeneralBehaviourOnEtlException() {
-		return relatedPrimaryDataSource.getGeneralBehaviourOnEtlException();
+		return relatedPrimaryDataSource != null ? relatedPrimaryDataSource.getGeneralBehaviourOnEtlException()
+				: getRelatedEtlConf().getGeneralBehaviourOnEtlException();
 	}
 
 	@Override

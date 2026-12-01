@@ -615,6 +615,40 @@ Validation occurs before processing. In particular:
   resolved connector;
 - unknown JSON configuration properties are rejected.
 
+### Validator connectors
+
+Set `connector` in a `validators` entry to run its SQL against a named JDBC
+connector with read capability. The ID must match an entry in the top-level
+`connectors` catalogue. The validator opens and closes its own connection.
+
+```json
+{
+  "validators": [
+    {
+      "name": "destination_location_exists",
+      "connector": "migr-dst",
+      "value": {
+        "name": "location_id",
+        "dataType": "int",
+        "transformer": "FAST_SQL_TRANSFORMER(select location_id from location where location_id = ${destination_location_id})"
+      },
+      "rule": {
+        "type": "EQUALS",
+        "expectedValue": "${destination_location_id}"
+      },
+      "phase": "BEFORE_LOAD",
+      "behavior": "ABORT_PROCESS"
+    }
+  ]
+}
+```
+
+If both `connector` and `connectionToUse` are set, `connector` takes precedence.
+If `connector` is omitted, the legacy `connectionToUse` setting applies and
+defaults to the ETL source connection. See the
+[legacy validator reference](README-legacy.md#the-validator) for the other
+validator properties.
+
 ## Operations and item selection
 
 Operations may select root items through `etlItemConfigCodeWhiteList` and
