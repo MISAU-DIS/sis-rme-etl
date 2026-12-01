@@ -28,6 +28,7 @@ import org.openmrs.module.epts.etl.engine.Engine;
 import org.openmrs.module.epts.etl.etl.controller.EtlController;
 import org.openmrs.module.epts.etl.etl.model.EtlStatus;
 import org.openmrs.module.epts.etl.etl.model.LoadingType;
+import org.openmrs.module.epts.etl.etl.model.EtlDatabaseObjectSearchParams;
 import org.openmrs.module.epts.etl.etl.processor.transformer.TransformationType;
 import org.openmrs.module.epts.etl.exceptions.EtlException;
 import org.openmrs.module.epts.etl.exceptions.EtlExceptionImpl;
@@ -649,6 +650,16 @@ public class EtlLoadHelper {
 			ConnectorRecordWriter<?> writer) throws ParentNotYetMigratedException, DBException {
 
 		EtlItemConfiguration conf = dstConf.getParentConf();
+		if (writer.getResource() != null && writer.getResource().getEndpoint() != dstConf.getResolvedResource().getEndpoint()) {
+			ConnectorRecordWritersAggregator destinationWriters = conf.createDestinationWriters(processor);
+			try {
+				EtlLoadHelper result = loadOnDemandWithReaders(processor, srcRecord, dstConf, destinationWriters);
+				destinationWriters.markAvaliableCapabilitiesAsSuccessifullyTerminected();
+				return result;
+			} finally {
+				destinationWriters.finalizeAvaliableCapabilities(processor);
+			}
+		}
 		ConnectorRecordWriter<? extends EtlDatabaseObject> destinationWriter = createOnDemandWriter(dstConf, writer);
 		Map<ConnectorResource, ConnectorRecordWriter<? extends EtlDatabaseObject>> destinationWriters = new IdentityHashMap<>();
 		Map<EtlDestinationConfiguration, ConnectorResource> destinationResources = new IdentityHashMap<>();
@@ -659,8 +670,22 @@ public class EtlLoadHelper {
 		ConnectorRecordWritersAggregator scopedWriters = new ConnectorRecordWritersAggregator(destinationWriters,
 				destinationResources);
 
-		return processor.performTransformationAndLoading(conf, dstConf, utilities.parseToList(srcRecord), null,
-				LoadingType.PARENT, (ConnectorRecordReadersAggregator) reader.getAggregator(), scopedWriters);
+		return loadOnDemandWithReaders(processor, srcRecord, dstConf, scopedWriters);
+	}
+
+	private static EtlLoadHelper loadOnDemandWithReaders(EtlProcessor processor, EtlDatabaseObject srcRecord,
+			EtlDestinationConfiguration destination, ConnectorRecordWritersAggregator writers) throws DBException {
+		EtlItemConfiguration item = destination.getParentConf();
+		ConnectorRecordReadersAggregator readers = item.createSourceReaders(
+				new EtlDatabaseObjectSearchParams(item.getPrimaryDataSource(), null), processor, writers);
+		try {
+			EtlLoadHelper result = processor.performTransformationAndLoading(item, destination,
+					utilities.parseToList(srcRecord), null, LoadingType.PARENT, readers, writers);
+			readers.markAvaliableCapabilitiesAsSuccessifullyTerminected();
+			return result;
+		} finally {
+			readers.finalizeAvaliableCapabilities(processor);
+		}
 	}
 
 	private static ConnectorRecordWriter<? extends EtlDatabaseObject> createOnDemandWriter(

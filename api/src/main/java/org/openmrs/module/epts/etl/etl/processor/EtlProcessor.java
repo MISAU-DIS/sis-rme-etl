@@ -148,11 +148,10 @@ public class EtlProcessor extends TaskProcessor<EtlDatabaseObject> {
 			EtlDestinationConfiguration selectedDestination, List<EtlDatabaseObject> etlObjects,
 			EtlDatabaseObject parentMigratedRec, LoadingType loadingType, ConnectorRecordReadersAggregator readers,
 			ConnectorRecordWritersAggregator writers) throws DBException {
-
-		stepIntoBreakpoint(getRelatedEtlConf(), readers == null);
-
+		
 		PrimaryDataSourceConfiguration primarySource = etlItemConf.getPrimaryDataSource();
-		ConnectorRecordReader<?> primaryReader = readers.getPrimary();
+		ConnectorRecordReader<?> primaryReader = loadingType == LoadingType.CHILD
+				? readers.get(primarySource) : readers.getPrimary();
 		Connection srcConn = primaryReader.unwrap(Connection.class);
 
 		this.debug("Starting transformation of {} {}", etlObjects.size(), primarySource.getAlias());

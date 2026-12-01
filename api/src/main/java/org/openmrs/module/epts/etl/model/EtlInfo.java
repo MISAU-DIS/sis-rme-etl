@@ -294,7 +294,9 @@ public class EtlInfo extends AbstractEtlDataConfiguration {
 
 		getRelatedEtlConf().debug("Starting relationship resolution on object: {}", this.transformedObject);
 
-		Connection srcConn = readers.get(this.getRelatedSrcObject().getRelatedConfiguration()).unwrap(Connection.class);
+		// An on-demand record can carry the caller's source configuration.
+		PrimaryDataSourceConfiguration relationshipSource = getDstConf().getPrimaryDataSource();
+		Connection srcConn = readers.get(relationshipSource).unwrap(Connection.class);
 
 		Connection dstConn = ((ConnectorRecordWriter<EtlDatabaseObject>) writers.get(this.getDstConf()))
 				.unwrap(Connection.class);
@@ -355,7 +357,7 @@ public class EtlInfo extends AbstractEtlDataConfiguration {
 					}
 
 					EtlDatabaseObject parentInSrc = this.getTransformedObject()
-							.retrieveParentInSrcUsingDstParentInfo(refInfo, this.getPrimaryDataSource(), srcConn);
+							.retrieveParentInSrcUsingDstParentInfo(refInfo, relationshipSource, srcConn);
 
 					EtlDatabaseObject parentInDst = null;
 
@@ -452,7 +454,7 @@ public class EtlInfo extends AbstractEtlDataConfiguration {
 			throws DBException, ForbiddenOperationException {
 
 		EtlDatabaseObject parentInOrigin = getTransformedObject().retrieveParentInSrcUsingDstParentInfo(refInfo,
-				getPrimaryDataSource(), srcConn);
+				getDstConf().getPrimaryDataSource(), srcConn);
 
 		EtlDatabaseObject parent = null;
 
