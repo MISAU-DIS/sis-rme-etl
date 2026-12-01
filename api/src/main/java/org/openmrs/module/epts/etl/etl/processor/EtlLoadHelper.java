@@ -650,7 +650,10 @@ public class EtlLoadHelper {
 			ConnectorRecordWriter<?> writer) throws ParentNotYetMigratedException, DBException {
 
 		EtlItemConfiguration conf = dstConf.getParentConf();
-		if (writer.getResource() != null && writer.getResource().getEndpoint() != dstConf.getResolvedResource().getEndpoint()) {
+		List<EtlDestinationConfiguration> destinations = new ArrayList<>();
+		collectOnDemandDestinations(conf, destinations,
+				java.util.Collections.newSetFromMap(new IdentityHashMap<>()));
+		if (!canReuseOnDemandWriter(destinations, writer)) {
 			ConnectorRecordWritersAggregator destinationWriters = conf.createDestinationWriters(processor);
 			try {
 				EtlLoadHelper result = loadOnDemandWithReaders(processor, srcRecord, dstConf, destinationWriters);
@@ -660,17 +663,56 @@ public class EtlLoadHelper {
 				destinationWriters.finalizeAvaliableCapabilities(processor);
 			}
 		}
-		ConnectorRecordWriter<? extends EtlDatabaseObject> destinationWriter = createOnDemandWriter(dstConf, writer);
+		return loadOnDemandWithReaders(processor, srcRecord, dstConf, createOnDemandWriters(destinations, writer));
+	}
+
+	static void collectOnDemandDestinations(EtlItemConfiguration item,
+			List<EtlDestinationConfiguration> destinations, Set<EtlItemConfiguration> visited) {
+		if (!visited.add(item)) {
+			return;
+		}
+		if (item.hasDestinations()) {
+			destinations.addAll(item.getDestinations());
+		}
+		if (item.hasChildItemConf()) {
+			for (EtlItemConfiguration child : item.getChildItemConf()) {
+				collectOnDemandDestinations(child, destinations, visited);
+			}
+		}
+	}
+
+	static boolean canReuseOnDemandWriter(List<EtlDestinationConfiguration> destinations,
+			ConnectorRecordWriter<?> writer) {
+		for (EtlDestinationConfiguration destination : destinations) {
+			if (destination.getResolvedResource() == null) {
+				throw new IllegalArgumentException("The on-demand destination has no resolved resource: " + destination);
+			}
+			if (writer.getResource() != null
+					&& writer.getResource().getEndpoint() != destination.getResolvedResource().getEndpoint()) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	static ConnectorRecordWritersAggregator createOnDemandWriters(List<EtlDestinationConfiguration> destinations,
+			ConnectorRecordWriter<?> writer) {
+		if (!canReuseOnDemandWriter(destinations, writer)) {
+			throw new IllegalArgumentException("On-demand destinations require their own connector connections");
+		}
 		Map<ConnectorResource, ConnectorRecordWriter<? extends EtlDatabaseObject>> destinationWriters = new IdentityHashMap<>();
 		Map<EtlDestinationConfiguration, ConnectorResource> destinationResources = new IdentityHashMap<>();
 
-		destinationWriters.put(destinationWriter.getResource(), destinationWriter);
-		destinationResources.put(dstConf, destinationWriter.getResource());
+		for (EtlDestinationConfiguration destination : destinations) {
+			ConnectorResource resource = destination.getResolvedResource();
+			if (!destinationWriters.containsKey(resource)) {
+				destinationWriters.put(resource, createOnDemandWriter(destination, writer));
+			}
+			destinationResources.put(destination, resource);
+		}
 
-		ConnectorRecordWritersAggregator scopedWriters = new ConnectorRecordWritersAggregator(destinationWriters,
+		return new ConnectorRecordWritersAggregator(destinationWriters,
 				destinationResources);
-
-		return loadOnDemandWithReaders(processor, srcRecord, dstConf, scopedWriters);
 	}
 
 	private static EtlLoadHelper loadOnDemandWithReaders(EtlProcessor processor, EtlDatabaseObject srcRecord,

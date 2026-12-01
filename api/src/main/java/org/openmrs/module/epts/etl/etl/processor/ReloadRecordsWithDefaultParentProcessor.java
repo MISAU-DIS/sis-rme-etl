@@ -112,7 +112,8 @@ public class ReloadRecordsWithDefaultParentProcessor extends EtlProcessor {
 		for (RecordWithDefaultParentInfo recWithDefaultParentInfo : rcs) {
 
 			try {
-				recWithDefaultParentInfo.loadChildRecords(this.getRelatedEtlItemConfiguration(), readers, writers);
+				recWithDefaultParentInfo.loadChildRecords(this.getRelatedEtlItemConfiguration(),
+						getRelatedEtlOperationConfig(), readers, writers);
 			} catch (RecordNotFoundException e) {
 				logWarn("A issue happened while processing record with default values: " + e.getLocalizedMessage());
 

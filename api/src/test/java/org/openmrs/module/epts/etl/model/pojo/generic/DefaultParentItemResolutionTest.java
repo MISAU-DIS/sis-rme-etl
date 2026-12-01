@@ -9,6 +9,26 @@ import org.openmrs.module.epts.etl.conf.destination.EtlDestinationConfiguration;
 import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
 
 class DefaultParentItemResolutionTest {
+	@Test void loadsLazyChildWithCurrentOperationOnce() throws Exception {
+		EtlItemConfiguration root = new EtlItemConfiguration();
+		configure(root, "encounter", "encounter");
+		EtlOperationConfig operation = new EtlOperationConfig();
+		java.util.concurrent.atomic.AtomicInteger loads = new java.util.concurrent.atomic.AtomicInteger();
+		EtlChildItemConfiguration child = new EtlChildItemConfiguration() {
+			@Override public synchronized void fullLoad(EtlOperationConfig actual) {
+				assertSame(operation, actual);
+				loads.incrementAndGet();
+				setFullLoaded(true);
+			}
+		};
+		configure(child, "obs", "orders");
+		root.setChildItemConf(Collections.singletonList(child));
+		RecordWithDefaultParentInfo record = record("obs", "orders");
+		assertSame(child, record.prepareRelatedItem(root, operation));
+		assertSame(child, record.prepareRelatedItem(root, operation));
+		assertEquals(1, loads.get());
+	}
+
 	@Test void resolvesNestedDestinationUsingBothPersistedTableNames() {
 		EtlItemConfiguration root = new EtlItemConfiguration();
 		configure(root, "encounter", "encounter");

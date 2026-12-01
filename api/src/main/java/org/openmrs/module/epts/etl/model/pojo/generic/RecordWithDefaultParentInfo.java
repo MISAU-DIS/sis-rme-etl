@@ -5,6 +5,7 @@ import java.util.List;
 
 import org.openmrs.module.epts.etl.conf.EtlConfigurationTableConf;
 import org.openmrs.module.epts.etl.conf.EtlItemConfiguration;
+import org.openmrs.module.epts.etl.conf.EtlOperationConfig;
 import org.openmrs.module.epts.etl.conf.JdbcTableDestinationConfiguration;
 import org.openmrs.module.epts.etl.conf.datasource.PrimaryDataSourceConfiguration;
 import org.openmrs.module.epts.etl.conf.interfaces.ParentTable;
@@ -110,13 +111,13 @@ public class RecordWithDefaultParentInfo extends GenericDatabaseObject {
 
 	public void loadChildRecords(EtlItemConfiguration relatedItemConf, ConnectorRecordReadersAggregator readers,
 			ConnectorRecordWritersAggregator writers) throws DBException, ForbiddenOperationException {
+		loadChildRecords(relatedItemConf, relatedItemConf.getRelatedEtlConf().getDefaultOperation(), readers, writers);
+	}
 
-		relatedItemConf = resolveRelatedItem(relatedItemConf);
+	public void loadChildRecords(EtlItemConfiguration relatedItemConf, EtlOperationConfig operation,
+			ConnectorRecordReadersAggregator readers, ConnectorRecordWritersAggregator writers) throws DBException {
+		relatedItemConf = prepareRelatedItem(relatedItemConf, operation);
 		TableConfiguration relatedSource = relatedItemConf.getPrimaryDataSource().requireJdbc();
-
-		if (!relatedItemConf.isFullLoaded()) {
-			throw new ForbiddenOperationException("The relatedItemConf must be full loaded!!!");
-		}
 
 		JdbcTableDestinationConfiguration dstConf = relatedItemConf.findJdbcDestination(null, this.getDstTableName());
 
@@ -146,6 +147,14 @@ public class RecordWithDefaultParentInfo extends GenericDatabaseObject {
 			throw new RecordNotFoundException(dstConf, this.getDstRecId());
 		}
 
+	}
+
+	EtlItemConfiguration prepareRelatedItem(EtlItemConfiguration root, EtlOperationConfig operation) throws DBException {
+		EtlItemConfiguration item = resolveRelatedItem(root);
+		if (!item.isFullLoaded()) {
+			item.fullLoad(operation);
+		}
+		return item;
 	}
 
 	EtlItemConfiguration resolveRelatedItem(EtlItemConfiguration root) {
