@@ -262,7 +262,7 @@ public class StringTranformer extends AbstractEtlFieldTransformer {
 			return transformingInfo;
 
 		} catch (Exception e) {
-			throw new EtlTransformationException("Failed to evaluate string expression: " + field.getValueToTransform(),
+			throw new EtlTransformationException("Failed to evaluate string expression: " + getInputExpression(),
 					e, srcObject, ActionOnEtlIssue.ABORT_PROCESS);
 		} finally {
 			traceTransformationFinalization(field);

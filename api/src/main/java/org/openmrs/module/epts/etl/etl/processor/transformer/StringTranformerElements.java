@@ -156,6 +156,14 @@ public class StringTranformerElements {
 			List<EtlDatabaseObject> additionalSrcObjects, TransformableField field,
 			org.openmrs.module.epts.etl.connector.capability.ConnectorRecordReader<?> reader,
 			org.openmrs.module.epts.etl.connector.capability.ConnectorRecordWriter<?> writer) throws Exception {
+		return evaluate(processor, srcObject, transformedRecord, additionalSrcObjects, field, reader, writer, null, false);
+	}
+
+	private Object evaluate(EtlProcessor processor, EtlDatabaseObject srcObject, EtlDatabaseObject transformedRecord,
+			List<EtlDatabaseObject> additionalSrcObjects, TransformableField field,
+			org.openmrs.module.epts.etl.connector.capability.ConnectorRecordReader<?> reader,
+			org.openmrs.module.epts.etl.connector.capability.ConnectorRecordWriter<?> writer,
+			Object previousValue, boolean hasPreviousValue) throws Exception {
 
 		StringTranformerElements element = this;
 
@@ -175,8 +183,9 @@ public class StringTranformerElements {
 			Object valueToTransform;
 
 			try {
-				valueToTransform = this.getAuxMapping().getTransformerInstance().transform(processor, srcObject,
-						transformedRecord, additionalSrcObjects, auxMapping, reader, writer).getTransformedValue();
+				valueToTransform = hasPreviousValue ? previousValue
+						: this.getAuxMapping().getTransformerInstance().transform(processor, srcObject,
+								transformedRecord, additionalSrcObjects, auxMapping, reader, writer).getTransformedValue();
 			} catch (EmptyTransformedValueException e) {
 
 				if (this.getNullOperandBehavior().useEmptyString()) {
@@ -202,10 +211,8 @@ public class StringTranformerElements {
 			}
 
 			if (element.getNextElements() != null) {
-				element.getNextElements().setValueToTransform(currentValue);
-
 				return element.getNextElements().evaluate(processor, srcObject, transformedRecord, additionalSrcObjects,
-						element.getNextElements().getAuxMapping(), reader, writer);
+						field, reader, writer, currentValue, true);
 			}
 
 			return currentValue;
