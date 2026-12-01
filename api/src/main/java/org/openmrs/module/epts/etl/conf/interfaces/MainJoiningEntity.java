@@ -45,11 +45,12 @@ public interface MainJoiningEntity extends TableConfiguration {
 		if (hasAuxExtractTable()) {
 
 			for (JoinableEntity t : this.getJoiningTable()) {
-				t.tryToLoadSchemaInfo(schemaInfo, conn);
-
 				t.setParentConf(this);
-				t.tryToGenerateTableAlias(getRelatedEtlConf());
 				t.setMainExtractTable(this);
+				t.setEtlSide(requireEtlSide());
+				t.setResolvedResource(getResolvedResource());
+				t.tryToLoadSchemaInfo(schemaInfo, conn);
+				t.tryToGenerateTableAlias(getRelatedEtlConf());
 
 				TableConfiguration fullLoadedTab = findFullConfiguredConfInAllRelatedTable(t.getFullTableName(),
 						new ArrayList<>());
@@ -65,6 +66,9 @@ public interface MainJoiningEntity extends TableConfiguration {
 					}
 
 					if (t.useSharedPKKey()) {
+						t.getSharedKeyRefInfo(conn).setParentConf(t);
+						t.getSharedKeyRefInfo(conn).setEtlSide(t.requireEtlSide());
+						t.getSharedKeyRefInfo(conn).setResolvedResource(t.getResolvedResource());
 						t.getSharedKeyRefInfo(conn).tryToGenerateTableAlias(getRelatedEtlConf());
 
 						fullLoadedTab = findFullConfiguredConfInAllRelatedTable(t.getFullTableName(),

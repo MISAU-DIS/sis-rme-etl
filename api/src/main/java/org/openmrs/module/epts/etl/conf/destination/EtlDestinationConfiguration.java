@@ -136,6 +136,9 @@ public class EtlDestinationConfiguration extends AbstractEtlDataConfiguration
 
 	private ActionOnEtlIssue inconsistencyBehavior;
 
+	private transient boolean flatResourceConfigured;
+	private transient boolean nestedResourceConfigured;
+
 	public EtlDestinationConfiguration() {
 		this.setEtlSide(EtlSide.DST);
 		this.onMultipleDataSourceForSameMapping = ActionOnEtlIssue.ABORT_PROCESS;
@@ -201,21 +204,26 @@ public class EtlDestinationConfiguration extends AbstractEtlDataConfiguration
 		flatResource().setConnector(connector);
 	}
 
-	private transient boolean flatResourceConfigured;
-	private transient boolean nestedResourceConfigured;
-
 	private ConnectorResourceConfiguration flatResource() {
-		if (nestedResourceConfigured) throw new EtlConfException("Do not mix destination.resource with root resource fields");
+		if (nestedResourceConfigured) {
+			throw new EtlConfException("Do not mix destination.resource with root resource fields");
+		}
 		flatResourceConfigured = true;
-		if (resource == null) resource = new ConnectorResourceConfiguration();
+		if (resource == null) {
+			resource = new ConnectorResourceConfiguration();
+		}
 		return resource;
 	}
 
 	@JsonProperty(value = "alias", access = JsonProperty.Access.WRITE_ONLY)
-	public void setAlias(String alias) { flatResource().setAlias(alias); }
+	public void setAlias(String alias) {
+		flatResource().setAlias(alias);
+	}
 
 	@JsonProperty(value = "connectorProperties", access = JsonProperty.Access.WRITE_ONLY)
-	public void setConnectorProperties(java.util.Map<String, Object> properties) { flatResource().setProperties(properties); }
+	public void setConnectorProperties(java.util.Map<String, Object> properties) {
+		flatResource().setProperties(properties);
+	}
 
 	@Override
 	public ConnectorResourceConfiguration getResource() {
@@ -224,7 +232,9 @@ public class EtlDestinationConfiguration extends AbstractEtlDataConfiguration
 
 	@Override
 	public void setResource(ConnectorResourceConfiguration resource) {
-		if (resource != null && flatResourceConfigured) throw new EtlConfException("Do not mix destination.resource with root resource fields");
+		if (resource != null && flatResourceConfigured) {
+			throw new EtlConfException("Do not mix destination.resource with root resource fields");
+		}
 		nestedResourceConfigured = resource != null;
 		this.resource = resource;
 	}
