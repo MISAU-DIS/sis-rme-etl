@@ -205,10 +205,12 @@ public class EtlDestinationConfiguration extends AbstractEtlDataConfiguration
 	}
 
 	private ConnectorResourceConfiguration flatResource() {
+
 		if (nestedResourceConfigured) {
 			throw new EtlConfException("Do not mix destination.resource with root resource fields");
 		}
 		flatResourceConfigured = true;
+
 		if (resource == null) {
 			resource = new ConnectorResourceConfiguration();
 		}
@@ -232,6 +234,7 @@ public class EtlDestinationConfiguration extends AbstractEtlDataConfiguration
 
 	@Override
 	public void setResource(ConnectorResourceConfiguration resource) {
+
 		if (resource != null && flatResourceConfigured) {
 			throw new EtlConfException("Do not mix destination.resource with root resource fields");
 		}
@@ -1007,7 +1010,7 @@ public class EtlDestinationConfiguration extends AbstractEtlDataConfiguration
 				List<FieldsMapping> generated = new ArrayList<>();
 
 				for (Key key : uniqueKey.getFields()) {
-					generated.add(FieldsMapping.fastCreate(this, key.getName(), conn));
+					generated.add(FieldsMapping.fastCreate(this, key.getName(), key.getName(), true, conn));
 				}
 				this.addGeneratedJoinFields(generated);
 			}

@@ -464,7 +464,7 @@ public interface EtlObjectConfiguration extends EtlDataConfiguration {
 		TableConfiguration table = retrieveRelatedTableConf();
 
 		if (table == null) {
-			throw new RequireJdbcException("Object configuration '" + getObjectName()
+			throw new RequireJdbcException("Object configuration of type '" + getClass().getSimpleName()
 					+ "' does not provide a related JDBC table configuration");
 		}
 

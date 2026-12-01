@@ -15,13 +15,11 @@ import org.openmrs.module.epts.etl.connector.capability.ConnectorRecordReader;
 import org.openmrs.module.epts.etl.connector.jdbc.JdbcConnectorRuntimeAdapters;
 import org.openmrs.module.epts.etl.etl.processor.EtlProcessor;
 import org.openmrs.module.epts.etl.exceptions.EmptyTransformedValueException;
-import org.openmrs.module.epts.etl.exceptions.EtlConfException;
 import org.openmrs.module.epts.etl.exceptions.EtlExceptionImpl;
 import org.openmrs.module.epts.etl.exceptions.EtlTransformationException;
 import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
-import org.openmrs.module.epts.etl.utilities.db.conn.OpenConnection;
 
 /**
  * Field transformer that retrieves the destination field value by executing a
@@ -85,21 +83,8 @@ public class FastSqlFieldTransformer extends AbstractEtlFieldTransformer {
 			this.queryConnection = EtlSide.SRC;
 		}
 
-		OpenConnection conn = null;
-
-		try {
-			conn = relatedEtlTransformTarget.requireRelatedTableConf().openConnection(this);
-
-			this.tryToLoadDumpScriptContentToFieldAndValidate("sqlQuery",
-					relatedEtlTransformTarget != null
-							? relatedEtlTransformTarget.retrieveAllAvailableTemplateParameters()
-							: null,
-					conn);
-		} catch (DBException e) {
-			throw new EtlConfException(e);
-		} finally {
-			this.finalizeConnection(conn);
-		}
+		loadSqlField("sqlQuery", relatedEtlTransformTarget == null ? null
+				: relatedEtlTransformTarget.retrieveAllAvailableTemplateParameters());
 	}
 
 	public String getSqlQuery() {
@@ -194,7 +179,10 @@ public class FastSqlFieldTransformer extends AbstractEtlFieldTransformer {
 		Connection conn;
 		ConnectorRecordReader<?> queryReader;
 
-		if (this.queryConnection.isDestination()) {
+		if (hasOverrideConnection()) {
+			conn = getOverrideConnection();
+			queryReader = JdbcConnectorRuntimeAdapters.reader(conn);
+		} else if (this.queryConnection.isDestination()) {
 			conn = writer.unwrap(Connection.class);
 			queryReader = JdbcConnectorRuntimeAdapters.reader(conn);
 		} else {
@@ -209,6 +197,7 @@ public class FastSqlFieldTransformer extends AbstractEtlFieldTransformer {
 			synchronized (LOCK) {
 
 				if (this.dataSourceConfig == null) {
+					validateSqlField("sqlQuery", conn);
 
 					EtlConfiguration relatedEtlConfiguration = field.getTransformationTargetObject()
 							.getPrimaryDataSource() != null
@@ -232,7 +221,7 @@ public class FastSqlFieldTransformer extends AbstractEtlFieldTransformer {
 
 					conf.setOnMultipleSrcObjectsFound(this.onMultipleSrcObjectsFound);
 
-					conf.fullLoad(hasOverrideConnection() ? getOverrideConnection() : conn);
+					conf.fullLoad(conn);
 
 					this.dataSourceConfig = conf;
 				}

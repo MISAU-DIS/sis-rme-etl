@@ -93,29 +93,28 @@ public interface EtlDataConfiguration extends BaseConfiguration {
 
 	default void tryToLoadDumpScriptContentToFieldAndValidate(String fieldName, Map<String, Object> templateParameters,
 			Connection conn) throws DBException {
+		loadSqlField(fieldName, templateParameters);
+		validateSqlField(fieldName, conn);
+	}
 
+	default void loadSqlField(String fieldName, Map<String, Object> templateParameters) {
 		Object fieldValue = utilities.getFieldValue(this, fieldName);
-		// An optional empty condition is neither SQL nor a script filename.
-		if (fieldValue instanceof String && fieldValue.toString().trim().isEmpty()) return;
+		if (fieldValue instanceof String && !fieldValue.toString().trim().isEmpty()) {
+			String script = fieldValue.toString();
+			if (getRelatedEtlConf().checkIfIsValidDumpScript(script)) {
+				script = getRelatedEtlConf().readDumpScriptContent(script);
+			}
+			utilities.setFieldValue(this, fieldName,
+					EtlDataConfiguration.resolvePlaceholders(script, null, templateParameters, false));
+		}
+	}
 
-		if (fieldValue instanceof String) {
+	default void validateSqlField(String fieldName, Connection conn) throws DBException {
+		Object fieldValue = utilities.getFieldValue(this, fieldName);
+		if (fieldValue instanceof String && !fieldValue.toString().trim().isEmpty()) {
 
 			String sqlType = "query";
-
-			String fromFile = "";
-			String originalScript = fieldValue.toString();
-			String queryWithReplacedParameters = originalScript;
-
-			if (this.getRelatedEtlConf().checkIfIsValidDumpScript(fieldValue.toString())) {
-				fromFile = " from file " + fieldValue;
-				originalScript = this.getRelatedEtlConf().readDumpScriptContent(fieldValue.toString());
-			}
-
-			queryWithReplacedParameters = EtlDataConfiguration.resolvePlaceholders(originalScript, null,
-					templateParameters, false);
-
-			utilities.setFieldValue(this, fieldName, queryWithReplacedParameters);
-
+			String queryWithReplacedParameters = fieldValue.toString();
 			String toValidate = queryWithReplacedParameters;
 
 			if (!SQLUtilities.startsWithSelectSqlOperation(queryWithReplacedParameters)) {
@@ -125,8 +124,7 @@ public interface EtlDataConfiguration extends BaseConfiguration {
 			}
 
 			if (!SQLUtilities.isValidSelectSqlQuery(toValidate, DBUtilities.determineDbmsType(conn))) {
-				String msg = "Ivalid sql " + sqlType + fromFile + " within the field '" + fieldName + "'.\n\t" + sqlType
-						+ "> " + originalScript;
+				String msg = "Invalid SQL " + sqlType + " within the field '" + fieldName + "'.";
 
 				throw new EtlConfException(msg);
 			}
