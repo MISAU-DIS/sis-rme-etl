@@ -133,6 +133,11 @@ public class EtlChildItemConfiguration extends EtlItemConfiguration implements E
 		} else {
 			ds.add(parentDestination);
 			inherited = parentDestination.getAllAvaliableDataSource();
+			// On-demand destinations may intentionally skip fullLoad during DB
+			// preparation. Their ancestor scope must not depend on that cache.
+			if (inherited == null || inherited.isEmpty()) {
+				inherited = getParentItemConf().collectAllAvaliableDataSources(conn);
+			}
 		}
 
 		if (inherited != null) {

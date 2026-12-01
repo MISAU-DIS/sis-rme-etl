@@ -719,6 +719,10 @@ public class TransformableDataSource extends AbstractEtlDataConfiguration
 		this.addToAvaliableDataSource((EtlDataSource) relatedPrimaryDataSource);
 		this.addAllToAvaliableDataSource(
 				relatedPrimaryDataSource.getParentSource().getAvailableAdditionalDataSources());
+		org.openmrs.module.epts.etl.conf.EtlItemConfiguration item = relatedPrimaryDataSource.getParentItemConfiguration();
+		if (item instanceof org.openmrs.module.epts.etl.conf.EtlChildItemConfiguration) {
+			this.addAllToAvaliableDataSource(item.collectAllAvaliableDataSources(conn));
+		}
 
 		this.setAllNotPrefferredDataSource(this.getAllAvaliableDataSource());
 	}

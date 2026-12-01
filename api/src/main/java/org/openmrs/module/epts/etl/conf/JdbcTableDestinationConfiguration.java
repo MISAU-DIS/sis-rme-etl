@@ -787,6 +787,9 @@ public class JdbcTableDestinationConfiguration extends AbstractTableConfiguratio
 			DestinationConnectorConnections destinationConnections) throws DBException {
 		Connection dstConn = destinationConnections.getIfJdbc(this);
 		this.fullLoad(dstConn);
+		// On-demand destinations may have skipped logical fullLoad during item loading.
+		// Transformers must see the item's sources before their expressions are parsed.
+		loadDataSourceInfo(srcConn);
 		this.createRelatedDstSyncStage(srcConn);
 		this.createRelatedSyncStageAreaDstUniqueKeysTable(srcConn);
 

@@ -773,7 +773,8 @@ public class ParentOnDemandLoadTransformer extends AbstractEtlFieldTransformer {
 				principalDestinationResource == null ? null : principalDestinationResource.getConnector());
 		SourceResourceConfiguration sourceResource = new SourceResourceConfiguration();
 		sourceResource.setConnector(onDemandInfo.getSourceResource().getConnector());
-		sourceResource.setName(onDemandInfo.getSourceResource().getName());
+		// The fallback changes the physical source, while the requested parent remains the destination.
+		sourceResource.setName(useMainEtlTable ? parentConf.getTableName() : onDemandInfo.getSourceResource().getName());
 		sourceResource.setAlias(onDemandInfo.getSourceResource().getAlias());
 		sourceResource.setProperties(onDemandInfo.getSourceResource().getProperties());
 		conf.getSource().setConnector(sourceResource.getConnector());

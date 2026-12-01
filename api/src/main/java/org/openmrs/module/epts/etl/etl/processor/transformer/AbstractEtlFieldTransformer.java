@@ -85,9 +85,7 @@ public abstract class AbstractEtlFieldTransformer extends AbstractEtlDataConfigu
 				String[] mapping = fieldData.toString().split(":", 2);
 
 				if (mapping.length != 2) {
-					throw new EtlExceptionImpl(
-							"Wrong format for conditional parameters within the tranformer " + getTransformerDsc()
-									+ "\n" + "Each object param must be specified as paramName:paramValue");
+					continue;
 				}
 
 				String paramName = mapping[0];
