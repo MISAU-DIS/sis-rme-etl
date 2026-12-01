@@ -108,36 +108,29 @@
         "connector": "jdbc-src-connector",
         "tableDataSource": {
           "tableName": "person",
-          "tableAlias":"person_src_ds"          
+          "tableAlias": "person_src_ds"
         }
       },
       "destinations": [
         {
-          "resource": {
-            "connector": "jdbc-dst-connector",
-            "name": "person",
-            "alias":"person_dst_ds"
-          },
-          "mapping":[
+          "mapping": [
             {
-              "dstField":"office_id",
+              "dstField": "office_id",
               "transformer": "PARENT_ON_DEMAND_LOAD_WITH_DEFAULTS_TRANSFORMER(office,on_demand_check_condition:name = (select name from office o where o.name = person_src_ds.office_id),name:person_src_ds.office_id,uuid:FAST_SQL_TRANSFORMER(select uuid()))"
-            }            
-          ]
-        },        
+            }
+          ],
+          "connector": "jdbc-dst-connector",
+          "name": "person",
+          "alias": "person_dst_ds"
+        },
         {
-          "resource": {
-            "connector": "jdbc-dst-connector",
-            "name": "person_data",
-            "alias":"person_data_dst_ds"
-          },
-          "unmappedFieldBehavior":"IGNORE",
-          "identifiedRecordAction": "NONE",          
+          "unmappedFieldBehavior": "IGNORE",
+          "identifiedRecordAction": "NONE",
           "mapping": [
             {
               "dstField": "id",
               "transformer": "FAST_SQL_TRANSFORMER(query:select id from person_data p where p.person_uuid =  person_dst_ds.uuid,query_connection:DST,onNullTransformedValue:SET_TO_NULL)"
-            },            
+            },
             {
               "srcField": "uuid",
               "dstField": "person_uuid"
@@ -149,16 +142,19 @@
             {
               "srcField": "office_id",
               "dstField": "office_name"
-            }   
+            }
           ],
           "ignorableFields": [
             "creation_date"
-          ]
+          ],
+          "connector": "jdbc-dst-connector",
+          "name": "person_data",
+          "alias": "person_data_dst_ds"
         }
       ],
       "childItemConf": [
         {
-          "relatedParentDstConfName":"person_dst_ds",
+          "relatedParentDstConfName": "person_dst_ds",
           "source": {
             "connector": "jdbc-src-connector",
             "tableDataSource": {
@@ -167,25 +163,18 @@
           },
           "destinations": [
             {
-              "resource": {
-                "connector": "jdbc-dst-connector",
-                "name": "address",
-                "alias":"address_dst_ds"
-              }
-            },            
+              "connector": "jdbc-dst-connector",
+              "name": "address",
+              "alias": "address_dst_ds"
+            },
             {
-              "resource": {
-                "connector": "jdbc-dst-connector",
-                "name": "person_data",
-                "alias": "person_data_address_dst_ds"
-              },
               "identifiedRecordAction": "PATCH_UPDATE",
               "patchFields": [
                 "address_uuid",
                 "address_creation_date",
                 "full_address"
               ],
-              "unmappedFieldBehavior":"IGNORE",              
+              "unmappedFieldBehavior": "IGNORE",
               "mapping": [
                 {
                   "dstField": "id",
@@ -206,7 +195,10 @@
               ],
               "ignorableFields": [
                 "creation_date"
-              ]
+              ],
+              "connector": "jdbc-dst-connector",
+              "name": "person_data",
+              "alias": "person_data_address_dst_ds"
             }
           ]
         }

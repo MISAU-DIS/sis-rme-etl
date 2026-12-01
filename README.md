@@ -4,7 +4,7 @@ SIS-RME ETL is a configurable extraction, transformation and loading engine.
 The current architecture separates the logical source model from the connector
 that transports its records. An ETL item selects the endpoint through
 `source.connector`; its primary data source describes the logical records,
-while `source.resource` identifies the physical table, file, route, queue or
+while `source.name` identifies the physical table, file, route, queue or
 topic.
 
 The previous database-oriented configuration remains supported and is
@@ -22,19 +22,19 @@ An `EtlConfiguration` normally contains:
 
 ```text
 EtlConfiguration
-  ├─ connectors[]
-  ├─ operations[]
-  └─ etlItemConfiguration[]
-       ├─ source
-       │    ├─ connector ──────────────> connector endpoint
-       │    ├─ exactly one primary source
-       │    │    ├─ tableDataSource ───> tableName
-       │    │    ├─ jsonDataSource ────> name
-       │    │    └─ csvDataSource ─────> name
-       │    └─ extra*DataSource[]
-       └─ destinations[]
-            ├─ resource ───────────────> ConnectorRecordWriter
-            └─ inferred/explicit physical adapter
+  â”œâ”€ connectors[]
+  â”œâ”€ operations[]
+  â””â”€ etlItemConfiguration[]
+       â”œâ”€ source
+       â”‚    â”œâ”€ connector â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€> connector endpoint
+       â”‚    â”œâ”€ exactly one primary source
+       â”‚    â”‚    â”œâ”€ tableDataSource â”€â”€â”€> tableName
+       â”‚    â”‚    â”œâ”€ jsonDataSource â”€â”€â”€â”€> name
+       â”‚    â”‚    â””â”€ csvDataSource â”€â”€â”€â”€â”€> name
+       â”‚    â””â”€ extra*DataSource[]
+       â””â”€ destinations[]
+            â”œâ”€ resource â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€> ConnectorRecordWriter
+            â””â”€ inferred/explicit physical adapter
 ```
 
 The primary source is inferred during initialization. There is no `primary`
@@ -110,44 +110,46 @@ additional sources and source processing policies.
 
 ### Connector and resource identity
 
+Configure `connector`, `name`, `alias` and `properties` directly on `source` or each entry in `destinations`. Sources also accept `layout` and `recordPath` at that level. These input fields populate the existing internal resource object; extraction, adapters and connector resolution continue to use that object. The nested `resource` input remains supported for compatibility. Do not mix nested and flattened resource fields in the same declaration (the existing source connector selector remains supported). Serialization and template override paths retain the internal `resource` representation.
+
+
 ```jsonc
 "source": {
   "connector": "openmrs-source",
-  "resource": {
-    "name": "patient"
-  },
+  "name": "patient",
   "tableDataSource": {
     "tableName": "patient"
   }
 }
 ```
 
-`source.connector` identifies the endpoint and `source.resource` identifies
+`source.connector` identifies the endpoint and `source.name` identifies
 what is read inside that endpoint. If the connector is omitted,
 `defaultSourceConnector` is used; for a JDBC table, the legacy state connector
-may also provide the endpoint. For JDBC sources, `resource` is optional because
+may also provide the endpoint. For JDBC sources, the root resource identity is optional because
 the table name already provides a safe physical fallback. For non-JDBC sources,
-it is required so that physical access remains separate from the logical data
+the root resource identity is required so that physical access remains separate from the logical data
 model.
 
 The primary data source `name` is the logical ETL data-source identity. The
-physical file, route, queue, topic or table belongs to `resource.name`.
-`resource.alias` is an optional logical identity for disambiguating resources
+physical file, route, queue, topic or table belongs to `name`.
+`alias` is an optional logical identity for disambiguating resources
 that share the same physical name. When omitted, it defaults to
-`resource.name`. For JDBC resources, an explicitly configured alias becomes
+`name`. For JDBC resources, an explicitly configured alias becomes
 the corresponding `tableAlias`.
 
 Every primary variant also accepts `alias`. This is the logical name used by
 field mappings, preferred-data-source selection and expression lookup. When it
 is omitted, it defaults to the primary `name` (or the JDBC table identity).
-When both primary `alias` and `source.resource.alias` are present, the resource
+When both primary `alias` and `source.alias` are present, the resource
 alias is canonical and is propagated to the primary source during item
 initialization.
 
 | `source` property | Meaning |
 |---|---|
-| `connector` | Connector used when `resource.connector` is omitted. |
-| `resource` | Physical source identity and generic connector properties. |
+| `connector` | Endpoint ID; falls back to `defaultSourceConnector`. |
+| `name`, `alias`, `properties` | Physical resource identity, optional alias and connector properties. |
+| `layout`, `recordPath` | Source record layout and JSON Pointer to records. |
 | `tableDataSource` | JDBC primary record model; mutually exclusive with JSON and CSV. |
 | `jsonDataSource` | JSON primary record model and fields. |
 | `csvDataSource` | CSV primary record model, fields and parsing options. |
@@ -179,12 +181,10 @@ fields. CSV additionally owns `delimiter`, `hasHeader`, `charset`, `quote` and
   },
   "destinations": [
     {
-      "resource": {
-        "connector": "destination-db",
-        "name": "patient",
-        "alias": "destination_patient"
-      },
-      "tableDataDestination": {}
+      "tableDataDestination": {},
+      "connector": "destination-db",
+      "name": "patient",
+      "alias": "destination_patient"
     }
   ]
 }
@@ -201,11 +201,6 @@ The modern `alias` property maps internally to the JDBC `tableAlias`.
   "configCode": "import-patient-events",
   "source": {
     "connector": "input-files",
-    "resource": {
-      "name": "events/patients.jsonl",
-      "layout": "JSON_LINES",
-      "recordPath": "/"
-    },
     "jsonDataSource": {
       "name": "patientEvent",
       "alias": "patient_event",
@@ -220,18 +215,22 @@ The modern `alias` property maps internally to the JDBC `tableAlias`.
           "dataType": "java.util.Date"
         }
       ]
-    }
+    },
+    "name": "events/patients.jsonl",
+    "layout": "JSON_LINES",
+    "recordPath": "/"
   },
   "destinations": [
     {
-      "resource": { "connector": "destination-db", "name": "patient" },
-      "tableDataDestination": {}
+      "tableDataDestination": {},
+      "connector": "destination-db",
+      "name": "patient"
     }
   ]
 }
 ```
 
-`resource.recordPath` uses JSON Pointer syntax to locate the records in the
+`recordPath` uses JSON Pointer syntax to locate the records in the
 physical content. `/` selects the root. `JSON_LINES`, `ARRAY` and `OBJECT`
 describe the physical layout. The `jsonDataSource` describes only one logical
 record; its `fields` list feeds the normal ETL `Field` model used by mappings
@@ -249,38 +248,59 @@ given a document whose records are stored in `person_data` and contain an
   "configCode": "import-person-data",
   "source": {
     "connector": "input-files",
-    "resource": {
-      "name": "person-data.json",
-      "layout": "ARRAY",
-      "recordPath": "/person_data"
-    },
     "jsonDataSource": {
       "name": "person",
       "fields": [
-        { "name": "id", "dataType": "java.lang.Integer", "allowNull": false },
-        { "name": "full_name", "dataType": "java.lang.String" },
-        { "name": "uuid", "dataType": "java.lang.String" }
+        {
+          "name": "id",
+          "dataType": "java.lang.Integer",
+          "allowNull": false
+        },
+        {
+          "name": "full_name",
+          "dataType": "java.lang.String"
+        },
+        {
+          "name": "uuid",
+          "dataType": "java.lang.String"
+        }
       ]
     },
     "extraJsonRecordDataSource": [
-        {
-          "name": "address",
-          "path": "/address",
-          "cardinality": "ONE",
-          "required": false,
-          "fields": [
-            { "name": "id", "dataType": "java.lang.Integer" },
-            { "name": "person_id", "dataType": "java.lang.Integer" },
-            { "name": "full_address", "dataType": "java.lang.String" },
-            { "name": "uuid", "dataType": "java.lang.String" }
-          ]
-        }
-    ]
+      {
+        "name": "address",
+        "path": "/address",
+        "cardinality": "ONE",
+        "required": false,
+        "fields": [
+          {
+            "name": "id",
+            "dataType": "java.lang.Integer"
+          },
+          {
+            "name": "person_id",
+            "dataType": "java.lang.Integer"
+          },
+          {
+            "name": "full_address",
+            "dataType": "java.lang.String"
+          },
+          {
+            "name": "uuid",
+            "dataType": "java.lang.String"
+          }
+        ]
+      }
+    ],
+    "name": "person-data.json",
+    "layout": "ARRAY",
+    "recordPath": "/person_data"
   },
   "destinations": [
     {
-      "resource": { "connector": "destination-db", "name": "person" },
-      "tableDataDestination": {}
+      "tableDataDestination": {},
+      "connector": "destination-db",
+      "name": "person"
     }
   ]
 }
@@ -299,9 +319,6 @@ the primary and every extra data source.
   "configCode": "import-patients-csv",
   "source": {
     "connector": "input-files",
-    "resource": {
-      "name": "patients.csv"
-    },
     "csvDataSource": {
       "name": "patient",
       "alias": "csv_patient",
@@ -311,15 +328,24 @@ the primary and every extra data source.
       "quote": "\"",
       "escape": "\\",
       "fields": [
-        { "name": "uuid", "dataType": "java.lang.String", "allowNull": false },
-        { "name": "gender", "dataType": "java.lang.String" }
+        {
+          "name": "uuid",
+          "dataType": "java.lang.String",
+          "allowNull": false
+        },
+        {
+          "name": "gender",
+          "dataType": "java.lang.String"
+        }
       ]
-    }
+    },
+    "name": "patients.csv"
   },
   "destinations": [
     {
-      "resource": { "connector": "destination-db", "name": "patient" },
-      "tableDataDestination": {}
+      "tableDataDestination": {},
+      "connector": "destination-db",
+      "name": "patient"
     }
   ]
 }
@@ -446,7 +472,7 @@ The destination root currently exposes the following groups:
 
 | Group | Properties |
 |---|---|
-| Physical identity | `resource`, `fields`, `primaryKey` |
+| Physical identity | `connector`, `name`, `alias`, `properties`, `fields`, `primaryKey` |
 | Mapping | `mapping`, `joinFields`, `excludedFields`, `ignorableFields`, `patchFields`, `preferredDataSource` |
 | Mapping policies | `mappingResolutionStrategy`, `unmappedFieldBehavior`, `incompleteMappingBehavior`, `allowDuplicateDestinationMappings` |
 | Source resolution | `includeAllFieldsFromDataSource`, `onMultipleDataSourceForSameMapping`, `onMultipleDataSourceWithSameName`, `onMissingRequiredSrcObject` |
@@ -458,11 +484,10 @@ These logical transformation and conflict-resolution properties belong to
 `EtlDestinationConfiguration`, not to `tableDataDestination`. The JDBC adapter
 only contributes relational metadata and persistence capabilities.
 
-`resource.name` and `resource.connector` are canonical. Do not repeat them as
-`destination.name` or `destination.connector`; those root properties are
-rejected. `resource.properties` carries generic resource properties shared by
-all destination technologies. `resource.alias` provides the logical identity
-used by mappings and data-source lookup while `resource.name` continues to
+`name`, `connector`, `alias` and `properties` are configured at the destination root.
+The setters populate the internal resource object. `properties` carries generic resource properties shared by
+all destination technologies. `alias` provides the logical identity
+used by mappings and data-source lookup while `name` continues to
 identify the physical table, file, route, queue or topic. For JDBC destinations
 the alias is propagated to `tableAlias`.
 
@@ -472,23 +497,29 @@ A JDBC adapter can be inferred entirely from the resolved connector:
 
 ```json
 {
-  "resource": {
-    "connector": "destination-db",
-    "name": "patient",
-    "alias": "destination_patient",
-    "properties": {
-      "schema": "openmrs"
-    }
-  },
   "primaryKey": {
     "fields": [
-      { "name": "patient_id" }
+      {
+        "name": "patient_id"
+      }
     ]
   },
-  "patchFields": ["uuid", "date_changed"],
+  "patchFields": [
+    "uuid",
+    "date_changed"
+  ],
   "mapping": [
-    { "srcField": "uuid", "dstField": "uuid" }
-  ]
+    {
+      "srcField": "uuid",
+      "dstField": "uuid"
+    }
+  ],
+  "connector": "destination-db",
+  "name": "patient",
+  "alias": "destination_patient",
+  "properties": {
+    "schema": "openmrs"
+  }
 }
 ```
 
@@ -502,37 +533,39 @@ explicitly, but it does not own another resource:
 
 ```json
 {
-  "resource": {
-    "connector": "destination-db",
-    "name": "patient"
-  },
-  "tableDataDestination": {}
+  "tableDataDestination": {},
+  "connector": "destination-db",
+  "name": "patient"
 }
 ```
 
 ### File destinations
 
-JSON and CSV formats can be inferred from `resource.properties.format` or the
+JSON and CSV formats can be inferred from `properties.format` or the
 resource filename extension. They may also be declared explicitly when
 format-specific options are required:
 
 ```json
 {
-  "resource": {
-    "connector": "file-output",
-    "name": "daily/patients.csv",
-    "properties": {
-      "format": "csv"
-    }
-  },
   "fields": [
-    { "name": "uuid", "dataType": "java.lang.String" },
-    { "name": "birthdate", "dataType": "java.util.Date" }
+    {
+      "name": "uuid",
+      "dataType": "java.lang.String"
+    },
+    {
+      "name": "birthdate",
+      "dataType": "java.util.Date"
+    }
   ],
   "csvDataDestination": {
     "delimiter": ";",
     "hasHeader": true,
     "charset": "UTF-8"
+  },
+  "connector": "file-output",
+  "name": "daily/patients.csv",
+  "properties": {
+    "format": "csv"
   }
 }
 ```
@@ -540,20 +573,20 @@ format-specific options are required:
 Adapter resolution uses this precedence:
 
 1. explicitly configured adapter;
-2. `resource.properties.format`;
+2. `properties.format`;
 3. `.json`, `.jsonl` or `.csv` resource extension;
 4. resolved connector type, notably JDBC.
 
 At most one adapter may be active. An explicit adapter must be compatible with
 the resolved connector. A destination without `resource` may still perform its
-logical `fullLoad`—loading data sources, mappings and transformers—but it has
+logical `fullLoad`â€”loading data sources, mappings and transformersâ€”but it has
 no physical writer.
 
 `EtlItemConfiguration.destinations` is the executable destination contract.
 The former `dstConf` property is no longer part of the current configuration
 model; its historical format and detailed relational options remain documented
 in [README-legacy.md](README-legacy.md). The destination architecture is
-detailed in [Destination architecture — T1](docs/destination-architecture-t1-contracts.md).
+detailed in [Destination architecture â€” T1](docs/destination-architecture-t1-contracts.md).
 
 ## Validation rules
 
@@ -562,7 +595,7 @@ Validation occurs before processing. In particular:
 - `source` must define exactly one primary variant;
 - JSON and CSV sources require a non-empty, valid `fields` list;
 - JSON and CSV primary sources require `name`;
-- non-JDBC primary sources require `source.resource`;
+- non-JDBC primary sources require `source`;
 - connector IDs and primary resource names must resolve unambiguously;
 - table/query additional sources require their resolved connector to be JDBC;
 - connector-neutral additional sources accept any primary source;
@@ -598,13 +631,13 @@ See the complete property reference in
 These documents record the connector migration by implementation phase. They
 are historical design records; this README defines the current contract.
 
-- [Phase 0 — baseline](docs/connector-architecture-phase-0.md)
-- [Phase 1 — neutral contracts](docs/connector-architecture-phase-1.md)
-- [Phase 2 — connector catalog and resources](docs/connector-architecture-phase-2.md)
-- [Phase 3 — source reader](docs/connector-architecture-phase-3.md)
-- [Phase 4 — destination writer](docs/connector-architecture-phase-4.md)
-- [Phase 5 — processor migration](docs/connector-architecture-phase-5.md)
-- [Phase 6 — first non-JDBC destination](docs/connector-architecture-phase-6.md)
+- [Phase 0 â€” baseline](docs/connector-architecture-phase-0.md)
+- [Phase 1 â€” neutral contracts](docs/connector-architecture-phase-1.md)
+- [Phase 2 â€” connector catalog and resources](docs/connector-architecture-phase-2.md)
+- [Phase 3 â€” source reader](docs/connector-architecture-phase-3.md)
+- [Phase 4 â€” destination writer](docs/connector-architecture-phase-4.md)
+- [Phase 5 â€” processor migration](docs/connector-architecture-phase-5.md)
+- [Phase 6 â€” first non-JDBC destination](docs/connector-architecture-phase-6.md)
 
 ## Build and execution
 

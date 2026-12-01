@@ -196,10 +196,26 @@ public class EtlDestinationConfiguration extends AbstractEtlDataConfiguration
 		return resource == null ? null : resource.getConnector();
 	}
 
-	@JsonProperty("connector")
-	private void rejectRootConnector(String ignored) {
-		throw new EtlConfException("destination.connector is not supported; use destination.resource.connector");
+	@JsonProperty(value = "connector", access = JsonProperty.Access.WRITE_ONLY)
+	public void setConnector(String connector) {
+		flatResource().setConnector(connector);
 	}
+
+	private transient boolean flatResourceConfigured;
+	private transient boolean nestedResourceConfigured;
+
+	private ConnectorResourceConfiguration flatResource() {
+		if (nestedResourceConfigured) throw new EtlConfException("Do not mix destination.resource with root resource fields");
+		flatResourceConfigured = true;
+		if (resource == null) resource = new ConnectorResourceConfiguration();
+		return resource;
+	}
+
+	@JsonProperty(value = "alias", access = JsonProperty.Access.WRITE_ONLY)
+	public void setAlias(String alias) { flatResource().setAlias(alias); }
+
+	@JsonProperty(value = "properties", access = JsonProperty.Access.WRITE_ONLY)
+	public void setProperties(java.util.Map<String, Object> properties) { flatResource().setProperties(properties); }
 
 	@Override
 	public ConnectorResourceConfiguration getResource() {
@@ -208,6 +224,8 @@ public class EtlDestinationConfiguration extends AbstractEtlDataConfiguration
 
 	@Override
 	public void setResource(ConnectorResourceConfiguration resource) {
+		if (resource != null && flatResourceConfigured) throw new EtlConfException("Do not mix destination.resource with root resource fields");
+		nestedResourceConfigured = resource != null;
 		this.resource = resource;
 	}
 
@@ -312,9 +330,9 @@ public class EtlDestinationConfiguration extends AbstractEtlDataConfiguration
 		return resource == null ? null : resource.getName();
 	}
 
-	@JsonProperty("name")
-	private void rejectRootName(String ignored) {
-		throw new EtlConfException("destination.name is not supported; use destination.resource.name");
+	@JsonProperty(value = "name", access = JsonProperty.Access.WRITE_ONLY)
+	public void setName(String name) {
+		flatResource().setName(name);
 	}
 
 	@Override

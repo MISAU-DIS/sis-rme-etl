@@ -106,10 +106,6 @@
     {
       "source": {
         "connector": "csv-file-connector",
-        "resource": {
-          "name": "person_data.csv",
-          "layout": "ARRAY"
-        },
         "csvDataSource": {
           "name": "person",
           "fields": [
@@ -137,15 +133,13 @@
               }
             ]
           }
-        }
+        },
+        "name": "person_data.csv",
+        "layout": "ARRAY"
       },
       "dstConf": [
         {
           "tableName": "person_data",
-          "resource": {
-            "connector": "dst-connector",
-            "name": "person_data"
-          },
           "mapping": [
             {
               "dataSourceName": "person",
@@ -162,16 +156,15 @@
             "full_address",
             "address_creation_date",
             "address_uuid"
-          ]
+          ],
+          "connector": "dst-connector",
+          "name": "person_data"
         }
       ]
     },
     {
       "source": {
         "connector": "csv-file-connector",
-        "resource": {
-          "name": "address_data.csv"
-        },
         "csvDataSource": {
           "name": "remote_address",
           "primaryKey": {
@@ -203,16 +196,13 @@
               "dataType": "string"
             }
           ]
-        }
+        },
+        "name": "address_data.csv"
       },
       "dstConf": [
         {
           "tableName": "person_data",
           "identifiedRecordAction": "PATCH_UPDATE",
-          "resource": {
-            "connector": "dst-connector",
-            "name": "person_data"
-          },
           "onConflict": "PATCH_EXISTING",
           "patchFields": [
             "address_uuid",
@@ -242,7 +232,9 @@
             "full_name",
             "person_creation_date",
             "person_uuid"
-          ]
+          ],
+          "connector": "dst-connector",
+          "name": "person_data"
         }
       ]
     }

@@ -41,6 +41,34 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 	private String connector;
 
 	private SourceResourceConfiguration resource;
+	private transient boolean flatResourceConfigured;
+	private transient boolean nestedResourceConfigured;
+
+	private SourceResourceConfiguration flatResource() {
+		if (nestedResourceConfigured) throw new EtlConfException("Do not mix source.resource with root resource fields");
+		flatResourceConfigured = true;
+		if (resource == null) {
+			resource = new SourceResourceConfiguration();
+			resource.setConnector(connector);
+			connector = null;
+		}
+		return resource;
+	}
+
+	@com.fasterxml.jackson.annotation.JsonProperty(value = "name", access = com.fasterxml.jackson.annotation.JsonProperty.Access.WRITE_ONLY)
+	public void setName(String name) { flatResource().setName(name); }
+
+	@com.fasterxml.jackson.annotation.JsonProperty(value = "alias", access = com.fasterxml.jackson.annotation.JsonProperty.Access.WRITE_ONLY)
+	public void setAlias(String alias) { flatResource().setAlias(alias); }
+
+	@com.fasterxml.jackson.annotation.JsonProperty(value = "properties", access = com.fasterxml.jackson.annotation.JsonProperty.Access.WRITE_ONLY)
+	public void setProperties(java.util.Map<String, Object> properties) { flatResource().setProperties(properties); }
+
+	@com.fasterxml.jackson.annotation.JsonProperty(value = "layout", access = com.fasterxml.jackson.annotation.JsonProperty.Access.WRITE_ONLY)
+	public void setLayout(JsonRecordLayout layout) { flatResource().setLayout(layout); }
+
+	@com.fasterxml.jackson.annotation.JsonProperty(value = "recordPath", access = com.fasterxml.jackson.annotation.JsonProperty.Access.WRITE_ONLY)
+	public void setRecordPath(String path) { flatResource().setRecordPath(path); }
 
 	private JdbcTablePrimaryDataSourceConfiguration tableDataSource;
 
@@ -98,11 +126,12 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 	}
 
 	public String getConnector() {
-		return connector;
+		return flatResourceConfigured && resource != null ? resource.getConnector() : connector;
 	}
 
 	public void setConnector(String connector) {
-		this.connector = connector;
+		if (flatResourceConfigured) resource.setConnector(connector);
+		else this.connector = connector;
 	}
 
 	public SourceResourceConfiguration getResource() {
@@ -110,6 +139,8 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 	}
 
 	public void setResource(SourceResourceConfiguration resource) {
+		if (resource != null && flatResourceConfigured) throw new EtlConfException("Do not mix source.resource with root resource fields");
+		nestedResourceConfigured = resource != null;
 		this.resource = resource;
 	}
 
@@ -570,10 +601,10 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 
 		if (resource != null && utilities.stringHasValue(resource.getConnector())) {
 
-			if (utilities.stringHasValue(connector) && !connector.equals(resource.getConnector())) {
+			if (!flatResourceConfigured && utilities.stringHasValue(connector) && !connector.equals(resource.getConnector())) {
 				throw new EtlConfException("source.connector differs from source.resource.connector");
 			}
-			connector = resource.getConnector();
+			if (!flatResourceConfigured) connector = resource.getConnector();
 		}
 
 		if (resolvedPrimary != tableDataSource && resource == null) {

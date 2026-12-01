@@ -162,8 +162,8 @@ class EtlDestinationConfigurationTest {
 	void shouldRejectUnknownDestinationProperties() {
 		assertThrows(UnrecognizedPropertyException.class,
 				() -> read("{\"jdbcTable\":{\"tableName\":\"patient\"}}"));
-		assertThrows(JsonMappingException.class,
-				() -> read("{\"name\":\"patient\",\"connector\":\"database\"}"));
+		assertThrows(UnrecognizedPropertyException.class,
+				() -> read("{\"resourceNameTypo\":\"patient\",\"connector\":\"database\"}"));
 		assertThrows(UnrecognizedPropertyException.class,
 				() -> read("{\"resource\":{\"name\":\"patients.json\"},"
 						+ "\"jsonDataDestination\":{\"name\":\"patients\","
