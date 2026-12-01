@@ -13,8 +13,8 @@ class FlatResourceConfigurationTest {
 
 	@Test void shouldPopulateSourceResourceRegardlessOfConnectorOrder() throws Exception {
 		for (String json : new String[] {
-				"{\"connector\":\"input\",\"name\":\"patients.json\",\"alias\":\"patients\",\"properties\":{\"format\":\"JSON\"},\"layout\":\"JSON_LINES\",\"recordPath\":\"/records\"}",
-				"{\"name\":\"patients.json\",\"alias\":\"patients\",\"properties\":{\"format\":\"JSON\"},\"layout\":\"JSON_LINES\",\"recordPath\":\"/records\",\"connector\":\"input\"}" }) {
+				"{\"connector\":\"input\",\"name\":\"patients.json\",\"alias\":\"patients\",\"connectorProperties\":{\"format\":\"JSON\"},\"layout\":\"JSON_LINES\",\"recordPath\":\"/records\"}",
+				"{\"name\":\"patients.json\",\"alias\":\"patients\",\"connectorProperties\":{\"format\":\"JSON\"},\"layout\":\"JSON_LINES\",\"recordPath\":\"/records\",\"connector\":\"input\"}" }) {
 			EtlSourceConfiguration source = mapper.readValue(json, EtlSourceConfiguration.class);
 			assertEquals("input", source.getResource().getConnector());
 			assertEquals("patients.json", source.getResource().getName());
@@ -28,7 +28,7 @@ class FlatResourceConfigurationTest {
 	}
 
 	@Test void shouldPopulateDestinationResourceAndRetainRoundTripCompatibility() throws Exception {
-		EtlDestinationConfiguration dst = mapper.readValue("{\"connector\":\"output\",\"name\":\"person\",\"alias\":\"person_dst\",\"properties\":{\"format\":\"JSON\"}}", EtlDestinationConfiguration.class);
+		EtlDestinationConfiguration dst = mapper.readValue("{\"connector\":\"output\",\"name\":\"person\",\"alias\":\"person_dst\",\"connectorProperties\":{\"format\":\"JSON\"}}", EtlDestinationConfiguration.class);
 		assertEquals("output", dst.getResource().getConnector());
 		assertEquals("person", dst.getResource().getName());
 		assertEquals("person_dst", dst.getResource().getAlias());

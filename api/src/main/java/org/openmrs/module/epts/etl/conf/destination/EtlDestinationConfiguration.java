@@ -214,8 +214,8 @@ public class EtlDestinationConfiguration extends AbstractEtlDataConfiguration
 	@JsonProperty(value = "alias", access = JsonProperty.Access.WRITE_ONLY)
 	public void setAlias(String alias) { flatResource().setAlias(alias); }
 
-	@JsonProperty(value = "properties", access = JsonProperty.Access.WRITE_ONLY)
-	public void setProperties(java.util.Map<String, Object> properties) { flatResource().setProperties(properties); }
+	@JsonProperty(value = "connectorProperties", access = JsonProperty.Access.WRITE_ONLY)
+	public void setConnectorProperties(java.util.Map<String, Object> properties) { flatResource().setProperties(properties); }
 
 	@Override
 	public ConnectorResourceConfiguration getResource() {

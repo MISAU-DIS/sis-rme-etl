@@ -105,6 +105,7 @@
   "etlItemConfiguration": [
     {
       "source": {
+        "name": "person_data.csv",
         "connector": "csv-file-connector",
         "csvDataSource": {
           "name": "person",
@@ -134,11 +135,12 @@
             ]
           }
         },
-        "name": "person_data.csv",
         "layout": "ARRAY"
       },
       "dstConf": [
         {
+          "name": "person_data",
+          "connector": "dst-connector",
           "tableName": "person_data",
           "mapping": [
             {
@@ -156,14 +158,13 @@
             "full_address",
             "address_creation_date",
             "address_uuid"
-          ],
-          "connector": "dst-connector",
-          "name": "person_data"
+          ]
         }
       ]
     },
     {
       "source": {
+        "name": "address_data.csv",
         "connector": "csv-file-connector",
         "csvDataSource": {
           "name": "remote_address",
@@ -196,11 +197,12 @@
               "dataType": "string"
             }
           ]
-        },
-        "name": "address_data.csv"
+        }
       },
       "dstConf": [
         {
+          "name": "person_data",
+          "connector": "dst-connector",
           "tableName": "person_data",
           "identifiedRecordAction": "PATCH_UPDATE",
           "onConflict": "PATCH_EXISTING",
@@ -232,9 +234,7 @@
             "full_name",
             "person_creation_date",
             "person_uuid"
-          ],
-          "connector": "dst-connector",
-          "name": "person_data"
+          ]
         }
       ]
     }

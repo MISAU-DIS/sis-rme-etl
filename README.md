@@ -110,13 +110,13 @@ additional sources and source processing policies.
 
 ### Connector and resource identity
 
-Configure `connector`, `name`, `alias` and `properties` directly on `source` or each entry in `destinations`. Sources also accept `layout` and `recordPath` at that level. These input fields populate the existing internal resource object; extraction, adapters and connector resolution continue to use that object. The nested `resource` input remains supported for compatibility. Do not mix nested and flattened resource fields in the same declaration (the existing source connector selector remains supported). Serialization and template override paths retain the internal `resource` representation.
+Configure `name`, `alias`, `connector` and `connectorProperties` directly on `source` or each entry in `destinations`. Sources also accept `layout` and `recordPath` at that level. These input fields populate the existing internal resource object; extraction, adapters and connector resolution continue to use that object. The nested `resource` input remains supported for compatibility. Do not mix nested and flattened resource fields in the same declaration (the existing source connector selector remains supported). Serialization and template override paths retain the internal `resource` representation.
 
 
 ```jsonc
 "source": {
-  "connector": "openmrs-source",
   "name": "patient",
+  "connector": "openmrs-source",
   "tableDataSource": {
     "tableName": "patient"
   }
@@ -147,8 +147,10 @@ initialization.
 
 | `source` property | Meaning |
 |---|---|
+| `name` | Physical resource name. |
+| `alias` | Optional logical alias. |
 | `connector` | Endpoint ID; falls back to `defaultSourceConnector`. |
-| `name`, `alias`, `properties` | Physical resource identity, optional alias and connector properties. |
+| `connectorProperties` | Generic resource properties passed to the connector. |
 | `layout`, `recordPath` | Source record layout and JSON Pointer to records. |
 | `tableDataSource` | JDBC primary record model; mutually exclusive with JSON and CSV. |
 | `jsonDataSource` | JSON primary record model and fields. |
@@ -181,10 +183,10 @@ fields. CSV additionally owns `delimiter`, `hasHeader`, `charset`, `quote` and
   },
   "destinations": [
     {
-      "tableDataDestination": {},
-      "connector": "destination-db",
       "name": "patient",
-      "alias": "destination_patient"
+      "alias": "destination_patient",
+      "connector": "destination-db",
+      "tableDataDestination": {}
     }
   ]
 }
@@ -200,6 +202,7 @@ The modern `alias` property maps internally to the JDBC `tableAlias`.
 {
   "configCode": "import-patient-events",
   "source": {
+    "name": "events/patients.jsonl",
     "connector": "input-files",
     "jsonDataSource": {
       "name": "patientEvent",
@@ -216,15 +219,14 @@ The modern `alias` property maps internally to the JDBC `tableAlias`.
         }
       ]
     },
-    "name": "events/patients.jsonl",
     "layout": "JSON_LINES",
     "recordPath": "/"
   },
   "destinations": [
     {
-      "tableDataDestination": {},
+      "name": "patient",
       "connector": "destination-db",
-      "name": "patient"
+      "tableDataDestination": {}
     }
   ]
 }
@@ -247,6 +249,7 @@ given a document whose records are stored in `person_data` and contain an
 {
   "configCode": "import-person-data",
   "source": {
+    "name": "person-data.json",
     "connector": "input-files",
     "jsonDataSource": {
       "name": "person",
@@ -292,15 +295,14 @@ given a document whose records are stored in `person_data` and contain an
         ]
       }
     ],
-    "name": "person-data.json",
     "layout": "ARRAY",
     "recordPath": "/person_data"
   },
   "destinations": [
     {
-      "tableDataDestination": {},
+      "name": "person",
       "connector": "destination-db",
-      "name": "person"
+      "tableDataDestination": {}
     }
   ]
 }
@@ -318,6 +320,7 @@ the primary and every extra data source.
 {
   "configCode": "import-patients-csv",
   "source": {
+    "name": "patients.csv",
     "connector": "input-files",
     "csvDataSource": {
       "name": "patient",
@@ -338,14 +341,13 @@ the primary and every extra data source.
           "dataType": "java.lang.String"
         }
       ]
-    },
-    "name": "patients.csv"
+    }
   },
   "destinations": [
     {
-      "tableDataDestination": {},
+      "name": "patient",
       "connector": "destination-db",
-      "name": "patient"
+      "tableDataDestination": {}
     }
   ]
 }
@@ -442,8 +444,14 @@ the primary JSON record:
     "name": "address",
     "path": "/address",
     "fields": [
-      { "name": "id", "dataType": "java.lang.Integer" },
-      { "name": "person_id", "dataType": "java.lang.Integer" }
+      {
+        "name": "id",
+        "dataType": "java.lang.Integer"
+      },
+      {
+        "name": "person_id",
+        "dataType": "java.lang.Integer"
+      }
     ]
   }
 ]
@@ -472,7 +480,7 @@ The destination root currently exposes the following groups:
 
 | Group | Properties |
 |---|---|
-| Physical identity | `connector`, `name`, `alias`, `properties`, `fields`, `primaryKey` |
+| Physical identity | `name`, `alias`, `connector`, `connectorProperties`, `fields`, `primaryKey` |
 | Mapping | `mapping`, `joinFields`, `excludedFields`, `ignorableFields`, `patchFields`, `preferredDataSource` |
 | Mapping policies | `mappingResolutionStrategy`, `unmappedFieldBehavior`, `incompleteMappingBehavior`, `allowDuplicateDestinationMappings` |
 | Source resolution | `includeAllFieldsFromDataSource`, `onMultipleDataSourceForSameMapping`, `onMultipleDataSourceWithSameName`, `onMissingRequiredSrcObject` |
@@ -484,8 +492,8 @@ These logical transformation and conflict-resolution properties belong to
 `EtlDestinationConfiguration`, not to `tableDataDestination`. The JDBC adapter
 only contributes relational metadata and persistence capabilities.
 
-`name`, `connector`, `alias` and `properties` are configured at the destination root.
-The setters populate the internal resource object. `properties` carries generic resource properties shared by
+`name`, `alias`, `connector` and `connectorProperties` are configured at the destination root.
+The setters populate the internal resource object. `connectorProperties` carries generic resource properties shared by
 all destination technologies. `alias` provides the logical identity
 used by mappings and data-source lookup while `name` continues to
 identify the physical table, file, route, queue or topic. For JDBC destinations
@@ -497,6 +505,12 @@ A JDBC adapter can be inferred entirely from the resolved connector:
 
 ```json
 {
+  "name": "patient",
+  "alias": "destination_patient",
+  "connector": "destination-db",
+  "connectorProperties": {
+    "schema": "openmrs"
+  },
   "primaryKey": {
     "fields": [
       {
@@ -513,13 +527,7 @@ A JDBC adapter can be inferred entirely from the resolved connector:
       "srcField": "uuid",
       "dstField": "uuid"
     }
-  ],
-  "connector": "destination-db",
-  "name": "patient",
-  "alias": "destination_patient",
-  "properties": {
-    "schema": "openmrs"
-  }
+  ]
 }
 ```
 
@@ -533,20 +541,25 @@ explicitly, but it does not own another resource:
 
 ```json
 {
-  "tableDataDestination": {},
+  "name": "patient",
   "connector": "destination-db",
-  "name": "patient"
+  "tableDataDestination": {}
 }
 ```
 
 ### File destinations
 
-JSON and CSV formats can be inferred from `properties.format` or the
+JSON and CSV formats can be inferred from `connectorProperties.format` or the
 resource filename extension. They may also be declared explicitly when
 format-specific options are required:
 
 ```json
 {
+  "name": "daily/patients.csv",
+  "connector": "file-output",
+  "connectorProperties": {
+    "format": "csv"
+  },
   "fields": [
     {
       "name": "uuid",
@@ -561,11 +574,6 @@ format-specific options are required:
     "delimiter": ";",
     "hasHeader": true,
     "charset": "UTF-8"
-  },
-  "connector": "file-output",
-  "name": "daily/patients.csv",
-  "properties": {
-    "format": "csv"
   }
 }
 ```
@@ -573,7 +581,7 @@ format-specific options are required:
 Adapter resolution uses this precedence:
 
 1. explicitly configured adapter;
-2. `properties.format`;
+2. `connectorProperties.format`;
 3. `.json`, `.jsonl` or `.csv` resource extension;
 4. resolved connector type, notably JDBC.
 

@@ -105,6 +105,7 @@
   "etlItemConfiguration": [
     {
       "source": {
+        "name": "person_data.json",
         "connector": "json-file-connector",
         "jsonDataSource": {
           "name": "person",
@@ -164,23 +165,25 @@
             ]
           }
         ],
-        "name": "person_data.json",
         "layout": "ARRAY",
         "recordPath": "/person_data"
       },
       "destinations": [
         {
+          "name": "person",
+          "alias": "person_dst_ds",
+          "connector": "jdbc-dst-connector",
           "mapping": [
             {
               "dstField": "office_id",
               "transformer": "PARENT_ON_DEMAND_LOAD_WITH_DEFAULTS_TRANSFORMER(office,source_connector:src-connector,on_demand_check_condition:name = (select name from office o where o.name = person_src_ds.office_id),name:person_src_ds.office_id,uuid:FAST_SQL_TRANSFORMER(select uuid()))"
             }
-          ],
-          "connector": "jdbc-dst-connector",
-          "name": "person",
-          "alias": "person_dst_ds"
+          ]
         },
         {
+          "name": "person_data",
+          "alias": "person_data_dst_ds",
+          "connector": "jdbc-dst-connector",
           "unmappedFieldBehavior": "IGNORE",
           "identifiedRecordAction": "NONE",
           "mapping": [
@@ -211,10 +214,7 @@
           ],
           "ignorableFields": [
             "creation_date"
-          ],
-          "connector": "jdbc-dst-connector",
-          "name": "person_data",
-          "alias": "person_data_dst_ds"
+          ]
         }
       ]
     }

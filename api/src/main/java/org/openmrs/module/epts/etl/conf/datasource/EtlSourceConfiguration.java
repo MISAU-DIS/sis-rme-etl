@@ -61,8 +61,8 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 	@com.fasterxml.jackson.annotation.JsonProperty(value = "alias", access = com.fasterxml.jackson.annotation.JsonProperty.Access.WRITE_ONLY)
 	public void setAlias(String alias) { flatResource().setAlias(alias); }
 
-	@com.fasterxml.jackson.annotation.JsonProperty(value = "properties", access = com.fasterxml.jackson.annotation.JsonProperty.Access.WRITE_ONLY)
-	public void setProperties(java.util.Map<String, Object> properties) { flatResource().setProperties(properties); }
+	@com.fasterxml.jackson.annotation.JsonProperty(value = "connectorProperties", access = com.fasterxml.jackson.annotation.JsonProperty.Access.WRITE_ONLY)
+	public void setConnectorProperties(java.util.Map<String, Object> properties) { flatResource().setProperties(properties); }
 
 	@com.fasterxml.jackson.annotation.JsonProperty(value = "layout", access = com.fasterxml.jackson.annotation.JsonProperty.Access.WRITE_ONLY)
 	public void setLayout(JsonRecordLayout layout) { flatResource().setLayout(layout); }

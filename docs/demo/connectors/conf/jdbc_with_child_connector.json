@@ -113,17 +113,20 @@
       },
       "destinations": [
         {
+          "name": "person",
+          "alias": "person_dst_ds",
+          "connector": "jdbc-dst-connector",
           "mapping": [
             {
               "dstField": "office_id",
               "transformer": "PARENT_ON_DEMAND_LOAD_WITH_DEFAULTS_TRANSFORMER(office,on_demand_check_condition:name = (select name from office o where o.name = person_src_ds.office_id),name:person_src_ds.office_id,uuid:FAST_SQL_TRANSFORMER(select uuid()))"
             }
-          ],
-          "connector": "jdbc-dst-connector",
-          "name": "person",
-          "alias": "person_dst_ds"
+          ]
         },
         {
+          "name": "person_data",
+          "alias": "person_data_dst_ds",
+          "connector": "jdbc-dst-connector",
           "unmappedFieldBehavior": "IGNORE",
           "identifiedRecordAction": "NONE",
           "mapping": [
@@ -146,10 +149,7 @@
           ],
           "ignorableFields": [
             "creation_date"
-          ],
-          "connector": "jdbc-dst-connector",
-          "name": "person_data",
-          "alias": "person_data_dst_ds"
+          ]
         }
       ],
       "childItemConf": [
@@ -163,11 +163,14 @@
           },
           "destinations": [
             {
-              "connector": "jdbc-dst-connector",
               "name": "address",
-              "alias": "address_dst_ds"
+              "alias": "address_dst_ds",
+              "connector": "jdbc-dst-connector"
             },
             {
+              "name": "person_data",
+              "alias": "person_data_address_dst_ds",
+              "connector": "jdbc-dst-connector",
               "identifiedRecordAction": "PATCH_UPDATE",
               "patchFields": [
                 "address_uuid",
@@ -195,10 +198,7 @@
               ],
               "ignorableFields": [
                 "creation_date"
-              ],
-              "connector": "jdbc-dst-connector",
-              "name": "person_data",
-              "alias": "person_data_address_dst_ds"
+              ]
             }
           ]
         }
