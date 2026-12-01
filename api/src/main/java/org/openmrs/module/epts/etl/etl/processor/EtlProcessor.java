@@ -106,8 +106,8 @@ public class EtlProcessor extends TaskProcessor<EtlDatabaseObject> {
 	 */
 	public EtlLoadHelper performTransformationAndLoading(EtlItemConfiguration etlItemConf,
 			EtlDestinationConfiguration destination, List<EtlDatabaseObject> etlObjects,
-			EtlDatabaseObject parentMigratedRec, LoadingType loadingType,
-			ConnectorRecordReadersAggregator readers, ConnectorRecordWritersAggregator writers) throws DBException {
+			EtlDatabaseObject parentMigratedRec, LoadingType loadingType, ConnectorRecordReadersAggregator readers,
+			ConnectorRecordWritersAggregator writers) throws DBException {
 
 		this.performTransformation(etlItemConf, destination, etlObjects, parentMigratedRec, loadingType, readers,
 				writers);
@@ -149,6 +149,8 @@ public class EtlProcessor extends TaskProcessor<EtlDatabaseObject> {
 			EtlDatabaseObject parentMigratedRec, LoadingType loadingType, ConnectorRecordReadersAggregator readers,
 			ConnectorRecordWritersAggregator writers) throws DBException {
 
+		stepIntoBreakpoint(getRelatedEtlConf(), readers == null);
+
 		PrimaryDataSourceConfiguration primarySource = etlItemConf.getPrimaryDataSource();
 		ConnectorRecordReader<?> primaryReader = readers.getPrimary();
 		Connection srcConn = primaryReader.unwrap(Connection.class);
@@ -179,10 +181,9 @@ public class EtlProcessor extends TaskProcessor<EtlDatabaseObject> {
 					 */
 
 					TableConfiguration primaryTable = primarySource.retrieveRelatedTableConf();
-					if (primaryTable != null
-							&& (!(primarySource instanceof JdbcTablePrimaryDataSourceConfiguration)
-									|| !((JdbcTablePrimaryDataSourceConfiguration) primarySource)
-											.doNotUseAsDatasource())) {
+
+					if (primaryTable != null && (!(primarySource instanceof JdbcTablePrimaryDataSourceConfiguration)
+							|| !((JdbcTablePrimaryDataSourceConfiguration) primarySource).doNotUseAsDatasource())) {
 						srcRecord.loadObjectIdData(primaryTable);
 					}
 

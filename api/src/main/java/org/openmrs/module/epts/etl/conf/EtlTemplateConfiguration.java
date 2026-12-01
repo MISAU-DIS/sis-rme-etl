@@ -125,6 +125,7 @@ public class EtlTemplateConfiguration {
 			}
 
 			T etlDataConf = new ObjectMapperProvider().getContext(clazz).readValue(json, clazz);
+			bindParameterContext(etlDataConf, inputParams, java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>()));
 
 			if (parentFromTemplate != null) {
 				etlDataConf.copyFromTemplate(parentFromTemplate, this.getName(), extendsTemplateInfo);
@@ -135,6 +136,36 @@ public class EtlTemplateConfiguration {
 			return etlDataConf;
 		} catch (IOException | IllegalArgumentException e) {
 			throw new EtlExceptionImpl("Error happened loading template " + this.name, e);
+		}
+	}
+
+	private void bindParameterContext(Object node, Map<String, Object> parameters, Set<Object> visited) {
+		if (node == null || !visited.add(node)) {
+			return;
+		}
+		if (node instanceof Iterable<?>) {
+			for (Object child : (Iterable<?>) node) {
+				bindParameterContext(child, parameters, visited);
+			}
+			return;
+		}
+		if (!(node instanceof AbstractEtlDataConfiguration) || node instanceof EtlTemplateInfo) {
+			return;
+		}
+		((AbstractEtlDataConfiguration) node).setEffectiveTemplateParameters(parameters);
+		for (Class<?> type = node.getClass(); type != null && type != Object.class; type = type.getSuperclass()) {
+			for (java.lang.reflect.Field field : type.getDeclaredFields()) {
+				if (java.lang.reflect.Modifier.isStatic(field.getModifiers())
+						|| java.lang.reflect.Modifier.isTransient(field.getModifiers()) || field.getName().equals("template")) {
+					continue;
+				}
+				try {
+					field.setAccessible(true);
+					bindParameterContext(field.get(node), parameters, visited);
+				} catch (IllegalAccessException exception) {
+					throw new EtlExceptionImpl("Cannot bind template parameter context", exception);
+				}
+			}
 		}
 	}
 

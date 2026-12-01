@@ -2988,11 +2988,12 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 	}
 
 	public boolean checkIfIsValidDumpScript(String path) {
+		if (path == null || path.trim().isEmpty()) return false;
 		File scriptDir = getSqlScriptsDirectory();
 
 		File fileToCheck = new File(scriptDir.getAbsoluteFile() + File.separator + path);
 
-		return fileToCheck.exists();
+		return fileToCheck.isFile();
 	}
 
 	public String readDumpScriptContent(String path) {

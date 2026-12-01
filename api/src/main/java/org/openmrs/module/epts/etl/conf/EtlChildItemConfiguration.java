@@ -35,7 +35,7 @@ public class EtlChildItemConfiguration extends EtlItemConfiguration implements E
 	private EtlDestinationConfiguration relatedParentDstConf;
 
 	private String relatedParentDstConfName;
-	
+
 	private List<String> prefferredDataSource;
 
 	private List<EtlDataSource> allAvaliableDataSource;
@@ -46,6 +46,7 @@ public class EtlChildItemConfiguration extends EtlItemConfiguration implements E
 
 	private Boolean loadedDataSourceInfo;
 
+	@Override
 	public String applyCondition() {
 		return applyCondition;
 	}
@@ -100,7 +101,10 @@ public class EtlChildItemConfiguration extends EtlItemConfiguration implements E
 		Map<String, Object> parentParameters = this.getParentItemConf().retrieveAllAvailableTemplateParameters();
 
 		if (parentParameters != null && !parentParameters.isEmpty()) {
-			allParameters.putAll(parentParameters);
+
+			for (Map.Entry<String, Object> entry : parentParameters.entrySet()) {
+				allParameters.putIfAbsent(entry.getKey(), entry.getValue());
+			}
 		}
 
 		return allParameters;
@@ -118,11 +122,12 @@ public class EtlChildItemConfiguration extends EtlItemConfiguration implements E
 		EtlDestinationConfiguration parentDestination = getRelatedParentDstConf();
 
 		if (parentDestination == null) {
-			throw new ForbiddenOperationException("Parent destination '" + getRelatedParentDstConfName()
-					+ "' was not found");
+			throw new ForbiddenOperationException(
+					"Parent destination '" + getRelatedParentDstConfName() + "' was not found");
 		}
 
 		List<EtlDataSource> inherited;
+
 		if (parentDestination.isDisabled()) {
 			inherited = getParentItemConf().collectAllAvaliableDataSources(conn);
 		} else {
@@ -131,7 +136,9 @@ public class EtlChildItemConfiguration extends EtlItemConfiguration implements E
 		}
 
 		if (inherited != null) {
+
 			for (EtlDataSource candidate : inherited) {
+
 				if (ds.stream().noneMatch(existing -> existing == candidate)) {
 					ds.add(candidate);
 				}
@@ -289,12 +296,15 @@ public class EtlChildItemConfiguration extends EtlItemConfiguration implements E
 	@Override
 	public void loadDataSourceInfo(Connection conn) throws DBException {
 
-		if (isLoadedDataSourceInfo())
+		if (isLoadedDataSourceInfo()) {
 			return;
+		}
 
 		synchronized (LOCK) {
-			if (isLoadedDataSourceInfo())
+
+			if (isLoadedDataSourceInfo()) {
 				return;
+			}
 
 			this.addToAvaliableDataSource(this.getParentItemConf().getPrimaryDataSource());
 

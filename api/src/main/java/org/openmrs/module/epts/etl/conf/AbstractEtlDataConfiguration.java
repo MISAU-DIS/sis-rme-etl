@@ -16,6 +16,17 @@ public abstract class AbstractEtlDataConfiguration extends AbstractBaseConfigura
 
 	private EtlTemplateInfo template;
 
+	private transient java.util.Map<String, Object> effectiveTemplateParameters;
+
+	@JsonIgnore
+	public java.util.Map<String, Object> getEffectiveTemplateParameters() {
+		return effectiveTemplateParameters;
+	}
+
+	public void setEffectiveTemplateParameters(java.util.Map<String, Object> parameters) {
+		this.effectiveTemplateParameters = parameters == null ? null : new java.util.HashMap<>(parameters);
+	}
+
 	private List<EtlFragmentInclude> include;
 
 	private List<String> dynamicElements;
@@ -73,6 +84,7 @@ public abstract class AbstractEtlDataConfiguration extends AbstractBaseConfigura
 		return getRelatedEtlConf().getGeneralBehaviourOnEtlException();
 	}
 
+	@Override
 	public List<String> getDynamicElements() {
 		return dynamicElements;
 	}
@@ -83,15 +95,17 @@ public abstract class AbstractEtlDataConfiguration extends AbstractBaseConfigura
 
 	public static boolean isTransformerExpression(EtlConfiguration etlConfiguration, String value)
 			throws FieldAvaliableInMultipleDataSources, DBException {
-		if (value == null)
+		if (value == null) {
 			return false;
+		}
 
 		String transformer = value.contains("(") ? value.split("\\(")[0] : "";
 
 		transformer = transformer.trim().strip();
 
-		if (!utilities.stringHasValue(transformer))
+		if (!utilities.stringHasValue(transformer)) {
 			return false;
+		}
 
 		FieldsMapping map = FieldsMapping.fastCreate(FastEtlTransformingTarget.fastCreate(etlConfiguration, null, null),
 				"tmp");

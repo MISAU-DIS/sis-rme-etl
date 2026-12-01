@@ -36,6 +36,7 @@ public interface EtlDataConfiguration extends BaseConfiguration {
 	Pattern PLACEHOLDER = Pattern.compile("\\$\\{([A-Za-z0-9_.-]+)}");
 	String ETL_GLOBAL_PROPERTY_PREFIX = "eptsetl.";
 
+	@Override
 	EtlConfiguration getRelatedEtlConf();
 
 	EtlDataConfiguration getParentConf();
@@ -75,6 +76,13 @@ public interface EtlDataConfiguration extends BaseConfiguration {
 	}
 
 	default Map<String, Object> retrieveAllAvailableTemplateParameters() {
+		if (this instanceof org.openmrs.module.epts.etl.conf.AbstractEtlDataConfiguration) {
+			Map<String, Object> effective = ((org.openmrs.module.epts.etl.conf.AbstractEtlDataConfiguration) this)
+					.getEffectiveTemplateParameters();
+			if (effective != null) {
+				return new java.util.HashMap<>(effective);
+			}
+		}
 
 		if (hasTemplate()) {
 			return this.getTemplate().getAllAvailableParameters();
@@ -87,6 +95,8 @@ public interface EtlDataConfiguration extends BaseConfiguration {
 			Connection conn) throws DBException {
 
 		Object fieldValue = utilities.getFieldValue(this, fieldName);
+		// An optional empty condition is neither SQL nor a script filename.
+		if (fieldValue instanceof String && fieldValue.toString().trim().isEmpty()) return;
 
 		if (fieldValue instanceof String) {
 
@@ -159,6 +169,21 @@ public interface EtlDataConfiguration extends BaseConfiguration {
 		}
 
 		copyFieldsFromTemplate(toCopyFrom, errorSufix);
+		if (this instanceof org.openmrs.module.epts.etl.conf.AbstractEtlDataConfiguration
+				&& toCopyFrom instanceof org.openmrs.module.epts.etl.conf.AbstractEtlDataConfiguration) {
+			org.openmrs.module.epts.etl.conf.AbstractEtlDataConfiguration target =
+					(org.openmrs.module.epts.etl.conf.AbstractEtlDataConfiguration) this;
+			Map<String, Object> inherited = ((org.openmrs.module.epts.etl.conf.AbstractEtlDataConfiguration) toCopyFrom)
+					.getEffectiveTemplateParameters();
+			if (inherited != null) {
+				Map<String, Object> effective = new java.util.HashMap<>();
+				if (target.getEffectiveTemplateParameters() != null) {
+					effective.putAll(target.getEffectiveTemplateParameters());
+				}
+				effective.putAll(inherited);
+				target.setEffectiveTemplateParameters(effective);
+			}
+		}
 
 		applyDynamicElementsIfMissing(this, templateInfo, errorSufix);
 	}
@@ -190,11 +215,7 @@ public interface EtlDataConfiguration extends BaseConfiguration {
 
 				int modifiers = field.getModifiers();
 
-				if (Modifier.isStatic(modifiers) || Modifier.isFinal(modifiers) || Modifier.isTransient(modifiers)) {
-					continue;
-				}
-
-				if ("template".equals(field.getName())) {
+				if (Modifier.isStatic(modifiers) || Modifier.isFinal(modifiers) || Modifier.isTransient(modifiers) || "template".equals(field.getName())) {
 					continue;
 				}
 
@@ -376,22 +397,30 @@ public interface EtlDataConfiguration extends BaseConfiguration {
 		}
 
 		if (type.isPrimitive()) {
-			if (type == boolean.class)
+			if (type == boolean.class) {
 				return !(Boolean) value;
-			if (type == char.class)
+			}
+			if (type == char.class) {
 				return ((Character) value) == '\u0000';
-			if (type == byte.class)
+			}
+			if (type == byte.class) {
 				return ((Byte) value) == 0;
-			if (type == short.class)
+			}
+			if (type == short.class) {
 				return ((Short) value) == 0;
-			if (type == int.class)
+			}
+			if (type == int.class) {
 				return ((Integer) value) == 0;
-			if (type == long.class)
+			}
+			if (type == long.class) {
 				return ((Long) value) == 0L;
-			if (type == float.class)
+			}
+			if (type == float.class) {
 				return ((Float) value) == 0f;
-			if (type == double.class)
+			}
+			if (type == double.class) {
 				return ((Double) value) == 0d;
+			}
 		}
 
 		return false;
@@ -532,8 +561,9 @@ public interface EtlDataConfiguration extends BaseConfiguration {
 
 		try {
 			boolean sessionOpen = Boolean.TRUE.equals(contextClass.getMethod("isSessionOpen").invoke(null));
-			if (!sessionOpen)
+			if (!sessionOpen) {
 				return properties;
+			}
 
 			Properties loadedProperties = new Properties();
 
@@ -545,8 +575,9 @@ public interface EtlDataConfiguration extends BaseConfiguration {
 			Object result = administrationServiceClass.getMethod("getGlobalPropertiesByPrefix", String.class)
 					.invoke(administrationService, ETL_GLOBAL_PROPERTY_PREFIX);
 
-			if (!(result instanceof Iterable<?>))
+			if (!(result instanceof Iterable<?>)) {
 				throw new IllegalStateException("OpenMRS getGlobalPropertiesByPrefix returned a non-iterable value");
+			}
 
 			for (Object globalProperty : (Iterable<?>) result) {
 				String name = (String) globalPropertyClass.getMethod("getProperty").invoke(globalProperty);
@@ -564,8 +595,9 @@ public interface EtlDataConfiguration extends BaseConfiguration {
 
 			return pps;
 		} catch (ReflectiveOperationException exception) {
-			if (!properties.isEmpty())
+			if (!properties.isEmpty()) {
 				return properties;
+			}
 			throw new IllegalStateException("Could not load ETL global properties from the OpenMRS runtime", exception);
 		}
 	}

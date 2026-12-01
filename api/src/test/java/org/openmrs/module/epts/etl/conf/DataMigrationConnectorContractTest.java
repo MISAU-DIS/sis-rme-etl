@@ -114,6 +114,17 @@ class DataMigrationConnectorContractTest {
 		Method resources = EtlItemConfiguration.class.getDeclaredMethod("initializeConnectorResources");
 		resources.setAccessible(true);
 		resources.invoke(item);
+		if (item.getTemplate() != null && "on_demand_encounter".equals(item.getTemplate().getName())) {
+			String expected = item.getTemplate().getParameters().get("aliases_prefix") + "_on_demand";
+			assertEquals(expected, item.retrieveAllAvailableTemplateParameters().get("aliases_prefix"));
+			assertEquals(item.getTemplate().getParameters().get("creator"),
+					item.retrieveAllAvailableTemplateParameters().get("creator"));
+			assertEquals(expected + "_encounter_src_ds", item.getResolvedSrcResource().getAlias());
+			for (EtlChildItemConfiguration inherited : item.getChildItemConf()) {
+				inherited.setParentItemConf(item);
+				assertEquals(expected, inherited.retrieveAllAvailableTemplateParameters().get("aliases_prefix"));
+			}
+		}
 		assertNotNull(item.getResolvedSrcResource());
 		assertNotNull(item.getSource().getResource(), "Use an explicit source resource");
 		// initializeDataSources binds the JDBC context before expanding JSON
