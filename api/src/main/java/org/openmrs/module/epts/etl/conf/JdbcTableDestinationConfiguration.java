@@ -73,6 +73,12 @@ public class JdbcTableDestinationConfiguration extends AbstractTableConfiguratio
 		return parentDestination;
 	}
 
+	@Override
+	public ActionOnEtlIssue inconsistencyBehavior() {
+		return logicalDestination().inconsistencyBehavior();
+	}
+
+	@Override
 	public ActionOnEtlIssue getIncompleteMappingBehavior() {
 		return logicalDestination().getIncompleteMappingBehavior();
 	}
@@ -103,7 +109,6 @@ public class JdbcTableDestinationConfiguration extends AbstractTableConfiguratio
 	}
 
 	public ActionOnEtlIssue onMissingRequiredSrcObject() {
-
 		return logicalDestination().onMissingRequiredSrcObject();
 	}
 
