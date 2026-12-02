@@ -20,6 +20,7 @@ import org.openmrs.module.epts.etl.connector.capability.writer.ConnectorRecordWr
 import org.openmrs.module.epts.etl.engine.AbstractEtlSearchParams;
 import org.openmrs.module.epts.etl.engine.Engine;
 import org.openmrs.module.epts.etl.engine.EtlProgressMeter;
+import org.openmrs.module.epts.etl.engine.FinishedOperationResumeDecision;
 import org.openmrs.module.epts.etl.engine.record_intervals_manager.IntervalExtremeRecord;
 import org.openmrs.module.epts.etl.engine.record_intervals_manager.ThreadRecordIntervalsManager;
 import org.openmrs.module.epts.etl.exceptions.EtlExceptionImpl;
@@ -483,7 +484,10 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 					logWarn("The progress meter for etl configuration is not exists [" + etlConfig.getConfigCode()
 							+ "]");
 				} else {
-					return sPm.isFinished() && !this.mustRestartInTheEnd();
+					// With resumeFinishedOnNewRecords the item is handed to the Engine, which
+					// reopens it only if there are new records on the source
+					return sPm.isFinished() && !this.mustRestartInTheEnd()
+							&& !this.resumeFinishedOnNewRecords(etlConfig);
 				}
 			}
 		} catch (Exception e) {
@@ -1011,6 +1015,16 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 
 	public boolean isResumable() {
 		return !getOperationConfig().isDoNotSaveOperationProgress();
+	}
+
+	/**
+	 * @return true if a finished operation on the given item must be reopened when
+	 *         new records appear on the source. The item value overrides the
+	 *         operation value.
+	 */
+	public boolean resumeFinishedOnNewRecords(EtlItemConfiguration item) {
+		return FinishedOperationResumeDecision.isEnabled(item != null ? item.getResumeFinishedOnNewRecords() : null,
+				getOperationConfig().resumeFinishedOnNewRecords(), isResumable(), mustRestartInTheEnd());
 	}
 
 	public abstract boolean canBeRunInMultipleEngines();

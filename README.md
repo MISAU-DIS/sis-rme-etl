@@ -659,6 +659,52 @@ and references are validated before execution.
 See the complete operation reference in
 [README-legacy.md](README-legacy.md#the-operation-configuration).
 
+### Resuming finished operations on new records
+
+By default, once an ETL item finishes it is skipped on every later start. Set
+`resumeFinishedOnNewRecords` to `true` on the operation to make it
+incremental for newly inserted records:
+
+```json
+{
+  "identifier": "etl_migration",
+  "operationType": "ETL",
+  "resumeFinishedOnNewRecords": "${resumeFinishedOnNewRecords}"
+}
+```
+
+On each start, every finished item queries the current max record id of its
+source:
+
+- if it is not greater than the saved `max_record_id`, the item stays
+  finished and its saved progress (finish time, processing and pause time) is
+  not touched;
+- otherwise the item is reopened and only `[savedMaxRecordId + 1, newMaxRecordId]`
+  is processed. The count of the new records is added to the previous total,
+  the processed count is kept, and the final check only covers the new
+  interval. The time the item stayed finished is not counted as pause time;
+- if the source was empty when the item finished, the whole new range is
+  processed.
+
+An ETL item may override the operation value with its own
+`resumeFinishedOnNewRecords` (`true` or `false`).
+
+Limitations:
+
+- only records with an id greater than the saved max are detected. Updates on
+  already processed records, and old records that only now satisfy the item
+  filters (`extraConditionForExtract`, joins), are not reprocessed. Use a
+  synchronization flow for those cases;
+- the property is ignored when `mustRestartInTheEnd` is `true`, since that mode
+  already reprocesses the whole range;
+- it requires the operation progress to be saved: combining it with
+  `doNotSaveOperationProgress` fails validation;
+- for FILE sources the record id is the line number, so it only works for files
+  that grow at the end.
+
+In the OpenMRS module the value comes from the global property
+`eptsetl.resumeFinishedOnNewRecords` (default `false`).
+
 ## Data model
 
 The optional `dataModel` configuration controls precompiled POJOs and static

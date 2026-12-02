@@ -263,6 +263,13 @@ public abstract class AbstractEtlSearchParams<T extends EtlDatabaseObject> exten
 		return getRelatedEtlConf().getOperations().get(0);
 	}
 
+	/**
+	 * Forgets the count cached by {@link #countAllRecords(long, long, Connection)}
+	 */
+	public void clearSavedCount() {
+		this.savedCount = 0;
+	}
+
 	public int countAllRecords(long minRecordId, long maxRecordId, Connection conn) throws DBException {
 		if (this.savedCount > 0)
 			return this.savedCount;

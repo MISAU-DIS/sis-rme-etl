@@ -102,6 +102,25 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 
 	private int currentIteration;
 
+	/**
+	 * True when this engine starts on an item already finished and
+	 * resumeFinishedOnNewRecords is enabled: the source must be checked for new
+	 * records before deciding to process or to keep the item finished.
+	 */
+	private boolean checkFinishedOperationForNewRecords;
+
+	/**
+	 * When greater than zero, the intervals manager starts at this record instead of
+	 * minRecordId (only the new records of a reopened finished operation).
+	 */
+	private long resumeFromRecordId;
+
+	/**
+	 * The new records interval of a reopened finished operation whose count must be
+	 * added to the previous total. Null when there is nothing to add.
+	 */
+	private FinishedOperationResumeDecision pendingTotalIncrement;
+
 	private boolean fileBatchPolicyLogged;
 
 	private final EnginePersistenceCoordinator persistenceCoordinator;
@@ -364,7 +383,20 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 	public void run() {
 		beginExecutionLifecycle();
 
+		// Must be determined before the status changes to RUNNING
+		this.checkFinishedOperationForNewRecords = mustCheckFinishedOperationForNewRecords();
+
 		try {
+			if (this.checkFinishedOperationForNewRecords) {
+				this.checkFinishedOperationForNewRecords = false;
+
+				if (!reopenFinishedOperationIfThereAreNewRecords()) {
+					keepFinishedOperationUntouched();
+
+					return;
+				}
+			}
+
 			boolean restart;
 
 			do {
@@ -415,6 +447,8 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 		}
 
 		this.ensureSearchParamInitialized();
+
+		this.addNewRecordsToPreviousTotal();
 
 		EtlTotalRecordsCountStrategy countStrategy = this.getRelatedEtlOperationConfig().getTotalCountStrategy();
 
@@ -524,7 +558,7 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 
 		ThreadRecordIntervalsManager<T> t = null;
 
-		if (this.getRelatedOperationController().isResumable()) {
+		if (this.getRelatedOperationController().isResumable() && this.resumeFromRecordId <= 0) {
 			t = ThreadRecordIntervalsManager.tryToLoadFromFile(getEngineId(), this);
 		}
 
@@ -549,7 +583,18 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 				processors = 1;
 			}
 
-			t = new ThreadRecordIntervalsManager<>(this, processors);
+			if (this.resumeFromRecordId > 0) {
+				t = new ThreadRecordIntervalsManager<>(this, this.resumeFromRecordId, processors);
+
+				this.resumeFromRecordId = 0;
+
+				if (this.getRelatedOperationController().isResumable()) {
+					// Persist right away: an interruption from now on resumes the delta
+					t.save();
+				}
+			} else {
+				t = new ThreadRecordIntervalsManager<>(this, processors);
+			}
 		}
 
 		this.setSearchParams(controller.initMainSearchParams(t, this));
@@ -557,6 +602,120 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 
 		logTrace("Search Params Initialized!");
 
+	}
+
+	private boolean mustCheckFinishedOperationForNewRecords() {
+		if (getController() == null || getProgressMeter() == null || !getProgressMeter().isFinished()) {
+			return false;
+		}
+
+		return getController().resumeFinishedOnNewRecords(getEtlItemConfiguration());
+	}
+
+	/**
+	 * Checks the source of a finished item for records beyond the saved
+	 * maxRecordId. If found, the progress meter is extended to the new max and the
+	 * next intervals manager will start right after the old max.
+	 * 
+	 * @return true if the operation was reopened
+	 */
+	private boolean reopenFinishedOperationIfThereAreNewRecords() {
+		EtlProgressMeter pm = getProgressMeter();
+
+		logInfo("CHECKING NEW RECORDS FOR THE FINISHED ETL CONFIG '" + getEtlItemConfiguration().getConfigCode()
+				+ "'. SAVED LIMITS [" + pm.getMinRecordId() + " - " + pm.getMaxRecordId() + "]");
+
+		FinishedOperationResumeDecision decision = FinishedOperationResumeDecision.decide(pm.getMinRecordId(),
+				pm.getMaxRecordId(), () -> getController().getMinRecordId(this),
+				() -> getController().getMaxRecordId(this));
+
+		if (decision == null) {
+			return false;
+		}
+
+		logWarn("NEW RECORDS FOUND FOR ETL CONFIG '" + getEtlItemConfiguration().getConfigCode().toUpperCase()
+				+ "'. REOPENING THE OPERATION TO PROCESS " + decision);
+
+		// Remove the old intervals file before the new limits are saved: if the process
+		// is interrupted in between, it either re-checks (still finished) or
+		// reprocesses the whole range, but never skips the new records.
+		String oldIntervalsFile = ThreadRecordIntervalsManager.generateFilePath(getEngineId(), this);
+
+		if (new File(oldIntervalsFile).exists()) {
+			FileUtilities.removeFile(oldIntervalsFile);
+		}
+
+		pm.setMinRecordId(decision.getMinRecordId());
+		pm.setMaxRecordId(decision.getMaxRecordId());
+
+		// The total is kept: the count of the new records is added to it once the
+		// search params are initialized (see #addNewRecordsToPreviousTotal)
+		this.pendingTotalIncrement = decision;
+
+		this.resumeFromRecordId = decision.getResumeFromRecordId();
+
+		return true;
+	}
+
+	/**
+	 * A finished item without new records keeps its saved progress untouched: no
+	 * status change is saved, so neither the finish time nor the processing and pause
+	 * times are changed.
+	 */
+	private void keepFinishedOperationUntouched() {
+		logWarn("NO NEW RECORDS FOUND FOR THE FINISHED ETL CONFIG '"
+				+ getEtlItemConfiguration().getConfigCode().toUpperCase() + "'. KEEPING IT AS FINISHED...");
+
+		MonitoredOperation.super.changeStatusToFinished();
+
+		this.getRelatedOperationController().finalize(this);
+	}
+
+	/**
+	 * Adds the quantity of new records of a reopened finished operation to the
+	 * previous total, so that remain = new records and processed is kept.
+	 */
+	private void addNewRecordsToPreviousTotal() throws DBException {
+		if (this.pendingTotalIncrement == null) {
+			return;
+		}
+
+		FinishedOperationResumeDecision increment = this.pendingTotalIncrement;
+
+		this.pendingTotalIncrement = null;
+
+		long qtyNewRecords;
+
+		boolean countByMaxRecordId = getEtlItemConfiguration().getResolvedSrcResource().getEndpoint()
+				.getType() != ConnectorType.JDBC
+				|| this.getRelatedEtlOperationConfig().getTotalCountStrategy().isUseMaxRecordIdAsCount();
+
+		if (countByMaxRecordId) {
+			qtyNewRecords = increment.getMaxRecordId() - increment.getResumeFromRecordId() + 1;
+		} else {
+			OpenConnection conn = getController().openSrcConnection(this);
+
+			try {
+				qtyNewRecords = getSearchParams().countAllRecords(increment.getResumeFromRecordId(),
+						increment.getMaxRecordId(), conn);
+
+				conn.markAsSuccessifullyTerminated();
+			} finally {
+				conn.finalizeConnection(this);
+			}
+
+			// The count above only covers the new records and must not be reused as the
+			// count of the whole interval
+			getSearchParams().clearSavedCount();
+		}
+
+		int previousTotal = getProgressMeter().getTotal();
+
+		getProgressMeter().refresh(getProgressMeter().getStatusMsg(), previousTotal + (int) qtyNewRecords,
+				getProgressMeter().getProcessed(), getProgressMeter().getLastAnalyzedRecordId());
+
+		logInfo("ADDED " + qtyNewRecords + " NEW RECORDS TO THE PREVIOUS TOTAL " + previousTotal + " FOR ETL CONFIG '"
+				+ getEtlItemConfiguration().getConfigCode() + "'");
 	}
 
 	private void prepareAndInitializeRerun() throws DBException {

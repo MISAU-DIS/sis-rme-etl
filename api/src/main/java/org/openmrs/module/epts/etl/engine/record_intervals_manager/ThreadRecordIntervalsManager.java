@@ -100,7 +100,15 @@ public class ThreadRecordIntervalsManager<T extends EtlDatabaseObject> extends I
 	}
 
 	public ThreadRecordIntervalsManager(Engine<T> engine, int maxSupportedProcessors) {
-		this(engine, engine.getMinRecordId(), engine.getMaxRecordId(), engine.getMaxRecordsPerProcessing(),
+		this(engine, engine.getMinRecordId(), maxSupportedProcessors);
+	}
+
+	/**
+	 * Creates a manager covering [firstRecordId, engine.getMaxRecordId()]. Used to
+	 * process only the new records of a reopened finished operation.
+	 */
+	public ThreadRecordIntervalsManager(Engine<T> engine, long firstRecordId, int maxSupportedProcessors) {
+		this(engine, firstRecordId, engine.getMaxRecordId(), engine.getMaxRecordsPerProcessing(),
 				maxSupportedProcessors);
 
 		this.engine = engine;

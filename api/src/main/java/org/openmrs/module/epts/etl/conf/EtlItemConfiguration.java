@@ -109,6 +109,12 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 
 	private ParallelProcessingStrategyType threadingMode;
 
+	/**
+	 * Overrides {@link EtlOperationConfig#getResumeFinishedOnNewRecords()} for this
+	 * item. Null means the operation level value is used.
+	 */
+	private Boolean resumeFinishedOnNewRecords;
+
 	private AutoIncrementHandlingType autoIncrementHandlingType;
 
 	/**
@@ -200,6 +206,14 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 
 	public Boolean hasParallelProcessingStrategyType() {
 		return this.getParallelProcessingStrategyType() != null;
+	}
+
+	public Boolean getResumeFinishedOnNewRecords() {
+		return resumeFinishedOnNewRecords;
+	}
+
+	public void setResumeFinishedOnNewRecords(Boolean resumeFinishedOnNewRecords) {
+		this.resumeFinishedOnNewRecords = resumeFinishedOnNewRecords;
 	}
 
 	public EtlDatabaseObject getRelatedEtlSchemaObject() {
@@ -1612,6 +1626,7 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 			item.setDestinations(EtlDestinationConfiguration.copyAll(this.getDestinations()));
 		}
 		item.setThreadingMode(this.getParallelProcessingStrategyType());
+		item.setResumeFinishedOnNewRecords(this.getResumeFinishedOnNewRecords());
 		item.setDisabled(this.isDisabled());
 		item.setManualMapPrimaryKeyOnField(this.getManualMapPrimaryKeyOnField());
 		item.setCreateDstTableIfNotExists(this.isCreateDstTableIfNotExists());
@@ -1639,6 +1654,7 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 		}
 
 		this.setDisabled(toCopyFrom.isDisabled());
+		this.setResumeFinishedOnNewRecords(toCopyFrom.getResumeFinishedOnNewRecords());
 		this.setManualMapPrimaryKeyOnField(toCopyFrom.getManualMapPrimaryKeyOnField());
 		this.setCreateDstTableIfNotExists(toCopyFrom.isCreateDstTableIfNotExists());
 		this.setTesting(toCopyFrom.isTesting());
