@@ -709,6 +709,16 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 	}
 
 	public synchronized void markTableOperationAsFinished(EtlItemConfiguration conf) throws DBException {
+		markTableOperationAsFinished(conf, true);
+	}
+
+	/**
+	 * @param writeFinishedSnapshot false for an item finished by the intro mode: no
+	 *            finished snapshot is written on its file, so quickStatusCheck keeps
+	 *            reading it from the database
+	 */
+	public synchronized void markTableOperationAsFinished(EtlItemConfiguration conf, boolean writeFinishedSnapshot)
+			throws DBException {
 
 		logDebug("FINISHING OPERATION ON TABLE " + conf.getConfigCode().toUpperCase());
 
@@ -730,8 +740,10 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 
 			// Written only after the database is updated: the file never says finished
 			// when the database does not
-			ThreadRecordIntervalsManager.writeFinishedProgress(this, progressInfo.getOperationId(),
-					FinishedProgressSnapshot.fromProgressMeter(progressInfo.getProgressMeter()));
+			if (writeFinishedSnapshot) {
+				ThreadRecordIntervalsManager.writeFinishedProgress(this, progressInfo.getOperationId(),
+						FinishedProgressSnapshot.fromProgressMeter(progressInfo.getProgressMeter()));
+			}
 		}
 	}
 

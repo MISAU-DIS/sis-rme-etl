@@ -56,6 +56,12 @@ public class ThreadRecordIntervalsManager<T extends EtlDatabaseObject> extends I
 	 */
 	private FinishedProgressSnapshot finishedProgress;
 
+	/**
+	 * True when the related etl item was finished by the intro mode: the saved
+	 * intervals mark where the processing stopped, so it can be resumed from there.
+	 */
+	private boolean introModeFinished;
+
 	public ThreadRecordIntervalsManager() {
 		this.status = ThreadIntervalsManagerStatusType.NOT_INITIALIZED;
 
@@ -387,6 +393,40 @@ public class ThreadRecordIntervalsManager<T extends EtlDatabaseObject> extends I
 		this.finishedProgress = finishedProgress;
 	}
 
+	public boolean isIntroModeFinished() {
+		return introModeFinished;
+	}
+
+	public void setIntroModeFinished(boolean introModeFinished) {
+		this.introModeFinished = introModeFinished;
+	}
+
+	/**
+	 * @return true if the item file under the "threads" folder says the item was
+	 *         finished by the intro mode
+	 */
+	public static boolean isIntroModeFinished(OperationController<? extends EtlDatabaseObject> controller,
+			String threadCode) {
+		return isIntroModeFinished(generateFilePath(threadCode, controller));
+	}
+
+	static boolean isIntroModeFinished(String fileName) {
+		try {
+			File file = new File(fileName);
+
+			if (!file.exists()) {
+				return false;
+			}
+
+			ThreadRecordIntervalsManager<EtlDatabaseObject> limits = loadFromJSON(
+					new String(Files.readAllBytes(file.toPath())));
+
+			return limits != null && limits.isIntroModeFinished();
+		} catch (Exception e) {
+			return false;
+		}
+	}
+
 	/**
 	 * Writes the finished progress of an etl item on its file under the "threads"
 	 * folder, keeping the intervals already saved there.
@@ -456,6 +496,7 @@ public class ThreadRecordIntervalsManager<T extends EtlDatabaseObject> extends I
 
 	public void copy(ThreadRecordIntervalsManager<T> copyFrom) {
 		this.finishedProgress = copyFrom.finishedProgress;
+		this.introModeFinished = copyFrom.introModeFinished;
 		this.threadCode = copyFrom.threadCode;
 		this.engine = copyFrom.engine;
 		this.loadedFromFile = copyFrom.loadedFromFile;

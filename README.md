@@ -770,6 +770,41 @@ process check:
 To run a skipped process again, delete its status file (or the whole process
 status folder).
 
+### Intro mode
+
+The intro mode is meant for sweep tests of the configurations, where each item
+(fragment) does not need to be processed to the end. Set it at the root of the
+ETL configuration:
+
+```json
+{
+  "introMode": "${introMode}",
+  "introModePercentage": "${introModePercentage}"
+}
+```
+
+- Each ETL item of an `ETL` operation is finished, and marked as `FINISHED`,
+  as soon as `introModePercentage` (default 10, from 1 to 100) of its records
+  are processed, even if records remain. The check runs between processing
+  batches, so up to one `processingBatch` more may be processed. When the total
+  is unknown, the analyzed record id range is used instead.
+- Other operation types (`DB_PREPARATION`, `DATABASE_MODEL_GENERATION`, ...)
+  and operations with `mustRestartInTheEnd` are processed normally.
+- The final data verification is skipped for an item finished by the intro
+  mode, and its intervals file in `threads` keeps where it stopped, marked with
+  `introModeFinished`.
+- With `quickStatusCheck`, such items get no finished snapshot (they are always
+  read from `table_operation_progress_info`) and a process run in intro mode
+  never gets a `finishTime`, so neither is skipped later.
+
+To complete the remaining records, turn the intro mode off and:
+
+- with `resumeFinishedOnNewRecords` on, nothing else is needed: the items
+  finished by the intro mode are reopened and resumed from where they stopped
+  (including new records, if any);
+- otherwise, un-finish the items in `table_operation_progress_info` (change the
+  status): they resume from their intervals file as any interrupted item.
+
 In the OpenMRS module the value comes from the global property
 `eptsetl.quickStatusCheck` (default `false`), used for both levels.
 

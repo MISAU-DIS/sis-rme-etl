@@ -267,6 +267,20 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 	 */
 	private Boolean quickStatusCheck;
 
+	/**
+	 * Intro mode, for configuration sweep tests: each ETL item is finished as soon as
+	 * {@link #introModePercentage} of its records are processed, even if records
+	 * remain. To complete them later, turn the intro mode off (and, when
+	 * resumeFinishedOnNewRecords is off, un-finish the items on the database).
+	 */
+	private Boolean introMode;
+
+	/**
+	 * Percentage (1 to 100) of the records of each ETL item to process in intro mode.
+	 * Default: 10
+	 */
+	private Integer introModePercentage;
+
 	public EtlConfiguration() {
 		this.allTables = new ArrayList<>();
 
@@ -381,6 +395,41 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 
 	public boolean quickStatusCheck() {
 		return isTrue(quickStatusCheck);
+	}
+
+	public static final int DEFAULT_INTRO_MODE_PERCENTAGE = 10;
+
+	public Boolean getIntroMode() {
+		return introMode;
+	}
+
+	public void setIntroMode(Boolean introMode) {
+		this.introMode = introMode;
+	}
+
+	public boolean introMode() {
+		return isTrue(introMode);
+	}
+
+	public Integer getIntroModePercentage() {
+		return introModePercentage;
+	}
+
+	public void setIntroModePercentage(Integer introModePercentage) {
+		this.introModePercentage = introModePercentage;
+	}
+
+	/**
+	 * @return the intro mode percentage limited to [1, 100], or the default (10) when
+	 *         not defined
+	 */
+	@JsonIgnore
+	public int getEffectiveIntroModePercentage() {
+		if (introModePercentage == null || introModePercentage <= 0) {
+			return DEFAULT_INTRO_MODE_PERCENTAGE;
+		}
+
+		return Math.min(introModePercentage, 100);
 	}
 
 	@JsonIgnore

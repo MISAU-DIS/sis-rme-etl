@@ -670,8 +670,10 @@ public class ProcessController extends AbstractBaseConfiguration implements Cont
 	public void markAsFinished() {
 		logDebug("FINISHING PROCESS...");
 
-		if (!this.finishedOnQuickStatusCheck && utilities.listHasElement(this.getOperationsControllers())
-				&& processIsAlreadyFinished()) {
+		// In intro mode the items are finished before processing all records: no finish
+		// time, so quickStatusCheck never skips the process
+		if (!this.finishedOnQuickStatusCheck && !getRelatedEtlConf().introMode()
+				&& utilities.listHasElement(this.getOperationsControllers()) && processIsAlreadyFinished()) {
 			// All the etl items are really finished (not only disabled, stopped or set to
 			// restart): the finish time marks the status file for quickStatusCheck
 			this.processInfo.setFinishTime(utilities.formatDateToDDMMYYYY_HHMISS(utilities.getCurrentDate()));

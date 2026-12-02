@@ -445,6 +445,18 @@
 	</globalProperty>
 
 	<globalProperty>
+		<property>eptsetl.introMode</property>
+		<description>Intro mode for configuration sweep tests: each ETL item is finished as soon as introModePercentage of its records are processed, even if records remain. Turn it off to complete them later.</description>
+		<defaultValue>false</defaultValue>
+	</globalProperty>
+
+	<globalProperty>
+		<property>eptsetl.introModePercentage</property>
+		<description>Percentage (1 to 100) of the records of each ETL item processed in intro mode.</description>
+		<defaultValue>10</defaultValue>
+	</globalProperty>
+
+	<globalProperty>
 		<property>eptsetl.openmrsBaseUrl</property>
 		<description>Base URL of the OpenMRS REST API.</description>
 		<defaultValue>http://refapp-tomcat:8080/openmrs</defaultValue>

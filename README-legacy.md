@@ -366,6 +366,7 @@ Each operation can be configured using the following fields:
 - *totalAvaliableRecordsToProcess*: Specifies the total number of records to process when using *USE_PROVIDED_COUNT* strategy.
 - *resumeFinishedOnNewRecords*: If true, an ETL item already finished is reopened on the next start when its source has records beyond the saved max record id, and only those new records are processed. Can be overridden per ETL item. Ignored when *mustRestartInTheEnd* is true. Default: false. See [Resuming finished operations on new records](README.md#resuming-finished-operations-on-new-records).
 - *quickStatusCheck*: If true, the finished status of each ETL item is read from its file under the process status *threads* folder instead of querying *table_operation_progress_info*. Items not finished on file are loaded from the database. Default: false. See [Quick status check](README.md#quick-status-check).
+- *introMode* / *introModePercentage* (ETL configuration root): For configuration sweep tests. Each ETL item is finished as soon as the given percentage (default 10) of its records are processed. See [Intro mode](README.md#intro-mode).
 
 ## The etl item configuration
 The ETL item configuration defines the rules for data extraction, transformation, and loading. Each operation within a process applies its logic to the configured ETL items. These items represent the core units of work in the ETL pipeline.

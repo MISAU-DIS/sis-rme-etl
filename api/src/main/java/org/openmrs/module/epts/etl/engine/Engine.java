@@ -20,6 +20,7 @@ import org.openmrs.module.epts.etl.conf.datasource.PrimaryDataSourceConfiguratio
 import org.openmrs.module.epts.etl.conf.interfaces.BaseConfiguration;
 import org.openmrs.module.epts.etl.conf.types.EtlDstType;
 import org.openmrs.module.epts.etl.conf.types.EtlOperationStatus;
+import org.openmrs.module.epts.etl.conf.types.EtlOperationType;
 import org.openmrs.module.epts.etl.conf.types.EtlTotalRecordsCountStrategy;
 import org.openmrs.module.epts.etl.conf.types.ParallelProcessingStrategyType;
 import org.openmrs.module.epts.etl.connector.ConnectorReadRequest;
@@ -121,6 +122,12 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 	 * added to the previous total. Null when there is nothing to add.
 	 */
 	private FinishedOperationResumeDecision pendingTotalIncrement;
+
+	/**
+	 * True when this engine finished its item because the intro mode percentage was
+	 * reached (records may remain)
+	 */
+	private boolean finishedByIntroMode;
 
 	private boolean fileBatchPolicyLogged;
 
@@ -561,6 +568,10 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 
 		if (this.getRelatedOperationController().isResumable() && this.resumeFromRecordId <= 0) {
 			t = ThreadRecordIntervalsManager.tryToLoadFromFile(getEngineId(), this);
+
+			if (t != null) {
+				prepareLoadedIntervalsToResume(t);
+			}
 		}
 
 		if (this.getRelatedEtlConf().hasTestingItem()) {
@@ -605,6 +616,27 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 
 	}
 
+	/**
+	 * Intervals saved by an item finished by the intro mode: extends them to the
+	 * current max record (new records may exist) and clears the intro mark when the
+	 * intro mode is off.
+	 */
+	private void prepareLoadedIntervalsToResume(ThreadRecordIntervalsManager<T> t) {
+		if (!t.isIntroModeFinished()) {
+			return;
+		}
+
+		if (t.getMaxRecordId() < getMaxRecordId()) {
+			logDebug("Extending the saved intervals from max {} to {}", t.getMaxRecordId(), getMaxRecordId());
+
+			t.setMaxRecordId(getMaxRecordId());
+		}
+
+		if (!isIntroModeActive()) {
+			t.setIntroModeFinished(false);
+		}
+	}
+
 	private boolean mustCheckFinishedOperationForNewRecords() {
 		if (getController() == null || getProgressMeter() == null || !getProgressMeter().isFinished()) {
 			return false;
@@ -629,6 +661,25 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 		FinishedOperationResumeDecision decision = FinishedOperationResumeDecision.decide(pm.getMinRecordId(),
 				pm.getMaxRecordId(), () -> getController().getMinRecordId(this),
 				() -> getController().getMaxRecordId(this));
+
+		// An item finished by the intro mode keeps its intervals file: it is resumed
+		// from where the intro mode stopped (extended to the new max if needed)
+		boolean introModeFinished = ThreadRecordIntervalsManager.isIntroModeFinished(getController(), getEngineId());
+
+		if (introModeFinished && (decision != null || !isIntroModeActive())) {
+			logWarn("ETL CONFIG '" + getEtlItemConfiguration().getConfigCode().toUpperCase()
+					+ "' WAS FINISHED BY THE INTRO MODE. RESUMING FROM WHERE IT STOPPED"
+					+ (decision != null ? " AND INCLUDING THE NEW RECORDS " + decision : ""));
+
+			if (decision != null) {
+				pm.setMinRecordId(decision.getMinRecordId());
+				pm.setMaxRecordId(decision.getMaxRecordId());
+
+				this.pendingTotalIncrement = decision;
+			}
+
+			return true;
+		}
 
 		if (decision == null) {
 			return false;
@@ -671,8 +722,9 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 
 		// Items finished before quickStatusCheck existed have no finished progress on
 		// file yet: write it so that the next start does not query the database
-		if (getController().quickStatusCheck() && ThreadRecordIntervalsManager
-				.tryToLoadFinishedProgress(getController(), getEngineId()) == null) {
+		if (getController().quickStatusCheck()
+				&& !ThreadRecordIntervalsManager.isIntroModeFinished(getController(), getEngineId())
+				&& ThreadRecordIntervalsManager.tryToLoadFinishedProgress(getController(), getEngineId()) == null) {
 			ThreadRecordIntervalsManager.writeFinishedProgress(getController(), getEngineId(),
 					FinishedProgressSnapshot.fromProgressMeter(getProgressMeter()));
 		}
@@ -971,6 +1023,12 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 			if (stopRequested() || isStopped()) {
 				logWarn("Stopping the Task as Stop Requested!");
 				changeStatusToStopped();
+				return;
+			}
+
+			if (introModeLimitReached()) {
+				finishByIntroMode(intervalManager);
+
 				return;
 			}
 
@@ -1972,7 +2030,7 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 
 		if (!stopRequested()) {
 
-			if (mustDoFinalCheck()) {
+			if (!this.finishedByIntroMode && mustDoFinalCheck()) {
 				perfomeFinalization();
 			}
 
@@ -1994,11 +2052,56 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 				changeStatusToFinished();
 
 				if (getRelatedOperationController().isResumable()) {
-					getRelatedOperationController().markTableOperationAsFinished(this.getEtlItemConfiguration());
+					// An item finished by the intro mode has no finished snapshot on file, so the
+					// database stays the reference for it (it can be un-finished there)
+					getRelatedOperationController().markTableOperationAsFinished(this.getEtlItemConfiguration(),
+							!this.finishedByIntroMode);
 				}
 
 				getRelatedOperationController().finalize(this);
 			}
+		}
+	}
+
+	/**
+	 * @return true if the intro mode applies to this engine: intro mode on, ETL
+	 *         operation and not restarting in the end
+	 */
+	public boolean isIntroModeActive() {
+		return getRelatedEtlConf().introMode()
+				&& getRelatedEtlOperationConfig().getOperationType() == EtlOperationType.ETL
+				&& !mustRestartInTheEnd();
+	}
+
+	/**
+	 * @return true if the intro mode percentage of the item records was processed.
+	 *         Without a known total, the analyzed record id range is used instead.
+	 */
+	private boolean introModeLimitReached() {
+		if (!isIntroModeActive()) {
+			return false;
+		}
+
+		EtlProgressMeter pm = getProgressMeter();
+
+		return IntroModeLimit.isReached(getRelatedEtlConf().getEffectiveIntroModePercentage(), pm.getTotal(),
+				pm.getProcessed(), pm.getMinRecordId(), pm.getMaxRecordId(),
+				getCurrentIteration() > 0 ? getThreadRecordIntervalsManager().getCurrentLastRecordId() : 0);
+	}
+
+	private void finishByIntroMode(ThreadRecordIntervalsManager<T> intervalManager) {
+		logWarn("INTRO MODE: FINISHING ETL CONFIG '" + getEtlItemConfiguration().getConfigCode().toUpperCase()
+				+ "' AFTER " + getProgressMeter().getProcessed() + " OF " + getProgressMeter().getTotal()
+				+ " RECORDS (" + getRelatedEtlConf().getEffectiveIntroModePercentage() + "%). STOPPED AT "
+				+ intervalManager.getCurrentLimits());
+
+		this.finishedByIntroMode = true;
+
+		intervalManager.setIntroModeFinished(true);
+
+		if (getRelatedOperationController().isResumable()) {
+			// Keeps where the processing stopped, so it can be resumed later
+			intervalManager.save();
 		}
 	}
 

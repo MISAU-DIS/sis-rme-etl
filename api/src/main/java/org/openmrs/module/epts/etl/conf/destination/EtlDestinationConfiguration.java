@@ -823,8 +823,15 @@ public class EtlDestinationConfiguration extends AbstractEtlDataConfiguration
 
 	@Override
 	public Boolean isFullLoaded() {
+		// The physical table may be full loaded by other paths (shared/cloned table
+		// configurations). The destination is only full loaded once its own
+		// transformation elements (transformer, mappings, data sources) are loaded.
+		if (!isTrue(fullLoaded)) {
+			return false;
+		}
+
 		EtlObjectConfiguration physical = physicalObjectConfiguration();
-		return physical != null ? physical.isFullLoaded() : isTrue(fullLoaded);
+		return physical == null || isTrue(physical.isFullLoaded());
 	}
 
 	@Override
