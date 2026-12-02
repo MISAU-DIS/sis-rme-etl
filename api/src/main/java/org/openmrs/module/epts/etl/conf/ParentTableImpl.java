@@ -46,6 +46,18 @@ public class ParentTableImpl extends AbstractRelatedTable implements ParentTable
 
 		p.setChildTableConf(child);
 
+		// A parent discovered from JDBC metadata lives on the same ETL side and
+		// connector resource as the child that references it.
+		if (child != null) {
+			if (child.getEtlSide() != null) {
+				p.setEtlSide(child.getEtlSide());
+			}
+
+			if (child.getResolvedResource() != null) {
+				p.setResolvedResource(child.getResolvedResource());
+			}
+		}
+
 		return p;
 	}
 

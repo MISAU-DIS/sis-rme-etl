@@ -30,6 +30,18 @@ public class ChildTable extends AbstractRelatedTable {
 
 		c.setParentTableConf(parent);
 
+		// A child discovered from JDBC metadata lives on the same ETL side and
+		// connector resource as the parent it references.
+		if (parent != null) {
+			if (parent.getEtlSide() != null) {
+				c.setEtlSide(parent.getEtlSide());
+			}
+
+			if (parent.getResolvedResource() != null) {
+				c.setResolvedResource(parent.getResolvedResource());
+			}
+		}
+
 		return c;
 	}
 
