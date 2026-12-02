@@ -260,6 +260,13 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 
 	private Boolean ignoreAllStartupScripts;
 
+	/**
+	 * When true, a process whose status file says it was finished (all its etl items
+	 * finished on the previous run) is skipped on start without building its
+	 * operations, so none of its items is checked.
+	 */
+	private Boolean quickStatusCheck;
+
 	public EtlConfiguration() {
 		this.allTables = new ArrayList<>();
 
@@ -362,6 +369,18 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 
 	public Boolean ignoreAllStartupScripts() {
 		return isTrue(ignoreAllStartupScripts);
+	}
+
+	public Boolean getQuickStatusCheck() {
+		return quickStatusCheck;
+	}
+
+	public void setQuickStatusCheck(Boolean quickStatusCheck) {
+		this.quickStatusCheck = quickStatusCheck;
+	}
+
+	public boolean quickStatusCheck() {
+		return isTrue(quickStatusCheck);
 	}
 
 	@JsonIgnore

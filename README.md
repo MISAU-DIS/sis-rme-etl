@@ -741,8 +741,37 @@ process status folder, as `reRunable` does, removes all of them). The property
 requires the operation progress to be saved: combining it with
 `doNotSaveOperationProgress` fails validation.
 
+#### Process level
+
+`quickStatusCheck` can also be set at the root of the ETL configuration (the
+process). Even with the item check, a finished process still builds all its
+operations and loads every item before noticing there is nothing to do. With the
+process check:
+
+```json
+{
+  "originAppLocationCode": "${locationName}",
+  "quickStatusCheck": "${quickStatusCheck}",
+  "operations": []
+}
+```
+
+- When a process ends and all its items are really finished, a `finishTime` is
+  written to its status file `<process status folder>/<process id>_process`.
+  Processes whose operations use `mustRestartInTheEnd` or
+  `resumeFinishedOnNewRecords`, disabled processes and testing items never get
+  a `finishTime`, so they are always checked item by item.
+- On start, a process whose status file has a `finishTime` is skipped without
+  building its operations, and the chain moves on to `childConfigFilePath`. A
+  `reRunable` process whose re-run conditions are satisfied is not skipped.
+- Processes finished before this feature get the `finishTime` the next time they
+  are found finished by the normal check.
+
+To run a skipped process again, delete its status file (or the whole process
+status folder).
+
 In the OpenMRS module the value comes from the global property
-`eptsetl.quickStatusCheck` (default `false`).
+`eptsetl.quickStatusCheck` (default `false`), used for both levels.
 
 ## Data model
 
