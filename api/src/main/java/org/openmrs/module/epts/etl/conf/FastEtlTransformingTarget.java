@@ -379,4 +379,10 @@ public class FastEtlTransformingTarget implements EtlTransformTarget {
 		// TODO Auto-generated method stub
 		return null;
 	}
+
+	@Override
+	public List<String> getIgnorableFields() {
+		// TODO Auto-generated method stub
+		return null;
+	}
 }
