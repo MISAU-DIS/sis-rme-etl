@@ -129,6 +129,14 @@ public class EtlOperationConfig extends AbstractEtlDataConfiguration {
 	 */
 	private Boolean resumeFinishedOnNewRecords;
 
+	/**
+	 * When true, the finished status of each etl item is read from its file under
+	 * the "threads" folder (written when the item finishes) instead of querying the
+	 * table_operation_progress_info. Items without a finished status on file are
+	 * still loaded from the database.
+	 */
+	private Boolean quickStatusCheck;
+
 	private EtlConfiguration relatedEtlConf;
 
 	private Boolean finishAfterOneExecution;
@@ -244,6 +252,18 @@ public class EtlOperationConfig extends AbstractEtlDataConfiguration {
 
 	public boolean resumeFinishedOnNewRecords() {
 		return isTrue(this.resumeFinishedOnNewRecords);
+	}
+
+	public Boolean getQuickStatusCheck() {
+		return quickStatusCheck;
+	}
+
+	public void setQuickStatusCheck(Boolean quickStatusCheck) {
+		this.quickStatusCheck = quickStatusCheck;
+	}
+
+	public boolean quickStatusCheck() {
+		return isTrue(this.quickStatusCheck);
 	}
 
 	public String generateOperationId() {
@@ -832,6 +852,11 @@ public class EtlOperationConfig extends AbstractEtlDataConfiguration {
 		if (this.getParallelProcessingStrategy().isMultiThreaded() && this.getProcessingBatch() == 1) {
 			errorMsg += ++errNum + " 'parallelProcessingStrategy' is set to " + this.getParallelProcessingStrategy()
 					+ " while processingBatch is set to 1! Please provide a processingBatch  greater than 1 or set the parallelProcessingStrategy to SINGLE_THREAD";
+		}
+
+		if (this.quickStatusCheck() && this.isDoNotSaveOperationProgress()) {
+			errorMsg += ++errNum
+					+ ". 'quickStatusCheck' requires the operation progress to be saved. Remove 'doNotSaveOperationProgress' or disable 'quickStatusCheck'\n";
 		}
 
 		if (this.resumeFinishedOnNewRecords() && this.isDoNotSaveOperationProgress()) {

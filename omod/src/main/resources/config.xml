@@ -439,6 +439,12 @@
 	</globalProperty>
 
 	<globalProperty>
+		<property>eptsetl.quickStatusCheck</property>
+		<description>When true, the finished status of each ETL item is read from its file under the process status "threads" folder instead of querying table_operation_progress_info. Items not finished on file are still loaded from the database.</description>
+		<defaultValue>false</defaultValue>
+	</globalProperty>
+
+	<globalProperty>
 		<property>eptsetl.openmrsBaseUrl</property>
 		<description>Base URL of the OpenMRS REST API.</description>
 		<defaultValue>http://refapp-tomcat:8080/openmrs</defaultValue>

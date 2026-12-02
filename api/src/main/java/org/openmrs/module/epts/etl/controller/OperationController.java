@@ -21,6 +21,7 @@ import org.openmrs.module.epts.etl.engine.AbstractEtlSearchParams;
 import org.openmrs.module.epts.etl.engine.Engine;
 import org.openmrs.module.epts.etl.engine.EtlProgressMeter;
 import org.openmrs.module.epts.etl.engine.FinishedOperationResumeDecision;
+import org.openmrs.module.epts.etl.engine.record_intervals_manager.FinishedProgressSnapshot;
 import org.openmrs.module.epts.etl.engine.record_intervals_manager.IntervalExtremeRecord;
 import org.openmrs.module.epts.etl.engine.record_intervals_manager.ThreadRecordIntervalsManager;
 import org.openmrs.module.epts.etl.exceptions.EtlExceptionImpl;
@@ -312,7 +313,7 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 					if (isResumable()) {
 						logTrace("Saving Progress Info....");
 
-						if (progressInfo != null) {
+						if (progressInfo != null && !mustSkipSavingFinishedProgressInfo(progressInfo)) {
 							progressInfo.save(conn);
 						}
 
@@ -424,7 +425,9 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 					if (isResumable()) {
 						logTrace("Saving Progress Info....");
 
-						progressInfo.save(conn);
+						if (!mustSkipSavingFinishedProgressInfo(progressInfo)) {
+							progressInfo.save(conn);
+						}
 
 						logTrace("Progress Info Saved!");
 
@@ -724,6 +727,11 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 			} finally {
 				conn.finalizeConnection(this);
 			}
+
+			// Written only after the database is updated: the file never says finished
+			// when the database does not
+			ThreadRecordIntervalsManager.writeFinishedProgress(this, progressInfo.getOperationId(),
+					FinishedProgressSnapshot.fromProgressMeter(progressInfo.getProgressMeter()));
 		}
 	}
 
@@ -1015,6 +1023,24 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 
 	public boolean isResumable() {
 		return !getOperationConfig().isDoNotSaveOperationProgress();
+	}
+
+	/**
+	 * @return true if the finished status of the etl items must be read from their
+	 *         files under the "threads" folder instead of the database
+	 */
+	public boolean quickStatusCheck() {
+		return isResumable() && getOperationConfig().quickStatusCheck();
+	}
+
+	/**
+	 * With quickStatusCheck a finished item handed to an Engine (see
+	 * resumeFinishedOnNewRecords) is not saved before running: nothing changed and
+	 * saving would query the database.
+	 */
+	private boolean mustSkipSavingFinishedProgressInfo(TableOperationProgressInfo progressInfo) {
+		return quickStatusCheck() && progressInfo.getProgressMeter() != null
+				&& progressInfo.getProgressMeter().isFinished();
 	}
 
 	/**

@@ -30,6 +30,7 @@ import org.openmrs.module.epts.etl.connector.capability.ConnectorRecordWriter;
 import org.openmrs.module.epts.etl.connector.capability.reader.ConnectorRecordReadersAggregator;
 import org.openmrs.module.epts.etl.connector.capability.writer.ConnectorRecordWritersAggregator;
 import org.openmrs.module.epts.etl.controller.OperationController;
+import org.openmrs.module.epts.etl.engine.record_intervals_manager.FinishedProgressSnapshot;
 import org.openmrs.module.epts.etl.engine.record_intervals_manager.IntervalExtremeRecord;
 import org.openmrs.module.epts.etl.engine.record_intervals_manager.ThreadRecordIntervalsManager;
 import org.openmrs.module.epts.etl.etl.model.parent.DefaultParentPersistenceRequest;
@@ -667,6 +668,14 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 				+ getEtlItemConfiguration().getConfigCode().toUpperCase() + "'. KEEPING IT AS FINISHED...");
 
 		MonitoredOperation.super.changeStatusToFinished();
+
+		// Items finished before quickStatusCheck existed have no finished progress on
+		// file yet: write it so that the next start does not query the database
+		if (getController().quickStatusCheck() && ThreadRecordIntervalsManager
+				.tryToLoadFinishedProgress(getController(), getEngineId()) == null) {
+			ThreadRecordIntervalsManager.writeFinishedProgress(getController(), getEngineId(),
+					FinishedProgressSnapshot.fromProgressMeter(getProgressMeter()));
+		}
 
 		this.getRelatedOperationController().finalize(this);
 	}

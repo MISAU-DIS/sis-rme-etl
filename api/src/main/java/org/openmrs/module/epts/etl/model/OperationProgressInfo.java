@@ -12,6 +12,8 @@ import org.openmrs.module.epts.etl.conf.EtlConfiguration;
 import org.openmrs.module.epts.etl.conf.EtlItemConfiguration;
 import org.openmrs.module.epts.etl.conf.types.EtlOperationStatus;
 import org.openmrs.module.epts.etl.controller.OperationController;
+import org.openmrs.module.epts.etl.engine.record_intervals_manager.FinishedProgressSnapshot;
+import org.openmrs.module.epts.etl.engine.record_intervals_manager.ThreadRecordIntervalsManager;
 import org.openmrs.module.epts.etl.utilities.CommonUtilities;
 import org.openmrs.module.epts.etl.utilities.DateAndTimeUtilities;
 import org.openmrs.module.epts.etl.utilities.ObjectMapperProvider;
@@ -114,8 +116,20 @@ public class OperationProgressInfo {
 			allItem = this.getController().getEtlItemConfiguration();
 		}
 		
+		boolean quickStatusCheck = this.getController().quickStatusCheck();
+		
 		for (EtlItemConfiguration tabConf : allItem) {
 			TableOperationProgressInfo pm = null;
+			
+			if (quickStatusCheck) {
+				pm = tryToLoadFinishedFromFile(tabConf);
+				
+				if (pm != null) {
+					this.itemsProgressInfo.add(pm);
+					
+					continue;
+				}
+			}
 			
 			try {
 				pm = TableOperationProgressInfoDAO.find(getController(), tabConf, conn);
@@ -132,6 +146,29 @@ public class OperationProgressInfo {
 			
 			this.itemsProgressInfo.add(pm);
 		}
+	}
+	
+	/**
+	 * quickStatusCheck: builds the progress info of a finished item from its file
+	 * under the "threads" folder, without querying the database.
+	 * 
+	 * @return the progress info or null if the file does not say the item is finished
+	 */
+	private TableOperationProgressInfo tryToLoadFinishedFromFile(EtlItemConfiguration tabConf) {
+		String operationId = TableOperationProgressInfo.generateOperationId(getController(), tabConf);
+		
+		FinishedProgressSnapshot snapshot = ThreadRecordIntervalsManager.tryToLoadFinishedProgress(getController(),
+		    operationId);
+		
+		if (snapshot == null) {
+			return null;
+		}
+		
+		TableOperationProgressInfo pm = new TableOperationProgressInfo(this.controller, tabConf);
+		
+		pm.setProgressMeter(snapshot.toProgressMeter());
+		
+		return pm;
 	}
 	
 	@JsonIgnore

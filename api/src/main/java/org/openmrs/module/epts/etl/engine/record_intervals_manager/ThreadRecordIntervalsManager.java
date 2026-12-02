@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.util.List;
 
+import org.openmrs.module.epts.etl.controller.OperationController;
 import org.openmrs.module.epts.etl.engine.Engine;
 import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
@@ -49,6 +50,11 @@ public class ThreadRecordIntervalsManager<T extends EtlDatabaseObject> extends I
 	private ThreadIntervalsManagerStatusType status;
 
 	private FinalizerThreadRecordIntervalsManager<T> finalCheckIntervalsManager;
+
+	/**
+	 * Written when the related etl item is finished. Used by quickStatusCheck.
+	 */
+	private FinishedProgressSnapshot finishedProgress;
 
 	public ThreadRecordIntervalsManager() {
 		this.status = ThreadIntervalsManagerStatusType.NOT_INITIALIZED;
@@ -273,7 +279,11 @@ public class ThreadRecordIntervalsManager<T extends EtlDatabaseObject> extends I
 	}
 
 	public static <T extends EtlDatabaseObject> String generateFilePath(String threadCode, Engine<T> monitor) {
-		String subFolder = monitor.getRelatedOperationController().generateOperationStatusFolder();
+		return generateFilePath(threadCode, monitor.getRelatedOperationController());
+	}
+
+	public static String generateFilePath(String threadCode, OperationController<? extends EtlDatabaseObject> controller) {
+		String subFolder = controller.generateOperationStatusFolder();
 
 		subFolder += FileUtilities.getPathSeparator() + "threads";
 
@@ -369,7 +379,83 @@ public class ThreadRecordIntervalsManager<T extends EtlDatabaseObject> extends I
 		return limits;
 	}
 
+	public FinishedProgressSnapshot getFinishedProgress() {
+		return finishedProgress;
+	}
+
+	public void setFinishedProgress(FinishedProgressSnapshot finishedProgress) {
+		this.finishedProgress = finishedProgress;
+	}
+
+	/**
+	 * Writes the finished progress of an etl item on its file under the "threads"
+	 * folder, keeping the intervals already saved there.
+	 */
+	public static void writeFinishedProgress(OperationController<? extends EtlDatabaseObject> controller,
+			String threadCode, FinishedProgressSnapshot finishedProgress) {
+		writeFinishedProgress(generateFilePath(threadCode, controller), threadCode, finishedProgress);
+	}
+
+	static void writeFinishedProgress(String fileName, String threadCode, FinishedProgressSnapshot finishedProgress) {
+		ThreadRecordIntervalsManager<EtlDatabaseObject> limits = null;
+
+		try {
+			limits = loadFromJSON(new String(Files.readAllBytes(new File(fileName).toPath())));
+		} catch (NoSuchFileException e) {
+		} catch (Exception e) {
+			// Unreadable file: it is replaced by a file holding only the finished progress
+		}
+
+		if (limits == null) {
+			limits = new ThreadRecordIntervalsManager<>();
+		}
+
+		limits.setThreadCode(threadCode);
+		limits.setFinishedProgress(finishedProgress);
+		limits.setLastSavedOn(
+				TaskProcessor.utilities.formatDateToDDMMYYYY_HHMISS(TaskProcessor.utilities.getCurrentDate()));
+
+		String desc = limits.parseToJSON();
+
+		if (new File(fileName).exists()) {
+			FileUtilities.removeFile(fileName);
+		}
+
+		FileUtilities.tryToCreateDirectoryStructureForFile(fileName);
+		FileUtilities.write(fileName, desc);
+	}
+
+	/**
+	 * @return the finished progress saved on the item file under the "threads"
+	 *         folder, or null if there is no file, no finished progress or the file
+	 *         cannot be read
+	 */
+	public static FinishedProgressSnapshot tryToLoadFinishedProgress(
+			OperationController<? extends EtlDatabaseObject> controller, String threadCode) {
+		return tryToLoadFinishedProgress(generateFilePath(threadCode, controller));
+	}
+
+	static FinishedProgressSnapshot tryToLoadFinishedProgress(String fileName) {
+		try {
+			File file = new File(fileName);
+
+			if (!file.exists()) {
+				return null;
+			}
+
+			ThreadRecordIntervalsManager<EtlDatabaseObject> limits = loadFromJSON(
+					new String(Files.readAllBytes(file.toPath())));
+
+			FinishedProgressSnapshot snapshot = limits != null ? limits.getFinishedProgress() : null;
+
+			return snapshot != null && snapshot.isFinished() ? snapshot : null;
+		} catch (Exception e) {
+			return null;
+		}
+	}
+
 	public void copy(ThreadRecordIntervalsManager<T> copyFrom) {
+		this.finishedProgress = copyFrom.finishedProgress;
 		this.threadCode = copyFrom.threadCode;
 		this.engine = copyFrom.engine;
 		this.loadedFromFile = copyFrom.loadedFromFile;

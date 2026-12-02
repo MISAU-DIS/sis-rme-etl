@@ -705,6 +705,45 @@ Limitations:
 In the OpenMRS module the value comes from the global property
 `eptsetl.resumeFinishedOnNewRecords` (default `false`).
 
+### Quick status check
+
+On start, every operation loads the progress of each ETL item from
+`table_operation_progress_info`, one query per item. Set `quickStatusCheck` to
+`true` on the operation to read the finished status from the item file under
+the operation status `threads` folder instead:
+
+```json
+{
+  "identifier": "etl_migration",
+  "operationType": "ETL",
+  "quickStatusCheck": "${quickStatusCheck}"
+}
+```
+
+- When an item finishes, the database is updated first and then a
+  `finishedProgress` snapshot (status, min/max record id, total, processed,
+  processing and pause time, start and finish time) is written to its file
+  `<process status folder>/threads/<operation id>`. This happens whenever the
+  progress is saved, so files are ready before the property is turned on.
+- On start, an item whose file holds a finished snapshot is loaded from the file
+  and the database is not queried. Items without a file, without a finished
+  snapshot or with an unreadable file are loaded from the database as before.
+- Items finished before this feature have no snapshot. With
+  `resumeFinishedOnNewRecords` the snapshot is written the first time they are
+  checked; otherwise it is written the next time they finish.
+- When `resumeFinishedOnNewRecords` reopens an item, its file is replaced by the
+  new intervals, so an interrupted run is loaded from the database again.
+
+The database stays the source of truth for running items, but finished items
+are trusted from the file. If you reset an item directly in
+`table_operation_progress_info`, also delete its file in `threads` (deleting the
+process status folder, as `reRunable` does, removes all of them). The property
+requires the operation progress to be saved: combining it with
+`doNotSaveOperationProgress` fails validation.
+
+In the OpenMRS module the value comes from the global property
+`eptsetl.quickStatusCheck` (default `false`).
+
 ## Data model
 
 The optional `dataModel` configuration controls precompiled POJOs and static
