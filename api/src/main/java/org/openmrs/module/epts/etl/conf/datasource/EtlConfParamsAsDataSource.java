@@ -258,4 +258,9 @@ public final class EtlConfParamsAsDataSource extends AbstractEtlDataConfiguratio
 		return null;
 	}
 
+	@Override
+	public List<String> getIgnorableFields() {
+		return null;
+	}
+
 }

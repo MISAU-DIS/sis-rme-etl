@@ -1068,6 +1068,11 @@ public class EtlDestinationConfiguration extends AbstractEtlDataConfiguration
 					continue;
 				}
 
+				if (this == dataSource) {
+					// The data source it self cannot be preferred
+					break;
+				}
+
 				if (getName() != null && getName().equals(dataSource.getName())) {
 					preferredDataSource.add(dataSource.getAlias());
 					break;

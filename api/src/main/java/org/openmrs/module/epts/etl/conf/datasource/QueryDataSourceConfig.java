@@ -822,4 +822,8 @@ public class QueryDataSourceConfig extends AbstractEtlDataConfiguration
 		return null;
 	}
 
+	@Override
+	public List<String> getIgnorableFields() {
+		return null;
+	}
 }

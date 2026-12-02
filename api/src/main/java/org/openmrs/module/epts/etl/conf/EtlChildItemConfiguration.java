@@ -133,6 +133,7 @@ public class EtlChildItemConfiguration extends EtlItemConfiguration implements E
 		} else {
 			ds.add(parentDestination);
 			inherited = parentDestination.getAllAvaliableDataSource();
+
 			// On-demand destinations may intentionally skip fullLoad during DB
 			// preparation. Their ancestor scope must not depend on that cache.
 			if (inherited == null || inherited.isEmpty()) {
@@ -469,4 +470,8 @@ public class EtlChildItemConfiguration extends EtlItemConfiguration implements E
 		return null;
 	}
 
+	@Override
+	public List<String> getIgnorableFields() {
+		return null;
+	}
 }

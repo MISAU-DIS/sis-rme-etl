@@ -50,6 +50,8 @@ public interface EtlObjectConfiguration extends EtlDataConfiguration {
 
 	void setResource(ConnectorResourceConfiguration resource);
 
+	List<String> getIgnorableFields();
+
 	@JsonIgnore
 	void setResolvedResource(ConnectorResource resource);
 
@@ -433,12 +435,18 @@ public interface EtlObjectConfiguration extends EtlDataConfiguration {
 	}
 
 	default Boolean containsAllFields(List<Field> fields) {
+		return this.containsAllFields(fields, null);
+	}
+
+	default Boolean containsAllFields(List<Field> fields, List<String> ignoredFields) {
 		if (!this.hasFields() || fields == null)
 			return false;
 
 		for (Field f : fields) {
-			if (!this.containsField(f.getName()))
+
+			if (!this.containsField(f.getName()) && !utilities.containsAll(ignoredFields, f.getName())) {
 				return false;
+			}
 		}
 
 		return true;

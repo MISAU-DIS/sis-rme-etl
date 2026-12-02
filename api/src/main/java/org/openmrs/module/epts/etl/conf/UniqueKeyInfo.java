@@ -710,18 +710,20 @@ public class UniqueKeyInfo implements Comparable<UniqueKeyInfo> {
 			this.objectConf = conf;
 		} else {
 
-			if (!conf.containsAllFields(utilities.parseList(this.getFields(), Field.class))) {
+			if (!conf.containsAllFields(utilities.parseList(this.getFields(), Field.class),
+					conf.getIgnorableFields())) {
 
 				TableConfiguration tabConf = conf.retrieveRelatedTableConf();
 
 				if (tabConf != null) {
+
 					if (tabConf.useSharedPKKey()) {
 						conf = tabConf.getSharedKeyRefInfo(null);
 					}
 				}
 			}
 
-			if (conf.containsAllFields(utilities.parseList(this.getFields(), Field.class))) {
+			if (conf.containsAllFields(utilities.parseList(this.getFields(), Field.class), conf.getIgnorableFields())) {
 				this.objectConf = conf;
 			} else {
 				throw new ForbiddenOperationException("The table [" + conf.getObjectName()

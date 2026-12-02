@@ -341,4 +341,8 @@ public class JsonSimpleOutputDataSource extends AbstractEtlDataConfiguration
 		return null;
 	}
 
+	@Override
+	public List<String> getIgnorableFields() {
+		return null;
+	}
 }

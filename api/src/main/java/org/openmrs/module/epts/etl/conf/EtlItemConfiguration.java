@@ -1153,6 +1153,12 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 
 					for (EtlDestinationConfiguration dst : this.getDestinations()) {
 
+						// Disabled destinations are never full loaded (see fullLoad), so their
+						// fields are unknown and their parents cannot be resolved.
+						if (dst.isDisabled()) {
+							continue;
+						}
+
 						if (!destinationConnections.isJdbc(dst)) {
 							continue;
 						}

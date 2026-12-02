@@ -332,6 +332,7 @@ public abstract class AbstractRecordPrimaryDataSourceConfiguration extends Abstr
 		if (name != null) {
 			name = utilities.tryToReplacePlaceholders(name, schemaInfoSrc);
 		}
+
 		if (alias != null) {
 			alias = utilities.tryToReplacePlaceholders(alias, schemaInfoSrc);
 		}
@@ -362,5 +363,10 @@ public abstract class AbstractRecordPrimaryDataSourceConfiguration extends Abstr
 		return getClass().getSimpleName() + " [sourceType=" + getSourceTypeName() + ", name=" + name + ", fields="
 				+ getFields() + ", primaryKey=" + primaryKey + ", excludedFieldsFromObjectDesc="
 				+ excludedFieldsFromObjectDesc + ", fullLoaded=" + isFullLoaded() + "]";
+	}
+
+	@Override
+	public List<String> getIgnorableFields() {
+		return null;
 	}
 }
