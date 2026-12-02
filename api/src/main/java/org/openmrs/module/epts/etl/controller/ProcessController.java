@@ -557,6 +557,11 @@ public class ProcessController extends AbstractBaseConfiguration implements Cont
 				return false;
 			}
 
+			if (saved.isFinishedInIntroMode() && !getRelatedEtlConf().introMode()) {
+				// Finished in intro mode: records may remain, so its items must be checked
+				return false;
+			}
+
 			return !canBeReRun() || this.processInfo.equals(saved);
 		} catch (Exception e) {
 			logWarn("Could not read the process status file. The process status will be checked on its items");
@@ -670,13 +675,13 @@ public class ProcessController extends AbstractBaseConfiguration implements Cont
 	public void markAsFinished() {
 		logDebug("FINISHING PROCESS...");
 
-		// In intro mode the items are finished before processing all records: no finish
-		// time, so quickStatusCheck never skips the process
-		if (!this.finishedOnQuickStatusCheck && !getRelatedEtlConf().introMode()
-				&& utilities.listHasElement(this.getOperationsControllers()) && processIsAlreadyFinished()) {
-			// All the etl items are really finished (not only disabled, stopped or set to
-			// restart): the finish time marks the status file for quickStatusCheck
+		if (!this.finishedOnQuickStatusCheck && utilities.listHasElement(this.getOperationsControllers())
+				&& processIsAlreadyFinished()) {
+			// All the etl items are finished (not only disabled, stopped or set to restart):
+			// the finish time marks the status file for quickStatusCheck. A process finished
+			// in intro mode is marked as such: it is only skipped while the intro mode is on
 			this.processInfo.setFinishTime(utilities.formatDateToDDMMYYYY_HHMISS(utilities.getCurrentDate()));
+			this.processInfo.setIntroMode(getRelatedEtlConf().introMode() ? Boolean.TRUE : null);
 
 			this.processInfo.save();
 		} else if (!this.processInfo.generateProcessStatusFile().exists()) {

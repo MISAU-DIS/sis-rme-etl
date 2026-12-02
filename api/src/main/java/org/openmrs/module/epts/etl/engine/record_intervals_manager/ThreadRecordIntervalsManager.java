@@ -313,6 +313,15 @@ public class ThreadRecordIntervalsManager<T extends EtlDatabaseObject> extends I
 	}
 
 	/**
+	 * @return true if this manager holds processing intervals. A file written only
+	 *         to keep the finished progress has none.
+	 */
+	@JsonIgnore
+	boolean hasUsableCurrentLimits() {
+		return getCurrentLimits() != null && getCurrentLimits().getInternalIntervals() != null;
+	}
+
+	/**
 	 * Verifica se os limites ainda permitem pesquisa. Os limites deixam de permitir
 	 * pesquisa quando o valor de {@link #getCurrentFirstRecordId()} for inferior ou
 	 * igual ao valor de {@link #getCurrentLastRecordId()}
@@ -352,6 +361,14 @@ public class ThreadRecordIntervalsManager<T extends EtlDatabaseObject> extends I
 
 		try {
 			limits = loadFromJSON(new String(Files.readAllBytes(file.toPath())));
+
+			if (limits != null && !limits.hasUsableCurrentLimits()) {
+				// The file holds no processing intervals (e.g. it only keeps the finished
+				// progress written by quickStatusCheck). A fresh manager must be created.
+				engine.logDebug("Ignoring the intervals file {} as it has no usable current limits", file);
+
+				limits = null;
+			}
 
 			if (limits != null) {
 				int qtyRecordsPerProcessing = engine.getMaxRecordsPerProcessing();

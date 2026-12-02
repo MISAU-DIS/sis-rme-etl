@@ -709,15 +709,15 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 	}
 
 	public synchronized void markTableOperationAsFinished(EtlItemConfiguration conf) throws DBException {
-		markTableOperationAsFinished(conf, true);
+		markTableOperationAsFinished(conf, false);
 	}
 
 	/**
-	 * @param writeFinishedSnapshot false for an item finished by the intro mode: no
-	 *            finished snapshot is written on its file, so quickStatusCheck keeps
-	 *            reading it from the database
+	 * @param finishedByIntroMode true for an item finished by the intro mode: its
+	 *            finished snapshot is marked as such, so quickStatusCheck only trusts it
+	 *            while the intro mode is on
 	 */
-	public synchronized void markTableOperationAsFinished(EtlItemConfiguration conf, boolean writeFinishedSnapshot)
+	public synchronized void markTableOperationAsFinished(EtlItemConfiguration conf, boolean finishedByIntroMode)
 			throws DBException {
 
 		logDebug("FINISHING OPERATION ON TABLE " + conf.getConfigCode().toUpperCase());
@@ -740,10 +740,11 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 
 			// Written only after the database is updated: the file never says finished
 			// when the database does not
-			if (writeFinishedSnapshot) {
-				ThreadRecordIntervalsManager.writeFinishedProgress(this, progressInfo.getOperationId(),
-						FinishedProgressSnapshot.fromProgressMeter(progressInfo.getProgressMeter()));
-			}
+			FinishedProgressSnapshot snapshot = FinishedProgressSnapshot.fromProgressMeter(progressInfo.getProgressMeter());
+
+			snapshot.setIntroMode(finishedByIntroMode);
+
+			ThreadRecordIntervalsManager.writeFinishedProgress(this, progressInfo.getOperationId(), snapshot);
 		}
 	}
 

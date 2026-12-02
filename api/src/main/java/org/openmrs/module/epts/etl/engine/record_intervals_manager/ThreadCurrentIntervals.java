@@ -101,6 +101,10 @@ public class ThreadCurrentIntervals extends IntervalExtremeRecord {
 	public List<IntervalExtremeRecord> getAllNotProcessed() {
 		List<IntervalExtremeRecord> notProcessed = new ArrayList<>();
 		
+		if (this.getInternalIntervals() == null) {
+			return notProcessed;
+		}
+		
 		for (IntervalExtremeRecord i : this.getInternalIntervals()) {
 			if (!i.isProcessed()) {
 				notProcessed.add(i);
@@ -140,6 +144,10 @@ public class ThreadCurrentIntervals extends IntervalExtremeRecord {
 	
 	@Override
 	public void markAsProcessed() {
+		if (getInternalIntervals() == null) {
+			return;
+		}
+		
 		for (IntervalExtremeRecord i : getInternalIntervals()) {
 			i.markAsProcessed();
 		}

@@ -30,6 +30,11 @@ public class ProcessInfo {
 	
 	private boolean loadeFromFile;
 	
+	/**
+	 * True when the process was finished in intro mode (see quickStatusCheck)
+	 */
+	private Boolean introMode;
+	
 	public ProcessInfo() {
 	}
 	
@@ -127,8 +132,26 @@ public class ProcessInfo {
 		return getConfiguration().generateProcessStatusFolder();
 	}
 	
+	public Boolean getIntroMode() {
+		return introMode;
+	}
+	
+	public void setIntroMode(Boolean introMode) {
+		this.introMode = introMode;
+	}
+	
+	@JsonIgnore
+	public boolean isFinishedInIntroMode() {
+		return Boolean.TRUE.equals(introMode);
+	}
+	
 	public void save() {
 		FileUtilities.tryToCreateDirectoryStructureForFile(generateProcessStatusFile().getAbsolutePath());
+		
+		// FileUtilities.write appends: the file must be replaced
+		if (generateProcessStatusFile().exists()) {
+			FileUtilities.removeFile(generateProcessStatusFile().getAbsolutePath());
+		}
 		
 		FileUtilities.write(generateProcessStatusFile().getAbsolutePath(), parseToJSON());
 	}

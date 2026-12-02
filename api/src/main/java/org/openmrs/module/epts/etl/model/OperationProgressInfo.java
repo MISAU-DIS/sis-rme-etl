@@ -164,6 +164,11 @@ public class OperationProgressInfo {
 			return null;
 		}
 		
+		if (snapshot.isIntroMode() && !getConfiguration().introMode()) {
+			// Finished by the intro mode, which is now off: the database is the reference
+			return null;
+		}
+		
 		TableOperationProgressInfo pm = new TableOperationProgressInfo(this.controller, tabConf);
 		
 		pm.setProgressMeter(snapshot.toProgressMeter());

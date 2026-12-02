@@ -2052,10 +2052,10 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 				changeStatusToFinished();
 
 				if (getRelatedOperationController().isResumable()) {
-					// An item finished by the intro mode has no finished snapshot on file, so the
-					// database stays the reference for it (it can be un-finished there)
+					// The finished snapshot of an item finished by the intro mode is only trusted
+					// while the intro mode is on: then the database is the reference again
 					getRelatedOperationController().markTableOperationAsFinished(this.getEtlItemConfiguration(),
-							!this.finishedByIntroMode);
+							this.finishedByIntroMode);
 				}
 
 				getRelatedOperationController().finalize(this);

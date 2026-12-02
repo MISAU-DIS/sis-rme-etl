@@ -760,7 +760,9 @@ process check:
   written to its status file `<process status folder>/<process id>_process`.
   Processes whose operations use `mustRestartInTheEnd` or
   `resumeFinishedOnNewRecords`, disabled processes and testing items never get
-  a `finishTime`, so they are always checked item by item.
+  a `finishTime`, so they are always checked item by item. A process finished in
+  intro mode is marked with `introMode` and only skipped while the intro mode is
+  on (see [Intro mode](#intro-mode)).
 - On start, a process whose status file has a `finishTime` is skipped without
   building its operations, and the chain moves on to `childConfigFilePath`. A
   `reRunable` process whose re-run conditions are satisfied is not skipped.
@@ -793,9 +795,11 @@ ETL configuration:
 - The final data verification is skipped for an item finished by the intro
   mode, and its intervals file in `threads` keeps where it stopped, marked with
   `introModeFinished`.
-- With `quickStatusCheck`, such items get no finished snapshot (they are always
-  read from `table_operation_progress_info`) and a process run in intro mode
-  never gets a `finishTime`, so neither is skipped later.
+- With `quickStatusCheck`, the finished snapshot of such items and the
+  `finishTime` of a process finished in intro mode are marked with
+  `introMode`. They are trusted (and skipped) only while the intro mode is on,
+  so repeated sweep runs are fast. Once it is off, those items and processes
+  are checked on `table_operation_progress_info` again.
 
 To complete the remaining records, turn the intro mode off and:
 

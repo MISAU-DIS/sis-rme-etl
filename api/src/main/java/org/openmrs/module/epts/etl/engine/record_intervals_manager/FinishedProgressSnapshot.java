@@ -33,7 +33,20 @@ public class FinishedProgressSnapshot {
 
 	private Long finishTime;
 
+	/**
+	 * True when the item was finished by the intro mode (records may remain)
+	 */
+	private boolean introMode;
+
 	public FinishedProgressSnapshot() {
+	}
+
+	public boolean isIntroMode() {
+		return introMode;
+	}
+
+	public void setIntroMode(boolean introMode) {
+		this.introMode = introMode;
 	}
 
 	public static FinishedProgressSnapshot fromProgressMeter(EtlProgressMeter pm) {
