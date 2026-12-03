@@ -47,6 +47,17 @@ public class JsonMainOutputDataSource extends JsonSimpleOutputDataSource {
 	}
 	
 	@Override
+	public void fullLoad(Connection conn) throws DBException {
+		super.fullLoad(conn);
+		
+		if (this.hasParents()) {
+			for (JsonSimpleOutputDataSource ds : this.getParentOutputDataSource()) {
+				ds.fullLoad(conn);
+			}
+		}
+	}
+	
+	@Override
 	public void init(EtlDataConfiguration relatedParent, EtlDatabaseObject etlSchemaObject, Connection srcConn,
 	        Connection dstConn) throws DBException {
 		

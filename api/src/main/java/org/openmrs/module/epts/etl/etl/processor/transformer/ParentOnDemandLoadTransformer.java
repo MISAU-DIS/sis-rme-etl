@@ -882,7 +882,7 @@ public class ParentOnDemandLoadTransformer extends AbstractEtlFieldTransformer {
 		} finally {
 
 			if (srcConn != null) {
-				this.finalizeConnection(dstConn, this);
+				this.finalizeConnection(srcConn, this);
 			}
 
 			if (dstConn != null) {

@@ -206,20 +206,21 @@ public class EtlDestinationConfiguration extends AbstractEtlDataConfiguration
 
 	private ConnectorResourceConfiguration flatResource() {
 
-		if (nestedResourceConfigured) {
+		if (this.nestedResourceConfigured) {
 			throw new EtlConfException("Do not mix destination.resource with root resource fields");
 		}
-		flatResourceConfigured = true;
 
-		if (resource == null) {
-			resource = new ConnectorResourceConfiguration();
+		this.flatResourceConfigured = true;
+
+		if (this.resource == null) {
+			this.resource = new ConnectorResourceConfiguration();
 		}
-		return resource;
+		return this.resource;
 	}
 
 	@JsonProperty(value = "alias", access = JsonProperty.Access.WRITE_ONLY)
 	public void setAlias(String alias) {
-		flatResource().setAlias(alias);
+		this.flatResource().setAlias(alias);
 	}
 
 	@JsonProperty(value = "connectorProperties", access = JsonProperty.Access.WRITE_ONLY)
@@ -229,7 +230,7 @@ public class EtlDestinationConfiguration extends AbstractEtlDataConfiguration
 
 	@Override
 	public ConnectorResourceConfiguration getResource() {
-		return resource;
+		return this.resource;
 	}
 
 	@Override
@@ -414,6 +415,7 @@ public class EtlDestinationConfiguration extends AbstractEtlDataConfiguration
 		this.excludedFields = excludedFields;
 	}
 
+	@Override
 	public List<String> getIgnorableFields() {
 		return ignorableFields;
 	}

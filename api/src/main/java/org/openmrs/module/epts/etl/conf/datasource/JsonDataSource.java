@@ -204,6 +204,8 @@ public class JsonDataSource extends AbstractEtlDataConfiguration
 
 			this.getOutputDataSource().setParent(this);
 
+			this.getOutputDataSource().fullLoad(conn);
+
 			loadDataSourceInfo(conn);
 
 			ensurePayloadFieldInfoIsLoaded(conn);
