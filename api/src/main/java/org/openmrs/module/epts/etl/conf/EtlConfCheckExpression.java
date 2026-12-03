@@ -74,6 +74,18 @@ public class EtlConfCheckExpression {
 
 			EtlDataSource ds;
 
+			// The transformation target is usually the logical EtlDestinationConfiguration
+			// (which wraps the physical JdbcTableDestinationConfiguration). It may refer to
+			// itself or to any data source available to it.
+			if (t instanceof EtlDataSource && tryToSelectDsToRelatedConfiguration((EtlDataSource) t)) {
+				return;
+			}
+
+			if (t != null && !(t instanceof JdbcTableDestinationConfiguration)
+					&& tryToSelectDsToRelatedConfiguration(t.findDataSource(this.confName))) {
+				return;
+			}
+
 			if (t instanceof JdbcTableDestinationConfiguration) {
 
 				if (tryToSelectDsToRelatedConfiguration(tryToLocateDsWithinSrcConf((JdbcTableDestinationConfiguration) t))) {
