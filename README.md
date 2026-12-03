@@ -865,19 +865,6 @@ the additional classpath and POJO source and binary directories.
 See the complete property reference in
 [README-legacy.md](README-legacy.md#the-data-model-configuration).
 
-## Architecture history
-
-These documents record the connector migration by implementation phase. They
-are historical design records; this README defines the current contract.
-
-- [Phase 0 â€” baseline](docs/connector-architecture-phase-0.md)
-- [Phase 1 â€” neutral contracts](docs/connector-architecture-phase-1.md)
-- [Phase 2 â€” connector catalog and resources](docs/connector-architecture-phase-2.md)
-- [Phase 3 â€” source reader](docs/connector-architecture-phase-3.md)
-- [Phase 4 â€” destination writer](docs/connector-architecture-phase-4.md)
-- [Phase 5 â€” processor migration](docs/connector-architecture-phase-5.md)
-- [Phase 6 â€” first non-JDBC destination](docs/connector-architecture-phase-6.md)
-
 ## Build and execution
 
 ```bash

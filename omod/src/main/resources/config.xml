@@ -38,6 +38,12 @@
 	</globalProperty>
 
 	<globalProperty>
+		<property>eptsetl.binaryLogWriting</property>
+		<description>Whether the changes made by the ETL must be written to the MySQL binary log (true, false or DEFAULT to keep the server setting).</description>
+		<defaultValue>false</defaultValue>
+	</globalProperty>
+
+	<globalProperty>
 		<property>eptsetl.ccrProgramId</property>
 		<description>CCR program ID.</description>
 		<defaultValue>6</defaultValue>
