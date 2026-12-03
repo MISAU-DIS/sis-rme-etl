@@ -4,6 +4,8 @@ import java.io.File;
 import java.io.IOException;
 import java.sql.Connection;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.ConcurrentModificationException;
 import java.util.Date;
 import java.util.HashMap;
@@ -1437,55 +1439,68 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 
 			warn("Ensuring execution of startup scripts...");
 
-			File srcScriptsDir = this.getSrcSqlStartupScriptsDirectory();
+			executeStartupScripts(EtlSide.SRC, srcConnInfo, this.getSrcSqlStartupScriptsDirectory());
+			executeStartupScripts(EtlSide.DST, dstConnInfo, this.getDstSqlStartupScriptsDirectory());
+		}
+	}
 
-			if (srcScriptsDir.listFiles() != null) {
+	/**
+	 * Executes the startup scripts of one side on the database of that side. The executions are
+	 * recorded on the database itself (see {@link StartupScriptExecutionRegistry}), so a new database
+	 * receives the scripts even when they were already executed on another database.
+	 */
+	private void executeStartupScripts(EtlSide etlSide, DBConnectionInfo connInfo, File scriptsDir)
+			throws DBException {
 
-				debug("Found " + srcScriptsDir.listFiles().length + " Scripts on src startup scripts!");
+		File[] scripts = scriptsDir.listFiles(File::isFile);
 
-				for (File script : srcScriptsDir.listFiles()) {
+		if (scripts == null || scripts.length == 0) {
+			return;
+		}
 
-					if (!scriptAlredExecuted(EtlSide.SRC, script)) {
+		if (connInfo == null) {
+			throw new ForbiddenOperationException("There are " + etlSide + " startup scripts on '" + scriptsDir
+					+ "' but no " + etlSide + " connection is configured");
+		}
 
-						if (isIgnorableStartupScript(script)) {
-							continue;
-						}
+		Arrays.sort(scripts, Comparator.comparing(File::getName));
 
-						DBUtilities.runScriptOnDbServer(srcConnInfo, script.getAbsolutePath());
-						markScriptAsExecuted(EtlSide.SRC, script);
-					} else {
-						warn("Script was already executed: " + script);
+		debug("Found " + scripts.length + " scripts on " + etlSide + " startup scripts!");
+
+		StartupScriptExecutionRegistry registry = new StartupScriptExecutionRegistry(connInfo, etlSide, this);
+
+		for (File script : scripts) {
+			boolean ignorable = isIgnorableStartupScript(script);
+
+			StartupScriptExecutionRegistry.Decision decision = StartupScriptExecutionRegistry.decide(ignorable,
+					!ignorable && registry.isExecuted(script), !ignorable && legacyScriptMarkerExists(etlSide, script));
+
+			switch (decision) {
+				case SKIP_IGNORED:
+					break;
+				case SKIP_ALREADY_EXECUTED:
+					warn("Script was already executed on database '" + connInfo.determineSchema() + "': " + script);
+					break;
+				case REGISTER_LEGACY_EXECUTION:
+					warn("Script '" + script + "' was marked as executed by a previous ETL version. Recording it on database '"
+							+ connInfo.determineSchema() + "' without executing it again");
+
+					registry.markAsExecuted(script, this.generateProcessId(), true);
+					retireLegacyScriptMarker(etlSide, script);
+					break;
+				case EXECUTE:
+					try {
+						DBUtilities.runScriptOnDbServer(connInfo, script.getAbsolutePath());
 					}
-				}
-			}
+					catch (Exception e) {
+						err("Error found while executing script '" + script + "'", e);
 
-			File dstScriptsDir = this.getDstSqlStartupScriptsDirectory();
-
-			if (dstScriptsDir.listFiles() != null) {
-
-				for (File script : dstScriptsDir.listFiles()) {
-
-					if (!scriptAlredExecuted(EtlSide.DST, script)) {
-
-						if (isIgnorableStartupScript(script)) {
-							continue;
-						}
-
-						try {
-							DBUtilities.runScriptOnDbServer(dstConnInfo, script.getAbsolutePath());
-							markScriptAsExecuted(EtlSide.DST, script);
-						} catch (Exception e) {
-							err("Error found while executing script ''" + script + "'", e);
-
-							throw e;
-						}
-					} else {
-						warn("Script was already executed: " + script);
+						throw e;
 					}
 
-				}
+					registry.markAsExecuted(script, this.generateProcessId(), false);
+					break;
 			}
-
 		}
 	}
 
@@ -1504,22 +1519,31 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		return false;
 	}
 
-	private String generateExecutedScriptPath(EtlSide etlSide, File script) {
+	/**
+	 * Path of the file used by previous ETL versions to mark a startup script as executed. These
+	 * markers do not say on which database the script ran; they are only read to record the scripts
+	 * already executed on the database in use, and are then retired.
+	 */
+	private String generateLegacyExecutedScriptPath(EtlSide etlSide, File script) {
 		return this.getEtlRootDirectory() + "/process_status/executed-startup-scripts/" + etlSide + "_"
 				+ FileUtilities.generateFileName(script);
 	}
 
-	private void markScriptAsExecuted(EtlSide etlSide, File script) {
-		String dstFile = generateExecutedScriptPath(etlSide, script);
-
-		FileUtilities.tryToCreateDirectoryStructure(new File(dstFile).getParent());
-
-		FileUtilities.write(dstFile, "Executed At within process: " + this.generateProcessId() + " At "
-				+ DateAndTimeUtilities.getCurrentDate());
+	private boolean legacyScriptMarkerExists(EtlSide etlSide, File script) {
+		return new File(generateLegacyExecutedScriptPath(etlSide, script)).exists();
 	}
 
-	private boolean scriptAlredExecuted(EtlSide etlSide, File script) {
-		return new File(generateExecutedScriptPath(etlSide, script)).exists();
+	private void retireLegacyScriptMarker(EtlSide etlSide, File script) {
+		File marker = new File(generateLegacyExecutedScriptPath(etlSide, script));
+		File retired = new File(marker.getAbsolutePath() + ".migrated");
+
+		if (retired.exists()) {
+			retired.delete();
+		}
+
+		if (!marker.renameTo(retired)) {
+			warn("Could not retire the legacy startup script marker '" + marker + "'");
+		}
 	}
 
 	public boolean hasTestingItem() {

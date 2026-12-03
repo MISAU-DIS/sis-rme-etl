@@ -856,6 +856,29 @@ To complete the remaining records, turn the intro mode off and:
 In the OpenMRS module the value comes from the global property
 `eptsetl.quickStatusCheck` (default `false`), used for both levels.
 
+## Startup scripts
+
+The SQL files in `<etlRootDirectory>/dump-scripts/startup/src` and `.../startup/dst` are executed,
+in name order, on the source and destination databases when the main configuration starts
+(child configurations do not run them). `ignoreAllStartupScripts` and `ignorableStartupScripts`
+still allow skipping all or some of them.
+
+Each execution is recorded on the database where the script ran, in the table
+`etl_executed_startup_script` (created on demand on the schema of the connection), keyed by side
+(`SRC`/`DST`) and script file name, together with the SHA-256 of the script, the process id and the
+date. A script is executed only when that database has no record of it, so:
+
+- pointing the ETL to another database, or recreating a database, runs the scripts again on it;
+- a database that already received a script does not receive it twice, whatever ETL root
+  directory is used.
+
+Previous versions marked the scripts as executed with files in
+`<etlRootDirectory>/process_status/executed-startup-scripts`, without saying on which database.
+When such a file exists and the database has no record, the script is not executed again: the
+record is written on the database in use (`registered_from_legacy_marker = 1`) and the file is
+renamed to `*.migrated`, so that it is never applied to another database. To force a script to run
+again on a database, delete its row from `etl_executed_startup_script`.
+
 ## Data model
 
 The optional `dataModel` configuration controls precompiled POJOs and static
