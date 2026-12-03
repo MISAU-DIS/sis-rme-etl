@@ -1744,6 +1744,11 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 
 			for (EtlDestinationConfiguration destination : this.getDestinations()) {
 
+				// Disabled destinations are never loaded nor written, so they need no stage table.
+				if (destination.isDisabled()) {
+					continue;
+				}
+
 				if (destinationConnections.isJdbc(destination)) {
 					destination.requireJdbcTableDestination().ensureEtlStageTableExists(counter, srcConn,
 							destinationConnections);

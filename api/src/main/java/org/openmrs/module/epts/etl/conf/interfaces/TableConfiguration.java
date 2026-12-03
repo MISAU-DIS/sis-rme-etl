@@ -1558,6 +1558,12 @@ public interface TableConfiguration extends EtlDataSource {
 		if (!hasAlias())
 			throw new EtlConfException("You cannot generate orderingInfo before alias is generated!");
 
+		if (this.getPrimaryKey() == null) {
+			// Tables without primary key (e.g. tables only written to) have no default
+			// ordering
+			return;
+		}
+
 		List<String> fields = new ArrayList<>();
 
 		for (Key f : this.getPrimaryKey().getFields()) {
