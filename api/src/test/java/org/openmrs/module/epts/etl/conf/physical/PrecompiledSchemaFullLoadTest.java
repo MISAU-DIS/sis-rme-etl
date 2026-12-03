@@ -113,7 +113,7 @@ public class PrecompiledSchemaFullLoadTest {
 		assertEquals("obs", table.getChildRefInfo().get(0).getTableName());
 		assertEquals("person_id", table.getChildRefInfo().get(0).getRefMapping().get(0).getChildFieldName());
 		assertTrue(table.isAutoIncrementId());
-		assertEquals(Arrays.asList("INFO:Full load done using existing static data"), etl.messages);
+		assertEquals(Arrays.asList("DEBUG:Full load done using existing static data for table {}"), etl.messages);
 
 		if (mode == SchemaMetadataMode.PRECOMPILED) {
 			// This fixture validates compilation of one isolated generated class. Its
@@ -121,6 +121,8 @@ public class PrecompiledSchemaFullLoadTest {
 			// structural shared-PK generation is validated with complete model graphs.
 			table.setSharePkWith(null);
 			etl.setClassPath(Arrays.asList(System.getProperty("java.class.path").split(File.pathSeparator)));
+			// Resolves the POJO source/compiled directories under the temporary ETL root.
+			etl.getDataModel().init(etl);
 			table.generateRelatedPojoClass(EtlSide.SRC, true);
 			Class<? extends EtlDatabaseObject> generatedClass = table.getEtlRecordClass();
 			assertSame(generatedClass,
@@ -138,7 +140,14 @@ public class PrecompiledSchemaFullLoadTest {
 			generated.setFieldValue("person_id", 7);
 			assertEquals(27, generated.getFieldValue("locationId"));
 			assertTrue(Arrays.asList(generated.getInsertParamsWithObjectId()).contains(27));
-			assertEquals(5, generated.getFields().size());
+			// Generated objects always expose the four audit fields inherited from BaseVO
+			// (date_created, date_changed, date_voided, uuid), even when the table lacks some of them.
+			List<String> generatedFieldNames = new ArrayList<>();
+			for (Field generatedField : generated.getFields()) {
+				generatedFieldNames.add(generatedField.getName());
+			}
+			assertEquals(new java.util.TreeSet<>(Arrays.asList("date_created", "date_changed", "date_voided", "uuid",
+					"person_id", "location_id")), new java.util.TreeSet<>(generatedFieldNames));
 			Field inheritedDateVoided = generated.getField("date_voided");
 			assertSame(inheritedDateVoided, generated.getField("dateVoided"));
 			Date dateVoidedValue = new Date();
@@ -205,6 +214,16 @@ public class PrecompiledSchemaFullLoadTest {
 		@Override
 		public void debug(String message) {
 			messages.add("DEBUG:" + message);
+		}
+
+		@Override
+		public void debug(String message, Object... arguments) {
+			messages.add("DEBUG:" + message);
+		}
+
+		@Override
+		public void info(String message, Object... arguments) {
+			messages.add("INFO:" + message);
 		}
 
 		@Override

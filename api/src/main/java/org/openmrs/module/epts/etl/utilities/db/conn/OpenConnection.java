@@ -56,6 +56,12 @@ public class OpenConnection implements Connection, Closeable {
 
 	private BaseConfiguration openedFrom;
 
+	/**
+	 * Last auto-commit mode explicitly requested through {@link #setAutoCommit(boolean)}. When
+	 * {@code null}, the pool default ({@link DBConnectionInfo#isAutoCommit()}) applies.
+	 */
+	private Boolean requestedAutoCommit;
+
 	protected OpenConnection(Connection conn, BaseConfiguration openedFrom, DBConnectionService service) {
 		this.connection = conn;
 		this.operationTerminatedSuccessifully = false;
@@ -199,6 +205,12 @@ public class OpenConnection implements Connection, Closeable {
 		try {
 
 			if (connection.isClosed()) {
+
+				if (pendingWorkWasLost()) {
+					throw new SQLException("Connection " + this.id + " was closed outside the ETL before its "
+							+ "transaction was committed. The work done on it may not have been persisted");
+				}
+
 				return;
 			}
 
@@ -234,6 +246,24 @@ public class OpenConnection implements Connection, Closeable {
 		if (failure != null) {
 			throw failure;
 		}
+	}
+
+	/**
+	 * A connection closed before finalization only loses work when it was not closed by the ETL itself
+	 * (see {@link #close()}), the operation was marked as successful (so a commit was expected) and the
+	 * connection was not in auto-commit mode. This happens, for example, when the driver loses the
+	 * connection or the pool removes it as abandoned.
+	 */
+	private boolean pendingWorkWasLost() {
+		return this.closeDate == null && this.operationTerminatedSuccessifully && !wasInAutoCommitMode();
+	}
+
+	private boolean wasInAutoCommitMode() {
+		if (this.requestedAutoCommit != null) {
+			return this.requestedAutoCommit;
+		}
+
+		return connService != null && connService.getDbConnInfo() != null && connService.getDbConnInfo().isAutoCommit();
 	}
 
 	private void tryToReopen() throws SQLException {
@@ -300,6 +330,8 @@ public class OpenConnection implements Connection, Closeable {
 		tryToReopen();
 
 		connection.setAutoCommit(autoCommit);
+
+		this.requestedAutoCommit = autoCommit;
 	}
 
 	@Override
