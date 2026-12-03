@@ -608,8 +608,28 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 		}
 		PrimaryDataSourceConfiguration resolvedPrimary = configured.get(0);
 		validatePrimaryDataSource(resolvedPrimary);
+		applyResourceNameToTableDataSource(resolvedPrimary);
 		this.primaryDataSource = resolvedPrimary;
 		this.primaryDataSource.setParentSource(this);
+	}
+
+	/**
+	 * Like the destinations, a tableDataSource without an explicit tableName takes
+	 * the table name (and alias) from the source resource (source.name/alias).
+	 */
+	private void applyResourceNameToTableDataSource(PrimaryDataSourceConfiguration resolvedPrimary) {
+
+		if (resolvedPrimary != tableDataSource || resource == null || !utilities.stringHasValue(resource.getName())) {
+			return;
+		}
+
+		if (!utilities.stringHasValue(tableDataSource.getTableName())) {
+			tableDataSource.setTableName(resource.getName());
+		}
+
+		if (!utilities.stringHasValue(tableDataSource.getTableAlias()) && utilities.stringHasValue(resource.getAlias())) {
+			tableDataSource.setTableAlias(resource.getAlias());
+		}
 	}
 
 	private void validatePrimaryDataSource(PrimaryDataSourceConfiguration resolvedPrimary) {

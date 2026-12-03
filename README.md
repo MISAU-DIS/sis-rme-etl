@@ -22,19 +22,19 @@ An `EtlConfiguration` normally contains:
 
 ```text
 EtlConfiguration
-  â”œâ”€ connectors[]
-  â”œâ”€ operations[]
-  â””â”€ etlItemConfiguration[]
-       â”œâ”€ source
-       â”‚    â”œâ”€ connector â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€> connector endpoint
-       â”‚    â”œâ”€ exactly one primary source
-       â”‚    â”‚    â”œâ”€ tableDataSource â”€â”€â”€> tableName
-       â”‚    â”‚    â”œâ”€ jsonDataSource â”€â”€â”€â”€> name
-       â”‚    â”‚    â””â”€ csvDataSource â”€â”€â”€â”€â”€> name
-       â”‚    â””â”€ extra*DataSource[]
-       â””â”€ destinations[]
-            â”œâ”€ resource â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€> ConnectorRecordWriter
-            â””â”€ inferred/explicit physical adapter
+  ├─ connectors[]
+  ├─ operations[]
+  └─ etlItemConfiguration[]
+       ├─ source
+       │    ├─ connector ──────────────> connector endpoint
+       │    ├─ exactly one primary source
+       │    │    ├─ tableDataSource ───> tableName
+       │    │    ├─ jsonDataSource ────> name
+       │    │    └─ csvDataSource ─────> name
+       │    └─ extra*DataSource[]
+       └─ destinations[]
+            ├─ resource ───────────────> ConnectorRecordWriter
+            └─ inferred/explicit physical adapter
 ```
 
 The primary source is inferred during initialization. There is no `primary`
@@ -631,14 +631,14 @@ Adapter resolution uses this precedence:
 
 At most one adapter may be active. An explicit adapter must be compatible with
 the resolved connector. A destination without `resource` may still perform its
-logical `fullLoad`â€”loading data sources, mappings and transformersâ€”but it has
+logical `fullLoad`—loading data sources, mappings and transformers—but it has
 no physical writer.
 
 `EtlItemConfiguration.destinations` is the executable destination contract.
 The former `dstConf` property is no longer part of the current configuration
 model; its historical format and detailed relational options remain documented
 in [README-legacy.md](README-legacy.md). The destination architecture is
-detailed in [Destination architecture â€” T1](docs/destination-architecture-t1-contracts.md).
+detailed in [Destination architecture — T1](docs/destination-architecture-t1-contracts.md).
 
 ## Validation rules
 
