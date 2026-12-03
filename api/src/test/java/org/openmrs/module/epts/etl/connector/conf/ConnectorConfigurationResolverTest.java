@@ -211,4 +211,30 @@ class ConnectorConfigurationResolverTest {
 		connector.setId(id);
 		return connector;
 	}
+
+	@Test
+	void shouldMapBinaryLogWritingProperty() throws Exception {
+		DBConnectionInfo disabled = ConnectorConfigurationResolver
+				.resolveEndpoint(mapper.readValue("{\"properties\":{\"binaryLogWriting\":\"false\"}}",
+						ConnectorEndpointConfiguration.class), null)
+				.unwrap(DBConnectionInfo.class);
+		DBConnectionInfo enabled = ConnectorConfigurationResolver
+				.resolveEndpoint(mapper.readValue("{\"properties\":{\"binaryLogWriting\":true}}",
+						ConnectorEndpointConfiguration.class), null)
+				.unwrap(DBConnectionInfo.class);
+		DBConnectionInfo serverDefault = ConnectorConfigurationResolver
+				.resolveEndpoint(mapper.readValue("{\"properties\":{\"binaryLogWriting\":\"DEFAULT\"}}",
+						ConnectorEndpointConfiguration.class), null)
+				.unwrap(DBConnectionInfo.class);
+		DBConnectionInfo omitted = ConnectorConfigurationResolver
+				.resolveEndpoint(mapper.readValue("{\"properties\":{}}", ConnectorEndpointConfiguration.class), null)
+				.unwrap(DBConnectionInfo.class);
+
+		assertEquals(Boolean.FALSE, disabled.getBinaryLogWriting());
+		assertEquals(Boolean.TRUE, enabled.getBinaryLogWriting());
+		assertEquals(null, serverDefault.getBinaryLogWriting());
+		assertEquals(null, omitted.getBinaryLogWriting());
+		assertThrows(IllegalArgumentException.class,
+				() -> ConnectorConfigurationResolver.parseBinaryLogWriting("sometimes"));
+	}
 }

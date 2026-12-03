@@ -102,6 +102,50 @@ business records:
 
 An item can therefore read JSON or CSV while ETL state remains in a database.
 
+### Binary log writing (MySQL)
+
+A JDBC connector can decide whether the changes it makes are written to the
+MySQL binary log, without disabling the binary log on the server. Set the
+connector property `binaryLogWriting`:
+
+| Value | Effect on each session obtained from the pool |
+|---|---|
+| omitted, empty or `DEFAULT` | Nothing is changed; the server default applies. |
+| `false` | `SET SESSION sql_log_bin = 0`: changes are not written to the binary log. |
+| `true` | `SET SESSION sql_log_bin = 1`: changes are written to the binary log. |
+
+```json
+{
+  "id": "migr-dst",
+  "type": "JDBC",
+  "uri": "jdbc:mysql://localhost:3306/sisrme",
+  "properties": {
+    "binaryLogWriting": "${binaryLogWriting}"
+  }
+}
+```
+
+The same field (`binaryLogWriting`) is accepted on legacy `srcConnInfo`,
+`dstConnInfo` and `mainConnInfo` objects. At runtime the policy can be changed
+through `DBConnectionService#disableBinaryLogWriting()`,
+`enableBinaryLogWriting()` and `useServerDefaultBinaryLogWriting()`.
+
+Notes:
+
+- the database user needs `SESSION_VARIABLES_ADMIN` (or
+  `SYSTEM_VARIABLES_ADMIN`/`SUPER`); otherwise obtaining a connection fails
+  with a clear error;
+- the value is applied when a connection is taken from the pool and only when
+  that pooled session does not have it yet; connections already open keep their
+  value until they are returned;
+- one pool is shared by every configuration that uses the same connection URI,
+  so the first configuration defines the policy and conflicting values are
+  logged as warnings;
+- changes that skip the binary log do not reach replicas or binlog-based
+  tools (CDC, Debezium, point-in-time recovery). Use `false` only for data that
+  must stay local to that server;
+- only MySQL connections support this property.
+
 ## The `source` configuration
 
 `source` is the connector-neutral aggregate for all inputs of one ETL item. It

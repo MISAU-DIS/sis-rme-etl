@@ -118,6 +118,39 @@ public final class ConnectorConfigurationResolver {
 		if (schemaPath != null) {
 			jdbc.setDatabaseSchemaPath(String.valueOf(schemaPath));
 		}
+		if (configured.hasProperty("binaryLogWriting")) {
+			jdbc.setBinaryLogWriting(parseBinaryLogWriting(configured.getProperty("binaryLogWriting")));
+		}
+	}
+
+	/**
+	 * Accepts {@code true}/{@code false}; an empty value or {@code DEFAULT} keeps the server default.
+	 */
+	static Boolean parseBinaryLogWriting(Object value) {
+		if (value == null) {
+			return null;
+		}
+
+		if (value instanceof Boolean) {
+			return (Boolean) value;
+		}
+
+		String text = String.valueOf(value).trim();
+
+		if (text.isEmpty() || "DEFAULT".equalsIgnoreCase(text) || "SERVER_DEFAULT".equalsIgnoreCase(text)) {
+			return null;
+		}
+
+		if ("true".equalsIgnoreCase(text)) {
+			return Boolean.TRUE;
+		}
+
+		if ("false".equalsIgnoreCase(text)) {
+			return Boolean.FALSE;
+		}
+
+		throw new IllegalArgumentException(
+				"Invalid binaryLogWriting value '" + text + "'. Use true, false or DEFAULT");
 	}
 
 	public static ConnectorResource resolveResource(ConnectorResourceConfiguration configured,
