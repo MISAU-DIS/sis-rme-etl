@@ -856,6 +856,27 @@ To complete the remaining records, turn the intro mode off and:
 In the OpenMRS module the value comes from the global property
 `eptsetl.quickStatusCheck` (default `false`), used for both levels.
 
+### OpenMRS search index processor
+
+The operation that updates the OpenMRS search index (`afterEtlActionType`
+`DELETE`, staging table `sesp_sisrme_index_update_staging`) takes its processor
+from the `openmrsIndexUpdateProcessor` variable:
+
+```json
+"processorFullClassName": "${openmrsIndexUpdateProcessor}"
+```
+
+- `org.openmrs.module.epts.etl.openmrs.processor.OpenMrsInternalIndexUpdateProcessor`
+  (default): uses the in-process OpenMRS API (`Context`). It only works when the
+  ETL is started by the OpenMRS module.
+- `org.openmrs.module.epts.etl.openmrs.processor.OpenMrsIndexUpdateProcessor`:
+  calls the OpenMRS REST endpoint (`openmrsBaseUrl`, `openmrsEndpoint`) with
+  `openmrsUsername`/`openmrsPassword` or `openmrsBearerToken`. Use it when the
+  ETL runs outside OpenMRS (command line or IDE).
+
+In the OpenMRS module the value comes from the global property
+`eptsetl.openmrsIndexUpdateProcessor`.
+
 ## Startup scripts
 
 The SQL files in `<etlRootDirectory>/dump-scripts/startup/src` and `.../startup/dst` are executed,

@@ -44,6 +44,12 @@
 	</globalProperty>
 
 	<globalProperty>
+		<property>eptsetl.openmrsIndexUpdateProcessor</property>
+		<description>Processor used by the OpenMRS search index update operation: org.openmrs.module.epts.etl.openmrs.processor.OpenMrsInternalIndexUpdateProcessor (in-process OpenMRS API, default) or org.openmrs.module.epts.etl.openmrs.processor.OpenMrsIndexUpdateProcessor (HTTP, for runs outside OpenMRS).</description>
+		<defaultValue>org.openmrs.module.epts.etl.openmrs.processor.OpenMrsInternalIndexUpdateProcessor</defaultValue>
+	</globalProperty>
+
+	<globalProperty>
 		<property>eptsetl.ccrProgramId</property>
 		<description>CCR program ID.</description>
 		<defaultValue>6</defaultValue>
@@ -168,6 +174,12 @@
 		<property>eptsetl.includedPatientExtraCondition</property>
 		<description>Enable additional patient extraction conditions.</description>
 		<defaultValue>true</defaultValue>
+	</globalProperty>
+
+	<globalProperty>
+		<property>eptsetl.encounterToMigrateCondition</property>
+		<description>Operator applied to sesp_sisrme_encounter_to_migrate on the encounter extraction conditions: exists migrates only the listed encounters (initial central migration); not exists migrates the remaining ones (local health facility server).</description>
+		<defaultValue>not exists</defaultValue>
 	</globalProperty>
 
 	<globalProperty>
