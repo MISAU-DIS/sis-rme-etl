@@ -317,9 +317,33 @@ public class EtlProcessor extends TaskProcessor<EtlDatabaseObject> {
 			} else {
 				logDebug(msg);
 			}
-			tryToPerfomeEtlOnChild(etlItemConf, etlObjects, readers, writers);
+
+			// Children must only run for parents which produced a destination record. The src
+			// records are passed down only when the item has no enabled destination at all.
+			if (hasEnabledDestination(etlItemConf)) {
+				logDebug("Skipping child items of {} as no parent dst record was produced",
+						etlItemConf.getConfigCode());
+			} else {
+				tryToPerfomeEtlOnChild(etlItemConf, etlObjects, readers, writers);
+			}
 		}
 		return loadHelper;
+	}
+
+	private boolean hasEnabledDestination(EtlItemConfiguration etlItemConf) {
+
+		if (etlItemConf.getDestinations() == null) {
+			return false;
+		}
+
+		for (EtlDestinationConfiguration destination : etlItemConf.getDestinations()) {
+
+			if (!destination.isDisabled()) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	private void quickTransformRecord(EtlDatabaseObject srcRecord) throws DBException {

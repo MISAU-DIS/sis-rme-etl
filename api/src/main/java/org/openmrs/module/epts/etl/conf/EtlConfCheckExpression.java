@@ -62,6 +62,17 @@ public class EtlConfCheckExpression {
 				return;
 			}
 
+			// A logical destination (e.g. on applyCondition) may refer to any data source
+			// available to it, such as the source's extra data sources.
+			if (context instanceof EtlTransformTarget && !(context instanceof JdbcTableDestinationConfiguration)) {
+				EtlDataSource found = ((EtlTransformTarget) context).findDataSource(this.confName);
+
+				if (found != null) {
+					relatedConfiguration = found;
+					return;
+				}
+			}
+
 			ds = tryToLocateDsWithinSrcConf(ds);
 
 			if (tryToSelectDsToRelatedConfiguration(ds)) {
