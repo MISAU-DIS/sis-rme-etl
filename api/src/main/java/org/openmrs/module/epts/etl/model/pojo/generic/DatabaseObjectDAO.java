@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.UUID;
 
 import org.openmrs.module.epts.etl.conf.AbstractTableConfiguration;
-import org.openmrs.module.epts.etl.conf.DstConf;
+import org.openmrs.module.epts.etl.conf.JdbcTableDestinationConfiguration;
 import org.openmrs.module.epts.etl.conf.UniqueKeyInfo;
 import org.openmrs.module.epts.etl.conf.interfaces.TableConfiguration;
 import org.openmrs.module.epts.etl.conf.types.ActionOnEtlIssue;
@@ -22,9 +22,9 @@ import org.openmrs.module.epts.etl.model.base.BaseDAO;
 import org.openmrs.module.epts.etl.utilities.DateAndTimeUtilities;
 import org.openmrs.module.epts.etl.utilities.EtlLogger;
 import org.openmrs.module.epts.etl.utilities.concurrent.TimeCountDown;
-import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
 import org.openmrs.module.epts.etl.utilities.db.DBUtilities;
 import org.openmrs.module.epts.etl.utilities.db.SQLUtilities;
+import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
 
 public class DatabaseObjectDAO extends BaseDAO {
 
@@ -131,7 +131,7 @@ public class DatabaseObjectDAO extends BaseDAO {
 			sql += " WHERE 	record_origin_id = ? and record_origin_location_code = ? ";
 
 			return find(parentTableConfiguration.getLoadHealper(),
-					parentTableConfiguration.generateEtlRecordClass(parentTableConfiguration.getRelatedConnInfo()), sql,
+					parentTableConfiguration.generateEtlRecordClass(parentTableConfiguration.requireEtlSide()), sql,
 					params, conn);
 		} catch (Exception e) {
 			LOG.info("Error trying do retrieve dstRecord on table " + parentTableConfiguration.getTableName() + "["
@@ -191,7 +191,7 @@ public class DatabaseObjectDAO extends BaseDAO {
 	public static <T extends EtlDatabaseObject> T getByUniqueKeys(T record, Connection conn) throws DBException {
 		record.loadUniqueKeyValues();
 
-		TableConfiguration tableConfiguration = (TableConfiguration) record.getRelatedConfiguration();
+		TableConfiguration tableConfiguration = record.getRelatedConfiguration().requireRelatedTableConf();
 
 		if (!record.hasAtLeastOnUniqueKeyWIthAllFieldsFilled()) {
 			throw new ForbiddenOperationException("No valued uniqueKey found within object: " + record);
@@ -244,7 +244,7 @@ public class DatabaseObjectDAO extends BaseDAO {
 
 		@SuppressWarnings("unchecked")
 		Class<T> openMRSClass = (Class<T>) tableConfiguration
-				.generateEtlRecordClass(tableConfiguration.getRelatedConnInfo());
+				.generateEtlRecordClass(tableConfiguration.requireEtlSide());
 
 		String sql = "";
 
@@ -259,6 +259,7 @@ public class DatabaseObjectDAO extends BaseDAO {
 	@SuppressWarnings({ "unchecked", "deprecation" })
 	public static <T extends EtlDatabaseObject> T getByOid(TableConfiguration tabConf, Oid oid, Connection conn)
 			throws DBException {
+
 		try {
 
 			oid.setTabConf(tabConf);
@@ -267,7 +268,7 @@ public class DatabaseObjectDAO extends BaseDAO {
 				tabConf.fullLoad(conn);
 			}
 
-			Class<T> openMRSClass = (Class<T>) tabConf.generateEtlRecordClass(tabConf.getRelatedConnInfo());
+			Class<T> openMRSClass = (Class<T>) tabConf.generateEtlRecordClass(tabConf.requireEtlSide());
 
 			T record = openMRSClass.newInstance();
 
@@ -322,7 +323,7 @@ public class DatabaseObjectDAO extends BaseDAO {
 		sql += " LIMIT 0, 1";
 
 		return find(tableConfiguration.getLoadHealper(),
-				tableConfiguration.generateEtlRecordClass(tableConfiguration.getRelatedConnInfo()), sql, params, conn);
+				tableConfiguration.generateEtlRecordClass(tableConfiguration.requireEtlSide()), sql, params, conn);
 	}
 
 	public static long countAll(TableConfiguration tableConfiguration, Connection conn) throws DBException {
@@ -401,16 +402,16 @@ public class DatabaseObjectDAO extends BaseDAO {
 				+ tabConf.getPrimaryKey() + "\n)";
 		sql += "												   )";
 
-		return find(tabConf.getLoadHealper(), tabConf.generateEtlRecordClass(tabConf.getRelatedConnInfo()), sql, params,
+		return find(tabConf.getLoadHealper(), tabConf.generateEtlRecordClass(tabConf.requireEtlSide()), sql, params,
 				conn);
 	}
 
 	public static void remove(EtlDatabaseObject record, Connection conn) throws DBException {
-		record.loadObjectIdData((TableConfiguration) record.getRelatedConfiguration());
+		record.loadObjectIdData(record.getRelatedConfiguration().requireRelatedTableConf());
 
 		Object[] params = record.getObjectId().parseValuesToArray();
 
-		TableConfiguration conf = (TableConfiguration) record.getRelatedConfiguration();
+		TableConfiguration conf = record.getRelatedConfiguration().requireRelatedTableConf();
 
 		String sql = " DELETE" + " FROM " + conf.getFullTableName() + " WHERE  "
 				+ record.getObjectId().parseToParametrizedStringConditionWithoutAlias();
@@ -467,7 +468,7 @@ public class DatabaseObjectDAO extends BaseDAO {
 		sql += "			AND record_origin_location_code = ? ";
 
 		return search(tableConfiguration.getLoadHealper(),
-				tableConfiguration.generateEtlRecordClass(tableConfiguration.getRelatedConnInfo()), sql, params, conn);
+				tableConfiguration.generateEtlRecordClass(tableConfiguration.requireEtlSide()), sql, params, conn);
 	}
 
 	public static List<? extends EtlDatabaseObject> getByParentIdOnSpecificSchema(TableConfiguration tabConf,
@@ -516,7 +517,7 @@ public class DatabaseObjectDAO extends BaseDAO {
 		if (utilities.listHasNoElement(objects))
 			return;
 
-		TableConfiguration tabConf = (TableConfiguration) objects.get(0).getRelatedConfiguration();
+		TableConfiguration tabConf = objects.get(0).getRelatedConfiguration().requireRelatedTableConf();
 
 		insert(objects, tabConf, conn);
 	}
@@ -540,6 +541,7 @@ public class DatabaseObjectDAO extends BaseDAO {
 			return result;
 
 		List<EtlDatabaseObject> recordsToInsert = collectRecordsEligibleForInsert(objects);
+
 		if (recordsToInsert.isEmpty()) {
 			return result;
 		}
@@ -595,10 +597,11 @@ public class DatabaseObjectDAO extends BaseDAO {
 
 				LOG.trace("Inserted " + recordsToInsert.size() + " " + tabConf.getTableName());
 			} catch (DBException e) {
+
 				// The database may already have rolled back the complete transaction.
 				// Let the engine retry the transactional unit instead of falling back to
 				// individual inserts on an invalidated transaction.
-				if (e.isTemporaryDBErrr(conn)) {
+				if (e.isTemporaryDBErrr()) {
 					throw e;
 				}
 
@@ -608,13 +611,16 @@ public class DatabaseObjectDAO extends BaseDAO {
 				}
 
 				if (tryToResolveException) {
+
 					for (EtlDatabaseObject record : recordsToInsert) {
+
 						try {
 							record.loadObjectIdData(tabConf);
 
 							record.save(tabConf, conn);
 
 							if (generateOperationResult) {
+
 								if (record.isInEtlProcess() && record.getEtlDefaultEtlException() != null) {
 									result.addToRecordsWithUnresolvedErrors(record.getEtlInfo().getRelatedSrcObject(),
 											record.getEtlDefaultEtlException());
@@ -623,6 +629,7 @@ public class DatabaseObjectDAO extends BaseDAO {
 								}
 							}
 						} catch (DBException e1) {
+
 							if (e1.getMessage().contains("stage_record_id")) {
 								tabConf.getRelatedEtlConf()
 										.warn("Error encountered when creating stage record " + record);
@@ -668,7 +675,9 @@ public class DatabaseObjectDAO extends BaseDAO {
 
 	private static List<EtlDatabaseObject> collectRecordsEligibleForInsert(List<EtlDatabaseObject> objects) {
 		List<EtlDatabaseObject> recordsToInsert = new ArrayList<>(objects.size());
+
 		for (EtlDatabaseObject record : objects) {
+
 			if (record.isExcluded() || record.isInEtlProcess() && record.getEtlInfo().hasExceptionOnEtl()) {
 				continue;
 			}
@@ -730,6 +739,7 @@ public class DatabaseObjectDAO extends BaseDAO {
 		EtlDatabaseObject maxObj = find(GenericDatabaseObject.class, sql, null, conn);
 
 		if (maxObj != null) {
+
 			if (maxObj.getObjectId().getSimpleValueAsInt() < maxAcceptableId) {
 				return maxAcceptableId;
 			} else {
@@ -787,8 +797,8 @@ public class DatabaseObjectDAO extends BaseDAO {
 		SearchClauses<EtlDatabaseObject> searchClauses = searchParams.generateSearchClauses(null, null, null, conn,
 				null);
 
-		searchClauses
-				.setColumnsToSelect(function + "(" + searchParams.getConfig().getSrcConf().getPrimaryKey() + ") value");
+		searchClauses.setColumnsToSelect(
+				function + "(" + searchParams.getConfig().requireJdbcPrimaryDataSource().getPrimaryKey() + ") value");
 
 		Object[] params = {};
 
@@ -971,9 +981,11 @@ public class DatabaseObjectDAO extends BaseDAO {
 				new IntervalExtremeRecord());
 
 		for (EtlDatabaseObject record : objects) {
+
 			try {
 				record.delete(conn);
 			} catch (DBException e) {
+
 				if (!config.getRelatedEtlConf().getDefaultExceptionBehavior().ignore()) {
 					throw e;
 				}
@@ -985,8 +997,8 @@ public class DatabaseObjectDAO extends BaseDAO {
 		return result;
 	}
 
-	public static EtlOperationResultHeader<EtlDatabaseObject> update(List<EtlDatabaseObject> objects, DstConf dstConf,
-			Connection conn) throws DBException {
+	public static EtlOperationResultHeader<EtlDatabaseObject> update(List<EtlDatabaseObject> objects,
+			JdbcTableDestinationConfiguration dstConf, Connection conn) throws DBException {
 
 		EtlOperationResultHeader<EtlDatabaseObject> result = new EtlOperationResultHeader<>(
 				new IntervalExtremeRecord());
@@ -997,8 +1009,14 @@ public class DatabaseObjectDAO extends BaseDAO {
 			if (recordOnDB == null)
 				throw new ForbiddenOperationException("Atempt to update not existing record: " + record);
 
+			if (dstConf.hasActionWhenRecordIdIsSet() && dstConf.getIdentifiedRecordAction().isNone()) {
+				continue;
+			}
+
 			if (dstConf.hasActionWhenRecordIdIsSet() && dstConf.getIdentifiedRecordAction().isPatchUpdate()) {
+
 				for (Field field : dstConf.getFields()) {
+
 					if (!dstConf.getPatchFields().contains(field.getName())) {
 						record.setFieldValue(field.getName(), recordOnDB.getFieldValue(field.getName()));
 					}

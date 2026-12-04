@@ -106,6 +106,10 @@ public class TableOperationProgressInfo extends BaseVO {
 		return progressMeter;
 	}
 
+	public void setProgressMeter(EtlProgressMeter progressMeter) {
+		this.progressMeter = progressMeter;
+	}
+
 	public String getOriginAppLocationCode() {
 		return originAppLocationCode;
 	}

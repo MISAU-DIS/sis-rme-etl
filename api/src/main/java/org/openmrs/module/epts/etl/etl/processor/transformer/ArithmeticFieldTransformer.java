@@ -1,6 +1,5 @@
 package org.openmrs.module.epts.etl.etl.processor.transformer;
 
-import java.sql.Connection;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -66,7 +65,7 @@ public class ArithmeticFieldTransformer extends AbstractEtlFieldTransformer {
 	}
 
 	public static ArithmeticFieldTransformer getInstance(List<Object> parameters,
-			EtlTransformTarget relatedEtlTargedConf, TransformableField field, Connection conn) {
+			EtlTransformTarget relatedEtlTargedConf, TransformableField field) {
 
 		String key = buildCacheKey(relatedEtlTargedConf, field, parameters);
 
@@ -77,7 +76,9 @@ public class ArithmeticFieldTransformer extends AbstractEtlFieldTransformer {
 	@Override
 	public FieldTransformingInfo transform(EtlProcessor processor, EtlDatabaseObject srcObject,
 			EtlDatabaseObject transformedRecord, List<EtlDatabaseObject> additionalSrcObjects, TransformableField field,
-			Connection srcConn, Connection dstConn) throws DBException, EtlTransformationException {
+			org.openmrs.module.epts.etl.connector.capability.ConnectorRecordReader<?> reader,
+			org.openmrs.module.epts.etl.connector.capability.ConnectorRecordWriter<?> writer)
+			throws DBException, EtlTransformationException {
 
 		traceTransformationInitialization(field);
 

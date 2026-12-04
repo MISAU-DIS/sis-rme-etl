@@ -4,22 +4,27 @@ import java.sql.Connection;
 import java.util.List;
 
 import org.openmrs.module.epts.etl.conf.AbstractEtlDataConfiguration;
-import org.openmrs.module.epts.etl.conf.DstConf;
 import org.openmrs.module.epts.etl.conf.EtlConfiguration;
 import org.openmrs.module.epts.etl.conf.EtlItemConfiguration;
 import org.openmrs.module.epts.etl.conf.EtlOperationConfig;
-import org.openmrs.module.epts.etl.conf.datasource.SrcConf;
+import org.openmrs.module.epts.etl.conf.JdbcTableDestinationConfiguration;
+import org.openmrs.module.epts.etl.conf.datasource.JdbcTablePrimaryDataSourceConfiguration;
+import org.openmrs.module.epts.etl.conf.datasource.PrimaryDataSourceConfiguration;
 import org.openmrs.module.epts.etl.conf.interfaces.EtlDataConfiguration;
+import org.openmrs.module.epts.etl.conf.interfaces.TableConfiguration;
 import org.openmrs.module.epts.etl.conf.types.EtlActionType;
 import org.openmrs.module.epts.etl.conf.types.EtlDstType;
 import org.openmrs.module.epts.etl.conf.types.EtlOperationStatus;
 import org.openmrs.module.epts.etl.conf.types.EtlOperationType;
 import org.openmrs.module.epts.etl.connector.ConnectorReadRequest;
-import org.openmrs.module.epts.etl.connector.ConnectorRecordReader;
-import org.openmrs.module.epts.etl.connector.ConnectorRecordWriters;
 import org.openmrs.module.epts.etl.connector.ConnectorResource;
 import org.openmrs.module.epts.etl.connector.ConnectorType;
+import org.openmrs.module.epts.etl.connector.capability.ConnectorRecordReader;
+import org.openmrs.module.epts.etl.connector.capability.reader.ConnectorRecordReadersAggregator;
+import org.openmrs.module.epts.etl.connector.capability.writer.ConnectorRecordWritersAggregator;
 import org.openmrs.module.epts.etl.controller.OperationController;
+import org.openmrs.module.epts.etl.databasemodelgeneration.processor.DatabaseModelGenerationProcessor;
+import org.openmrs.module.epts.etl.databasepreparation.controller.DatabasePreparationProcessor;
 import org.openmrs.module.epts.etl.engine.AbstractEtlSearchParams;
 import org.openmrs.module.epts.etl.engine.Engine;
 import org.openmrs.module.epts.etl.engine.record_intervals_manager.IntervalExtremeRecord;
@@ -144,19 +149,53 @@ public abstract class TaskProcessor<T extends EtlDatabaseObject> extends Abstrac
 	}
 
 	public String getMainSrcTableName() {
-		return getSrcConf().getTableName();
+		return getPrimaryDataSource().getObjectName();
 	}
 
-	public SrcConf getSrcConf() {
-		return monitor.getSrcConf();
+	public JdbcTablePrimaryDataSourceConfiguration getJdbcPrimaryDataSource() {
+		return monitor.getJdbcPrimaryDataSource();
+	}
+
+	public PrimaryDataSourceConfiguration getPrimaryDataSource() {
+		return monitor.getPrimaryDataSource();
 	}
 
 	public AbstractEtlSearchParams<T> getSearchParams() {
 		return getEngine().getSearchParams();
 	}
 
-	public void extractTransformAndLoad(boolean useMultiThreadSearch, ConnectorRecordReader<T> reader,
-			ConnectorRecordWriters writers) throws DBException {
+	/*
+	 * public ConnectorRecordWritersAggregator createRecordWriters() throws
+	 * DBException { return
+	 * getEtlItemConfiguration().createDestinationWriters(getEngine()); }
+	 * 
+	 * public ConnectorRecordReader<T>
+	 * createRecordReader(ConnectorRecordWritersAggregator writers) throws
+	 * DBException { return
+	 * getEtlItemConfiguration().createSourceReader(getSearchParams(), getEngine(),
+	 * writers); }
+	 * 
+	 * public ConnectorRecordReadersAggregator
+	 * createRecordReaders(ConnectorRecordWritersAggregator writers) throws
+	 * DBException { ConnectorRecordReadersAggregator readers =
+	 * getEtlItemConfiguration().createSourceReaders(getSearchParams(), getEngine(),
+	 * writers); setRecordReaders(readers); return readers; } public
+	 * ConnectorRecordReadersAggregator getRecordReaders() { return recordReaders; }
+	 * 
+	 * public void setRecordReaders(ConnectorRecordReadersAggregator recordReaders)
+	 * { this.recordReaders = recordReaders; }
+	 * 
+	 * public ConnectorRecordReader<? extends EtlDatabaseObject>
+	 * getRecordReader(EtlDataSource dataSource) {
+	 * 
+	 * if (recordReaders == null) { throw new
+	 * IllegalStateException("Connector reader scope has not been initialized for this processor"
+	 * ); } return recordReaders.get(dataSource); }
+	 */
+
+	public void extractTransformAndLoad(boolean useMultiThreadSearch, ConnectorRecordReadersAggregator readers,
+			ConnectorRecordWritersAggregator writers) throws DBException {
+		ConnectorRecordReader<T> reader = readers.getPrimary();
 
 		if (this.getRelatedEtlOperationConfig().isDisableMultithreadingSearch()
 				|| this.getRelatedEtlOperationConfig().getParallelProcessingStrategy().isRangePartitioning()
@@ -172,15 +211,20 @@ public abstract class TaskProcessor<T extends EtlDatabaseObject> extends Abstrac
 		} else {
 			logInfo("SERCHING NEXT RECORDS " + threads);
 		}
+		List<T> records = null;
 
-		List<T> records = reader.read(new ConnectorReadRequest<>(getLimits(), null, null, useMultiThreadSearch));
+		if (this instanceof DatabasePreparationProcessor || this instanceof DatabaseModelGenerationProcessor) {
+			records = this.getSearchParams().search(getLimits(), null, null, reader.unwrap(Connection.class), null);
+		} else {
+			records = reader.read(new ConnectorReadRequest<>(this.getLimits(), null, null, useMultiThreadSearch));
+		}
 
 		logDebug("SERCH NEXT MIGRATION RECORDS FOR ETL '" + this.getEtlItemConfiguration().getConfigCode()
-				+ "' ON TABLE '" + getSrcConf().getTableName() + "' FINISHED. FOUND: '" + utilities.arraySize(records)
-				+ "' RECORDS.");
+				+ "' ON SOURCE '" + getPrimaryDataSource().getObjectName() + "' FINISHED. FOUND: '"
+				+ utilities.arraySize(records) + "' RECORDS.");
 
 		if (utilities.listHasElement(records)) {
-			transformAndLoadExtractedRecords(records, reader, writers);
+			transformAndLoadExtractedRecords(records, readers, writers);
 		} else {
 			logDebug("NO SRC RECORD FOUND FOR ETL!");
 		}
@@ -191,63 +235,63 @@ public abstract class TaskProcessor<T extends EtlDatabaseObject> extends Abstrac
 	 * Processes records that were already extracted by the engine. This is used by
 	 * result-partitioning strategies, where extraction must happen exactly once.
 	 */
-	public void transformAndLoadExtractedRecords(List<T> records, ConnectorRecordReader<T> reader,
-			ConnectorRecordWriters writers) throws DBException {
+	public void transformAndLoadExtractedRecords(List<T> records, ConnectorRecordReadersAggregator readers,
+			ConnectorRecordWritersAggregator writers) throws DBException {
 
 		prepareExtractedRecords(records, writers);
 
 		logWarn("PERFORMING " + getRelatedOperationController().getOperationType().name().toLowerCase() + " OF '"
-				+ records.size() + "' RECORDS OF TABLE '" + this.getSrcConf().getAlias() + "'");
+				+ records.size() + "' RECORDS OF SOURCE '" + this.getPrimaryDataSource().getAlias() + "'");
 
 		if (getActionType().isDelete()) {
 			performeDelete(records, writers);
 		} else {
-			transformAndLoad(records, reader, writers);
+			transformAndLoad(records, readers, writers);
 		}
 
 		logWarn("TASK {} ON {} RECORDS OF TABLE {} DONE ",
 				getRelatedOperationController().getOperationType().name().toLowerCase(), " OF '" + records.size(),
-				this.getSrcConf().getTableAlias());
+				this.getPrimaryDataSource().getAlias());
 
 	}
 
 	/** Prepares and transforms records already extracted by the engine. */
 	@SuppressWarnings("unchecked")
-	public void transformExtractedRecords(List<T> records, ConnectorRecordReader<T> reader,
-			ConnectorRecordWriters writers) throws DBException {
+	public void transformExtractedRecords(List<T> records, ConnectorRecordReadersAggregator readers,
+			ConnectorRecordWritersAggregator writers) throws DBException {
 
 		prepareExtractedRecords(records, writers);
 
-		transform((List<EtlDatabaseObject>) (List<?>) records, reader, writers);
+		transform((List<EtlDatabaseObject>) (List<?>) records, readers, writers);
 	}
 
 	/** Loads records previously transformed by one or more processors. */
 	@SuppressWarnings("unchecked")
-	public void loadTransformedRecords(List<T> records, ConnectorRecordReader<T> reader, ConnectorRecordWriters writers)
-			throws DBException {
+	public void loadTransformedRecords(List<T> records, ConnectorRecordReadersAggregator readers,
+			ConnectorRecordWritersAggregator writers) throws DBException {
 
 		getTaskResultInfo().setProcessedRecords((List<EtlDatabaseObject>) (List<?>) records);
 
-		load((List<EtlDatabaseObject>) (List<?>) records, reader, writers);
+		load((List<EtlDatabaseObject>) (List<?>) records, readers, writers);
 	}
 
-	public void load(List<EtlDatabaseObject> etlObjects, ConnectorRecordReader<?> reader,
-			ConnectorRecordWriters writers) throws DBException {
+	public void load(List<EtlDatabaseObject> etlObjects, ConnectorRecordReadersAggregator readers,
+			ConnectorRecordWritersAggregator writers) throws DBException {
 		throw new ForbiddenOperationException("This processor does not support an independent load phase");
 	}
 
-	public void transformAndLoad(List<T> records, ConnectorRecordReader<?> reader, ConnectorRecordWriters writers)
-			throws DBException {
+	public void transformAndLoad(List<T> records, ConnectorRecordReadersAggregator readers,
+			ConnectorRecordWritersAggregator writers) throws DBException {
 		throw new ForbiddenOperationException("This processor does not support transform and load");
 	}
 
-	public void transform(List<EtlDatabaseObject> records, ConnectorRecordReader<?> reader,
-			ConnectorRecordWriters writers) throws DBException {
+	public void transform(List<EtlDatabaseObject> records, ConnectorRecordReadersAggregator readers,
+			ConnectorRecordWritersAggregator writers) throws DBException {
 
 		throw new ForbiddenOperationException("This processor does not support an independent transform phase");
 	}
 
-	private void prepareExtractedRecords(List<T> records, ConnectorRecordWriters writers) throws DBException {
+	private void prepareExtractedRecords(List<T> records, ConnectorRecordWritersAggregator writers) throws DBException {
 
 		if (!utilities.listHasElement(records)) {
 			return;
@@ -258,16 +302,18 @@ public abstract class TaskProcessor<T extends EtlDatabaseObject> extends Abstrac
 		getTaskResultInfo().addProcessedRecords(records);
 	}
 
-	private void performeDelete(List<T> records, ConnectorRecordWriters writers) throws DBException {
-		logDebug("Starting the deletion of " + records.size() + " " + getSrcConf().getTableName() + " on db...");
+	private void performeDelete(List<T> records, ConnectorRecordWritersAggregator writers) throws DBException {
+		logDebug("Starting the deletion of " + records.size() + " " + getJdbcPrimaryDataSource().getTableName()
+				+ " on db...");
 
 		this.loadAndAddResult(TaskProcessorConnectorSupport.delete(this, records, writers));
 
-		logDebug(records.size() + " " + getSrcConf().getTableName() + "  deleted on db!");
+		logDebug(records.size() + " " + getJdbcPrimaryDataSource().getTableName() + "  deleted on db!");
 
 	}
 
 	void loadAndAddResult(EtlOperationResultHeader<T> result) {
+
 		if (result != null) {
 			this.getTaskResultInfo().addAllFromOtherResult(result);
 		}
@@ -277,8 +323,9 @@ public abstract class TaskProcessor<T extends EtlDatabaseObject> extends Abstrac
 		return getRelatedEtlOperationConfig().getActionType();
 	}
 
-	public EtlDstType determineDstType(DstConf dstConf) {
+	public EtlDstType determineDstType(JdbcTableDestinationConfiguration dstConf) {
 		ConnectorResource resource = dstConf.getResolvedResource();
+
 		if (resource == null) {
 			throw new IllegalStateException("Destination resource has not been initialized for " + dstConf);
 		}
@@ -289,8 +336,8 @@ public abstract class TaskProcessor<T extends EtlDatabaseObject> extends Abstrac
 		}
 
 		if (connectorType != ConnectorType.JDBC) {
-			throw new ForbiddenOperationException("Connector type '" + connectorType
-					+ "' does not use the legacy EtlDstType classification");
+			throw new ForbiddenOperationException(
+					"Connector type '" + connectorType + "' does not use the legacy EtlDstType classification");
 		}
 
 		if (!getEtlItemConfiguration().usesLegacyDestinationResource(dstConf)) {
@@ -300,11 +347,11 @@ public abstract class TaskProcessor<T extends EtlDatabaseObject> extends Abstrac
 		return determineLegacyDstType(dstConf);
 	}
 
-	private EtlDstType determineLegacyDstType(DstConf dstConf) {
+	private EtlDstType determineLegacyDstType(JdbcTableDestinationConfiguration dstConf) {
 		EtlDstType dstType = dstConf.getDstType();
 
 		if (dstType == null) {
-			dstType = dstConf.getSrcConf().getDstType();
+			dstType = dstConf.getParentConf().requireJdbcPrimaryDataSource().getDstType();
 		}
 
 		if (dstType == null) {
@@ -315,9 +362,14 @@ public abstract class TaskProcessor<T extends EtlDatabaseObject> extends Abstrac
 	}
 
 	private void beforeSync(List<T> records) {
+		TableConfiguration primaryTable = getPrimaryDataSource().retrieveRelatedTableConf();
+		if (primaryTable == null)
+			return;
+
 		for (EtlObject rec : records) {
+
 			if (rec instanceof EtlDatabaseObject) {
-				((EtlDatabaseObject) rec).loadObjectIdData(getSrcConf());
+				((EtlDatabaseObject) rec).loadObjectIdData(primaryTable);
 			}
 		}
 	}
@@ -403,6 +455,7 @@ public abstract class TaskProcessor<T extends EtlDatabaseObject> extends Abstrac
 	@SuppressWarnings("unchecked")
 	@Override
 	public boolean equals(Object obj) {
+
 		if (obj == null || !(obj instanceof TaskProcessor)) {
 			return false;
 		}

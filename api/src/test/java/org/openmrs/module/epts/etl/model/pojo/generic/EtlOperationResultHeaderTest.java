@@ -16,7 +16,7 @@ public class EtlOperationResultHeaderTest {
 		return new EtlOperationResultHeader<>((IntervalExtremeRecord) null);
 	}
 
-	private EtlDatabaseObject record(Oid oid, EtlDatabaseObjectConfiguration scope) {
+	private EtlDatabaseObject record(Oid oid, EtlObjectConfiguration scope) {
 		return (EtlDatabaseObject) Proxy.newProxyInstance(getClass().getClassLoader(),
 				new Class<?>[] {EtlDatabaseObject.class}, (proxy, method, args) -> {
 					switch (method.getName()) {
@@ -96,8 +96,8 @@ public class EtlOperationResultHeaderTest {
 	@Test public void configurationScopesDoNotCollide() {
 		EtlOperationResultHeader<EtlDatabaseObject> result = header();
 		for (int i = 0; i < 2; i++) {
-			EtlDatabaseObjectConfiguration scope = (EtlDatabaseObjectConfiguration) Proxy.newProxyInstance(
-					getClass().getClassLoader(), new Class<?>[] {EtlDatabaseObjectConfiguration.class},
+			EtlObjectConfiguration scope = (EtlObjectConfiguration) Proxy.newProxyInstance(
+					getClass().getClassLoader(), new Class<?>[] {EtlObjectConfiguration.class},
 					(proxy, method, args) -> null);
 			result.addToRecordsWithNoError(record(Oid.fastCreate("id", 1), scope));
 		}
@@ -150,12 +150,14 @@ public class EtlOperationResultHeaderTest {
 	@Test public void documentsTheActualInconsistences() throws Exception {
 		AtomicInteger saves = new AtomicInteger();
 		EtlOperationResultHeader<EtlDatabaseObject> result = header();
-		result.addOrUpdate(new EtlOperationItemResult<>(record(1), new InconsistenceInfo() {
+		result.addOrUpdate(new EtlOperationItemResult<>(record(Oid.fastCreate("id", 1),
+				new org.openmrs.module.epts.etl.conf.GenericTableConfiguration("patient")), new InconsistenceInfo() {
 			@Override public Object getDefaultParentId() { return null; }
 			@Override public void save(org.openmrs.module.epts.etl.conf.interfaces.TableConfiguration conf,
 					java.sql.Connection conn) { saves.incrementAndGet(); }
 		}));
-		result.documentErrors(null, null);
+		result.documentErrors(new org.openmrs.module.epts.etl.connector.capability.reader.ConnectorRecordReadersAggregator(
+				null, java.util.Collections.emptyMap(), java.util.Collections.emptyMap()), null);
 		assertEquals(1, saves.get());
 	}
 

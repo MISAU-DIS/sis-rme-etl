@@ -1,11 +1,11 @@
 package org.openmrs.module.epts.etl.conf.datasource;
 
 import java.sql.Connection;
-import java.util.ArrayList;
 import java.util.List;
 
 import org.openmrs.module.epts.etl.conf.AbstractEtlDataConfiguration;
 import org.openmrs.module.epts.etl.conf.ChildTable;
+import org.openmrs.module.epts.etl.conf.RecordSchemaConfiguration;
 import org.openmrs.module.epts.etl.conf.UniqueKeyInfo;
 import org.openmrs.module.epts.etl.conf.datasource.json.JsonEtlObjectParent;
 import org.openmrs.module.epts.etl.conf.interfaces.EtlAdditionalDataSource;
@@ -13,6 +13,10 @@ import org.openmrs.module.epts.etl.conf.interfaces.EtlDataConfiguration;
 import org.openmrs.module.epts.etl.conf.interfaces.EtlSrcConf;
 import org.openmrs.module.epts.etl.conf.interfaces.ParentTable;
 import org.openmrs.module.epts.etl.conf.interfaces.TableConfiguration;
+import org.openmrs.module.epts.etl.conf.types.EtlSide;
+import org.openmrs.module.epts.etl.connector.ConnectorResource;
+import org.openmrs.module.epts.etl.connector.capability.ConnectorRecordReader;
+import org.openmrs.module.epts.etl.connector.conf.ConnectorResourceConfiguration;
 import org.openmrs.module.epts.etl.etl.processor.EtlProcessor;
 import org.openmrs.module.epts.etl.exceptions.DatabaseResourceDoesNotExists;
 import org.openmrs.module.epts.etl.exceptions.EtlConfException;
@@ -23,16 +27,46 @@ import org.openmrs.module.epts.etl.model.pojo.generic.DatabaseObjectLoaderHelper
 import org.openmrs.module.epts.etl.utilities.db.conn.DBConnectionInfo;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 public class JsonSimpleOutputDataSource extends AbstractEtlDataConfiguration
 		implements EtlAdditionalDataSource, EtlSrcConf {
+
+	private ConnectorResourceConfiguration resource;
+
+	private transient ConnectorResource resolvedResource;
+
+	@Override
+	public ConnectorResourceConfiguration getResource() {
+		return resource;
+	}
+
+	@Override
+	public void setResource(ConnectorResourceConfiguration resource) {
+		this.resource = resource;
+	}
+
+	@Override
+	@JsonIgnore
+	public ConnectorResource getResolvedResource() {
+		return resolvedResource;
+	}
+
+	@Override
+	@JsonIgnore
+	public void setResolvedResource(ConnectorResource resolvedResource) {
+		this.resolvedResource = resolvedResource;
+	}
 
 	private final Object LOCK = new Object();
 
 	private String name;
 
-	private SrcConf parent;
+	private PrimaryDataSourceConfiguration parent;
 
 	private List<String> fields;
+
+	private RecordSchemaConfiguration recordSchema;
 
 	private List<Field> dataSourceFields;
 
@@ -81,10 +115,11 @@ public class JsonSimpleOutputDataSource extends AbstractEtlDataConfiguration
 
 	@Override
 	public void setParentConf(EtlDataConfiguration relatedParent) {
-		if (relatedParent instanceof SrcConf) {
-			this.parent = (SrcConf) relatedParent;
+
+		if (relatedParent instanceof PrimaryDataSourceConfiguration) {
+			this.parent = (PrimaryDataSourceConfiguration) relatedParent;
 		} else {
-			throw new ForbiddenOperationException("The parent of JsonOutputDataSource must be a SrcConf!");
+			throw new ForbiddenOperationException("The parent of JsonOutputDataSource must be a primary data source!");
 		}
 	}
 
@@ -100,7 +135,7 @@ public class JsonSimpleOutputDataSource extends AbstractEtlDataConfiguration
 
 	@Override
 	public void fullLoad() throws DBException {
-		fullLoad();
+		fullLoad(null);
 	}
 
 	@Override
@@ -112,24 +147,28 @@ public class JsonSimpleOutputDataSource extends AbstractEtlDataConfiguration
 			if (isFullLoaded())
 				return;
 
-			List<Field> dsFields = new ArrayList<>();
-
 			if (!utilities.stringHasValue(this.getName())) {
 				throw new EtlConfException("Name is required for outputDatasource.");
 			}
 
-			if (utilities.listHasNoElement(fields)) {
+			if (recordSchema == null && utilities.listHasNoElement(fields)) {
 				throw new EtlConfException("The fields list cannot be null in the Datasource " + this.getName());
 			}
 
-			for (String fieldName : this.fields) {
-				dsFields.add(Field.fastCreateField(fieldName));
-			}
-
-			this.dataSourceFields = dsFields;
+			RecordSchemaConfiguration schema = recordSchema != null ? recordSchema
+					: RecordSchemaConfiguration.fromFieldNames(this.fields);
+			this.dataSourceFields = schema.resolveFields("JSON data source '" + this.getName() + "'");
 
 		}
 
+	}
+
+	public RecordSchemaConfiguration getRecordSchema() {
+		return recordSchema;
+	}
+
+	public void setRecordSchema(RecordSchemaConfiguration recordSchema) {
+		this.recordSchema = recordSchema;
 	}
 
 	@Override
@@ -145,7 +184,7 @@ public class JsonSimpleOutputDataSource extends AbstractEtlDataConfiguration
 	}
 
 	@Override
-	public SrcConf getParentConf() {
+	public PrimaryDataSourceConfiguration getParentConf() {
 		return this.parent;
 	}
 
@@ -191,7 +230,7 @@ public class JsonSimpleOutputDataSource extends AbstractEtlDataConfiguration
 
 	@Override
 	public DBConnectionInfo getRelatedConnInfo() {
-		return this.getRelatedSrcConf().getRelatedConnInfo();
+		return this.getRelatedPrimaryDataSource().getRelatedConnInfo();
 	}
 
 	@Override
@@ -204,7 +243,7 @@ public class JsonSimpleOutputDataSource extends AbstractEtlDataConfiguration
 	}
 
 	@Override
-	public void generateRelatedPojoClass(DBConnectionInfo connInfo, Boolean fullClass) {
+	public void generateRelatedPojoClass(EtlSide connInfo, Boolean fullClass) {
 	}
 
 	@Override
@@ -243,7 +282,7 @@ public class JsonSimpleOutputDataSource extends AbstractEtlDataConfiguration
 
 	@Override
 	public EtlDatabaseObject loadRelatedSrcObject(EtlProcessor processor, EtlDatabaseObject srcObject,
-			EtlDatabaseObject dstObject, List<EtlDatabaseObject> avaliableSrcObjects, Connection conn)
+			EtlDatabaseObject dstObject, List<EtlDatabaseObject> avaliableSrcObjects, ConnectorRecordReader<?> reader)
 			throws DBException {
 
 		return null;
@@ -255,13 +294,13 @@ public class JsonSimpleOutputDataSource extends AbstractEtlDataConfiguration
 	}
 
 	@Override
-	public SrcConf getRelatedSrcConf() {
-		return this.parent;
+	public PrimaryDataSourceConfiguration getRelatedPrimaryDataSource() {
+		return parent;
 	}
 
 	@Override
-	public void setRelatedSrcConf(SrcConf relatedSrcConf) {
-		this.parent = relatedSrcConf;
+	public void setRelatedPrimaryDataSource(PrimaryDataSourceConfiguration primaryDataSource) {
+		this.parent = primaryDataSource;
 	}
 
 	public JsonEtlObjectParent select(List<JsonEtlObjectParent> parents) {
@@ -269,6 +308,7 @@ public class JsonSimpleOutputDataSource extends AbstractEtlDataConfiguration
 			return null;
 
 		for (JsonEtlObjectParent p : parents) {
+
 			if (this.childField.equals(p.getChild_field())) {
 				return p;
 			}
@@ -296,4 +336,13 @@ public class JsonSimpleOutputDataSource extends AbstractEtlDataConfiguration
 		this.excludedFieldsFromObjectDesc = excludedFieldsFromObjectDesc;
 	}
 
+	@Override
+	public TableConfiguration retrieveRelatedTableConf() {
+		return null;
+	}
+
+	@Override
+	public List<String> getIgnorableFields() {
+		return null;
+	}
 }

@@ -8,16 +8,17 @@ import java.util.Set;
 import org.openmrs.module.epts.etl.conf.EtlField;
 import org.openmrs.module.epts.etl.conf.datasource.PreparedQuery;
 import org.openmrs.module.epts.etl.conf.types.DbmsType;
+import org.openmrs.module.epts.etl.connector.capability.ConnectorRecordReader;
 import org.openmrs.module.epts.etl.engine.Engine;
 import org.openmrs.module.epts.etl.exceptions.DatabaseResourceDoesNotExists;
 import org.openmrs.module.epts.etl.exceptions.EtlExceptionImpl;
 import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
 import org.openmrs.module.epts.etl.exceptions.PojoNotFoundException;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
-import org.openmrs.module.epts.etl.model.pojo.generic.EtlDatabaseObjectConfiguration;
+import org.openmrs.module.epts.etl.model.pojo.generic.EtlObjectConfiguration;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
 
-public interface EtlDataSource extends EtlDatabaseObjectConfiguration {
+public interface EtlDataSource extends EtlObjectConfiguration {
 
 	static final Object LOCK = new Object();
 
@@ -38,6 +39,7 @@ public interface EtlDataSource extends EtlDatabaseObjectConfiguration {
 			Set<EtlDataSource> datasources = new HashSet<>();
 
 			for (EtlDatabaseObject obj : avaliableSrcObjects) {
+
 				if (obj.getRelatedConfiguration() instanceof EtlDataSource) {
 
 					datasources.add((EtlDataSource) obj.getRelatedConfiguration());
@@ -54,6 +56,7 @@ public interface EtlDataSource extends EtlDatabaseObjectConfiguration {
 	}
 
 	default void prepare(List<EtlDatabaseObject> avaliableSrcObjects, Connection conn) throws DBException {
+
 		if (isPrepared()) {
 			return;
 		}
@@ -68,8 +71,9 @@ public interface EtlDataSource extends EtlDatabaseObjectConfiguration {
 	}
 
 	default List<EtlDatabaseObject> searchRecords(Engine<? extends EtlDatabaseObject> engine,
-			EtlDatabaseObject parentSrcObject, List<EtlDatabaseObject> auxDataSourceObjects, Connection srcConn)
-			throws DBException {
+			EtlDatabaseObject parentSrcObject, List<EtlDatabaseObject> auxDataSourceObjects,
+			ConnectorRecordReader<?> reader) throws DBException {
+		Connection srcConn = reader.unwrap(Connection.class);
 
 		List<EtlDatabaseObject> avaliableSrcObjects = parentSrcObject != null ? utilities.parseToList(parentSrcObject)
 				: null;
@@ -94,7 +98,9 @@ public interface EtlDataSource extends EtlDatabaseObjectConfiguration {
 			}
 
 			if (dsAsJoining.hasAuxExtractTable()) {
+
 				for (JoinableEntity j : dsAsJoining.getJoiningTable()) {
+
 					if (!j.doNotUseAsDatasource()) {
 						j.loadOwnFieldsToEtlFields(etlFields, false);
 					}
@@ -117,20 +123,8 @@ public interface EtlDataSource extends EtlDatabaseObjectConfiguration {
 	 */
 	String getQuery();
 
-	@SuppressWarnings("deprecation")
 	default EtlDatabaseObject newInstance() throws PojoNotFoundException {
-		try {
-			if (getEtlRecordClass() == null) {
-				throw new PojoNotFoundException(this);
-			}
-
-			EtlDatabaseObject obj = getEtlRecordClass().newInstance();
-			obj.setRelatedConfiguration(this);
-
-			return obj;
-		} catch (InstantiationException | IllegalAccessException | ForbiddenOperationException e) {
-			throw new PojoNotFoundException(e);
-		}
+		return createRecordInstance();
 	}
 
 	default void init(EtlDataConfiguration relatedParent, EtlDatabaseObject etlSchemaObject, Connection srcConn,
@@ -157,7 +151,7 @@ public interface EtlDataSource extends EtlDatabaseObjectConfiguration {
 		this.tryToLoadSchemaInfo(etlSchemaObject, conn);
 
 		try {
-			this.setEtlRecordClass(this.generateEtlRecordClass(getRelatedConnInfo()));
+			this.setEtlRecordClass(this.generateEtlRecordClass(requireEtlSide()));
 		} catch (PojoNotFoundException e) {
 		}
 	}

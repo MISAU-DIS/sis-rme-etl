@@ -56,6 +56,12 @@ public class OpenConnection implements Connection, Closeable {
 
 	private BaseConfiguration openedFrom;
 
+	/**
+	 * Last auto-commit mode explicitly requested through {@link #setAutoCommit(boolean)}. When
+	 * {@code null}, the pool default ({@link DBConnectionInfo#isAutoCommit()}) applies.
+	 */
+	private Boolean requestedAutoCommit;
+
 	protected OpenConnection(Connection conn, BaseConfiguration openedFrom, DBConnectionService service) {
 		this.connection = conn;
 		this.operationTerminatedSuccessifully = false;
@@ -100,6 +106,7 @@ public class OpenConnection implements Connection, Closeable {
 			return;
 
 		for (OpenConnection conn : conns) {
+
 			if (conn != null) {
 				conn.markAsSuccessifullyTerminated();
 			}
@@ -111,15 +118,20 @@ public class OpenConnection implements Connection, Closeable {
 			return;
 
 		RuntimeException failure = null;
+
 		for (OpenConnection conn : conns) {
+
 			if (conn != null) {
+
 				try {
+
 					// A failed commit must not authorize commits on the remaining resources.
 					if (failure != null) {
 						conn.setOperationTerminatedSuccessifully(false);
 					}
 					conn.finalizeConnection(finalizer);
 				} catch (Exception e) {
+
 					if (failure == null) {
 						failure = e instanceof RuntimeException ? (RuntimeException) e : new RuntimeException(e);
 					} else {
@@ -128,6 +140,7 @@ public class OpenConnection implements Connection, Closeable {
 				}
 			}
 		}
+
 		if (failure != null) {
 			throw failure;
 		}
@@ -188,12 +201,21 @@ public class OpenConnection implements Connection, Closeable {
 			return;
 
 		RuntimeException failure = null;
+
 		try {
+
 			if (connection.isClosed()) {
+
+				if (pendingWorkWasLost()) {
+					throw new SQLException("Connection " + this.id + " was closed outside the ETL before its "
+							+ "transaction was committed. The work done on it may not have been persisted");
+				}
+
 				return;
 			}
 
 			if (!connection.getAutoCommit()) {
+
 				if (this.operationTerminatedSuccessifully) {
 					commit();
 				} else {
@@ -204,9 +226,11 @@ public class OpenConnection implements Connection, Closeable {
 		} catch (SQLException e) {
 			failure = new RuntimeException(e);
 		} finally {
+
 			try {
 				this.close();
 			} catch (RuntimeException e) {
+
 				if (failure == null) {
 					failure = e;
 				} else {
@@ -218,13 +242,34 @@ public class OpenConnection implements Connection, Closeable {
 			}
 			qtyClosedConnections++;
 		}
+
 		if (failure != null) {
 			throw failure;
 		}
 	}
 
+	/**
+	 * A connection closed before finalization only loses work when it was not closed by the ETL itself
+	 * (see {@link #close()}), the operation was marked as successful (so a commit was expected) and the
+	 * connection was not in auto-commit mode. This happens, for example, when the driver loses the
+	 * connection or the pool removes it as abandoned.
+	 */
+	private boolean pendingWorkWasLost() {
+		return this.closeDate == null && this.operationTerminatedSuccessifully && !wasInAutoCommitMode();
+	}
+
+	private boolean wasInAutoCommitMode() {
+		if (this.requestedAutoCommit != null) {
+			return this.requestedAutoCommit;
+		}
+
+		return connService != null && connService.getDbConnInfo() != null && connService.getDbConnInfo().isAutoCommit();
+	}
+
 	private void tryToReopen() throws SQLException {
+
 		if (!this.isFinalized()) {
+
 			if (isClosed()) {
 				this.connection = connService.openConnection(this.openedFrom);
 			}
@@ -285,6 +330,8 @@ public class OpenConnection implements Connection, Closeable {
 		tryToReopen();
 
 		connection.setAutoCommit(autoCommit);
+
+		this.requestedAutoCommit = autoCommit;
 	}
 
 	@Override
@@ -307,6 +354,7 @@ public class OpenConnection implements Connection, Closeable {
 	}
 
 	public void commitCurrentWork() throws DBException {
+
 		try {
 			this.commit();
 		} catch (SQLException e) {
@@ -326,6 +374,7 @@ public class OpenConnection implements Connection, Closeable {
 
 	@Override
 	public void close() {
+
 		try {
 
 			DBConnectionInfo.logDebug("Closing connection {}", this);
@@ -568,6 +617,7 @@ public class OpenConnection implements Connection, Closeable {
 
 	@Override
 	public void setClientInfo(String name, String value) throws SQLClientInfoException {
+
 		try {
 			tryToReopen();
 		} catch (SQLException e) {
@@ -579,6 +629,7 @@ public class OpenConnection implements Connection, Closeable {
 
 	@Override
 	public void setClientInfo(Properties properties) throws SQLClientInfoException {
+
 		try {
 			tryToReopen();
 		} catch (SQLException e) {

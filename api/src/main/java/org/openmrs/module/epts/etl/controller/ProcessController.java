@@ -56,6 +56,12 @@ public class ProcessController extends AbstractBaseConfiguration implements Cont
 
 	private boolean progressInfoLoaded;
 
+	/**
+	 * True when quickStatusCheck found, on the process status file, that this process
+	 * was already finished. In this case no operation controller is built.
+	 */
+	private boolean finishedOnQuickStatusCheck;
+
 	private ProcessStarter starter;
 
 	private boolean finalized;
@@ -185,6 +191,15 @@ public class ProcessController extends AbstractBaseConfiguration implements Cont
 		this.operationStatus = EtlOperationStatus.NOT_INITIALIZED;
 
 		this.setOperationsControllers(new ArrayList<>());
+
+		if (isAlreadyFinishedOnQuickStatusCheck()) {
+			this.finishedOnQuickStatusCheck = true;
+
+			logWarn("THE PROCESS " + getControllerId().toUpperCase()
+					+ " IS FINISHED ACCORDING TO ITS STATUS FILE (quickStatusCheck). SKIPPING ITS OPERATIONS...");
+
+			return;
+		}
 
 		OpenConnection conn = openConnection(this);
 
@@ -410,6 +425,14 @@ public class ProcessController extends AbstractBaseConfiguration implements Cont
 			return;
 		}
 
+		if (this.finishedOnQuickStatusCheck) {
+			logWarn("THE PROCESS " + getControllerId().toUpperCase() + " WAS ALREADY FINISHED!!! (quickStatusCheck)");
+
+			onFinish();
+
+			return;
+		}
+
 		boolean wasPreviouslyFinished = processIsAlreadyFinished();
 
 		if (wasPreviouslyFinished && (!canBeReRun() || !reRunConditionsAreSatisfied())) {
@@ -515,6 +538,43 @@ public class ProcessController extends AbstractBaseConfiguration implements Cont
 		return getRelatedEtlConf().reRunable();
 	}
 
+	/**
+	 * quickStatusCheck at process level: the process is finished if its status file
+	 * has a finish time, which is only written when all its etl items finished.
+	 * Processes with operations set to restart in the end or to resume finished
+	 * items on new records never get a finish time. A re-runable process whose re-run
+	 * conditions are satisfied is not considered finished.
+	 */
+	private boolean isAlreadyFinishedOnQuickStatusCheck() {
+		if (!getRelatedEtlConf().quickStatusCheck() || getRelatedEtlConf().hasTestingItem()) {
+			return false;
+		}
+
+		try {
+			ProcessInfo saved = this.processInfo.tryToLoadFromFile();
+
+			if (saved == null || !saved.isFinished()) {
+				return false;
+			}
+
+			if (saved.isFinishedInIntroMode() && !getRelatedEtlConf().introMode()) {
+				// Finished in intro mode: records may remain, so its items must be checked
+				return false;
+			}
+
+			return !canBeReRun() || this.processInfo.equals(saved);
+		} catch (Exception e) {
+			logWarn("Could not read the process status file. The process status will be checked on its items");
+
+			return false;
+		}
+	}
+
+	@JsonIgnore
+	public boolean isFinishedOnQuickStatusCheck() {
+		return finishedOnQuickStatusCheck;
+	}
+
 	private void tryToRemoveOldStopRequested() {
 		File file = generateStopRequestFile();
 
@@ -615,7 +675,16 @@ public class ProcessController extends AbstractBaseConfiguration implements Cont
 	public void markAsFinished() {
 		logDebug("FINISHING PROCESS...");
 
-		if (!this.processInfo.generateProcessStatusFile().exists()) {
+		if (!this.finishedOnQuickStatusCheck && utilities.listHasElement(this.getOperationsControllers())
+				&& processIsAlreadyFinished()) {
+			// All the etl items are finished (not only disabled, stopped or set to restart):
+			// the finish time marks the status file for quickStatusCheck. A process finished
+			// in intro mode is marked as such: it is only skipped while the intro mode is on
+			this.processInfo.setFinishTime(utilities.formatDateToDDMMYYYY_HHMISS(utilities.getCurrentDate()));
+			this.processInfo.setIntroMode(getRelatedEtlConf().introMode() ? Boolean.TRUE : null);
+
+			this.processInfo.save();
+		} else if (!this.processInfo.generateProcessStatusFile().exists()) {
 			logDebug("FINISHING PROCESS... WRITING PROCESS STATUS ON FILE ["
 					+ this.processInfo.generateProcessStatusFile().getAbsolutePath() + "]");
 

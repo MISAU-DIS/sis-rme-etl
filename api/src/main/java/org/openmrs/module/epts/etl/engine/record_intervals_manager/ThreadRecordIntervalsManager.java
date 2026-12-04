@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.util.List;
 
+import org.openmrs.module.epts.etl.controller.OperationController;
 import org.openmrs.module.epts.etl.engine.Engine;
 import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
@@ -49,6 +50,17 @@ public class ThreadRecordIntervalsManager<T extends EtlDatabaseObject> extends I
 	private ThreadIntervalsManagerStatusType status;
 
 	private FinalizerThreadRecordIntervalsManager<T> finalCheckIntervalsManager;
+
+	/**
+	 * Written when the related etl item is finished. Used by quickStatusCheck.
+	 */
+	private FinishedProgressSnapshot finishedProgress;
+
+	/**
+	 * True when the related etl item was finished by the intro mode: the saved
+	 * intervals mark where the processing stopped, so it can be resumed from there.
+	 */
+	private boolean introModeFinished;
 
 	public ThreadRecordIntervalsManager() {
 		this.status = ThreadIntervalsManagerStatusType.NOT_INITIALIZED;
@@ -100,7 +112,15 @@ public class ThreadRecordIntervalsManager<T extends EtlDatabaseObject> extends I
 	}
 
 	public ThreadRecordIntervalsManager(Engine<T> engine, int maxSupportedProcessors) {
-		this(engine, engine.getMinRecordId(), engine.getMaxRecordId(), engine.getMaxRecordsPerProcessing(),
+		this(engine, engine.getMinRecordId(), maxSupportedProcessors);
+	}
+
+	/**
+	 * Creates a manager covering [firstRecordId, engine.getMaxRecordId()]. Used to
+	 * process only the new records of a reopened finished operation.
+	 */
+	public ThreadRecordIntervalsManager(Engine<T> engine, long firstRecordId, int maxSupportedProcessors) {
+		this(engine, firstRecordId, engine.getMaxRecordId(), engine.getMaxRecordsPerProcessing(),
 				maxSupportedProcessors);
 
 		this.engine = engine;
@@ -265,7 +285,11 @@ public class ThreadRecordIntervalsManager<T extends EtlDatabaseObject> extends I
 	}
 
 	public static <T extends EtlDatabaseObject> String generateFilePath(String threadCode, Engine<T> monitor) {
-		String subFolder = monitor.getRelatedOperationController().generateOperationStatusFolder();
+		return generateFilePath(threadCode, monitor.getRelatedOperationController());
+	}
+
+	public static String generateFilePath(String threadCode, OperationController<? extends EtlDatabaseObject> controller) {
+		String subFolder = controller.generateOperationStatusFolder();
 
 		subFolder += FileUtilities.getPathSeparator() + "threads";
 
@@ -286,6 +310,15 @@ public class ThreadRecordIntervalsManager<T extends EtlDatabaseObject> extends I
 		ThreadRecordIntervalsManager<T> cr = (ThreadRecordIntervalsManager<T>) obj;
 
 		return this.getThreadCode().equals(cr.getThreadCode());
+	}
+
+	/**
+	 * @return true if this manager holds processing intervals. A file written only
+	 *         to keep the finished progress has none.
+	 */
+	@JsonIgnore
+	boolean hasUsableCurrentLimits() {
+		return getCurrentLimits() != null && getCurrentLimits().getInternalIntervals() != null;
 	}
 
 	/**
@@ -329,6 +362,14 @@ public class ThreadRecordIntervalsManager<T extends EtlDatabaseObject> extends I
 		try {
 			limits = loadFromJSON(new String(Files.readAllBytes(file.toPath())));
 
+			if (limits != null && !limits.hasUsableCurrentLimits()) {
+				// The file holds no processing intervals (e.g. it only keeps the finished
+				// progress written by quickStatusCheck). A fresh manager must be created.
+				engine.logDebug("Ignoring the intervals file {} as it has no usable current limits", file);
+
+				limits = null;
+			}
+
 			if (limits != null) {
 				int qtyRecordsPerProcessing = engine.getMaxRecordsPerProcessing();
 
@@ -361,7 +402,118 @@ public class ThreadRecordIntervalsManager<T extends EtlDatabaseObject> extends I
 		return limits;
 	}
 
+	public FinishedProgressSnapshot getFinishedProgress() {
+		return finishedProgress;
+	}
+
+	public void setFinishedProgress(FinishedProgressSnapshot finishedProgress) {
+		this.finishedProgress = finishedProgress;
+	}
+
+	public boolean isIntroModeFinished() {
+		return introModeFinished;
+	}
+
+	public void setIntroModeFinished(boolean introModeFinished) {
+		this.introModeFinished = introModeFinished;
+	}
+
+	/**
+	 * @return true if the item file under the "threads" folder says the item was
+	 *         finished by the intro mode
+	 */
+	public static boolean isIntroModeFinished(OperationController<? extends EtlDatabaseObject> controller,
+			String threadCode) {
+		return isIntroModeFinished(generateFilePath(threadCode, controller));
+	}
+
+	static boolean isIntroModeFinished(String fileName) {
+		try {
+			File file = new File(fileName);
+
+			if (!file.exists()) {
+				return false;
+			}
+
+			ThreadRecordIntervalsManager<EtlDatabaseObject> limits = loadFromJSON(
+					new String(Files.readAllBytes(file.toPath())));
+
+			return limits != null && limits.isIntroModeFinished();
+		} catch (Exception e) {
+			return false;
+		}
+	}
+
+	/**
+	 * Writes the finished progress of an etl item on its file under the "threads"
+	 * folder, keeping the intervals already saved there.
+	 */
+	public static void writeFinishedProgress(OperationController<? extends EtlDatabaseObject> controller,
+			String threadCode, FinishedProgressSnapshot finishedProgress) {
+		writeFinishedProgress(generateFilePath(threadCode, controller), threadCode, finishedProgress);
+	}
+
+	static void writeFinishedProgress(String fileName, String threadCode, FinishedProgressSnapshot finishedProgress) {
+		ThreadRecordIntervalsManager<EtlDatabaseObject> limits = null;
+
+		try {
+			limits = loadFromJSON(new String(Files.readAllBytes(new File(fileName).toPath())));
+		} catch (NoSuchFileException e) {
+		} catch (Exception e) {
+			// Unreadable file: it is replaced by a file holding only the finished progress
+		}
+
+		if (limits == null) {
+			limits = new ThreadRecordIntervalsManager<>();
+		}
+
+		limits.setThreadCode(threadCode);
+		limits.setFinishedProgress(finishedProgress);
+		limits.setLastSavedOn(
+				TaskProcessor.utilities.formatDateToDDMMYYYY_HHMISS(TaskProcessor.utilities.getCurrentDate()));
+
+		String desc = limits.parseToJSON();
+
+		if (new File(fileName).exists()) {
+			FileUtilities.removeFile(fileName);
+		}
+
+		FileUtilities.tryToCreateDirectoryStructureForFile(fileName);
+		FileUtilities.write(fileName, desc);
+	}
+
+	/**
+	 * @return the finished progress saved on the item file under the "threads"
+	 *         folder, or null if there is no file, no finished progress or the file
+	 *         cannot be read
+	 */
+	public static FinishedProgressSnapshot tryToLoadFinishedProgress(
+			OperationController<? extends EtlDatabaseObject> controller, String threadCode) {
+		return tryToLoadFinishedProgress(generateFilePath(threadCode, controller));
+	}
+
+	static FinishedProgressSnapshot tryToLoadFinishedProgress(String fileName) {
+		try {
+			File file = new File(fileName);
+
+			if (!file.exists()) {
+				return null;
+			}
+
+			ThreadRecordIntervalsManager<EtlDatabaseObject> limits = loadFromJSON(
+					new String(Files.readAllBytes(file.toPath())));
+
+			FinishedProgressSnapshot snapshot = limits != null ? limits.getFinishedProgress() : null;
+
+			return snapshot != null && snapshot.isFinished() ? snapshot : null;
+		} catch (Exception e) {
+			return null;
+		}
+	}
+
 	public void copy(ThreadRecordIntervalsManager<T> copyFrom) {
+		this.finishedProgress = copyFrom.finishedProgress;
+		this.introModeFinished = copyFrom.introModeFinished;
 		this.threadCode = copyFrom.threadCode;
 		this.engine = copyFrom.engine;
 		this.loadedFromFile = copyFrom.loadedFromFile;

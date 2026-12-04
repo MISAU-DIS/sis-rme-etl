@@ -23,7 +23,7 @@ public class ExportSearchParams extends AbstractEtlSearchParams<EtlDatabaseObjec
 	private Engine<EtlDatabaseObject> relatedEngine;
 	
 	public ExportSearchParams(Engine<EtlDatabaseObject> engine, ThreadRecordIntervalsManager<EtlDatabaseObject> limits) {
-		super(engine.getSrcConf(), limits);
+		super(engine.getJdbcPrimaryDataSource(), limits);
 		
 		this.relatedEngine = engine;
 	}
@@ -38,7 +38,7 @@ public class ExportSearchParams extends AbstractEtlSearchParams<EtlDatabaseObjec
 	        Connection dstConn) throws DBException {
 		SearchClauses<EtlDatabaseObject> searchClauses = new SearchClauses<EtlDatabaseObject>(this);
 		
-		AbstractTableConfiguration tableInfo = getSrcConf();
+		AbstractTableConfiguration tableInfo = this.getJdbcPrimaryDataSource();
 		
 		searchClauses.addColumnToSelect(tableInfo.generateFullAliasedSelectColumns());
 		searchClauses.addToClauseFrom(tableInfo.generateSelectFromClauseContent());
@@ -49,7 +49,9 @@ public class ExportSearchParams extends AbstractEtlSearchParams<EtlDatabaseObjec
 		if (!this.selectAllRecords) {
 			tryToAddLimits(limits, searchClauses);
 			tryToAddExtraConditionForExport(searchClauses, parentObject, auxDataSourceObjects,
-			    DbmsType.determineFromConnection(srcConn));
+			    DbmsType.determineFromConnection(srcConn),
+			    org.openmrs.module.epts.etl.connector.jdbc.JdbcConnectorRuntimeAdapters.reader(srcConn),
+			    org.openmrs.module.epts.etl.connector.jdbc.JdbcConnectorRuntimeAdapters.writer(dstConn));
 		}
 		
 		searchClauses.addToClauses("consistent = 1");

@@ -10,7 +10,7 @@ import org.openmrs.module.epts.etl.conf.DefaultEtlValidator;
 import org.openmrs.module.epts.etl.conf.EtlConfiguration;
 import org.openmrs.module.epts.etl.conf.EtlTemplateInfo;
 import org.openmrs.module.epts.etl.conf.Extension;
-import org.openmrs.module.epts.etl.conf.datasource.SrcConf;
+import org.openmrs.module.epts.etl.conf.datasource.PrimaryDataSourceConfiguration;
 import org.openmrs.module.epts.etl.conf.interfaces.EtlDataConfiguration;
 import org.openmrs.module.epts.etl.conf.interfaces.EtlTransformTarget;
 import org.openmrs.module.epts.etl.conf.interfaces.ParentTable;
@@ -61,6 +61,11 @@ public abstract class AbstractEtlFieldTransformer extends AbstractEtlDataConfigu
 		if (relatedEtlTargedConf.getRelatedEtlConf() == null)
 			throw new EtlConfException("The RelatedEtlConf conf withing the target of " + this + " is null");
 
+		try {
+			loadParameters();
+		} catch (DBException e) {
+			throw new EtlConfException(e);
+		}
 	}
 
 	public List<String> getSkipRelationshipResolutionForFields() {
@@ -71,16 +76,7 @@ public abstract class AbstractEtlFieldTransformer extends AbstractEtlDataConfigu
 		this.skipRelationshipResolutionForFields = skipRelationshipResolutionForFields;
 	}
 
-	public AbstractEtlFieldTransformer(List<Object> parameters, EtlTransformTarget relatedEtlTargedConf,
-			TransformableField field, Connection conn)
-			throws InvalidDataSourceOnFieldDefifitionException, FieldAvaliableInMultipleDataSources, DBException {
-
-		this(parameters, relatedEtlTargedConf, field);
-
-		loadParameters(conn);
-	}
-
-	protected void loadParameters(Connection conn)
+	protected void loadParameters()
 			throws InvalidDataSourceOnFieldDefifitionException, FieldAvaliableInMultipleDataSources, DBException {
 
 		if (utilities.listHasElement(this.parameters)) {
@@ -89,9 +85,7 @@ public abstract class AbstractEtlFieldTransformer extends AbstractEtlDataConfigu
 				String[] mapping = fieldData.toString().split(":", 2);
 
 				if (mapping.length != 2) {
-					throw new EtlExceptionImpl(
-							"Wrong format for conditional parameters within the tranformer " + getTransformerDsc()
-									+ "\n" + "Each object param must be specified as paramName:paramValue");
+					continue;
 				}
 
 				String paramName = mapping[0];
@@ -106,10 +100,10 @@ public abstract class AbstractEtlFieldTransformer extends AbstractEtlDataConfigu
 
 					if (isTransformerExpression(paramValue)) {
 						this.input = FieldsMapping.fastCreateWithTransformer(this.getRelatedEtlTransformTarget(),
-								field.getDstField(), paramValue, conn);
+								field.getDstField(), paramValue);
 					} else {
 						this.input = FieldsMapping.fastCreate(this.getRelatedEtlTransformTarget(), paramValue,
-								paramValue, conn);
+								paramValue);
 					}
 
 					this.inputExpression = paramValue;
@@ -215,7 +209,8 @@ public abstract class AbstractEtlFieldTransformer extends AbstractEtlDataConfigu
 	}
 
 	protected Object[] resolveDstValues(EtlDatabaseObject srcObject, List<FieldTransformingInfo> params,
-			SrcConf srcConf, TableConfiguration dstConf, Connection srcConn, Connection dstConn) throws DBException {
+			PrimaryDataSourceConfiguration primarySource, TableConfiguration dstConf, Connection srcConn,
+			Connection dstConn) throws DBException {
 
 		Object[] resolvedParams = new Object[params.size()];
 
@@ -256,9 +251,10 @@ public abstract class AbstractEtlFieldTransformer extends AbstractEtlDataConfigu
 
 			auxObject.setFieldValue(refInfo.getChildColumnOnSimpleMapping(), transformedValue);
 
-			srcConf.fullLoad(srcConn);
+			primarySource.fullLoad(srcConn);
 
-			EtlDatabaseObject parentInSrc = auxObject.retrieveParentInSrcUsingDstParentInfo(refInfo, srcConf, srcConn);
+			EtlDatabaseObject parentInSrc = auxObject.retrieveParentInSrcUsingDstParentInfo(refInfo, primarySource,
+					srcConn);
 			EtlDatabaseObject parentInDst = null;
 
 			refInfo.fullLoad(dstConn);
@@ -269,7 +265,7 @@ public abstract class AbstractEtlFieldTransformer extends AbstractEtlDataConfigu
 				throw new EtlTransformationException(
 						"The " + refInfo.getTableName() + "(" + transformedValue + ") of " + dstConf.getTableName()
 								+ "(" + srcObject.getObjectId().asSimpleNumericValue() + ") cannot be found on src db",
-						srcObject, srcConf.getRelatedEtlConf().getDefaultInconsistencyBehavior());
+						srcObject, primarySource.getRelatedEtlConf().getDefaultInconsistencyBehavior());
 			}
 
 			if (parentInDst == null) {
@@ -277,7 +273,7 @@ public abstract class AbstractEtlFieldTransformer extends AbstractEtlDataConfigu
 				throw new EtlTransformationException(
 						"The " + refInfo.getTableName() + "(" + transformedValue + ") of " + dstConf.getTableName()
 								+ "(" + srcObject.getObjectId().asSimpleNumericValue() + ") cannot be found on dst db",
-						srcObject, srcConf.getRelatedEtlConf().getDefaultInconsistencyBehavior());
+						srcObject, primarySource.getRelatedEtlConf().getDefaultInconsistencyBehavior());
 			}
 
 			resolvedParams[i] = parentInDst.getObjectId().asSimpleNumericValue();

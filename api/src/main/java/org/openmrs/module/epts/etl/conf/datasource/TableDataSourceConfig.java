@@ -16,6 +16,7 @@ import org.openmrs.module.epts.etl.conf.interfaces.MainJoiningEntity;
 import org.openmrs.module.epts.etl.conf.interfaces.TableConfiguration;
 import org.openmrs.module.epts.etl.conf.types.ConditionClauseScope;
 import org.openmrs.module.epts.etl.conf.types.JoinType;
+import org.openmrs.module.epts.etl.connector.capability.ConnectorRecordReader;
 import org.openmrs.module.epts.etl.controller.conf.tablemapping.FieldsMapping;
 import org.openmrs.module.epts.etl.etl.processor.EtlProcessor;
 import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
@@ -47,6 +48,8 @@ public class TableDataSourceConfig extends AbstractTableConfiguration
 
 	private ConditionClauseScope joinExtraConditionScope;
 
+	private Boolean joinFieldsAlredyLoaded;
+
 	public TableDataSourceConfig() {
 		this.joinExtraConditionScope = ConditionClauseScope.JOIN_CLAUSE;
 		this.joinType = JoinType.LEFT;
@@ -55,6 +58,7 @@ public class TableDataSourceConfig extends AbstractTableConfiguration
 	@Override
 	public void init(EtlDataConfiguration relatedParent, EtlDatabaseObject etlSchemaObject, Connection srcConn,
 			Connection dstConn) throws DBException {
+
 		super.init(relatedParent, etlSchemaObject, srcConn, dstConn);
 
 		if (this.auxExtractTable != null) {
@@ -139,13 +143,13 @@ public class TableDataSourceConfig extends AbstractTableConfiguration
 	}
 
 	@Override
-	public SrcConf getRelatedSrcConf() {
-		return (SrcConf) this.getParentConf();
+	public PrimaryDataSourceConfiguration getRelatedPrimaryDataSource() {
+		return (PrimaryDataSourceConfiguration) super.getParentConf();
 	}
 
 	@Override
-	public void setRelatedSrcConf(SrcConf relatedSrcConf) {
-		setParentConf(relatedSrcConf);
+	public void setRelatedPrimaryDataSource(PrimaryDataSourceConfiguration primaryDataSource) {
+		setParentConf(primaryDataSource);
 	}
 
 	@Override
@@ -173,8 +177,9 @@ public class TableDataSourceConfig extends AbstractTableConfiguration
 
 	@Override
 	public EtlDatabaseObject loadRelatedSrcObject(EtlProcessor processor, EtlDatabaseObject srcObject,
-			EtlDatabaseObject dstObject, List<EtlDatabaseObject> avaliableSrcObjects, Connection srcConn)
+			EtlDatabaseObject dstObject, List<EtlDatabaseObject> avaliableSrcObjects, ConnectorRecordReader<?> reader)
 			throws DBException {
+		Connection srcConn = reader.unwrap(Connection.class);
 
 		if (!this.isPrepared()) {
 			this.prepare(avaliableSrcObjects, srcConn);
@@ -195,7 +200,8 @@ public class TableDataSourceConfig extends AbstractTableConfiguration
 	}
 
 	public String generateJoinCondition() {
-		return super.generateJoinCondition(this.getRelatedSrcConf(), this.joinFields, this.joinExtraCondition);
+		return super.generateJoinCondition(this.getRelatedPrimaryDataSource().requireJdbc(), this.joinFields,
+				this.joinExtraCondition);
 	}
 
 	@Override
@@ -205,7 +211,7 @@ public class TableDataSourceConfig extends AbstractTableConfiguration
 
 	@Override
 	public DBConnectionInfo getRelatedConnInfo() {
-		return this.getRelatedSrcConf().getRelatedConnInfo();
+		return this.getRelatedPrimaryDataSource().getRelatedConnInfo();
 	}
 
 	@Override
@@ -225,7 +231,7 @@ public class TableDataSourceConfig extends AbstractTableConfiguration
 
 	@Override
 	public TableConfiguration getJoiningEntity() {
-		return getRelatedSrcConf();
+		return getRelatedPrimaryDataSource().requireJdbc();
 	}
 
 	@Override
@@ -235,7 +241,7 @@ public class TableDataSourceConfig extends AbstractTableConfiguration
 
 	@Override
 	public MainJoiningEntity getMainExtractTable() {
-		return this.getRelatedSrcConf();
+		return this.getRelatedPrimaryDataSource().requireJdbc();
 	}
 
 	@Override
@@ -259,7 +265,7 @@ public class TableDataSourceConfig extends AbstractTableConfiguration
 	}
 
 	public static List<TableDataSourceConfig> cloneAll(List<TableDataSourceConfig> allToCloneFrom,
-			SrcConf relatedSrcConf, EtlDatabaseObject schemaInfoSrc, Connection conn) throws DBException {
+			PrimaryDataSourceConfiguration relatedPrimaryDataSource, EtlDatabaseObject schemaInfoSrc, Connection conn) throws DBException {
 
 		List<TableDataSourceConfig> allCloned = null;
 
@@ -268,7 +274,7 @@ public class TableDataSourceConfig extends AbstractTableConfiguration
 
 			for (TableDataSourceConfig aux : allToCloneFrom) {
 				TableDataSourceConfig cloned = new TableDataSourceConfig();
-				cloned.clone(aux, relatedSrcConf, schemaInfoSrc, conn);
+				cloned.clone(aux, relatedPrimaryDataSource, schemaInfoSrc, conn);
 
 				allCloned.add(cloned);
 			}
@@ -277,14 +283,15 @@ public class TableDataSourceConfig extends AbstractTableConfiguration
 		return allCloned;
 	}
 
-	public void clone(TableDataSourceConfig toCloneFrom, SrcConf relatedSrcConf, EtlDatabaseObject schemaInfoSrc,
+	public void clone(TableDataSourceConfig toCloneFrom, PrimaryDataSourceConfiguration relatedPrimaryDataSource, EtlDatabaseObject schemaInfoSrc,
 			Connection conn) throws DBException {
-		super.clone(toCloneFrom, relatedSrcConf, schemaInfoSrc, conn);
+		super.clone(toCloneFrom, relatedPrimaryDataSource, schemaInfoSrc, conn);
 
 		this.setJoinFields(toCloneFrom.getJoinFields());
 		this.setJoinExtraCondition(this.getJoinExtraCondition());
-		this.setRelatedSrcConf(relatedSrcConf);
+		this.setRelatedPrimaryDataSource(relatedPrimaryDataSource);
 		this.setJoinExtraConditionScope(toCloneFrom.getJoinExtraConditionScope());
+		this.setResource(toCloneFrom.getResource() == null ? null : toCloneFrom.getResource().copy());
 
 		if (toCloneFrom.hasAuxExtractTable()) {
 			this.setAuxExtractTable(
@@ -326,18 +333,22 @@ public class TableDataSourceConfig extends AbstractTableConfiguration
 	}
 
 	@Override
-	public SrcConf getParentConf() {
-		return (SrcConf) super.getParentConf();
-	}
-
-	@Override
 	public Map<String, Object> retrieveAllAvailableTemplateParameters() {
 		return EtlAdditionalDataSource.super.retrieveAllAvailableTemplateParameters();
 	}
 
 	@Override
 	public String getCondition() {
-		// TODO Auto-generated method stub
 		return null;
+	}
+
+	@Override
+	public boolean joinFieldsAlredyLoaded() {
+		return isTrue(this.joinFieldsAlredyLoaded);
+	}
+
+	@Override
+	public void markJoinFieldAsLoaded() {
+		this.joinFieldsAlredyLoaded = true;
 	}
 }

@@ -1,10 +1,11 @@
 package org.openmrs.module.epts.etl.conf.interfaces;
 
-import java.sql.Connection;
 import java.util.List;
 
 import org.openmrs.module.epts.etl.conf.types.ActionOnEtlIssue;
 import org.openmrs.module.epts.etl.conf.types.RelationshipResolutionStrategy;
+import org.openmrs.module.epts.etl.connector.capability.ConnectorRecordReader;
+import org.openmrs.module.epts.etl.connector.capability.ConnectorRecordWriter;
 import org.openmrs.module.epts.etl.etl.processor.EtlProcessor;
 import org.openmrs.module.epts.etl.etl.processor.transformer.ArithmeticFieldTransformer;
 import org.openmrs.module.epts.etl.etl.processor.transformer.DefaultFieldTransformer;
@@ -59,11 +60,11 @@ public interface TransformableField {
 	EtlTransformTarget getTransformationTargetObject();
 
 	default FieldTransformingInfo transform(EtlProcessor processor, EtlDatabaseObject srcObject,
-			EtlDatabaseObject transformedRecord, List<EtlDatabaseObject> additionalSrcObjects, Connection srcConn,
-			Connection dstConn) throws DBException, EtlTransformationException {
-
+			EtlDatabaseObject transformedRecord, List<EtlDatabaseObject> additionalSrcObjects,
+			ConnectorRecordReader<?> reader, ConnectorRecordWriter<?> writer)
+			throws DBException, EtlTransformationException {
 		return this.getTransformerInstance().transform(processor, srcObject, transformedRecord, additionalSrcObjects,
-				this, srcConn, dstConn);
+				this, reader, writer);
 	}
 
 	default FieldTransformerType getTransformerType() {
@@ -166,8 +167,8 @@ public interface TransformableField {
 		return utilities.stringHasValue(this.getDataType());
 	}
 
-	default void loadType(EtlTransformTarget dstConf, EtlDataSource dataSource, Connection conn) {
-		tryToLoadTransformer(dstConf, conn);
+	default void loadType(EtlTransformTarget dstConf, EtlDataSource dataSource) {
+		tryToLoadTransformer(dstConf);
 
 		if (this.hasDataType()) {
 			if (!utilities.isStringIn(this.getDataType().toLowerCase(), "int", "double", "string", "date", "long",
@@ -226,23 +227,22 @@ public interface TransformableField {
 		return utilities.stringHasValue(getTransformer());
 	}
 
-	default void tryToLoadTransformer(EtlTransformTarget dstConf, Connection conn) {
+	default void tryToLoadTransformer(EtlTransformTarget dstConf) {
 		this.init(dstConf);
 
-		FieldTransformerType.tryToLoadTransformerToField(this, dstConf, conn);
+		FieldTransformerType.tryToLoadTransformerToField(this, dstConf);
 	}
 
-	default void resetAndLoadTransformer(EtlTransformTarget dstConf, FieldTransformerType newTransformer,
-			Connection conn) {
+	default void resetAndLoadTransformer(EtlTransformTarget dstConf, FieldTransformerType newTransformer) {
 		this.setTransformer(newTransformer.getClassName());
 		this.setTransformerInstance(null);
-		this.tryToLoadTransformer(dstConf, conn);
+		this.tryToLoadTransformer(dstConf);
 	}
 
-	default void resetAndLoadTransformer(EtlTransformTarget dstConf, String newTransformer, Connection conn) {
+	default void resetAndLoadTransformer(EtlTransformTarget dstConf, String newTransformer) {
 		this.setTransformer(newTransformer);
 		this.setTransformerInstance(null);
-		this.tryToLoadTransformer(dstConf, conn);
+		this.tryToLoadTransformer(dstConf);
 	}
 
 	default Boolean useDefaultTransformer() {

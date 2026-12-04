@@ -1,6 +1,5 @@
 package org.openmrs.module.epts.etl.etl.processor.transformer;
 
-import java.sql.Connection;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -8,17 +7,24 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 import org.openmrs.module.epts.etl.conf.AbstractTableConfiguration;
-import org.openmrs.module.epts.etl.conf.DstConf;
 import org.openmrs.module.epts.etl.conf.EtlChildItemConfiguration;
 import org.openmrs.module.epts.etl.conf.EtlItemConfiguration;
 import org.openmrs.module.epts.etl.conf.EtlTemplateInfo;
 import org.openmrs.module.epts.etl.conf.GenericTableConfiguration;
+import org.openmrs.module.epts.etl.conf.JdbcTableDestinationConfiguration;
+import org.openmrs.module.epts.etl.conf.datasource.JdbcTablePrimaryDataSourceConfiguration;
 import org.openmrs.module.epts.etl.conf.datasource.PreparedQueryInfo;
-import org.openmrs.module.epts.etl.conf.datasource.SrcConf;
+import org.openmrs.module.epts.etl.conf.datasource.SourceResourceConfiguration;
+import org.openmrs.module.epts.etl.conf.destination.EtlDestinationConfiguration;
 import org.openmrs.module.epts.etl.conf.interfaces.EtlDataSource;
 import org.openmrs.module.epts.etl.conf.interfaces.EtlTransformTarget;
 import org.openmrs.module.epts.etl.conf.interfaces.TransformableField;
 import org.openmrs.module.epts.etl.conf.types.ActionOnEtlIssue;
+import org.openmrs.module.epts.etl.connector.ConnectorResource;
+import org.openmrs.module.epts.etl.connector.capability.ConnectorRecordReader;
+import org.openmrs.module.epts.etl.connector.capability.ConnectorRecordWriter;
+import org.openmrs.module.epts.etl.connector.conf.ConnectorResourceConfiguration;
+import org.openmrs.module.epts.etl.connector.jdbc.JdbcConnectorRuntimeAdapters;
 import org.openmrs.module.epts.etl.controller.conf.tablemapping.FieldsMapping;
 import org.openmrs.module.epts.etl.etl.processor.EtlLoadHelper;
 import org.openmrs.module.epts.etl.etl.processor.EtlProcessor;
@@ -28,13 +34,15 @@ import org.openmrs.module.epts.etl.exceptions.EtlExceptionImpl;
 import org.openmrs.module.epts.etl.exceptions.EtlTransformationException;
 import org.openmrs.module.epts.etl.exceptions.FieldAvaliableInMultipleDataSources;
 import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
+import org.openmrs.module.epts.etl.exceptions.InvalidDataSourceOnFieldDefifitionException;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
 import org.openmrs.module.epts.etl.model.pojo.generic.DatabaseObjectDAO;
-import org.openmrs.module.epts.etl.model.pojo.generic.EtlDatabaseObjectConfiguration;
+import org.openmrs.module.epts.etl.model.pojo.generic.EtlObjectConfiguration;
 import org.openmrs.module.epts.etl.model.pojo.generic.Oid;
 import org.openmrs.module.epts.etl.utilities.db.SQLUtilities;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
 import org.openmrs.module.epts.etl.utilities.db.conn.InconsistentStateException;
+import org.openmrs.module.epts.etl.utilities.db.conn.OpenConnection;
 
 /**
  * Transformer responsible for resolving, reusing, or creating a parent record
@@ -51,7 +59,7 @@ import org.openmrs.module.epts.etl.utilities.db.conn.InconsistentStateException;
  * <p>
  * Transformer syntax:
  * </p>
- * 
+ *
  * <pre>
  * ParentOnDemandLoadTransformer(
  *      parentTable,
@@ -142,7 +150,7 @@ import org.openmrs.module.epts.etl.utilities.db.conn.InconsistentStateException;
  * <p>
  * Example:
  * </p>
- * 
+ *
  * <pre>
  * ParentOnDemandLoadTransformer(
  *     visit,
@@ -199,13 +207,20 @@ public class ParentOnDemandLoadTransformer extends AbstractEtlFieldTransformer {
 
 	private final OnDemandParentService parentService = OnDemandParentService.getInstance();
 
-	public ParentOnDemandLoadTransformer(OnDemandInfo onDemandInfo, Connection conn)
+	public ParentOnDemandLoadTransformer(OnDemandInfo onDemandInfo)
 			throws FieldAvaliableInMultipleDataSources, DBException {
 
 		super(onDemandInfo.getOriginalParameters(), onDemandInfo.getRelatedEtlTransformTarget(),
 				onDemandInfo.getField());
 
 		this.onDemandInfo = onDemandInfo;
+	}
+
+	@Override
+	protected void loadParameters()
+			throws InvalidDataSourceOnFieldDefifitionException, FieldAvaliableInMultipleDataSources, DBException {
+		// We postpone the parameters loading from the super class as it is done from
+		// onDemandInfo
 	}
 
 	public void setOnDemandInfo(OnDemandInfo onDemandInfo) {
@@ -217,20 +232,20 @@ public class ParentOnDemandLoadTransformer extends AbstractEtlFieldTransformer {
 	}
 
 	@Override
-	public DstConf getRelatedEtlTransformTarget() {
-		return (DstConf) super.getRelatedEtlTransformTarget();
+	public EtlDestinationConfiguration getRelatedEtlTransformTarget() {
+		return (EtlDestinationConfiguration) super.getRelatedEtlTransformTarget();
 	}
 
 	public static ParentOnDemandLoadTransformer getInstance(List<Object> parameters,
-			EtlTransformTarget relatedEtlTransformTarget, TransformableField field, Connection conn) {
+			EtlTransformTarget relatedEtlTransformTarget, TransformableField field) {
 
 		String key = buildCacheKey(relatedEtlTransformTarget, field, parameters);
 
 		return INSTANCES.computeIfAbsent(key, k -> {
 
 			try {
-				return new ParentOnDemandLoadTransformer(
-						OnDemandInfo.create(parameters, (DstConf) relatedEtlTransformTarget, field, conn), conn);
+				return new ParentOnDemandLoadTransformer(OnDemandInfo.create(parameters,
+						(EtlDestinationConfiguration) relatedEtlTransformTarget, field));
 			} catch (DBException e) {
 				throw new EtlExceptionImpl(e);
 			}
@@ -245,13 +260,23 @@ public class ParentOnDemandLoadTransformer extends AbstractEtlFieldTransformer {
 	@Override
 	public FieldTransformingInfo transform(EtlProcessor processor, EtlDatabaseObject srcObject,
 			EtlDatabaseObject transformedRecord, List<EtlDatabaseObject> additionalSrcObjects, TransformableField field,
-			Connection srcConn, Connection dstConn) throws DBException, EtlTransformationException {
-
+			ConnectorRecordReader<?> reader, ConnectorRecordWriter<?> writer)
+			throws DBException, EtlTransformationException {
 		traceTransformationInitialization(field);
+		OpenConnection ownedSourceConnection = null;
 
 		try {
+			ConnectorResource onDemandSource = onDemandInfo.resolveSourceResource();
+			ConnectorRecordReader<?> onDemandReader = reader;
+
+			if (reader.getResource() == null || reader.getResource().getEndpoint() != onDemandSource.getEndpoint()) {
+				ownedSourceConnection = getRelatedEtlTransformTarget().getRelatedEtlConf()
+						.openResolvedSourceConnectorConnection(onDemandSource, onDemandInfo);
+				onDemandReader = JdbcConnectorRuntimeAdapters.reader(ownedSourceConnection);
+			}
+
 			EtlDatabaseObject dstParent = parentService.retrieveOrCreate(this, processor, srcObject, transformedRecord,
-					additionalSrcObjects, field, srcConn, dstConn);
+					additionalSrcObjects, field, onDemandReader, writer);
 
 			if (dstParent == null) {
 
@@ -265,14 +290,20 @@ public class ParentOnDemandLoadTransformer extends AbstractEtlFieldTransformer {
 			return new FieldTransformingInfo(field, dstParent != null ? dstParent.getObjectId().asSimpleValue() : null,
 					dstParent != null ? (EtlDataSource) dstParent.getRelatedConfiguration() : null);
 		} finally {
+
+			if (ownedSourceConnection != null) {
+				ownedSourceConnection.markAsSuccessifullyTerminated();
+				ownedSourceConnection.finalizeConnection(onDemandInfo);
+			}
 			traceTransformationFinalization(field);
 		}
 
 	}
 
 	EtlDatabaseObject resolveSrcParent(EtlProcessor processor, EtlDatabaseObject srcObject,
-			EtlDatabaseObject transformedRecord, List<EtlDatabaseObject> additionalSrcObjects, Connection srcConn,
-			Connection dstConn) throws EtlTransformationException, DBException {
+			EtlDatabaseObject transformedRecord, List<EtlDatabaseObject> additionalSrcObjects,
+			ConnectorRecordReader<?> reader, ConnectorRecordWriter<?> writer)
+			throws EtlTransformationException, DBException {
 
 		EtlDatabaseObject srcParent = null;
 
@@ -281,13 +312,15 @@ public class ParentOnDemandLoadTransformer extends AbstractEtlFieldTransformer {
 			FieldTransformingInfo fieldInfo = null;
 
 			fieldInfo = this.getParentSourceIdMapping().getTransformerInstance().transform(processor, srcObject,
-					transformedRecord, additionalSrcObjects, getParentSourceIdMapping(), srcConn, dstConn);
+					transformedRecord, additionalSrcObjects, getParentSourceIdMapping(), reader, writer);
 
 			if (fieldInfo != null && fieldInfo.getTransformedValue() != null) {
-				SrcConf srcConf = loadSrcConfForExistingSrcParentIfNeeded(srcConn, dstConn);
+				JdbcTablePrimaryDataSourceConfiguration srcConf = loadSrcConfForExistingSrcParentIfNeeded(reader,
+						writer);
 
 				srcParent = DatabaseObjectDAO.getByOid(srcConf,
-						Oid.fastCreate(srcConf, fieldInfo.getTransformedValue()), srcConn);
+						Oid.fastCreate(srcConf, fieldInfo.getTransformedValue()),
+						reader.unwrap(java.sql.Connection.class));
 
 				if (srcParent == null) {
 					throw new InconsistentStateException("The related srcValue (" + fieldInfo.getTransformedValue()
@@ -300,17 +333,19 @@ public class ParentOnDemandLoadTransformer extends AbstractEtlFieldTransformer {
 	}
 
 	EtlDatabaseObject resolveParent(EtlProcessor processor, EtlDatabaseObject srcParent, EtlDatabaseObject srcObject,
-			EtlDatabaseObject transformedRecord, List<EtlDatabaseObject> additionalSrcObjects, Connection srcConn,
-			Connection dstConn) throws EtlTransformationException, DBException {
+			EtlDatabaseObject transformedRecord, List<EtlDatabaseObject> additionalSrcObjects,
+			ConnectorRecordReader<?> reader, ConnectorRecordWriter<?> writer)
+			throws EtlTransformationException, DBException {
 
 		if (srcParent != null) {
-			ensureEtlTransformTargetForExistingSrcParentInitialized(srcConn, dstConn);
+			ensureEtlTransformTargetForExistingSrcParentInitialized(reader, writer);
 
-			EtlDatabaseObjectConfiguration bkp = srcParent.getRelatedConfiguration();
+			EtlObjectConfiguration bkp = srcParent.getRelatedConfiguration();
 
-			srcParent.setRelatedConfiguration(getEtlTransformTargetForExistingSrcParent(srcConn, dstConn));
+			srcParent.setRelatedConfiguration(getEtlTransformTargetForExistingSrcParent(reader, writer));
 
-			EtlDatabaseObject dstObject = DatabaseObjectDAO.getByUniqueKeys(srcParent, dstConn);
+			EtlDatabaseObject dstObject = DatabaseObjectDAO.getByUniqueKeys(srcParent,
+					writer.unwrap(java.sql.Connection.class));
 
 			srcParent.setRelatedConfiguration(bkp);
 
@@ -323,30 +358,30 @@ public class ParentOnDemandLoadTransformer extends AbstractEtlFieldTransformer {
 
 	EtlDatabaseObject createParent(EtlProcessor processor, EtlDatabaseObject srcParent, EtlDatabaseObject srcObject,
 			EtlDatabaseObject transformedRecord, List<EtlDatabaseObject> additionalSrcObjects, TransformableField field,
-			Connection srcConn, Connection dstConn) throws DBException {
+			ConnectorRecordReader<?> reader, ConnectorRecordWriter<?> writer) throws DBException {
 
 		processor.logDebug("Performing on-demand creation of "
-				+ this.loadSrcConfForNonExistingSrcParentIfNeeded(srcConn, dstConn).getTableName() + " For "
+				+ this.loadSrcConfForNonExistingSrcParentIfNeeded(reader, writer).getTableName() + " For "
 				+ srcObject.getRelatedConfiguration().getObjectName());
 
-		DstConf etlTransformTarget = null;
+		EtlDestinationConfiguration etlTransformTarget = null;
 
 		TransformationType transformationType = TransformationType.PRINCIPAL;
 
 		if (usesTemplate()) {
-			SrcConf srcConf = null;
+			JdbcTablePrimaryDataSourceConfiguration srcConf = null;
 
 			if (srcParent == null) {
-				srcConf = loadSrcConfForNonExistingSrcParentIfNeeded(srcConn, dstConn);
+				srcConf = loadSrcConfForNonExistingSrcParentIfNeeded(reader, writer);
 			} else {
-				srcConf = loadSrcConfForExistingSrcParentIfNeeded(srcConn, dstConn);
+				srcConf = loadSrcConfForExistingSrcParentIfNeeded(reader, writer);
 			}
 
 			if (!srcConf.doNotUseAsDatasource()) {
 				List<EtlDatabaseObject> recs;
 				logTrace("Searching recs on demand for: " + this);
 
-				recs = srcConf.searchRecords(null, srcObject, additionalSrcObjects, srcConn);
+				recs = srcConf.searchRecords(null, srcObject, additionalSrcObjects, reader);
 
 				logTrace("OnDemand Searching recs finalized: " + this);
 
@@ -360,13 +395,13 @@ public class ParentOnDemandLoadTransformer extends AbstractEtlFieldTransformer {
 		}
 
 		if (srcParent != null && sourceParentMayExists()) {
-			ensureEtlTransformTargetForExistingSrcParentInitialized(srcConn, dstConn);
+			this.ensureEtlTransformTargetForExistingSrcParentInitialized(reader, writer);
 
-			etlTransformTarget = getEtlTransformTargetForExistingSrcParent(srcConn, dstConn);
+			etlTransformTarget = this.getEtlTransformTargetForExistingSrcParent(reader, writer);
 		} else {
-			ensureEtlTransformTargetForNonExistingSrcParentInitialized(false, srcConn, dstConn);
+			this.ensureEtlTransformTargetForNonExistingSrcParentInitialized(false, reader, writer);
 
-			etlTransformTarget = getEtlTransformTargetForNonExistingSrcParent(srcConn, dstConn);
+			etlTransformTarget = this.getEtlTransformTargetForNonExistingSrcParent(reader, writer);
 
 			if (srcParent == null) {
 				srcParent = srcObject.createACopy();
@@ -379,10 +414,10 @@ public class ParentOnDemandLoadTransformer extends AbstractEtlFieldTransformer {
 		srcParent.setAuxLoadObject(!srcParent.hasAuxLoadObject() ? new ArrayList<>() : srcParent.getAuxLoadObject());
 		srcParent.getAuxLoadObject().addAll(additionalSrcObjects);
 
-		EtlLoadHelper loadHelper = EtlLoadHelper.fastLoadRecord(processor, srcParent, (DstConf) etlTransformTarget,
-				transformationType, srcConn, dstConn);
+		EtlLoadHelper loadHelper = EtlLoadHelper.fastLoadRecord(processor, srcParent, etlTransformTarget,
+				transformationType, reader, writer);
 
-		List<EtlDatabaseObject> migratedRecs = loadHelper.getAllSuccedTransformedObjects((DstConf) etlTransformTarget);
+		List<EtlDatabaseObject> migratedRecs = loadHelper.getAllSuccedTransformedObjects(etlTransformTarget);
 
 		if (utilities.listHasElement(migratedRecs)) {
 			return migratedRecs.get(0);
@@ -393,16 +428,16 @@ public class ParentOnDemandLoadTransformer extends AbstractEtlFieldTransformer {
 	}
 
 	EtlDatabaseObject retrieveExistingOnDemandParent(EtlProcessor processor, EtlDatabaseObject srcObject,
-			List<EtlDatabaseObject> srcObjects, Connection srcConn, Connection dstConn)
+			List<EtlDatabaseObject> srcObjects, ConnectorRecordReader<?> reader, ConnectorRecordWriter<?> writer)
 			throws DBException, ForbiddenOperationException {
 
 		if (!utilities.stringHasValue(this.getOnDemandCheckCondition())) {
 			return null;
 		}
 
-		this.ensureEtlTransformTargetForNonExistingSrcParentInitialized(false, srcConn, dstConn);
+		this.ensureEtlTransformTargetForNonExistingSrcParentInitialized(false, reader, writer);
 
-		DstConf dstConf = this.getEtlTransformTargetForNonExistingSrcParent(srcConn, dstConn);
+		EtlDestinationConfiguration dstConf = this.getEtlTransformTargetForNonExistingSrcParent(reader, writer);
 
 		List<EtlDatabaseObject> allObjs = srcObjects != null ? srcObjects
 				: (srcObject != null ? utilities.parseToList(srcObject) : null);
@@ -411,44 +446,51 @@ public class ParentOnDemandLoadTransformer extends AbstractEtlFieldTransformer {
 
 		logTrace(onDemand);
 
-		PreparedQueryInfo p = prepareOnDemandParentLookup(allObjs, dstConn);
+		PreparedQueryInfo p = this.prepareOnDemandParentLookup(allObjs, reader, writer);
 
-		SrcConf srcConf = loadSrcConfForNonExistingSrcParentIfNeeded(srcConn, dstConn);
+		JdbcTablePrimaryDataSourceConfiguration srcConf = this.loadSrcConfForNonExistingSrcParentIfNeeded(reader,
+				writer);
 
-		return dstConf.find(p.getPreparedQuery(),
-				resolveDstValues(srcObject, p.getParameters(), srcConf, dstConf, srcConn, dstConn), dstConn);
+		return dstConf.getTableDataDestination().find(p.getPreparedQuery(),
+				resolveDstValues(srcObject, p.getParameters(), srcConf, dstConf.getTableDataDestination(),
+						reader.unwrap(java.sql.Connection.class), writer.unwrap(java.sql.Connection.class)),
+				writer.unwrap(java.sql.Connection.class));
 	}
 
 	EtlDatabaseObject retrieveExistingParent_(EtlProcessor processor, EtlDatabaseObject srcParent,
 			EtlDatabaseObject srcObject, EtlDatabaseObject transformedRecord,
-			List<EtlDatabaseObject> additionalSrcObjects, Connection srcConn, Connection dstConn) throws DBException {
+			List<EtlDatabaseObject> additionalSrcObjects, ConnectorRecordReader<?> reader,
+			ConnectorRecordWriter<?> writer) throws DBException {
 		EtlDatabaseObject parent = srcParent != null
-				? resolveParent(processor, srcParent, srcObject, transformedRecord, additionalSrcObjects, srcConn,
-						dstConn)
+				? resolveParent(processor, srcParent, srcObject, transformedRecord, additionalSrcObjects, reader,
+						writer)
 				: null;
 
 		return parent != null ? parent
-				: retrieveExistingOnDemandParent(processor, srcObject, additionalSrcObjects, srcConn, dstConn);
+				: retrieveExistingOnDemandParent(processor, srcObject, additionalSrcObjects, reader, writer);
 	}
 
 	String buildParentRequestKey(EtlDatabaseObject srcParent, EtlDatabaseObject srcObject,
-			List<EtlDatabaseObject> additionalSrcObjects, Connection srcConn, Connection dstConn) throws DBException {
+			List<EtlDatabaseObject> additionalSrcObjects, ConnectorRecordReader<?> reader,
+			ConnectorRecordWriter<?> writer) throws DBException {
 
-		String keyPrefix = getRelatedEtlTransformTarget().getFullTableName() + "->" + getParentTableName();
+		String keyPrefix = getRelatedEtlTransformTarget().getFullObjectName() + "->" + getParentTableName();
 
 		if (utilities.stringHasValue(getOnDemandCheckCondition())) {
-			ensureEtlTransformTargetForNonExistingSrcParentInitialized(false, srcConn, dstConn);
+			ensureEtlTransformTargetForNonExistingSrcParentInitialized(false, reader, writer);
 
-			SrcConf srcConf = loadSrcConfForNonExistingSrcParentIfNeeded(srcConn, dstConn);
-			DstConf dstConf = getEtlTransformTargetForNonExistingSrcParent(srcConn, dstConn);
+			JdbcTablePrimaryDataSourceConfiguration srcConf = loadSrcConfForNonExistingSrcParentIfNeeded(reader,
+					writer);
+			EtlDestinationConfiguration dstConf = this.getEtlTransformTargetForNonExistingSrcParent(reader, writer);
 
 			List<EtlDatabaseObject> allObjects = additionalSrcObjects != null ? additionalSrcObjects
 					: (srcObject != null ? utilities.parseToList(srcObject) : null);
 
-			PreparedQueryInfo lookup = this.prepareOnDemandParentLookup(allObjects, dstConn);
+			PreparedQueryInfo lookup = this.prepareOnDemandParentLookup(allObjects, reader, writer);
 
-			Object[] values = this.resolveDstValues(srcObject, lookup.getParameters(), srcConf, dstConf, srcConn,
-					dstConn);
+			Object[] values = this.resolveDstValues(srcObject, lookup.getParameters(), srcConf,
+					dstConf.getTableDataDestination(), reader.unwrap(java.sql.Connection.class),
+					writer.unwrap(java.sql.Connection.class));
 
 			return keyPrefix + "|" + lookup.getPreparedQuery() + "|" + Arrays.deepToString(values);
 		}
@@ -460,43 +502,48 @@ public class ParentOnDemandLoadTransformer extends AbstractEtlFieldTransformer {
 		return keyPrefix;
 	}
 
-	private PreparedQueryInfo prepareOnDemandParentLookup(List<EtlDatabaseObject> sourceObjects, Connection dstConn)
-			throws DBException {
+	private PreparedQueryInfo prepareOnDemandParentLookup(List<EtlDatabaseObject> sourceObjects,
+			ConnectorRecordReader<?> reader, ConnectorRecordWriter<?> writer) throws DBException {
 		return SQLUtilities.prepareQueryReplacingDataSourceElementsWithParams(getOnDemandCheckCondition(), null,
-				sourceObjects, getRelatedEtlConf(), dstConn);
+				sourceObjects, getRelatedEtlConf(), reader, writer);
 	}
 
-	DstConf getEtlTransformTargetForExistingSrcParent(Connection srcConn, Connection dstConn) throws DBException {
-		return this.getExistingParentItemConf().getDstConf().get(0);
+	EtlDestinationConfiguration getEtlTransformTargetForExistingSrcParent(ConnectorRecordReader<?> reader,
+			ConnectorRecordWriter<?> writer) throws DBException {
+		return this.getExistingParentItemConf().getDestinations().get(0);
 	}
 
-	protected DstConf getEtlTransformTargetForNonExistingSrcParent(Connection srcConn, Connection dstConn)
-			throws DBException {
-		return this.getOnDemandCreateParentItemConf().getDstConf().get(0);
+	protected EtlDestinationConfiguration getEtlTransformTargetForNonExistingSrcParent(ConnectorRecordReader<?> reader,
+			ConnectorRecordWriter<?> writer) throws DBException {
+		return this.getOnDemandCreateParentItemConf().getDestinations().get(0);
 	}
 
-	SrcConf loadSrcConfForNonExistingSrcParentIfNeeded(Connection srcConn, Connection dstConn) throws DBException {
-		ensureEtlItemConfForNonExistingSrcParentInitialized(srcConn, dstConn);
+	JdbcTablePrimaryDataSourceConfiguration loadSrcConfForNonExistingSrcParentIfNeeded(ConnectorRecordReader<?> reader,
+			ConnectorRecordWriter<?> writer) throws DBException {
+		ensureEtlItemConfForNonExistingSrcParentInitialized(reader, writer);
 
-		return this.getOnDemandCreateParentItemConf().getSrcConf();
+		return this.getOnDemandCreateParentItemConf().requireJdbcPrimaryDataSource();
 	}
 
-	SrcConf loadSrcConfForExistingSrcParentIfNeeded(Connection srcConn, Connection dstConn) throws DBException {
-		ensureEtlItemConfForExistingSrcParentInitialized(srcConn, dstConn);
+	JdbcTablePrimaryDataSourceConfiguration loadSrcConfForExistingSrcParentIfNeeded(ConnectorRecordReader<?> reader,
+			ConnectorRecordWriter<?> writer) throws DBException {
+		ensureEtlItemConfForExistingSrcParentInitialized(reader, writer);
 
-		return this.getExistingParentItemConf().getSrcConf();
+		return this.getExistingParentItemConf().requireJdbcPrimaryDataSource();
 	}
 
-	protected void ensureEtlTransformTargetForNonExistingSrcParentInitialized(boolean skipFullLoad, Connection srcConn,
-			Connection dstConn) throws DBException {
+	protected void ensureEtlTransformTargetForNonExistingSrcParentInitialized(boolean skipFullLoad,
+			ConnectorRecordReader<?> reader, ConnectorRecordWriter<?> writer) throws DBException {
 
 		synchronized (lock) {
-			this.ensureEtlItemConfForNonExistingSrcParentInitialized(srcConn, dstConn);
+			this.ensureEtlItemConfForNonExistingSrcParentInitialized(reader, writer);
 
-			DstConf etlTransformTarget = this.getEtlTransformTargetForNonExistingSrcParent(srcConn, dstConn);
+			EtlDestinationConfiguration etlTransformTarget = this.getEtlTransformTargetForNonExistingSrcParent(reader,
+					writer);
 
 			if (skipFullLoad && !etlTransformTarget.isFullLoaded()) {
-				etlTransformTarget.tryToGenerateTableAlias(etlTransformTarget.getRelatedEtlConf());
+				etlTransformTarget.getTableDataDestination()
+						.tryToGenerateTableAlias(etlTransformTarget.getRelatedEtlConf());
 
 				if (!usesTemplate()) {
 					etlTransformTarget.setMapping(this.getOnDemandParentFieldMappings());
@@ -511,7 +558,7 @@ public class ParentOnDemandLoadTransformer extends AbstractEtlFieldTransformer {
 				if (!etlTransformTarget.isFullLoaded()) {
 
 					if (!usesTemplate()) {
-						etlTransformTarget.getSrcConf().setDoNotUseAsDatasource(true);
+						etlTransformTarget.getPrimaryDataSource().requireJdbc().setDoNotUseAsDatasource(true);
 						etlTransformTarget.setMapping(this.getOnDemandParentFieldMappings());
 					}
 
@@ -520,7 +567,7 @@ public class ParentOnDemandLoadTransformer extends AbstractEtlFieldTransformer {
 					etlTransformTarget
 							.addAllToPreferredDataSource(this.relatedEtlTransformTarget.getAllPrefferredDataSource());
 
-					etlTransformTarget.fullLoad(dstConn);
+					etlTransformTarget.fullLoad(writer.unwrap(java.sql.Connection.class));
 
 				}
 			}
@@ -563,6 +610,7 @@ public class ParentOnDemandLoadTransformer extends AbstractEtlFieldTransformer {
 		return onDemandInfo.getOverrideFields();
 	}
 
+	@Override
 	public String getTemplateName() {
 		return onDemandInfo.getTemplateName();
 	}
@@ -571,7 +619,8 @@ public class ParentOnDemandLoadTransformer extends AbstractEtlFieldTransformer {
 		return onDemandInfo.getTemplateParams();
 	}
 
-	void ensureOverrideFieldsInitialized(Connection srcConn, Connection dstConn) throws DBException {
+	void ensureOverrideFieldsInitialized(ConnectorRecordReader<?> reader, ConnectorRecordWriter<?> writer)
+			throws DBException {
 
 		if (!existingSrcParentIsApplicable()) {
 			throw new ForbiddenOperationException("The override fields are not applicable for this transformer!");
@@ -580,11 +629,11 @@ public class ParentOnDemandLoadTransformer extends AbstractEtlFieldTransformer {
 		if (utilities.stringHasValue(this.onDemandInfo.getOverrideFieldsStr())) {
 
 			synchronized (lock) {
-				ensureEtlItemConfForNonExistingSrcParentInitialized(srcConn, dstConn);
+				ensureEtlItemConfForNonExistingSrcParentInitialized(reader, writer);
 
 				List<FieldsMapping> onDemandFields = getOnDemandParentFieldMappings() != null
 						? getOnDemandParentFieldMappings()
-						: getEtlTransformTargetForNonExistingSrcParent(srcConn, dstConn).getMapping();
+						: getEtlTransformTargetForNonExistingSrcParent(reader, writer).getMapping();
 
 				String[] toOverride = this.getOverrideFieldsStr().split(",");
 
@@ -599,8 +648,9 @@ public class ParentOnDemandLoadTransformer extends AbstractEtlFieldTransformer {
 								+ "' is not listed on onDemandFields on transformer \n" + this);
 					}
 
-					if (this.getOverrideFieldsStr() == null)
+					if (this.getOverrideFieldsStr() == null) {
 						this.onDemandInfo.setOverrideFields(new ArrayList<>());
+					}
 
 					this.getOverrideFields().add(onDemandFields.get(i));
 
@@ -610,17 +660,17 @@ public class ParentOnDemandLoadTransformer extends AbstractEtlFieldTransformer {
 		}
 	}
 
-	void ensureEtlTransformTargetForExistingSrcParentInitialized(Connection srcConf, Connection dstConn)
-			throws DBException {
+	void ensureEtlTransformTargetForExistingSrcParentInitialized(ConnectorRecordReader<?> reader,
+			ConnectorRecordWriter<?> writer) throws DBException {
 
 		if (!sourceParentMayExists()) {
 			throw new EtlExceptionImpl(
 					"Error On " + this + "\nExisting SrcParent not applicable as no parentSourceIdMapping is defined!");
 		}
 
-		ensureEtlItemConfForExistingSrcParentInitialized(srcConf, dstConn);
+		ensureEtlItemConfForExistingSrcParentInitialized(reader, writer);
 
-		DstConf etlTransformTarget = getEtlTransformTargetForExistingSrcParent(srcConf, dstConn);
+		EtlDestinationConfiguration etlTransformTarget = this.getEtlTransformTargetForExistingSrcParent(reader, writer);
 
 		if (!etlTransformTarget.isFullLoaded()) {
 
@@ -631,22 +681,25 @@ public class ParentOnDemandLoadTransformer extends AbstractEtlFieldTransformer {
 					List<EtlDataSource> avaliableDataSource = null;
 					List<EtlDataSource> preferredDataSource = null;
 
-					if (this.getRelatedEtlTransformTarget().useSharedPKKey() && etlTransformTarget.getTableName()
-							.equals(this.getRelatedEtlTransformTarget().getSharePkWith())) {
+					if (this.getRelatedEtlTransformTarget().useSharedPKKey()
+							&& etlTransformTarget.getTableDataDestination().getTableName()
+									.equals(this.getRelatedEtlTransformTarget().getSharePkWith())) {
 
 						preferredDataSource = new ArrayList<>();
 						avaliableDataSource = new ArrayList<>();
 
 						for (EtlDataSource p : this.relatedEtlTransformTarget.getAllAvaliableDataSource()) {
 
-							if (p != this.relatedEtlTransformTarget.getSrcConf().getSharedKeyRefInfo(dstConn)) {
+							if (p != this.relatedEtlTransformTarget.getPrimaryDataSource().requireJdbc()
+									.getSharedKeyRefInfo(writer.unwrap(java.sql.Connection.class))) {
 								avaliableDataSource.add(p);
 							}
 						}
 
 						for (EtlDataSource p : this.relatedEtlTransformTarget.getAllPrefferredDataSource()) {
 
-							if (p != this.relatedEtlTransformTarget.getSrcConf().getSharedKeyRefInfo(dstConn)) {
+							if (p != this.relatedEtlTransformTarget.getPrimaryDataSource().requireJdbc()
+									.getSharedKeyRefInfo(writer.unwrap(java.sql.Connection.class))) {
 								preferredDataSource.add(p);
 							}
 						}
@@ -657,23 +710,23 @@ public class ParentOnDemandLoadTransformer extends AbstractEtlFieldTransformer {
 
 					}
 
-					ensureOverrideFieldsInitialized(srcConf, dstConn);
+					ensureOverrideFieldsInitialized(reader, writer);
 
 					etlTransformTarget.setMapping(this.getOverrideFields());
 
 					etlTransformTarget.addAllToAvaliableDataSource(avaliableDataSource);
 
-					etlTransformTarget.addToPrefferedDataSource(etlTransformTarget.getSrcConf());
+					etlTransformTarget.addToPrefferedDataSource(etlTransformTarget.getPrimaryDataSource());
 					etlTransformTarget.addAllToPreferredDataSource(preferredDataSource);
 
-					etlTransformTarget.fullLoad(dstConn);
+					etlTransformTarget.fullLoad(writer.unwrap(java.sql.Connection.class));
 				}
 			}
 		}
 	}
 
-	protected void ensureEtlItemConfForNonExistingSrcParentInitialized(Connection srcConn, Connection dstConn)
-			throws DBException {
+	protected void ensureEtlItemConfForNonExistingSrcParentInitialized(ConnectorRecordReader<?> reader,
+			ConnectorRecordWriter<?> writer) throws DBException {
 
 		if (this.getOnDemandCreateParentItemConf() == null) {
 
@@ -681,7 +734,7 @@ public class ParentOnDemandLoadTransformer extends AbstractEtlFieldTransformer {
 
 				if (getOnDemandCreateParentItemConf() == null) {
 
-					EtlItemConfiguration conf = this.generateEtlItemConf(srcConn, dstConn);
+					EtlItemConfiguration conf = this.generateEtlItemConf(reader, writer);
 
 					this.onDemandInfo.setOnDemandCreateParentItemConf(conf);
 				}
@@ -689,13 +742,14 @@ public class ParentOnDemandLoadTransformer extends AbstractEtlFieldTransformer {
 		}
 	}
 
-	private EtlItemConfiguration generateEtlItemConf(Connection srcConn, Connection dstConn) throws DBException {
+	private EtlItemConfiguration generateEtlItemConf(ConnectorRecordReader<?> reader, ConnectorRecordWriter<?> writer)
+			throws DBException {
 		boolean useMainEtlTable = false;
 
 		AbstractTableConfiguration parentConf = new GenericTableConfiguration(this.getParentTableName());
 
 		try {
-			parentConf.tryToLoadSchemaInfo(null, srcConn);
+			parentConf.tryToLoadSchemaInfo(null, reader.unwrap(java.sql.Connection.class));
 		} catch (DatabaseResourceDoesNotExists e) {
 
 			if (this.getRelatedEtlTransformTarget().getRelatedEtlConf().hasDefaultEtlTable()) {
@@ -704,41 +758,57 @@ public class ParentOnDemandLoadTransformer extends AbstractEtlFieldTransformer {
 						this.getRelatedEtlTransformTarget().getRelatedEtlConf().getDefaultSourceTable());
 
 				useMainEtlTable = true;
-			} else
+			} else {
 				throw new EtlConfException("The defined parentTableName [" + this.getParentTableName()
 						+ "] cannot be found on the srcDb and no defaultEtlTable was configred with the EtlConfiguration. Error when loading transformer: "
 						+ this);
+			}
 		}
 
-		EtlChildItemConfiguration conf = EtlChildItemConfiguration.fastCreate(parentConf, srcConn);
+		EtlChildItemConfiguration conf = EtlChildItemConfiguration.fastCreate(parentConf,
+				reader.unwrap(java.sql.Connection.class));
 		conf.setRelatedEtlConf(this.getRelatedEtlTransformTarget().getRelatedEtlConf());
+		ConnectorResourceConfiguration principalDestinationResource = getRelatedEtlTransformTarget().getResource();
+		conf.setGeneratedDestinationConnector(
+				principalDestinationResource == null ? null : principalDestinationResource.getConnector());
+		SourceResourceConfiguration sourceResource = new SourceResourceConfiguration();
+		sourceResource.setConnector(onDemandInfo.getSourceResource().getConnector());
+		// The fallback changes the physical source, while the requested parent remains the destination.
+		sourceResource.setName(useMainEtlTable ? parentConf.getTableName() : onDemandInfo.getSourceResource().getName());
+		sourceResource.setAlias(onDemandInfo.getSourceResource().getAlias());
+		sourceResource.setProperties(onDemandInfo.getSourceResource().getProperties());
+		conf.getSource().setConnector(sourceResource.getConnector());
+		conf.getSource().setResource(sourceResource);
 
 		EtlTemplateInfo template = usesTemplate() ? new EtlTemplateInfo(this.getTemplateName()) : null;
 
 		if (template != null) {
 			template.setParameters(this.getTemplateParams());
-			conf.setSrcConf(null);
+			conf.setSource(null);
 			conf.setTemplate(template);
 
 			conf.getRelatedEtlConf().trace("Template within transformer loaded!");
 		} else if (useMainEtlTable) {
-			DstConf EtlTransformTarget = new DstConf(getParentTableName());
-
-			conf.setDstConf(utilities.parseToList(EtlTransformTarget));
+			org.openmrs.module.epts.etl.conf.destination.EtlDestinationConfiguration destination = new org.openmrs.module.epts.etl.conf.destination.EtlDestinationConfiguration();
+			ConnectorResourceConfiguration resource = buildOnDemandDestinationResource();
+			resource.setName(getParentTableName());
+			destination.setResource(resource);
+			destination.setTableDataDestination(new JdbcTableDestinationConfiguration(getParentTableName()));
+			conf.setDestinations(utilities.parseToList(destination));
 		}
 
 		conf.setParentItemConf(this.getRelatedEtlTransformTarget().getParentConf());
-		conf.setRelatedParentDstConfName(this.getRelatedEtlTransformTarget().getTableAlias());
+		conf.setRelatedParentDstConfName(this.getRelatedEtlTransformTarget().getAlias());
 
-		conf.setDoNotFullLoadDstConf(true);
+		conf.setDoNotFullLoadDestinations(true);
 
-		conf.init(relatedEtlTransformTarget.getRelatedEtlConf(), false, srcConn, dstConn);
+		conf.init(relatedEtlTransformTarget.getRelatedEtlConf(), false, reader.unwrap(java.sql.Connection.class));
 
-		conf.init(getRelatedEtlConf(), false, srcConn, dstConn);
+		conf.init(getRelatedEtlConf(), false, reader.unwrap(java.sql.Connection.class));
 
 		conf.fullLoad(relatedEtlTransformTarget.getRelatedEtlConf().getOperations().get(0));
 
-		for (DstConf dstC : conf.getDstConf()) {
+		for (JdbcTableDestinationConfiguration dstC : conf.getJdbcDestinations()) {
 			dstC.setUnmappedFieldBehavior(this.onDemandInfo.unmappedFieldBehavior());
 			dstC.setMappingResolutionStrategy(this.onDemandInfo.getMappingResolutionStrategy());
 			dstC.setOnMultipleDataSourceWithSameName(ActionOnEtlIssue.USE_LAST);
@@ -748,11 +818,25 @@ public class ParentOnDemandLoadTransformer extends AbstractEtlFieldTransformer {
 		return conf;
 	}
 
+	private ConnectorResourceConfiguration buildOnDemandDestinationResource() {
+		ConnectorResourceConfiguration resource = new ConnectorResourceConfiguration();
+		ConnectorResourceConfiguration principal = getRelatedEtlTransformTarget().getResource();
+
+		if (principal != null) {
+			resource.setConnector(principal.getConnector());
+			resource.setProperties(principal.getProperties());
+		}
+		resource.setName(getParentTableName());
+		resource.setAlias(onDemandInfo.getTableAlias());
+		return resource;
+	}
+
 	boolean existingSrcParentIsApplicable() {
 		return this.getParentSourceIdMapping() != null;
 	}
 
-	void ensureEtlItemConfForExistingSrcParentInitialized(Connection srcConn, Connection dstConn) throws DBException {
+	void ensureEtlItemConfForExistingSrcParentInitialized(ConnectorRecordReader<?> reader,
+			ConnectorRecordWriter<?> writer) throws DBException {
 
 		if (this.getParentSourceIdMapping() == null) {
 			throw new EtlExceptionImpl("Existing SrcParent not applicable as no parentSourceIdMapping is defined!");
@@ -764,7 +848,7 @@ public class ParentOnDemandLoadTransformer extends AbstractEtlFieldTransformer {
 
 				if (getExistingParentItemConf() == null) {
 
-					EtlItemConfiguration conf = generateEtlItemConf(srcConn, dstConn);
+					EtlItemConfiguration conf = generateEtlItemConf(reader, writer);
 
 					this.onDemandInfo.setExistingParentItemConf(conf);
 				}
@@ -773,13 +857,38 @@ public class ParentOnDemandLoadTransformer extends AbstractEtlFieldTransformer {
 	}
 
 	@Override
-	public void init(Connection srcConn, Connection dstConn) throws DBException {
+	public void init() throws DBException {
+		OpenConnection srcConn = null;
+		OpenConnection dstConn = null;
 
-		if (sourceParentMayExists()) {
-			ensureEtlTransformTargetForExistingSrcParentInitialized(srcConn, dstConn);
+		try {
+			ConnectorResource sourceResource = this.onDemandInfo.resolveSourceResource();
+
+			srcConn = getRelatedEtlTransformTarget().getRelatedEtlConf()
+					.openResolvedSourceConnectorConnection(sourceResource, this);
+			dstConn = getRelatedEtlTransformTarget().openConnection(this);
+
+			ConnectorRecordReader<?> reader = JdbcConnectorRuntimeAdapters.reader(srcConn);
+			ConnectorRecordWriter<?> writer = JdbcConnectorRuntimeAdapters.writer(dstConn);
+
+			if (sourceParentMayExists()) {
+				this.ensureEtlTransformTargetForExistingSrcParentInitialized(reader, writer);
+			}
+
+			this.ensureEtlTransformTargetForNonExistingSrcParentInitialized(true, reader, writer);
+
+			srcConn.markAsSuccessifullyTerminated();
+			dstConn.markAsSuccessifullyTerminated();
+		} finally {
+
+			if (srcConn != null) {
+				this.finalizeConnection(srcConn, this);
+			}
+
+			if (dstConn != null) {
+				this.finalizeConnection(dstConn, this);
+			}
 		}
-
-		ensureEtlTransformTargetForNonExistingSrcParentInitialized(true, srcConn, dstConn);
 	}
 
 	public EtlItemConfiguration getExistingParentItemConf() {

@@ -21,8 +21,12 @@ import org.openmrs.module.epts.etl.conf.interfaces.JavaObjectFieldsValuesGenerat
 import org.openmrs.module.epts.etl.conf.interfaces.ParentTable;
 import org.openmrs.module.epts.etl.conf.interfaces.TableConfiguration;
 import org.openmrs.module.epts.etl.conf.types.ActionOnEtlIssue;
+import org.openmrs.module.epts.etl.conf.types.EtlSide;
 import org.openmrs.module.epts.etl.conf.types.FieldMappingResolutionStrategy;
 import org.openmrs.module.epts.etl.conf.types.ObjectLanguageType;
+import org.openmrs.module.epts.etl.connector.ConnectorResource;
+import org.openmrs.module.epts.etl.connector.capability.ConnectorRecordReader;
+import org.openmrs.module.epts.etl.connector.conf.ConnectorResourceConfiguration;
 import org.openmrs.module.epts.etl.controller.conf.tablemapping.FieldsMapping;
 import org.openmrs.module.epts.etl.etl.processor.EtlProcessor;
 import org.openmrs.module.epts.etl.etl.processor.transformer.FieldTransformingInfo;
@@ -38,10 +42,37 @@ import org.openmrs.module.epts.etl.model.pojo.generic.DatabaseObjectLoaderHelper
 import org.openmrs.module.epts.etl.model.pojo.generic.GenericDatabaseObject;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBConnectionInfo;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
-import org.openmrs.module.epts.etl.utilities.db.conn.OpenConnection;
+
+import com.fasterxml.jackson.annotation.JsonIgnore;
 
 public class TransformableDataSource extends AbstractEtlDataConfiguration
 		implements EtlAdditionalDataSource, EtlSrcConf, EtlTransformTarget {
+
+	private ConnectorResourceConfiguration resource;
+
+	private transient ConnectorResource resolvedResource;
+
+	@Override
+	public ConnectorResourceConfiguration getResource() {
+		return resource;
+	}
+
+	@Override
+	public void setResource(ConnectorResourceConfiguration resource) {
+		this.resource = resource;
+	}
+
+	@Override
+	@JsonIgnore
+	public ConnectorResource getResolvedResource() {
+		return resolvedResource;
+	}
+
+	@Override
+	@JsonIgnore
+	public void setResolvedResource(ConnectorResource resolvedResource) {
+		this.resolvedResource = resolvedResource;
+	}
 
 	private String name;
 
@@ -51,7 +82,7 @@ public class TransformableDataSource extends AbstractEtlDataConfiguration
 
 	private Boolean fullLoaded;
 
-	private SrcConf relatedSrcConf;
+	private PrimaryDataSourceConfiguration relatedPrimaryDataSource;
 
 	private Boolean required;
 
@@ -108,6 +139,7 @@ public class TransformableDataSource extends AbstractEtlDataConfiguration
 	}
 
 	public void setUnmappedFieldBehavior(ActionOnEtlIssue unmappedFieldBehavior) {
+
 		if (unmappedFieldBehavior != null && !unmappedFieldBehavior.allowedOnMissingFieldsMapping()) {
 			throw new EtlConfException("Value not allowed unmappedFieldBehavior [" + unmappedFieldBehavior + "]");
 		}
@@ -162,7 +194,7 @@ public class TransformableDataSource extends AbstractEtlDataConfiguration
 
 	@Override
 	public EtlConfiguration getRelatedEtlConf() {
-		return this.relatedSrcConf.getRelatedEtlConf();
+		return this.relatedPrimaryDataSource.getRelatedEtlConf();
 	}
 
 	public String getFieldsValuesGenerator() {
@@ -209,13 +241,7 @@ public class TransformableDataSource extends AbstractEtlDataConfiguration
 
 	@Override
 	public synchronized void fullLoad() throws DBException {
-		OpenConnection mainConn = getRelatedEtlConf().getSrcConnInfo().openConnection(this);
-
-		try {
-			fullLoad(mainConn);
-		} finally {
-			mainConn.finalizeConnection(this);
-		}
+		fullLoad(null);
 	}
 
 	public Boolean hasObjectFields() {
@@ -224,6 +250,7 @@ public class TransformableDataSource extends AbstractEtlDataConfiguration
 
 	@Override
 	public synchronized void fullLoad(Connection conn) throws DBException {
+
 		if (isFullLoaded()) {
 			return;
 		}
@@ -241,6 +268,7 @@ public class TransformableDataSource extends AbstractEtlDataConfiguration
 		this.tryToLoadFieldValueGenerator();
 
 		if (hasObjectFields()) {
+
 			for (TransformableDataSourceField field : this.getObjectFields()) {
 				field.setParent(this);
 
@@ -253,10 +281,10 @@ public class TransformableDataSource extends AbstractEtlDataConfiguration
 					field.setAuxFieldMapping(auxFieldMapping);
 
 					field.setTransformer(SimpleValueTransformer.class.getCanonicalName());
-					field.setTransformerInstance(SimpleValueTransformer.getInstance(null, this, field, conn));
+					field.setTransformerInstance(SimpleValueTransformer.getInstance(null, this, field));
 				}
 
-				field.loadType(this, this, conn);
+				field.loadType(this, this);
 			}
 		} else {
 			throw new ForbiddenOperationException(
@@ -265,7 +293,7 @@ public class TransformableDataSource extends AbstractEtlDataConfiguration
 		}
 
 		try {
-			this.setEtlRecordClass(this.generateEtlRecordClass(getRelatedConnInfo()));
+			this.setEtlRecordClass(this.generateEtlRecordClass(requireEtlSide()));
 		} catch (PojoNotFoundException e) {
 		}
 
@@ -291,7 +319,7 @@ public class TransformableDataSource extends AbstractEtlDataConfiguration
 
 	@Override
 	public EtlDataConfiguration getParentConf() {
-		return this.relatedSrcConf;
+		return this.relatedPrimaryDataSource;
 	}
 
 	@Override
@@ -345,7 +373,7 @@ public class TransformableDataSource extends AbstractEtlDataConfiguration
 
 	@Override
 	public DBConnectionInfo getRelatedConnInfo() {
-		return this.relatedSrcConf.getRelatedConnInfo();
+		return this.relatedPrimaryDataSource.getRelatedConnInfo();
 	}
 
 	@Override
@@ -359,7 +387,7 @@ public class TransformableDataSource extends AbstractEtlDataConfiguration
 	}
 
 	@Override
-	public void generateRelatedPojoClass(DBConnectionInfo connInfo, Boolean fullClass) {
+	public void generateRelatedPojoClass(EtlSide connInfo, Boolean fullClass) {
 	}
 
 	@Override
@@ -402,21 +430,20 @@ public class TransformableDataSource extends AbstractEtlDataConfiguration
 	}
 
 	@Override
-	public SrcConf getRelatedSrcConf() {
-		return this.relatedSrcConf;
+	public PrimaryDataSourceConfiguration getRelatedPrimaryDataSource() {
+		return relatedPrimaryDataSource;
 	}
 
 	@Override
-	public void setRelatedSrcConf(SrcConf relatedSrcConf) {
-		this.relatedSrcConf = relatedSrcConf;
+	public void setRelatedPrimaryDataSource(PrimaryDataSourceConfiguration primaryDataSource) {
+		this.relatedPrimaryDataSource = primaryDataSource;
 	}
 
 	@Override
-	public Class<? extends EtlDatabaseObject> generateEtlRecordClass(DBConnectionInfo connInfo)
-			throws PojoNotFoundException {
+	public Class<? extends EtlDatabaseObject> generateEtlRecordClass(EtlSide side) throws PojoNotFoundException {
 
 		try {
-			return EtlAdditionalDataSource.super.generateEtlRecordClass(connInfo);
+			return EtlAdditionalDataSource.super.generateEtlRecordClass(side);
 		} catch (PojoNotFoundException e) {
 			this.setEtlRecordClass(GenericDatabaseObject.class);
 		}
@@ -426,11 +453,14 @@ public class TransformableDataSource extends AbstractEtlDataConfiguration
 
 	@Override
 	public EtlDatabaseObject loadRelatedSrcObject(EtlProcessor processor, EtlDatabaseObject srcObject,
-			EtlDatabaseObject dstObject, List<EtlDatabaseObject> avaliableSrcObjects, Connection conn)
+			EtlDatabaseObject dstObject, List<EtlDatabaseObject> avaliableSrcObjects, ConnectorRecordReader<?> reader)
 			throws DBException {
+		Connection conn = reader.unwrap(Connection.class);
 
 		if (avaliableSrcObjects != null) {
-			if (!this.shouldBeProcessed(srcObject, new LinkedHashSet<>(avaliableSrcObjects), conn, conn)) {
+
+			if (!this.shouldBeProcessed(srcObject, new LinkedHashSet<>(avaliableSrcObjects), reader,
+					org.openmrs.module.epts.etl.connector.jdbc.JdbcConnectorRuntimeAdapters.writer(conn))) {
 				return null;
 			}
 		}
@@ -488,6 +518,7 @@ public class TransformableDataSource extends AbstractEtlDataConfiguration
 
 	@SuppressWarnings({ "unchecked", "deprecation" })
 	public void tryToLoadFieldValueGenerator() {
+
 		if (this.hasFieldsValuesGenerator()) {
 
 			try {
@@ -514,7 +545,7 @@ public class TransformableDataSource extends AbstractEtlDataConfiguration
 	}
 
 	public static List<TransformableDataSource> cloneAll(List<TransformableDataSource> allToCloneFrom,
-			SrcConf relatedSrcConf, Connection conn) throws DBException {
+			PrimaryDataSourceConfiguration relatedPrimaryDataSource, Connection conn) throws DBException {
 
 		List<TransformableDataSource> allCloned = null;
 
@@ -523,7 +554,7 @@ public class TransformableDataSource extends AbstractEtlDataConfiguration
 
 			for (TransformableDataSource aux : allToCloneFrom) {
 				TransformableDataSource cloned = new TransformableDataSource();
-				cloned.clone(aux, relatedSrcConf, conn);
+				cloned.clone(aux, relatedPrimaryDataSource, conn);
 
 				allCloned.add(cloned);
 			}
@@ -532,23 +563,27 @@ public class TransformableDataSource extends AbstractEtlDataConfiguration
 		return allCloned;
 	}
 
-	public void clone(TransformableDataSource toCloneFrom, SrcConf relatedSrcConf, Connection conn) throws DBException {
+	public void clone(TransformableDataSource toCloneFrom, PrimaryDataSourceConfiguration relatedPrimaryDataSource,
+			Connection conn) throws DBException {
 		this.setName(toCloneFrom.getName());
-		this.setRelatedSrcConf(relatedSrcConf);
+		this.setRelatedPrimaryDataSource(relatedPrimaryDataSource);
 		this.setRequired(toCloneFrom.isRequired());
 
 		this.setObjectLanguage(toCloneFrom.getObjectLanguage());
 
 		this.setObjectFields(TransformableDataSourceField.cloneAll_(toCloneFrom.getObjectFields(), this));
-		this.setRelatedSrcConf(relatedSrcConf);
+		this.setRelatedPrimaryDataSource(relatedPrimaryDataSource);
 		this.setRequired(toCloneFrom.isRequired());
 		this.setFieldsValuesGenerator(toCloneFrom.getFieldsValuesGenerator());
 		this.setFieldsValuesGeneratorInstance(toCloneFrom.getFieldsValuesGeneratorInstance());
+		this.setResource(toCloneFrom.getResource() == null ? null : toCloneFrom.getResource().copy());
 	}
 
 	public static void tryToReplacePlaceholders(List<TransformableDataSource> extraObjectDataSource,
 			EtlDatabaseObject schemaInfoSrc) {
+
 		if (utilities.listHasElement(extraObjectDataSource)) {
+
 			for (TransformableDataSource a : extraObjectDataSource) {
 				a.tryToReplacePlaceholders(schemaInfoSrc);
 			}
@@ -592,12 +627,15 @@ public class TransformableDataSource extends AbstractEtlDataConfiguration
 
 	@Override
 	public void setParentConf(EtlDataConfiguration relatedParent) {
-		this.relatedSrcConf = (SrcConf) relatedParent;
+		if (!(relatedParent instanceof PrimaryDataSourceConfiguration))
+			throw new ForbiddenOperationException(
+					"The parent of TransformableDataSource must be a primary data source");
+		this.relatedPrimaryDataSource = (PrimaryDataSourceConfiguration) relatedParent;
 	}
 
 	@Override
-	public SrcConf getSrcConf() {
-		return this.relatedSrcConf;
+	public PrimaryDataSourceConfiguration getPrimaryDataSource() {
+		return this.relatedPrimaryDataSource;
 	}
 
 	public Boolean getFullLoaded() {
@@ -678,12 +716,14 @@ public class TransformableDataSource extends AbstractEtlDataConfiguration
 
 	@Override
 	public void loadDataSourceInfo(Connection conn) throws DBException {
-		this.addToAvaliableDataSource(this.getSrcConf());
-		this.addAllToAvaliableDataSource(this.getSrcConf().getAvaliableExtraDataSource());
+		this.addToAvaliableDataSource((EtlDataSource) relatedPrimaryDataSource);
+		this.addAllToAvaliableDataSource(
+				relatedPrimaryDataSource.getParentSource().getAvailableAdditionalDataSources());
+		org.openmrs.module.epts.etl.conf.EtlItemConfiguration item = relatedPrimaryDataSource
+				.getParentItemConfiguration();
 
-		if (this.getSrcConf().hasParentItemConf()) {
-			this.addAllToAvaliableDataSource(
-					this.getSrcConf().getParentItemConf().collectAllAvaliableDataSources(conn));
+		if (item instanceof org.openmrs.module.epts.etl.conf.EtlChildItemConfiguration) {
+			this.addAllToAvaliableDataSource(item.collectAllAvaliableDataSources(conn));
 		}
 
 		this.setAllNotPrefferredDataSource(this.getAllAvaliableDataSource());
@@ -731,4 +771,13 @@ public class TransformableDataSource extends AbstractEtlDataConfiguration
 		return this.getApplyCondition();
 	}
 
+	@Override
+	public TableConfiguration retrieveRelatedTableConf() {
+		return null;
+	}
+
+	@Override
+	public List<String> getIgnorableFields() {
+		return null;
+	}
 }

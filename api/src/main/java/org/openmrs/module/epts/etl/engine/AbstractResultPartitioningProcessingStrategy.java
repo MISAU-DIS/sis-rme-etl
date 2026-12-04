@@ -4,13 +4,12 @@ import java.util.List;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
+import org.openmrs.module.epts.etl.connector.capability.reader.ConnectorRecordReadersAggregator;
+import org.openmrs.module.epts.etl.connector.capability.writer.ConnectorRecordWritersAggregator;
 import org.openmrs.module.epts.etl.engine.record_intervals_manager.IntervalExtremeRecord;
-import org.openmrs.module.epts.etl.connector.ConnectorRecordReader;
-import org.openmrs.module.epts.etl.connector.ConnectorRecordWriters;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
 import org.openmrs.module.epts.etl.utilities.CommonUtilities;
 import org.openmrs.module.epts.etl.utilities.concurrent.EtlThreadFactory;
-import org.openmrs.module.epts.etl.utilities.db.conn.OpenConnection;
 
 /** Common interval lifecycle for queue-based processing strategies. */
 public abstract class AbstractResultPartitioningProcessingStrategy implements EngineProcessingStrategy {
@@ -18,7 +17,7 @@ public abstract class AbstractResultPartitioningProcessingStrategy implements En
 
 	protected abstract <T extends EtlDatabaseObject> void processQueue(Engine<T> engine, IntervalExtremeRecord interval,
 			List<T> extractedRecords, Queue<T> queue, int processorCount, EtlThreadFactory<T> threadFactory,
-			ConnectorRecordReader<T> reader, ConnectorRecordWriters writers) throws Exception;
+			ConnectorRecordReadersAggregator readers, ConnectorRecordWritersAggregator writers) throws Exception;
 
 	@Override
 	public <T extends EtlDatabaseObject> void process(Engine<T> engine, List<IntervalExtremeRecord> intervals)
@@ -41,17 +40,15 @@ public abstract class AbstractResultPartitioningProcessingStrategy implements En
 
 		boolean persistWork = !engine.getRelatedEtlConf().hasTestingItem();
 
-		ConnectorRecordWriters writers = engine.getEtlItemConfiguration().createDestinationWriters(engine);
-		ConnectorRecordReader<T> reader = engine.getEtlItemConfiguration().createSourceReader(engine.getSearchParams(),
-				engine, writers);
-		OpenConnection srcConn = reader.unwrap(OpenConnection.class);
-		OpenConnection dstConn = writers.unwrapShared(OpenConnection.class);
+		ConnectorRecordWritersAggregator writers = engine.getEtlItemConfiguration().createDestinationWriters(engine);
+		ConnectorRecordReadersAggregator readers = engine.getEtlItemConfiguration()
+				.createSourceReaders(engine.getSearchParams(), engine, writers);
 
 		try {
-			List<T> records = engine.extract(interval, reader);
+			List<T> records = engine.extract(interval, engine.primaryReader(readers));
 
 			if (!UTILITIES.listHasElement(records)) {
-				persistCompletedInterval(engine, interval, srcConn, dstConn, persistWork);
+				this.persistCompletedInterval(engine, interval, readers, writers, persistWork);
 				return;
 			}
 
@@ -59,25 +56,26 @@ public abstract class AbstractResultPartitioningProcessingStrategy implements En
 
 			Queue<T> queue = new ConcurrentLinkedQueue<>(records);
 
-			processQueue(engine, interval, records, queue, processorCount, threadFactory, reader, writers);
+			processQueue(engine, interval, records, queue, processorCount, threadFactory, readers, writers);
 
-			persistCompletedInterval(engine, interval, srcConn, dstConn, persistWork);
+			this.persistCompletedInterval(engine, interval, readers, writers, persistWork);
 		} catch (Exception e) {
 			engine.stopOperationDueError(e);
 
 			throw e;
 		} finally {
-			OpenConnection.finalizeAllConnections(engine, dstConn, srcConn);
+			engine.finalizeConnections(readers, writers);
 		}
 	}
 
-	private void persistCompletedInterval(Engine<?> engine, IntervalExtremeRecord interval, OpenConnection srcConn,
-			OpenConnection dstConn, boolean persistWork) throws Exception {
+	private void persistCompletedInterval(Engine<?> engine, IntervalExtremeRecord interval,
+			ConnectorRecordReadersAggregator readers, ConnectorRecordWritersAggregator writers, boolean persistWork)
+			throws Exception {
 
 		if (persistWork) {
-			engine.flushPendingPersistence(srcConn, dstConn);
-			OpenConnection.markAllAsSuccessifullyTerminected(srcConn, dstConn);
-			OpenConnection.finalizeAllConnections(engine, dstConn, srcConn);
+			engine.flushPendingPersistence(readers, writers);
+			engine.markConnectionsAsSuccessfullyTerminated(readers, writers);
+			engine.finalizeConnections(readers, writers);
 			interval.markAsProcessed();
 			engine.getThreadRecordIntervalsManager().save();
 		} else {

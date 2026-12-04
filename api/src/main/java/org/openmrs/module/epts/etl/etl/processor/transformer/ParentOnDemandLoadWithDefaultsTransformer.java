@@ -1,12 +1,11 @@
 package org.openmrs.module.epts.etl.etl.processor.transformer;
 
-import java.sql.Connection;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-import org.openmrs.module.epts.etl.conf.DstConf;
+import org.openmrs.module.epts.etl.conf.destination.EtlDestinationConfiguration;
 import org.openmrs.module.epts.etl.conf.interfaces.EtlTransformTarget;
 import org.openmrs.module.epts.etl.conf.interfaces.TransformableField;
 import org.openmrs.module.epts.etl.exceptions.EtlConfException;
@@ -38,14 +37,14 @@ public class ParentOnDemandLoadWithDefaultsTransformer extends ParentOnDemandLoa
 
 	protected static final Map<String, ParentOnDemandLoadWithDefaultsTransformer> INSTANCES = new ConcurrentHashMap<>();
 
-	public ParentOnDemandLoadWithDefaultsTransformer(OnDemandInfo onDemandInfo, Connection conn)
+	public ParentOnDemandLoadWithDefaultsTransformer(OnDemandInfo onDemandInfo)
 			throws FieldAvaliableInMultipleDataSources, DBException {
 
-		super(onDemandInfo, conn);
+		super(onDemandInfo);
 	}
 
 	public static ParentOnDemandLoadWithDefaultsTransformer getInstance(List<Object> parameters,
-			EtlTransformTarget relatedEtlTransformTarget, TransformableField field, Connection conn) {
+			EtlTransformTarget relatedEtlTransformTarget, TransformableField field) {
 
 		List<Object> effectiveParameters = new ArrayList<>();
 
@@ -70,7 +69,8 @@ public class ParentOnDemandLoadWithDefaultsTransformer extends ParentOnDemandLoa
 
 		try {
 			ParentOnDemandLoadWithDefaultsTransformer created = new ParentOnDemandLoadWithDefaultsTransformer(
-					OnDemandInfo.create(effectiveParameters, (DstConf) relatedEtlTransformTarget, field, conn), conn);
+					OnDemandInfo.create(effectiveParameters, (EtlDestinationConfiguration) relatedEtlTransformTarget,
+							field));
 
 			ParentOnDemandLoadWithDefaultsTransformer previous = INSTANCES.putIfAbsent(key, created);
 

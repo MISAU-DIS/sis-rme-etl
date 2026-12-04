@@ -7,6 +7,7 @@ import java.util.List;
 
 import org.openmrs.module.epts.etl.conf.AbstractBaseConfiguration;
 import org.openmrs.module.epts.etl.conf.AbstractTableConfiguration;
+import org.openmrs.module.epts.etl.conf.DestinationConnectorConnections;
 import org.openmrs.module.epts.etl.conf.EtlConfiguration;
 import org.openmrs.module.epts.etl.conf.EtlItemConfiguration;
 import org.openmrs.module.epts.etl.conf.EtlOperationConfig;
@@ -14,9 +15,13 @@ import org.openmrs.module.epts.etl.conf.interfaces.BaseConfiguration;
 import org.openmrs.module.epts.etl.conf.types.EtlDstType;
 import org.openmrs.module.epts.etl.conf.types.EtlOperationStatus;
 import org.openmrs.module.epts.etl.conf.types.EtlOperationType;
+import org.openmrs.module.epts.etl.connector.capability.reader.ConnectorRecordReadersAggregator;
+import org.openmrs.module.epts.etl.connector.capability.writer.ConnectorRecordWritersAggregator;
 import org.openmrs.module.epts.etl.engine.AbstractEtlSearchParams;
 import org.openmrs.module.epts.etl.engine.Engine;
 import org.openmrs.module.epts.etl.engine.EtlProgressMeter;
+import org.openmrs.module.epts.etl.engine.FinishedOperationResumeDecision;
+import org.openmrs.module.epts.etl.engine.record_intervals_manager.FinishedProgressSnapshot;
 import org.openmrs.module.epts.etl.engine.record_intervals_manager.IntervalExtremeRecord;
 import org.openmrs.module.epts.etl.engine.record_intervals_manager.ThreadRecordIntervalsManager;
 import org.openmrs.module.epts.etl.exceptions.EtlExceptionImpl;
@@ -205,24 +210,28 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 		if (getEtlConfiguration().hasEtlItemsConf() || getEtlConfiguration().hasTestingItem()) {
 
 			OpenConnection srcConn = openSrcConnection(this);
-			OpenConnection dstConn = tryToOpenDstConn(this);
 
 			try {
 
 				if (getEtlConfiguration().hasEtlItemsConf()) {
 
 					for (EtlItemConfiguration config : getEtlItemConfiguration()) {
-						config.doMinimalTableInitialization(srcConn, dstConn);
+
+						try (DestinationConnectorConnections connections = config.createDestinationConnections(this)) {
+							config.doMinimalTableInitialization(srcConn, connections);
+						}
 					}
 				}
 
 				if (getEtlConfiguration().hasTestingItem()) {
-					getEtlConfiguration().getTestingEtlItemConfiguration().doMinimalTableInitialization(srcConn,
-							dstConn);
+					EtlItemConfiguration testingItem = getEtlConfiguration().getTestingEtlItemConfiguration();
+
+					try (DestinationConnectorConnections connections = testingItem.createDestinationConnections(this)) {
+						testingItem.doMinimalTableInitialization(srcConn, connections);
+					}
 				}
 			} finally {
 				finalizeConnection(srcConn, this);
-				finalizeConnection(dstConn, this);
 			}
 		}
 	}
@@ -304,7 +313,7 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 					if (isResumable()) {
 						logTrace("Saving Progress Info....");
 
-						if (progressInfo != null) {
+						if (progressInfo != null && !mustSkipSavingFinishedProgressInfo(progressInfo)) {
 							progressInfo.save(conn);
 						}
 
@@ -416,7 +425,9 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 					if (isResumable()) {
 						logTrace("Saving Progress Info....");
 
-						progressInfo.save(conn);
+						if (!mustSkipSavingFinishedProgressInfo(progressInfo)) {
+							progressInfo.save(conn);
+						}
 
 						logTrace("Progress Info Saved!");
 
@@ -476,7 +487,10 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 					logWarn("The progress meter for etl configuration is not exists [" + etlConfig.getConfigCode()
 							+ "]");
 				} else {
-					return sPm.isFinished() && !this.mustRestartInTheEnd();
+					// With resumeFinishedOnNewRecords the item is handed to the Engine, which
+					// reopens it only if there are new records on the source
+					return sPm.isFinished() && !this.mustRestartInTheEnd()
+							&& !this.resumeFinishedOnNewRecords(etlConfig);
 				}
 			}
 		} catch (Exception e) {
@@ -695,6 +709,16 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 	}
 
 	public synchronized void markTableOperationAsFinished(EtlItemConfiguration conf) throws DBException {
+		markTableOperationAsFinished(conf, false);
+	}
+
+	/**
+	 * @param finishedByIntroMode true for an item finished by the intro mode: its
+	 *            finished snapshot is marked as such, so quickStatusCheck only trusts it
+	 *            while the intro mode is on
+	 */
+	public synchronized void markTableOperationAsFinished(EtlItemConfiguration conf, boolean finishedByIntroMode)
+			throws DBException {
 
 		logDebug("FINISHING OPERATION ON TABLE " + conf.getConfigCode().toUpperCase());
 
@@ -713,6 +737,14 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 			} finally {
 				conn.finalizeConnection(this);
 			}
+
+			// Written only after the database is updated: the file never says finished
+			// when the database does not
+			FinishedProgressSnapshot snapshot = FinishedProgressSnapshot.fromProgressMeter(progressInfo.getProgressMeter());
+
+			snapshot.setIntroMode(finishedByIntroMode);
+
+			ThreadRecordIntervalsManager.writeFinishedProgress(this, progressInfo.getOperationId(), snapshot);
 		}
 	}
 
@@ -1006,13 +1038,42 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 		return !getOperationConfig().isDoNotSaveOperationProgress();
 	}
 
+	/**
+	 * @return true if the finished status of the etl items must be read from their
+	 *         files under the "threads" folder instead of the database
+	 */
+	public boolean quickStatusCheck() {
+		return isResumable() && getOperationConfig().quickStatusCheck();
+	}
+
+	/**
+	 * With quickStatusCheck a finished item handed to an Engine (see
+	 * resumeFinishedOnNewRecords) is not saved before running: nothing changed and
+	 * saving would query the database.
+	 */
+	private boolean mustSkipSavingFinishedProgressInfo(TableOperationProgressInfo progressInfo) {
+		return quickStatusCheck() && progressInfo.getProgressMeter() != null
+				&& progressInfo.getProgressMeter().isFinished();
+	}
+
+	/**
+	 * @return true if a finished operation on the given item must be reopened when
+	 *         new records appear on the source. The item value overrides the
+	 *         operation value.
+	 */
+	public boolean resumeFinishedOnNewRecords(EtlItemConfiguration item) {
+		return FinishedOperationResumeDecision.isEnabled(item != null ? item.getResumeFinishedOnNewRecords() : null,
+				getOperationConfig().resumeFinishedOnNewRecords(), isResumable(), mustRestartInTheEnd());
+	}
+
 	public abstract boolean canBeRunInMultipleEngines();
 
 	public int getQtyRecordsPerProcessing() {
 		return this.getOperationConfig().getProcessingBatch();
 	}
 
-	public abstract void afterEtl(List<T> objs, Connection srcConn, Connection dstConn) throws DBException;
+	public abstract void afterEtl(List<T> objs, ConnectorRecordReadersAggregator readers,
+			ConnectorRecordWritersAggregator writers) throws DBException;
 
 	public abstract AbstractEtlSearchParams<T> initMainSearchParams(ThreadRecordIntervalsManager<T> intervalsMgt,
 			Engine<T> engine);

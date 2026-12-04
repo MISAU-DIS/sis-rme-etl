@@ -82,4 +82,32 @@ public class EtlExceptionImpl extends RuntimeException implements EtlException {
 		return super.getLocalizedMessage();
 	}
 
+	/**
+	 * Returns the error message without the "Error ocurred o while processing record: ..." prefix
+	 * (and therefore without the record details). Useful when the message is persisted together
+	 * with the record itself, e.g. on the processing_error tracking field.
+	 * <p>
+	 * When an {@link EtlExceptionImpl} wraps another one and reuses its message, the wrapped
+	 * exception is inspected recursively so that its record details are also dropped.
+	 * </p>
+	 */
+	public static String messageWithoutRecordDetails(Throwable e) {
+		if (e == null) {
+			return null;
+		}
+
+		if (!(e instanceof EtlExceptionImpl)) {
+			return e.getLocalizedMessage();
+		}
+
+		String msg = ((EtlExceptionImpl) e).getSuperLocalizedMessage();
+		Throwable cause = e.getCause();
+
+		if (cause instanceof EtlExceptionImpl && cause != e && msg != null && msg.equals(cause.getLocalizedMessage())) {
+			return messageWithoutRecordDetails(cause);
+		}
+
+		return msg;
+	}
+
 }

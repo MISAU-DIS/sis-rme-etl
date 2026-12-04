@@ -1,6 +1,7 @@
 package org.openmrs.module.epts.etl.conf;
 
-import org.openmrs.module.epts.etl.conf.datasource.SrcConf;
+import org.openmrs.module.epts.etl.conf.datasource.JdbcTablePrimaryDataSourceConfiguration;
+import org.openmrs.module.epts.etl.conf.datasource.PrimaryDataSourceConfiguration;
 import org.openmrs.module.epts.etl.conf.datasource.TransformableDataSourceField;
 import org.openmrs.module.epts.etl.conf.interfaces.EtlAdditionalDataSource;
 import org.openmrs.module.epts.etl.conf.interfaces.EtlDataConfiguration;
@@ -8,9 +9,7 @@ import org.openmrs.module.epts.etl.conf.interfaces.EtlDataSource;
 import org.openmrs.module.epts.etl.conf.interfaces.EtlTransformTarget;
 import org.openmrs.module.epts.etl.conf.types.EtlConfCheckType;
 import org.openmrs.module.epts.etl.controller.conf.tablemapping.FieldsMapping;
-import org.openmrs.module.epts.etl.exceptions.DatabaseResourceDoesNotExists;
 import org.openmrs.module.epts.etl.exceptions.EtlConfException;
-import org.openmrs.module.epts.etl.exceptions.EtlExceptionImpl;
 import org.openmrs.module.epts.etl.exceptions.MissingEtlConfException;
 
 public class EtlConfCheckExpression {
@@ -63,6 +62,17 @@ public class EtlConfCheckExpression {
 				return;
 			}
 
+			// A logical destination (e.g. on applyCondition) may refer to any data source
+			// available to it, such as the source's extra data sources.
+			if (context instanceof EtlTransformTarget && !(context instanceof JdbcTableDestinationConfiguration)) {
+				EtlDataSource found = ((EtlTransformTarget) context).findDataSource(this.confName);
+
+				if (found != null) {
+					relatedConfiguration = found;
+					return;
+				}
+			}
+
 			ds = tryToLocateDsWithinSrcConf(ds);
 
 			if (tryToSelectDsToRelatedConfiguration(ds)) {
@@ -75,14 +85,26 @@ public class EtlConfCheckExpression {
 
 			EtlDataSource ds;
 
-			if (t instanceof DstConf) {
+			// The transformation target is usually the logical EtlDestinationConfiguration
+			// (which wraps the physical JdbcTableDestinationConfiguration). It may refer to
+			// itself or to any data source available to it.
+			if (t instanceof EtlDataSource && tryToSelectDsToRelatedConfiguration((EtlDataSource) t)) {
+				return;
+			}
 
-				if (tryToSelectDsToRelatedConfiguration(tryToLocateDsWithinSrcConf((DstConf) t))) {
+			if (t != null && !(t instanceof JdbcTableDestinationConfiguration)
+					&& tryToSelectDsToRelatedConfiguration(t.findDataSource(this.confName))) {
+				return;
+			}
+
+			if (t instanceof JdbcTableDestinationConfiguration) {
+
+				if (tryToSelectDsToRelatedConfiguration(tryToLocateDsWithinSrcConf((JdbcTableDestinationConfiguration) t))) {
 					return;
 				}
 			}
 
-			ds = ((FieldsMapping) context).getTransformationTargetObject().getSrcConf();
+			ds = ((FieldsMapping) context).getTransformationTargetObject().getPrimaryDataSource();
 
 			if (tryToSelectDsToRelatedConfiguration(tryToLocateDsWithinSrcConf(ds))) {
 				return;
@@ -91,7 +113,8 @@ public class EtlConfCheckExpression {
 		}
 
 		if (context instanceof TransformableDataSourceField) {
-			SrcConf ds = ((TransformableDataSourceField) context).getTransformationTargetObject().getSrcConf();
+			EtlDataSource ds = ((TransformableDataSourceField) context).getTransformationTargetObject()
+			        .getPrimaryDataSource();
 
 			if (tryToSelectDsToRelatedConfiguration(tryToLocateDsWithinSrcConf(ds))) {
 				return;
@@ -114,10 +137,10 @@ public class EtlConfCheckExpression {
 	}
 
 	private EtlDataSource tryToLocateDsWithinSrcConf(EtlDataSource ds) {
-		SrcConf srcConf = null;
+		PrimaryDataSourceConfiguration primaryDataSource = null;
 
-		if (ds instanceof DstConf) {
-			EtlDataSource ds1 = ((DstConf) ds).findDataSource(this.confName);
+		if (ds instanceof JdbcTableDestinationConfiguration) {
+			EtlDataSource ds1 = ((JdbcTableDestinationConfiguration) ds).findDataSource(this.confName);
 
 			if (ds1 != null) {
 				return ds1;
@@ -125,23 +148,26 @@ public class EtlConfCheckExpression {
 		}
 
 		if (ds instanceof EtlAdditionalDataSource) {
-			srcConf = ((EtlAdditionalDataSource) ds).getRelatedSrcConf();
-		} else if (ds instanceof SrcConf) {
-			srcConf = (SrcConf) ds;
-		} else if (ds instanceof DstConf) {
-			srcConf = ((DstConf) ds).getSrcConf();
+			primaryDataSource = ((EtlAdditionalDataSource) ds).getRelatedPrimaryDataSource();
+		} else if (ds instanceof JdbcTablePrimaryDataSourceConfiguration) {
+			primaryDataSource = (JdbcTablePrimaryDataSourceConfiguration) ds;
+		} else if (ds instanceof JdbcTableDestinationConfiguration) {
+			primaryDataSource = ((JdbcTableDestinationConfiguration) ds).getPrimaryDataSource();
 		}
 
-		try {
-			if (srcConf != null) {
-				EtlDataSource ds1 = srcConf.findDataSourceOnAllAvaliabeDatasources(this.confName);
+		if (primaryDataSource != null) {
+			if (primaryDataSource.hasAlias() && primaryDataSource.getAlias().equals(this.confName)) {
+				return primaryDataSource;
+			}
 
-				if (ds1 != null) {
-					return ds1;
+			if (primaryDataSource.getParentSource() != null) {
+				for (EtlAdditionalDataSource additional : primaryDataSource.getParentSource()
+						.getAvailableAdditionalDataSources()) {
+					if (additional.hasAlias() && additional.getAlias().equals(this.confName)) {
+						return additional;
+					}
 				}
 			}
-		} catch (DatabaseResourceDoesNotExists e) {
-		} catch (EtlExceptionImpl e) {
 		}
 
 		return null;

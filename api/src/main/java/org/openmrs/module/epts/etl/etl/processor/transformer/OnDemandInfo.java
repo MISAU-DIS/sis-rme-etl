@@ -1,6 +1,5 @@
 package org.openmrs.module.epts.etl.etl.processor.transformer;
 
-import java.sql.Connection;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -8,21 +7,29 @@ import java.util.Map;
 import java.util.Map.Entry;
 
 import org.openmrs.module.epts.etl.conf.AbstractEtlDataConfiguration;
-import org.openmrs.module.epts.etl.conf.DstConf;
 import org.openmrs.module.epts.etl.conf.EtlConfiguration;
 import org.openmrs.module.epts.etl.conf.EtlItemConfiguration;
+import org.openmrs.module.epts.etl.conf.destination.EtlDestinationConfiguration;
 import org.openmrs.module.epts.etl.conf.interfaces.EtlDataConfiguration;
 import org.openmrs.module.epts.etl.conf.interfaces.TransformableField;
 import org.openmrs.module.epts.etl.conf.types.ActionOnEtlIssue;
 import org.openmrs.module.epts.etl.conf.types.AutoIncrementHandlingType;
+import org.openmrs.module.epts.etl.conf.types.EtlSide;
 import org.openmrs.module.epts.etl.conf.types.FieldMappingResolutionStrategy;
+import org.openmrs.module.epts.etl.connector.ConnectorEndpoint;
+import org.openmrs.module.epts.etl.connector.ConnectorResource;
+import org.openmrs.module.epts.etl.connector.ConnectorType;
+import org.openmrs.module.epts.etl.connector.conf.ConnectorConfigurationResolver;
+import org.openmrs.module.epts.etl.connector.conf.ConnectorResourceConfiguration;
 import org.openmrs.module.epts.etl.controller.conf.tablemapping.FieldsMapping;
+import org.openmrs.module.epts.etl.exceptions.EtlConfException;
 import org.openmrs.module.epts.etl.exceptions.EtlExceptionImpl;
 import org.openmrs.module.epts.etl.exceptions.FieldAvaliableInMultipleDataSources;
 import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
 import org.openmrs.module.epts.etl.utilities.CommonUtilities;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
+import org.openmrs.module.epts.etl.utilities.db.conn.OpenConnection;
 
 public class OnDemandInfo extends AbstractEtlDataConfiguration {
 
@@ -52,7 +59,7 @@ public class OnDemandInfo extends AbstractEtlDataConfiguration {
 
 	private Map<String, Object> templateParams;
 
-	private DstConf relatedEtlTransformTarget;
+	private EtlDestinationConfiguration relatedEtlTransformTarget;
 
 	private TransformableField field;
 
@@ -72,19 +79,23 @@ public class OnDemandInfo extends AbstractEtlDataConfiguration {
 
 	private List<String> skipRelationshipResolutionForFields;
 
-	public static OnDemandInfo create(List<Object> parameters, DstConf relatedEtlTransformTarget,
-			TransformableField field, Connection conn) throws FieldAvaliableInMultipleDataSources, DBException {
+	private ConnectorResourceConfiguration sourceResource;
+
+	private transient ConnectorResource resolvedSourceResource;
+
+	public static OnDemandInfo create(List<Object> parameters, EtlDestinationConfiguration relatedEtlTransformTarget,
+			TransformableField field) throws FieldAvaliableInMultipleDataSources, DBException {
 
 		OnDemandInfo o = new OnDemandInfo();
 
-		o.init(parameters, relatedEtlTransformTarget, field, conn);
+		o.init(parameters, relatedEtlTransformTarget, field);
 
 		return o;
 	}
 
-	@SuppressWarnings({ "unchecked", "rawtypes", "null" })
-	public void init(List<Object> parameters, DstConf relatedEtlTransformTarget, TransformableField field,
-			Connection conn) throws FieldAvaliableInMultipleDataSources, DBException {
+	@SuppressWarnings({ "rawtypes", "unchecked" })
+	public void init(List<Object> parameters, EtlDestinationConfiguration relatedEtlTransformTarget,
+			TransformableField field) throws FieldAvaliableInMultipleDataSources, DBException {
 
 		this.relatedEtlTransformTarget = relatedEtlTransformTarget;
 		this.field = field;
@@ -140,10 +151,10 @@ public class OnDemandInfo extends AbstractEtlDataConfiguration {
 
 							String srcField = this.parentSourceField;
 							String dstField1 = field.getDstField();
-							String dataSourceName = relatedEtlTransformTarget.getSrcConf().getTableAlias();
+							String dataSourceName = relatedEtlTransformTarget.getPrimaryDataSource().getAlias();
 
 							this.parentSourceIdMapping = FieldsMapping.fastCreate(relatedEtlTransformTarget, srcField,
-									dataSourceName, dstField1, conn);
+									dataSourceName, dstField1);
 						} else {
 							this.parentSourceIdMapping = null;
 						}
@@ -202,6 +213,12 @@ public class OnDemandInfo extends AbstractEtlDataConfiguration {
 								.valueOf(srcFieldOrValue.toUpperCase());
 					} else if (dstField.equals("table_alias")) {
 						this.tableAlias = srcFieldOrValue;
+					} else if (dstField.equals("source_connector")) {
+						sourceResource().setConnector(srcFieldOrValue);
+					} else if (dstField.equals("source_resource_name")) {
+						sourceResource().setName(srcFieldOrValue);
+					} else if (dstField.equals("source_resource_alias")) {
+						sourceResource().setAlias(srcFieldOrValue);
 
 					} else if (dstField.equals("skip_relationship_resolution_for_fields")) {
 						this.skipRelationshipResolutionForFields = utilities
@@ -223,14 +240,14 @@ public class OnDemandInfo extends AbstractEtlDataConfiguration {
 							if (isTransformerExpression(relatedEtlTransformTarget.getRelatedEtlConf(),
 									srcFieldOrValue)) {
 								fm = FieldsMapping.fastCreateWithTransformer(relatedEtlTransformTarget, dstField,
-										srcFieldOrValue, conn);
+										srcFieldOrValue);
 							} else {
-								fm = fastCreateFieldMap(srcFieldOrValue, dstField, relatedEtlTransformTarget, conn);
+								fm = fastCreateFieldMap(srcFieldOrValue, dstField, relatedEtlTransformTarget);
 							}
 
 							if (srcFieldOrValue == null) {
 								fm.resetAndLoadTransformer(relatedEtlTransformTarget,
-										FieldTransformerType.NULL_VALUE_TRANSFORMER, conn);
+										FieldTransformerType.NULL_VALUE_TRANSFORMER);
 							}
 
 							if (onDemandParentFieldMappings == null) {
@@ -286,8 +303,13 @@ public class OnDemandInfo extends AbstractEtlDataConfiguration {
 			}
 		}
 
-		this.tryToLoadDumpScriptContentToFieldAndValidate("onDemandCheckCondition", dynamicElements, conn);
+		OpenConnection conn = relatedEtlTransformTarget.openConnection(this);
 
+		try {
+			this.tryToLoadDumpScriptContentToFieldAndValidate("onDemandCheckCondition", dynamicElements, conn);
+		} finally {
+			conn.finalizeConnection(this);
+		}
 	}
 
 	private boolean isListOfStringsParam(String previusParam) {
@@ -304,6 +326,61 @@ public class OnDemandInfo extends AbstractEtlDataConfiguration {
 
 	public AutoIncrementHandlingType getAutoIncrementHandlingType() {
 		return autoIncrementHandlingType;
+	}
+
+	public ConnectorResourceConfiguration getSourceResource() {
+		return sourceResource();
+	}
+
+	public String getTableAlias() {
+		return tableAlias;
+	}
+
+	private ConnectorResourceConfiguration sourceResource() {
+
+		if (sourceResource == null) {
+			sourceResource = new ConnectorResourceConfiguration();
+		}
+
+		if (!utilities.stringHasValue(sourceResource.getName())) {
+			sourceResource.setName(parentTableName);
+		}
+		return sourceResource;
+	}
+
+	public synchronized ConnectorResource resolveSourceResource() {
+
+		if (resolvedSourceResource != null) {
+			return resolvedSourceResource;
+		}
+
+		ConnectorResourceConfiguration configured = sourceResource();
+		EtlConfiguration etl = getRelatedEtlConf();
+		String connectorId = configured.getConnector();
+		String defaultConnector = etl.getDefaultSourceConnector();
+		ConnectorEndpoint endpoint = null;
+
+		if (!utilities.stringHasValue(connectorId) && relatedEtlTransformTarget.getParentEtlItemConf() != null) {
+			ConnectorResource primaryResource = relatedEtlTransformTarget.getParentEtlItemConf()
+					.getResolvedSrcResource();
+
+			if (primaryResource != null && primaryResource.getEndpoint().getType() == ConnectorType.JDBC) {
+				endpoint = primaryResource.getEndpoint();
+			}
+		}
+
+		if (endpoint == null) {
+			endpoint = etl.getInitializedConnectorRegistry().select(connectorId, defaultConnector, EtlSide.SRC, false);
+		}
+
+		if (endpoint.getType() != ConnectorType.JDBC) {
+			throw new EtlConfException("Parent-on-demand source resource '" + configured.getName()
+					+ "' requires a JDBC connector; resolved " + endpoint.getType());
+		}
+
+		resolvedSourceResource = ConnectorConfigurationResolver.resolveResource(configured, null, EtlSide.SRC,
+				endpoint);
+		return resolvedSourceResource;
 	}
 
 	@Override
@@ -324,9 +401,9 @@ public class OnDemandInfo extends AbstractEtlDataConfiguration {
 		return "override_fields".equals(map[0]);
 	}
 
-	private FieldsMapping fastCreateFieldMap(String parentFieldName, String dstField, DstConf transformTarget,
-			Connection conn) throws FieldAvaliableInMultipleDataSources, DBException {
-		FieldsMapping fieldMap = FieldsMapping.fastCreate(transformTarget, parentFieldName, dstField, conn);
+	private FieldsMapping fastCreateFieldMap(String parentFieldName, String dstField,
+			EtlDestinationConfiguration transformTarget) throws FieldAvaliableInMultipleDataSources, DBException {
+		FieldsMapping fieldMap = FieldsMapping.fastCreate(transformTarget, parentFieldName, dstField);
 
 		if (!fieldMap.hasDataSourceName() && !fieldMap.isMapToNullValue()) {
 
@@ -453,11 +530,11 @@ public class OnDemandInfo extends AbstractEtlDataConfiguration {
 		this.templateParams = templateParams;
 	}
 
-	public DstConf getRelatedEtlTransformTarget() {
+	public EtlDestinationConfiguration getRelatedEtlTransformTarget() {
 		return relatedEtlTransformTarget;
 	}
 
-	public void setRelatedEtlTransformTarget(DstConf relatedEtlTransformTarget) {
+	public void setRelatedEtlTransformTarget(EtlDestinationConfiguration relatedEtlTransformTarget) {
 		this.relatedEtlTransformTarget = relatedEtlTransformTarget;
 	}
 

@@ -67,8 +67,9 @@ public class ProcessStarter implements ControllerStarter {
 	}
 
 	protected synchronized boolean markStarted() {
-		if (started)
+		if (started) {
 			return false;
+		}
 		started = true;
 		return true;
 	}
@@ -104,7 +105,7 @@ public class ProcessStarter implements ControllerStarter {
 	/**
 	 * Initialize this starter. The initialization include the initialization of
 	 * related controllers. Not that initialization doesn't start any process
-	 * 
+	 *
 	 * @throws ForbiddenOperationException
 	 * @throws IOException
 	 * @throws DBException

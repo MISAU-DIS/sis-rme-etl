@@ -1,6 +1,5 @@
 package org.openmrs.module.epts.etl.etl.processor.transformer;
 
-import java.sql.Connection;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -133,11 +132,12 @@ public class StringTranformer extends AbstractEtlFieldTransformer {
 	private StringTranformerElements transformerElements;
 
 	public StringTranformer(List<Object> parameters, EtlTransformTarget relatedEtlTransformTarget,
-			TransformableField field, Connection conn) throws FieldAvaliableInMultipleDataSources, DBException {
+			TransformableField field) throws FieldAvaliableInMultipleDataSources, DBException {
 
-		super(parameters, relatedEtlTransformTarget, field, conn);
+		super(parameters, relatedEtlTransformTarget, field);
 
-		loadTransformerElements(conn);
+		loadParameters();
+		loadTransformerElements();
 	}
 
 	public ActionOnEtlIssue getNullOperandBehavior() {
@@ -145,7 +145,7 @@ public class StringTranformer extends AbstractEtlFieldTransformer {
 	}
 
 	@Override
-	protected void loadParameters(Connection conn)
+	protected void loadParameters()
 			throws InvalidDataSourceOnFieldDefifitionException, FieldAvaliableInMultipleDataSources, DBException {
 
 		if (utilities.listHasElement(this.parameters)) {
@@ -172,6 +172,7 @@ public class StringTranformer extends AbstractEtlFieldTransformer {
 				}
 
 				if (paramName.equals("null_operand_behavior")) {
+
 					try {
 						this.nullOperandBehavior = ActionOnEtlIssue.valueOf(paramValue);
 					} catch (Exception e) {
@@ -179,6 +180,7 @@ public class StringTranformer extends AbstractEtlFieldTransformer {
 								+ " on transformer:  " + getTransformerDsc());
 					}
 				} else if (paramName.equals("input")) {
+
 					try {
 						this.setInputExpression(paramValue);
 					} catch (Exception e) {
@@ -191,7 +193,7 @@ public class StringTranformer extends AbstractEtlFieldTransformer {
 		}
 	}
 
-	private void loadTransformerElements(Connection conn) throws FieldAvaliableInMultipleDataSources, DBException {
+	private void loadTransformerElements() throws FieldAvaliableInMultipleDataSources, DBException {
 
 		String expr = this.getInputExpression();
 
@@ -209,7 +211,7 @@ public class StringTranformer extends AbstractEtlFieldTransformer {
 
 		String remaining = expr.substring(firstClose + 1).trim();
 
-		this.transformerElements = StringTranformerElements.buildChain(initialValue, remaining, this, conn);
+		this.transformerElements = StringTranformerElements.buildChain(initialValue, remaining, this);
 
 		if (this.getNullOperandBehavior() == null) {
 			setOnNullTransformedValue(this.getGeneralBehaviourOnEtlException());
@@ -223,12 +225,13 @@ public class StringTranformer extends AbstractEtlFieldTransformer {
 	}
 
 	public static StringTranformer getInstance(List<Object> parameters, EtlTransformTarget relatedEtlTransformTarget,
-			TransformableField field, Connection conn) {
+			TransformableField field) {
 		String key = buildCacheKey(relatedEtlTransformTarget, field, parameters);
 
 		return INSTANCES.computeIfAbsent(key, k -> {
+
 			try {
-				return new StringTranformer(parameters, relatedEtlTransformTarget, field, conn);
+				return new StringTranformer(parameters, relatedEtlTransformTarget, field);
 			} catch (FieldAvaliableInMultipleDataSources | DBException e) {
 				throw new EtlExceptionImpl(e);
 			}
@@ -238,8 +241,9 @@ public class StringTranformer extends AbstractEtlFieldTransformer {
 	@Override
 	public FieldTransformingInfo transform(EtlProcessor processor, EtlDatabaseObject srcObject,
 			EtlDatabaseObject transformedRecord, List<EtlDatabaseObject> additionalSrcObjects, TransformableField field,
-			Connection srcConn, Connection dstConn) throws DBException, EtlTransformationException {
-
+			org.openmrs.module.epts.etl.connector.capability.ConnectorRecordReader<?> reader,
+			org.openmrs.module.epts.etl.connector.capability.ConnectorRecordWriter<?> writer)
+			throws DBException, EtlTransformationException {
 		traceTransformationInitialization(field);
 
 		if (additionalSrcObjects == null || additionalSrcObjects.isEmpty()) {
@@ -249,7 +253,7 @@ public class StringTranformer extends AbstractEtlFieldTransformer {
 
 		try {
 			Object result = this.transformerElements.evaluate(processor, srcObject, transformedRecord,
-					additionalSrcObjects, field, srcConn, dstConn);
+					additionalSrcObjects, field, reader, writer);
 
 			FieldTransformingInfo transformingInfo = new FieldTransformingInfo(field, result, null);
 
@@ -258,7 +262,7 @@ public class StringTranformer extends AbstractEtlFieldTransformer {
 			return transformingInfo;
 
 		} catch (Exception e) {
-			throw new EtlTransformationException("Failed to evaluate string expression: " + field.getValueToTransform(),
+			throw new EtlTransformationException("Failed to evaluate string expression: " + getInputExpression(),
 					e, srcObject, ActionOnEtlIssue.ABORT_PROCESS);
 		} finally {
 			traceTransformationFinalization(field);

@@ -66,6 +66,28 @@ public class OpenConnectionFinalizationTest {
 	}
 
 	@Test
+	public void connectionClosedByTheEtlMustBeFinalizedSilently() {
+		List<String> events = new ArrayList<>();
+		State state = new State();
+		OpenConnection conn = new RecordingConnection(null, "dst", events, state);
+		conn.markAsSuccessifullyTerminated();
+		conn.close();
+		conn.finalizeConnection(null);
+		assertEquals(Arrays.asList("dst:close"), events);
+		assertTrue(conn.isFinalized());
+	}
+
+	@Test
+	public void unsuccessfulOperationOnLostConnectionMustBeFinalizedSilently() {
+		State state = new State();
+		state.closed = true;
+		OpenConnection conn = new RecordingConnection(null, "dst", new ArrayList<>(), state);
+		conn.finalizeConnection(null);
+		assertTrue(conn.isFinalized());
+		assertFalse(state.committed);
+	}
+
+	@Test
 	public void autoCommitConnectionMustOnlyBeClosed() {
 		List<String> events = new ArrayList<>();
 		State state = new State();

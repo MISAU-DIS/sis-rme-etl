@@ -10,6 +10,8 @@ import org.openmrs.module.epts.etl.conf.EtlConfiguration;
 import org.openmrs.module.epts.etl.conf.interfaces.EtlDataConfiguration;
 import org.openmrs.module.epts.etl.conf.interfaces.TransformableField;
 import org.openmrs.module.epts.etl.conf.types.ActionOnEtlIssue;
+import org.openmrs.module.epts.etl.connector.capability.ConnectorRecordReader;
+import org.openmrs.module.epts.etl.connector.capability.ConnectorRecordWriter;
 import org.openmrs.module.epts.etl.controller.conf.tablemapping.FieldsMapping;
 import org.openmrs.module.epts.etl.etl.processor.EtlProcessor;
 import org.openmrs.module.epts.etl.exceptions.EtlTransformationException;
@@ -27,7 +29,8 @@ public interface EtlFieldTransformer extends EtlDataConfiguration {
 
 	FieldTransformingInfo transform(EtlProcessor processor, EtlDatabaseObject srcObject,
 			EtlDatabaseObject transformedRecord, List<EtlDatabaseObject> additionalSrcObjects, TransformableField field,
-			Connection srcConn, Connection dstConn) throws DBException, EtlTransformationException;
+			ConnectorRecordReader<?> reader, ConnectorRecordWriter<?> writer)
+			throws DBException, EtlTransformationException;
 
 	ActionOnEtlIssue getOnNullTransformedValue();
 
@@ -39,7 +42,8 @@ public interface EtlFieldTransformer extends EtlDataConfiguration {
 
 	default void performFieldTransformation(EtlProcessor processor, EtlDatabaseObject srcObject,
 			EtlDatabaseObject transformedRecord, List<EtlDatabaseObject> additionalSrcObjects, FieldsMapping field,
-			Connection srcConn, Connection dstConn) throws DBException, EtlTransformationException {
+			ConnectorRecordReader<?> reader, ConnectorRecordWriter<?> writer)
+			throws DBException, EtlTransformationException {
 
 		EtlTransformationException transformationException = null;
 
@@ -56,7 +60,7 @@ public interface EtlFieldTransformer extends EtlDataConfiguration {
 
 			try {
 				fieldTransformingInfo = this.transform(processor, srcObject, transformedRecord, additionalSrcObjects,
-						field, srcConn, dstConn);
+						field, reader, writer);
 			} catch (EtlTransformationException e) {
 				transformationException = e;
 			}
@@ -207,7 +211,7 @@ public interface EtlFieldTransformer extends EtlDataConfiguration {
 		return FieldTransformerType.CUSTOM_TRANSFORMER;
 	}
 
-	default void init(Connection srcConn, Connection dstConn) throws DBException {
+	default void init() throws DBException {
 
 	}
 

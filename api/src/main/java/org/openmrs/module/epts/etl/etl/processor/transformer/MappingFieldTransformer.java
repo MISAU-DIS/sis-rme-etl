@@ -11,12 +11,15 @@ import org.openmrs.module.epts.etl.conf.interfaces.EtlTransformTarget;
 import org.openmrs.module.epts.etl.conf.interfaces.TableConfiguration;
 import org.openmrs.module.epts.etl.conf.interfaces.TransformableField;
 import org.openmrs.module.epts.etl.conf.types.ActionOnEtlIssue;
+import org.openmrs.module.epts.etl.conf.types.EtlSide;
+import org.openmrs.module.epts.etl.connector.jdbc.JdbcConnectorRuntimeAdapters;
 import org.openmrs.module.epts.etl.controller.conf.tablemapping.FieldsMapping;
 import org.openmrs.module.epts.etl.etl.processor.EtlProcessor;
 import org.openmrs.module.epts.etl.exceptions.EtlExceptionImpl;
 import org.openmrs.module.epts.etl.exceptions.EtlTransformationException;
 import org.openmrs.module.epts.etl.exceptions.FieldAvaliableInMultipleDataSources;
 import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
+import org.openmrs.module.epts.etl.exceptions.InvalidDataSourceOnFieldDefifitionException;
 import org.openmrs.module.epts.etl.exceptions.MissingMappingException;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
 import org.openmrs.module.epts.etl.model.EtlInfo;
@@ -116,24 +119,23 @@ public class MappingFieldTransformer extends AbstractEtlFieldTransformer {
 
 	private final Object lock = new Object();
 
-	private List<String> rawParameterDefinitions;
-
 	public MappingFieldTransformer(List<Object> parameters, EtlTransformTarget relatedEtlTransformTarget,
-			TransformableField field, Connection conn) throws FieldAvaliableInMultipleDataSources, DBException {
+			TransformableField field) throws FieldAvaliableInMultipleDataSources, DBException {
 
 		super(parameters, relatedEtlTransformTarget, field);
+	}
 
-		validateParams(parameters);
+	@Override
+	protected void loadParameters()
+			throws InvalidDataSourceOnFieldDefifitionException, FieldAvaliableInMultipleDataSources, DBException {
 
 		this.onMissing = ActionOnEtlIssue.ABORT_PROCESS;
 		this.mappingTable = parameters.get(0).toString();
 		this.mappingSrcField = parameters.get(1).toString();
 		this.mappingDstField = parameters.get(2).toString();
 
-		this.rawParameterDefinitions = parameters.size() > 3
-				? parameters.subList(3, parameters.size()).stream().map(Object::toString)
-						.collect(java.util.stream.Collectors.toList())
-				: null;
+		List<String> rawParameterDefinitions = parameters.size() > 3 ? parameters.subList(3, parameters.size()).stream()
+				.map(Object::toString).collect(java.util.stream.Collectors.toList()) : null;
 
 		if (utilities.listHasElement(rawParameterDefinitions)) {
 
@@ -155,15 +157,17 @@ public class MappingFieldTransformer extends AbstractEtlFieldTransformer {
 				}
 
 				if (paramName.equals("input")) {
+
 					if (isTransformerExpression(paramValue)) {
 						this.input = FieldsMapping.fastCreateWithTransformer(relatedEtlTransformTarget,
-								field.getDstField(), paramValue, conn);
+								field.getDstField(), paramValue);
 					} else {
-						this.input = FieldsMapping.fastCreate(relatedEtlTransformTarget, paramValue, conn);
+						this.input = FieldsMapping.fastCreate(relatedEtlTransformTarget, paramValue);
 					}
 				} else if (paramName.equals("extra_condition")) {
 					this.extraCondition = paramValue;
 				} else if (paramName.equals("on_missing")) {
+
 					try {
 						this.onMissing = ActionOnEtlIssue.valueOf(paramValue.toUpperCase());
 					} catch (Exception e) {
@@ -185,13 +189,16 @@ public class MappingFieldTransformer extends AbstractEtlFieldTransformer {
 
 	private void buildMappingCache(List<EtlDatabaseObject> additionalSrcObjects, Connection srcConn)
 			throws DBException {
+
 		if (mappingCache == null) {
+
 			synchronized (lock) {
 
 				if (mappingCache == null) {
 
 					this.tableConfig = new GenericTableConfiguration(mappingTable,
-							(TableConfiguration) additionalSrcObjects.get(0).getRelatedConfiguration());
+							additionalSrcObjects.get(0).getRelatedConfiguration().requireRelatedTableConf());
+					this.tableConfig.setEtlSide(EtlSide.SRC);
 
 					this.tableConfig.setExtraConditionForExtract(utilities.removeEscapedQuotes(this.extraCondition));
 
@@ -202,7 +209,8 @@ public class MappingFieldTransformer extends AbstractEtlFieldTransformer {
 						throw e;
 					}
 
-					List<EtlDatabaseObject> rows = this.tableConfig.searchRecords(null, null, null, srcConn);
+					List<EtlDatabaseObject> rows = this.tableConfig.searchRecords(null, null, null,
+							JdbcConnectorRuntimeAdapters.reader(srcConn));
 
 					Map<String, Object> cache = new HashMap<>();
 
@@ -228,13 +236,14 @@ public class MappingFieldTransformer extends AbstractEtlFieldTransformer {
 	}
 
 	public static MappingFieldTransformer getInstance(List<Object> parameters,
-			EtlTransformTarget relatedEtlTransformTarget, TransformableField field, Connection conn) {
+			EtlTransformTarget relatedEtlTransformTarget, TransformableField field) {
 
 		String key = buildCacheKey(relatedEtlTransformTarget, field, parameters);
 
 		return INSTANCES.computeIfAbsent(key, k -> {
+
 			try {
-				return new MappingFieldTransformer(parameters, relatedEtlTransformTarget, field, conn);
+				return new MappingFieldTransformer(parameters, relatedEtlTransformTarget, field);
 			} catch (DBException e) {
 				throw new EtlExceptionImpl(e);
 			}
@@ -242,6 +251,7 @@ public class MappingFieldTransformer extends AbstractEtlFieldTransformer {
 	}
 
 	public static void validateParams(List<Object> parameters) {
+
 		if (parameters == null || parameters.size() < 3) {
 			throw new EtlExceptionImpl(
 					"MappingFieldTransformer requires at least 3 parameters: mapping_table, mapping_src_field and mapping_dst_field.");
@@ -252,11 +262,15 @@ public class MappingFieldTransformer extends AbstractEtlFieldTransformer {
 	@Override
 	public FieldTransformingInfo transform(EtlProcessor processor, EtlDatabaseObject srcObject,
 			EtlDatabaseObject transformedRecord, List<EtlDatabaseObject> additionalSrcObjects, TransformableField field,
-			Connection srcConn, Connection dstConn) throws DBException, EtlTransformationException {
+			org.openmrs.module.epts.etl.connector.capability.ConnectorRecordReader<?> reader,
+			org.openmrs.module.epts.etl.connector.capability.ConnectorRecordWriter<?> writer)
+			throws DBException, EtlTransformationException {
+		Connection srcConn = reader.unwrap(Connection.class);
 
 		traceTransformationInitialization(field);
 
 		try {
+
 			if (additionalSrcObjects == null || additionalSrcObjects.isEmpty()) {
 				throw new EtlExceptionImpl("MappingFieldTransformer requires at least one source object.");
 			}
@@ -269,7 +283,7 @@ public class MappingFieldTransformer extends AbstractEtlFieldTransformer {
 
 			if (this.hasInput()) {
 				transformingInfo = this.input.getTransformerInstance().transform(processor, srcObject,
-						transformedRecord, additionalSrcObjects, this.input, srcConn, dstConn);
+						transformedRecord, additionalSrcObjects, this.input, reader, writer);
 
 				try {
 					valueToTransform = transformingInfo.getTransformedValue();
@@ -298,6 +312,7 @@ public class MappingFieldTransformer extends AbstractEtlFieldTransformer {
 
 				return transformingInfo;
 			} else if (onMissing().useInputOnMissingMapping()) {
+
 				if (transformingInfo != null) {
 					return transformingInfo;
 				} else {

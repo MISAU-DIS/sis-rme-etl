@@ -6,14 +6,13 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+import org.openmrs.module.epts.etl.connector.capability.reader.ConnectorRecordReadersAggregator;
+import org.openmrs.module.epts.etl.connector.capability.writer.ConnectorRecordWritersAggregator;
 import org.openmrs.module.epts.etl.engine.record_intervals_manager.IntervalExtremeRecord;
-import org.openmrs.module.epts.etl.connector.ConnectorRecordReader;
-import org.openmrs.module.epts.etl.connector.ConnectorRecordWriters;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
 import org.openmrs.module.epts.etl.model.pojo.generic.EtlOperationResultHeader;
 import org.openmrs.module.epts.etl.processor.TaskProcessor;
 import org.openmrs.module.epts.etl.utilities.concurrent.EtlThreadFactory;
-import org.openmrs.module.epts.etl.utilities.db.conn.OpenConnection;
 
 /** Executes complete ETL pipelines over independent identifier ranges. */
 public class RangePartitioningProcessingStrategy implements EngineProcessingStrategy {
@@ -34,19 +33,19 @@ public class RangePartitioningProcessingStrategy implements EngineProcessingStra
 
 		List<CompletableFuture<Void>> tasks = new ArrayList<>(intervals.size());
 
-		ConnectorRecordWriters sharedWriters = engine.getEtlItemConfiguration().createDestinationWriters(engine);
-		ConnectorRecordReader<T> sharedReader = engine.getEtlItemConfiguration().createSourceReader(
-				engine.getSearchParams(), engine, sharedWriters);
-		OpenConnection sharedSrcConn = sharedReader.unwrap(OpenConnection.class);
-		OpenConnection sharedDstConn = sharedWriters.unwrapShared(OpenConnection.class);
+		ConnectorRecordWritersAggregator sharedWriters = engine.getEtlItemConfiguration()
+				.createDestinationWriters(engine);
+		ConnectorRecordReadersAggregator sharedReaders = engine.getEtlItemConfiguration()
+				.createSourceReaders(engine.getSearchParams(), engine, sharedWriters);
 
 		try {
 
 			for (int i = 0; i < intervals.size(); i++) {
 				TaskProcessor<T> processor = engine.initConcurrentTaskProcessor(intervals.get(i), i);
+
 				engine.getCurrentTaskProcessor().add(processor);
 				tasks.add(CompletableFuture.runAsync(
-						() -> engine.processRangePartition(processor, sharedConnections, sharedReader, sharedWriters),
+						() -> engine.processRangePartition(processor, sharedConnections, sharedReaders, sharedWriters),
 						executor));
 			}
 
@@ -60,14 +59,16 @@ public class RangePartitioningProcessingStrategy implements EngineProcessingStra
 				return;
 			}
 
-			persistPendingData(engine, sharedConnections, sharedReader, sharedWriters);
+			persistPendingData(engine, sharedConnections, sharedReaders, sharedWriters);
 
 			if (!engine.getRelatedEtlConf().hasTestingItem() && sharedConnections) {
-				OpenConnection.markAllAsSuccessifullyTerminected(sharedSrcConn, sharedDstConn);
+				engine.markConnectionsAsSuccessfullyTerminated(sharedReaders, sharedWriters);
 			}
-			OpenConnection.finalizeAllConnections(engine, sharedDstConn, sharedSrcConn);
 
-			// Workers and auxiliary persistence have all committed before publishing completion.
+			engine.finalizeConnections(sharedReaders, sharedWriters);
+
+			// Workers and auxiliary persistence have all committed before publishing
+			// completion.
 			for (IntervalExtremeRecord interval : intervals) {
 				interval.markAsProcessed();
 			}
@@ -75,12 +76,14 @@ public class RangePartitioningProcessingStrategy implements EngineProcessingStra
 			if (!EtlOperationResultHeader.hasAtLeastOneRecordsWithRecursiveRelashionships(results)) {
 				engine.getThreadRecordIntervalsManager().getCurrentLimits().markSkippedRecordsAsProcessed();
 			}
+
 			if (!engine.getRelatedEtlConf().hasTestingItem()) {
 				engine.getThreadRecordIntervalsManager().save();
 			}
 		} finally {
+
 			try {
-				OpenConnection.finalizeAllConnections(engine, sharedDstConn, sharedSrcConn);
+				engine.finalizeConnections(sharedReaders, sharedWriters);
 			} finally {
 				engine.shutdownExecutor(executor);
 			}
@@ -90,21 +93,22 @@ public class RangePartitioningProcessingStrategy implements EngineProcessingStra
 	private <T extends EtlDatabaseObject> List<EtlOperationResultHeader<T>> collectResults(
 			List<TaskProcessor<T>> processors) {
 		List<EtlOperationResultHeader<T>> results = new ArrayList<>(processors.size());
+
 		for (TaskProcessor<T> processor : processors) {
 			results.add(processor.getTaskResultInfo());
 		}
 		return results;
 	}
 
-	private void persistPendingData(Engine<?> engine, boolean sharedConnections, ConnectorRecordReader<?> reader,
-			ConnectorRecordWriters writers) throws Exception {
+	private void persistPendingData(Engine<?> engine, boolean sharedConnections,
+			ConnectorRecordReadersAggregator readers, ConnectorRecordWritersAggregator writers) throws Exception {
+
 		if (engine.getRelatedEtlConf().hasTestingItem()) {
 			engine.discardPendingPersistence();
 		} else if (sharedConnections) {
-			engine.flushPendingPersistence(reader.unwrap(OpenConnection.class),
-					writers.unwrapShared(OpenConnection.class));
+			engine.flushPendingPersistence(readers, writers);
 		} else {
-			engine.flushPendingPersistenceUsingDedicatedConnection();
+			engine.flushPendingPersistenceUsingDedicatedConnection(readers, writers);
 		}
 	}
 

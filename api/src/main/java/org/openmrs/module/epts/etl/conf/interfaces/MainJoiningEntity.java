@@ -41,20 +41,24 @@ public interface MainJoiningEntity extends TableConfiguration {
 	}
 
 	default void tryToLoadAuxExtraJoinTable(EtlDatabaseObject schemaInfo, Connection conn) throws DBException {
-		if (hasAuxExtractTable()) {
-			for (JoinableEntity t : this.getJoiningTable()) {
-				t.tryToLoadSchemaInfo(schemaInfo, conn);
 
+		if (hasAuxExtractTable()) {
+
+			for (JoinableEntity t : this.getJoiningTable()) {
 				t.setParentConf(this);
-				t.tryToGenerateTableAlias(getRelatedEtlConf());
 				t.setMainExtractTable(this);
+				t.setEtlSide(requireEtlSide());
+				t.setResolvedResource(getResolvedResource());
+				t.tryToLoadSchemaInfo(schemaInfo, conn);
+				t.tryToGenerateTableAlias(getRelatedEtlConf());
 
 				TableConfiguration fullLoadedTab = findFullConfiguredConfInAllRelatedTable(t.getFullTableName(),
 						new ArrayList<>());
 
-				OpenConnection srcConn = this.getRelatedConnInfo().openConnection(this);
+				OpenConnection srcConn = this.openConnection(this);
 
 				try {
+
 					if (fullLoadedTab != null) {
 						t.clone(fullLoadedTab, this, null, conn);
 					} else {
@@ -62,6 +66,9 @@ public interface MainJoiningEntity extends TableConfiguration {
 					}
 
 					if (t.useSharedPKKey()) {
+						t.getSharedKeyRefInfo(conn).setParentConf(t);
+						t.getSharedKeyRefInfo(conn).setEtlSide(t.requireEtlSide());
+						t.getSharedKeyRefInfo(conn).setResolvedResource(t.getResolvedResource());
 						t.getSharedKeyRefInfo(conn).tryToGenerateTableAlias(getRelatedEtlConf());
 
 						fullLoadedTab = findFullConfiguredConfInAllRelatedTable(t.getFullTableName(),

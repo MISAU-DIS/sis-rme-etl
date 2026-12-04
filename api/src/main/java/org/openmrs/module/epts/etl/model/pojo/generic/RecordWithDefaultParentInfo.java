@@ -3,12 +3,15 @@ package org.openmrs.module.epts.etl.model.pojo.generic;
 import java.sql.Connection;
 import java.util.List;
 
-import org.openmrs.module.epts.etl.conf.DstConf;
 import org.openmrs.module.epts.etl.conf.EtlConfigurationTableConf;
 import org.openmrs.module.epts.etl.conf.EtlItemConfiguration;
-import org.openmrs.module.epts.etl.conf.datasource.SrcConf;
+import org.openmrs.module.epts.etl.conf.EtlOperationConfig;
+import org.openmrs.module.epts.etl.conf.JdbcTableDestinationConfiguration;
+import org.openmrs.module.epts.etl.conf.datasource.PrimaryDataSourceConfiguration;
 import org.openmrs.module.epts.etl.conf.interfaces.ParentTable;
 import org.openmrs.module.epts.etl.conf.interfaces.TableConfiguration;
+import org.openmrs.module.epts.etl.connector.capability.reader.ConnectorRecordReadersAggregator;
+import org.openmrs.module.epts.etl.connector.capability.writer.ConnectorRecordWritersAggregator;
 import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
 import org.openmrs.module.epts.etl.exceptions.RecordNotFoundException;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
@@ -106,24 +109,28 @@ public class RecordWithDefaultParentInfo extends GenericDatabaseObject {
 		return Long.parseLong(this.getFieldValue("src_parent_id").toString());
 	}
 
-	public void fullLoad(EtlItemConfiguration relatedItemConf, Connection srcConn, Connection dstConn)
-			throws DBException, ForbiddenOperationException {
+	public void loadChildRecords(EtlItemConfiguration relatedItemConf, ConnectorRecordReadersAggregator readers,
+			ConnectorRecordWritersAggregator writers) throws DBException, ForbiddenOperationException {
+		loadChildRecords(relatedItemConf, relatedItemConf.getRelatedEtlConf().getDefaultOperation(), readers, writers);
+	}
 
-		SrcConf relatedSrcConf = relatedItemConf.getSrcConf();
+	public void loadChildRecords(EtlItemConfiguration relatedItemConf, EtlOperationConfig operation,
+			ConnectorRecordReadersAggregator readers, ConnectorRecordWritersAggregator writers) throws DBException {
+		relatedItemConf = prepareRelatedItem(relatedItemConf, operation);
+		TableConfiguration relatedSource = relatedItemConf.getPrimaryDataSource().requireJdbc();
 
-		if (!relatedItemConf.isFullLoaded()) {
-			throw new ForbiddenOperationException("The relatedItemConf must be full loaded!!!");
-		}
+		JdbcTableDestinationConfiguration dstConf = relatedItemConf.findJdbcDestination(null, this.getDstTableName());
 
-		DstConf dstConf = relatedItemConf.findDstTable_(null, this.getDstTableName());
+		this.parentRefInfo = relatedSource.getFieldIsRelatedParent(Field.fastCreateField(this.getParentField()));
 
-		this.parentRefInfo = relatedSrcConf.getFieldIsRelatedParent(Field.fastCreateField(this.getParentField()));
+		Connection dstConn = writers.get(dstConf.getMainDestination()).unwrap(Connection.class);
+		Connection srcConn = readers.get(relatedSource).unwrap(Connection.class);
 
 		// The srcObject and dstRelatedObject should be the same for multiple default
 		// parents for same record
 		if (this.getSrcRelatedObject() == null) {
-			this.setSrcRelatedObject(DatabaseObjectDAO.getByOid(relatedSrcConf,
-					Oid.fastCreate(relatedSrcConf.getPrimaryKey().asSimpleKey().getName(), this.getSrcRecId()),
+			this.setSrcRelatedObject(DatabaseObjectDAO.getByOid(relatedSource,
+					Oid.fastCreate(relatedSource.getPrimaryKey().asSimpleKey().getName(), this.getSrcRecId()),
 					srcConn));
 		}
 
@@ -133,16 +140,54 @@ public class RecordWithDefaultParentInfo extends GenericDatabaseObject {
 		}
 
 		if (this.srcRelatedObject == null) {
-			throw new RecordNotFoundException(relatedSrcConf, this.getSrcRecId());
+			throw new RecordNotFoundException(relatedSource, this.getSrcRecId());
 		}
 
 		if (this.dstRelatedObject == null) {
 			throw new RecordNotFoundException(dstConf, this.getDstRecId());
 		}
 
-		this.parentRecordInOrigin = DatabaseObjectDAO.getByOid(this.parentRefInfo,
-				Oid.fastCreate(this.parentRefInfo.getPrimaryKey().asSimpleKey().getName(), this.getSrcParentId()),
-				srcConn);
+	}
+
+	EtlItemConfiguration prepareRelatedItem(EtlItemConfiguration root, EtlOperationConfig operation) throws DBException {
+		EtlItemConfiguration item = resolveRelatedItem(root);
+		if (!item.isFullLoaded()) {
+			item.fullLoad(operation);
+		}
+		return item;
+	}
+
+	EtlItemConfiguration resolveRelatedItem(EtlItemConfiguration root) {
+		java.util.List<EtlItemConfiguration> matches = new java.util.ArrayList<>();
+		collectRelatedItems(root, matches);
+		if (matches.size() != 1) {
+			throw new ForbiddenOperationException("Expected one ETL item for default-parent record source '"
+					+ getSrcTableName() + "' and destination '" + getDstTableName() + "', found " + matches.size());
+		}
+		return matches.get(0);
+	}
+
+	private void collectRelatedItems(EtlItemConfiguration item, List<EtlItemConfiguration> matches) {
+		if (item.isDisabled()) {
+			return;
+		}
+		if (item.getSource() != null && item.getPrimaryDataSource() instanceof TableConfiguration
+				&& getSrcTableName().equals(item.getPrimaryDataSource().requireJdbc().getTableName())
+				&& item.findDestination(getDstTableName()) != null) {
+			matches.add(item);
+		}
+		if (item.hasChildItemConf()) {
+			for (EtlItemConfiguration child : item.getChildItemConf()) {
+				collectRelatedItems(child, matches);
+			}
+		}
+	}
+
+	public EtlDatabaseObject loadParentRecordInOrigin(TableConfiguration parentSource, Connection connection)
+			throws DBException {
+		this.parentRecordInOrigin = DatabaseObjectDAO.getByOid(parentSource,
+				Oid.fastCreate(parentSource.getPrimaryKey().asSimpleKey().getName(), getSrcParentId()), connection);
+		return this.parentRecordInOrigin;
 	}
 
 	public EtlDatabaseObject getParentRecordInOrigin() {
@@ -161,9 +206,10 @@ public class RecordWithDefaultParentInfo extends GenericDatabaseObject {
 		this.dstRelatedObject = relatedDstObject;
 	}
 
-	public static List<RecordWithDefaultParentInfo> getAllOfSrcRecord(SrcConf srcTable, Long srcRecId,
-			Connection srcConn) throws DBException {
-		TableConfiguration tabConf = srcTable.getRelatedEtlConf().getRecordWithDefaultParentsInfoTabConf();
+	public static List<RecordWithDefaultParentInfo> getAllOfSrcRecord(PrimaryDataSourceConfiguration primarySource,
+			Long srcRecId, Connection srcConn) throws DBException {
+		TableConfiguration srcTable = primarySource.requireJdbc();
+		TableConfiguration tabConf = primarySource.getRelatedEtlConf().getRecordWithDefaultParentsInfoTabConf();
 
 		if (!tabConf.isFieldsLoaded()) {
 			tabConf.fullLoad(srcConn);
@@ -187,15 +233,17 @@ public class RecordWithDefaultParentInfo extends GenericDatabaseObject {
 		this.setFieldValue("status", "ERR");
 		this.setFieldValue("last_err", "INCONSISTENT");
 
-		this.update((TableConfiguration) this.getRelatedConfiguration(), conn);
+		this.update(this.getRelatedConfiguration().requireRelatedTableConf(), conn);
 	}
 
-	public static void deleteAllSuccessifulyProcessed(SrcConf srcConf, OpenConnection srcConn) throws DBException {
-		EtlConfigurationTableConf skippedRecordTabConf = srcConf.getRelatedEtlConf()
+	public static void deleteAllSuccessifulyProcessed(PrimaryDataSourceConfiguration primarySource,
+			OpenConnection srcConn) throws DBException {
+		TableConfiguration srcTable = primarySource.requireJdbc();
+		EtlConfigurationTableConf skippedRecordTabConf = primarySource.getRelatedEtlConf()
 				.getRecordWithDefaultParentsInfoTabConf();
 
 		DatabaseObjectDAO.removeAll(skippedRecordTabConf,
-				"src_table_name = '" + srcConf.getTableName() + "' and inconsistent_parent = -1", srcConn);
+				"src_table_name = '" + srcTable.getTableName() + "' and inconsistent_parent = -1", srcConn);
 	}
 
 }

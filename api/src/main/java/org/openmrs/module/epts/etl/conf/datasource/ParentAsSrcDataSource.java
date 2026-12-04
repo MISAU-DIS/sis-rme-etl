@@ -7,6 +7,7 @@ import org.openmrs.module.epts.etl.conf.ParentTableImpl;
 import org.openmrs.module.epts.etl.conf.interfaces.EtlAdditionalDataSource;
 import org.openmrs.module.epts.etl.conf.interfaces.EtlSrcConf;
 import org.openmrs.module.epts.etl.conf.interfaces.ParentTable;
+import org.openmrs.module.epts.etl.connector.capability.ConnectorRecordReader;
 import org.openmrs.module.epts.etl.etl.processor.EtlProcessor;
 import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
@@ -14,7 +15,7 @@ import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
 
 public class ParentAsSrcDataSource extends ParentTableImpl implements EtlAdditionalDataSource, EtlSrcConf {
 
-	private SrcConf relatedSrcConf;
+	private PrimaryDataSourceConfiguration relatedPrimaryDataSource;
 
 	public ParentAsSrcDataSource() {
 	}
@@ -25,19 +26,19 @@ public class ParentAsSrcDataSource extends ParentTableImpl implements EtlAdditio
 	}
 
 	@Override
-	public SrcConf getRelatedSrcConf() {
-		return this.relatedSrcConf;
+	public PrimaryDataSourceConfiguration getRelatedPrimaryDataSource() {
+		return this.relatedPrimaryDataSource;
 	}
 
 	@Override
-	public void setRelatedSrcConf(SrcConf relatedSrcConf) {
-		this.relatedSrcConf = relatedSrcConf;
+	public void setRelatedPrimaryDataSource(PrimaryDataSourceConfiguration primaryDataSource) {
+		this.relatedPrimaryDataSource = primaryDataSource;
 	}
 
 	@Override
 	public EtlDatabaseObject loadRelatedSrcObject(EtlProcessor processor, EtlDatabaseObject srcObject,
 			EtlDatabaseObject dstObject,
-			List<EtlDatabaseObject> avaliableSrcObjects, Connection srcConn)
+			List<EtlDatabaseObject> avaliableSrcObjects, ConnectorRecordReader<?> reader)
 			throws DBException {
 
 
@@ -55,7 +56,7 @@ public class ParentAsSrcDataSource extends ParentTableImpl implements EtlAdditio
 		return true_();
 	}
 
-	public static ParentAsSrcDataSource generateFromSrcConfSharedPkParent(SrcConf mainSrcConf, ParentTable parent,
+	public static ParentAsSrcDataSource generateFromSrcConfSharedPkParent(JdbcTablePrimaryDataSourceConfiguration mainSrcConf, ParentTable parent,
 			Connection conn) throws ForbiddenOperationException, DBException {
 		ParentAsSrcDataSource ds = new ParentAsSrcDataSource();
 
@@ -63,7 +64,10 @@ public class ParentAsSrcDataSource extends ParentTableImpl implements EtlAdditio
 
 		ds.clone(parent, null, null, conn);
 
-		ds.relatedSrcConf = mainSrcConf;
+		ds.relatedPrimaryDataSource = mainSrcConf;
+		if (mainSrcConf.getParentSource() != null) {
+			ds.setResolvedResource(mainSrcConf.getParentSource().getResolvedResource());
+		}
 
 		ds.setRefCode(parent.getRefCode());
 		ds.setRefMapping(parent.getRefMapping());

@@ -105,6 +105,7 @@ public class QueryParameter extends Field {
 		String[] paramElements = paramName.split("\\.");
 
 		if (paramElements.length > 1) {
+
 			for (String element : paramElements) {
 				String[] arrayParamElements = element.split("\\[");
 
@@ -112,6 +113,7 @@ public class QueryParameter extends Field {
 					String[] arrayParamsLeft = (arrayParamElements[1]).split("]");
 
 					if (arrayParamsLeft.length == 1) {
+
 						if (!utilities.isNumeric(arrayParamsLeft[0])) {
 							throw new ForbiddenOperationException(
 									"The argument on param '" + paramName + "' must be numeric!");
@@ -249,7 +251,7 @@ public class QueryParameter extends Field {
 						+ " cannot be transformed as it does not occure in any datasource");
 			}
 
-			map.tryToLoadTransformer(target, conn);
+			map.tryToLoadTransformer(target);
 
 		} else {
 			map = FieldsMapping.fastCreate(target, "@" + this.getName(), this.getName(), conn);
@@ -258,7 +260,8 @@ public class QueryParameter extends Field {
 		map.setNullValueBehavior(ActionOnEtlIssue.SET_TO_NULL);
 
 		return map.getTransformerInstance().transform(null, fakeSrcObject, fakeSrcObject, avaliableSrcObjects, map,
-				conn, conn);
+				org.openmrs.module.epts.etl.connector.jdbc.JdbcConnectorRuntimeAdapters.reader(conn),
+				org.openmrs.module.epts.etl.connector.jdbc.JdbcConnectorRuntimeAdapters.writer(conn));
 
 	}
 

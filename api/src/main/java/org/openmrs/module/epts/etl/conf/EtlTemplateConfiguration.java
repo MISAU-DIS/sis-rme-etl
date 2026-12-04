@@ -14,6 +14,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -102,7 +103,7 @@ public class EtlTemplateConfiguration {
 			}
 
 			json = EtlDataConfiguration.resolvePlaceholders(this.template != null ? this.template.toString() : "{}",
-					this.getParameters(), inputParams, true);
+					null, inputParams, true);
 
 			EtlDataConfiguration parentFromTemplate = null;
 			EtlTemplateInfo extendsTemplateInfo = null;
@@ -124,6 +125,7 @@ public class EtlTemplateConfiguration {
 			}
 
 			T etlDataConf = new ObjectMapperProvider().getContext(clazz).readValue(json, clazz);
+			bindParameterContext(etlDataConf, inputParams, java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>()));
 
 			if (parentFromTemplate != null) {
 				etlDataConf.copyFromTemplate(parentFromTemplate, this.getName(), extendsTemplateInfo);
@@ -137,8 +139,40 @@ public class EtlTemplateConfiguration {
 		}
 	}
 
+	private void bindParameterContext(Object node, Map<String, Object> parameters, Set<Object> visited) {
+		if (node == null || !visited.add(node)) {
+			return;
+		}
+		if (node instanceof Iterable<?>) {
+			for (Object child : (Iterable<?>) node) {
+				bindParameterContext(child, parameters, visited);
+			}
+			return;
+		}
+		if (!(node instanceof AbstractEtlDataConfiguration) || node instanceof EtlTemplateInfo) {
+			return;
+		}
+		((AbstractEtlDataConfiguration) node).setEffectiveTemplateParameters(parameters);
+		for (Class<?> type = node.getClass(); type != null && type != Object.class; type = type.getSuperclass()) {
+			for (java.lang.reflect.Field field : type.getDeclaredFields()) {
+				if (java.lang.reflect.Modifier.isStatic(field.getModifiers())
+						|| java.lang.reflect.Modifier.isTransient(field.getModifiers()) || field.getName().equals("template")) {
+					continue;
+				}
+				try {
+					field.setAccessible(true);
+					bindParameterContext(field.get(node), parameters, visited);
+				} catch (IllegalAccessException exception) {
+					throw new EtlExceptionImpl("Cannot bind template parameter context", exception);
+				}
+			}
+		}
+	}
+
 	private void ensureOverride(EtlDataConfiguration toOverride, EtlTemplateInfo templateInfo) {
+
 		if (templateInfo.hasOverride()) {
+
 			for (TemplateOverride override : templateInfo.getOverride()) {
 				override.setParent(templateInfo);
 				override.apply(toOverride);
@@ -171,8 +205,9 @@ public class EtlTemplateConfiguration {
 	void validateAllowedParanms(EtlTemplateInfo templateInfo) {
 		Map<String, Object> inputParams = templateInfo.getParameters();
 
-		if (inputParams == null)
+		if (inputParams == null) {
 			return;
+		}
 
 		Set<String> allowedSet = this.getParameters() != null ? new HashSet<>(this.getParameters())
 				: Collections.emptySet();
@@ -205,6 +240,7 @@ public class EtlTemplateConfiguration {
 		String cacheKey = relatedEtlConf.getEtlConfDir() + "|" + templatesFileLocation;
 
 		List<EtlTemplateConfiguration> templates = CACHE.computeIfAbsent(cacheKey, path -> {
+
 			try {
 				ObjectMapper mapper = new ObjectMapperProvider().getContext(EtlTemplateConfiguration.class);
 				List<EtlTemplateConfiguration> result = new ArrayList<>();
@@ -244,6 +280,7 @@ public class EtlTemplateConfiguration {
 		Set<String> duplicatedNames = new LinkedHashSet<>();
 
 		for (EtlTemplateConfiguration template : templates) {
+
 			if (!names.add(template.getName())) {
 				duplicatedNames.add(template.getName());
 			}
@@ -255,58 +292,111 @@ public class EtlTemplateConfiguration {
 	}
 
 	private static List<File> resolveFiles(String confRootDir, String path) throws IOException {
-		if (confRootDir == null || confRootDir.isBlank()) {
-			throw new EtlExceptionImpl("The confRootDir was not specified!");
+
+		if (path == null || path.isBlank()) {
+			throw new EtlExceptionImpl("The templates path was not specified!");
 		}
 
-		Path rootPath = Paths.get(confRootDir).normalize();
+		boolean hasWildcard = path.contains("*") || path.contains("?");
 
-		if (path.contains("*")) {
+		String parentPart = path;
+		String pattern = null;
+
+		if (hasWildcard) {
+
 			int lastSeparator = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
-			String parentPart = lastSeparator >= 0 ? path.substring(0, lastSeparator) : "";
-			String pattern = lastSeparator >= 0 ? path.substring(lastSeparator + 1) : path;
-			Path parentDir = parentPart.isEmpty() ? rootPath : rootPath.resolve(parentPart).normalize();
 
-			validatePathWithinRoot(rootPath, parentDir, path);
+			parentPart = lastSeparator >= 0 ? path.substring(0, lastSeparator) : "";
 
-			if (!Files.exists(parentDir) || !Files.isDirectory(parentDir)) {
-				throw new EtlExceptionImpl("Templates directory not found: " + parentDir);
+			pattern = lastSeparator >= 0 ? path.substring(lastSeparator + 1) : path;
+		}
+
+		/*
+		 * Resolve the directory or file without wildcard characters.
+		 */
+		Path inputPath = Paths.get(parentPart.isEmpty() ? "." : parentPart).normalize();
+
+		Path rootPath = null;
+		Path resolvedPath;
+
+		/*
+		 * Use an absolute path or an existing relative path directly. Otherwise,
+		 * resolve it relative to confRootDir.
+		 */
+		if (inputPath.isAbsolute() || Files.exists(inputPath)) {
+
+			resolvedPath = inputPath.toAbsolutePath().normalize();
+
+		} else {
+
+			if (confRootDir == null || confRootDir.isBlank()) {
+				throw new EtlExceptionImpl("The confRootDir was not specified!");
+			}
+
+			rootPath = Paths.get(confRootDir).toAbsolutePath().normalize();
+
+			resolvedPath = rootPath.resolve(inputPath).normalize();
+
+			validatePathWithinRoot(rootPath, resolvedPath, path);
+		}
+
+		/*
+		 * Resolve wildcard patterns.
+		 */
+		if (hasWildcard) {
+
+			if (!Files.isDirectory(resolvedPath)) {
+				throw new EtlExceptionImpl("Templates directory not found: " + resolvedPath);
 			}
 
 			List<File> files = new ArrayList<>();
-			try (DirectoryStream<Path> stream = Files.newDirectoryStream(parentDir, pattern)) {
+
+			try (DirectoryStream<Path> stream = Files.newDirectoryStream(resolvedPath, pattern)) {
+
 				for (Path item : stream) {
+
 					if (Files.isRegularFile(item)) {
 						files.add(item.toFile());
 					}
 				}
 			}
+
 			files.sort(Comparator.comparing(File::getName));
+
 			return files;
 		}
 
-		Path resolvedPath = rootPath.resolve(path).normalize();
-		validatePathWithinRoot(rootPath, resolvedPath, path);
-		File file = resolvedPath.toFile();
+		/*
+		 * Resolve a directory and return its JSON files.
+		 */
+		if (Files.isDirectory(resolvedPath)) {
 
-		if (file.exists() && file.isDirectory()) {
-			File[] files = file.listFiles((dir, name) -> name.toLowerCase().endsWith(".json"));
+			File[] files = resolvedPath.toFile()
+					.listFiles((dir, name) -> name.toLowerCase(Locale.ROOT).endsWith(".json"));
+
 			if (files == null) {
 				return new ArrayList<>();
 			}
+
 			List<File> result = new ArrayList<>(Arrays.asList(files));
+
 			result.sort(Comparator.comparing(File::getName));
+
 			return result;
 		}
 
-		if (file.exists() && file.isFile()) {
-			return Collections.singletonList(file);
+		/*
+		 * Resolve a single file.
+		 */
+		if (Files.isRegularFile(resolvedPath)) {
+			return Collections.singletonList(resolvedPath.toFile());
 		}
 
 		throw new EtlExceptionImpl("Templates path not found: " + resolvedPath);
 	}
 
 	private static void validatePathWithinRoot(Path rootPath, Path resolvedPath, String path) {
+
 		if (!resolvedPath.startsWith(rootPath)) {
 			throw new EtlExceptionImpl("Invalid templates path outside configuration root: " + path);
 		}

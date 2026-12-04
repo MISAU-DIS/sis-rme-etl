@@ -1,7 +1,6 @@
 package org.openmrs.module.epts.etl.etl.processor.transformer;
 
 import java.lang.reflect.Method;
-import java.sql.Connection;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -59,7 +58,7 @@ public class StringTranformerElements {
 		return this.relatedTransformer.getNullOperandBehavior();
 	}
 
-	private synchronized void fullLoad(Connection conn) throws FieldAvaliableInMultipleDataSources, DBException {
+	private synchronized void fullLoad() throws FieldAvaliableInMultipleDataSources, DBException {
 
 		if (!fullLoaded) {
 
@@ -67,17 +66,17 @@ public class StringTranformerElements {
 
 				try {
 					this.auxMapping = FieldsMapping.fastCreate(this.relatedTransformer.getRelatedEtlTransformTarget(),
-							this.valueToTransform.toString(), "anknown_field", conn);
+							this.valueToTransform.toString(), "anknown_field");
 				} catch (FieldNotAvaliableInAnyDataSource e) {
 					this.auxMapping = FieldsMapping.createSimpleFieldsMapping(
 							this.relatedTransformer.getRelatedEtlTransformTarget(), "anknown_field",
-							this.valueToTransform, conn);
+							this.valueToTransform);
 				}
 
 				if (!this.auxMapping.hasDataSourceName()) {
 					this.auxMapping = FieldsMapping.createSimpleFieldsMapping(
 							this.relatedTransformer.getRelatedEtlTransformTarget(), "anknown_field",
-							this.valueToTransform, conn);
+							this.valueToTransform);
 				}
 
 				fullLoaded = true;
@@ -130,7 +129,7 @@ public class StringTranformerElements {
 		}
 	}
 
-	public void init(Connection conn) throws FieldAvaliableInMultipleDataSources, DBException {
+	public void init() throws FieldAvaliableInMultipleDataSources, DBException {
 		resolveBestMethod();
 	}
 
@@ -154,8 +153,17 @@ public class StringTranformerElements {
 	}
 
 	public Object evaluate(EtlProcessor processor, EtlDatabaseObject srcObject, EtlDatabaseObject transformedRecord,
-			List<EtlDatabaseObject> additionalSrcObjects, TransformableField field, Connection srcConn,
-			Connection dstConn) throws Exception {
+			List<EtlDatabaseObject> additionalSrcObjects, TransformableField field,
+			org.openmrs.module.epts.etl.connector.capability.ConnectorRecordReader<?> reader,
+			org.openmrs.module.epts.etl.connector.capability.ConnectorRecordWriter<?> writer) throws Exception {
+		return evaluate(processor, srcObject, transformedRecord, additionalSrcObjects, field, reader, writer, null, false);
+	}
+
+	private Object evaluate(EtlProcessor processor, EtlDatabaseObject srcObject, EtlDatabaseObject transformedRecord,
+			List<EtlDatabaseObject> additionalSrcObjects, TransformableField field,
+			org.openmrs.module.epts.etl.connector.capability.ConnectorRecordReader<?> reader,
+			org.openmrs.module.epts.etl.connector.capability.ConnectorRecordWriter<?> writer,
+			Object previousValue, boolean hasPreviousValue) throws Exception {
 
 		StringTranformerElements element = this;
 
@@ -167,7 +175,7 @@ public class StringTranformerElements {
 
 			for (int i = 0; i < paramTypes.length; i++) {
 				FieldTransformingInfo rawValue = params.get(i).getTransformerInstance().transform(processor, srcObject,
-						transformedRecord, additionalSrcObjects, params.get(i), srcConn, dstConn);
+						transformedRecord, additionalSrcObjects, params.get(i), reader, writer);
 
 				methodParams[i] = convertToType(rawValue.getTransformedValue(), paramTypes[i]);
 			}
@@ -175,8 +183,9 @@ public class StringTranformerElements {
 			Object valueToTransform;
 
 			try {
-				valueToTransform = this.getAuxMapping().getTransformerInstance().transform(processor, srcObject,
-						transformedRecord, additionalSrcObjects, auxMapping, srcConn, dstConn).getTransformedValue();
+				valueToTransform = hasPreviousValue ? previousValue
+						: this.getAuxMapping().getTransformerInstance().transform(processor, srcObject,
+								transformedRecord, additionalSrcObjects, auxMapping, reader, writer).getTransformedValue();
 			} catch (EmptyTransformedValueException e) {
 
 				if (this.getNullOperandBehavior().useEmptyString()) {
@@ -202,11 +211,8 @@ public class StringTranformerElements {
 			}
 
 			if (element.getNextElements() != null) {
-				element.getNextElements().setValueToTransform(currentValue);
-				element.getNextElements().fullLoad(srcConn);
-
 				return element.getNextElements().evaluate(processor, srcObject, transformedRecord, additionalSrcObjects,
-						element.getNextElements().getAuxMapping(), srcConn, dstConn);
+						field, reader, writer, currentValue, true);
 			}
 
 			return currentValue;
@@ -250,13 +256,12 @@ public class StringTranformerElements {
 	}
 
 	public static StringTranformerElements buildChain(Object value, String remaining,
-			StringTranformer relatedTransformer, Connection conn)
-			throws FieldAvaliableInMultipleDataSources, DBException {
+			StringTranformer relatedTransformer) throws FieldAvaliableInMultipleDataSources, DBException {
 
 		StringTranformerElements element = new StringTranformerElements(relatedTransformer);
 
 		element.setValueToTransform(value);
-		element.fullLoad(conn);
+		element.fullLoad();
 
 		if (remaining == null || remaining.isBlank()) {
 			return element;
@@ -299,15 +304,15 @@ public class StringTranformerElements {
 		if (!argsStr.isBlank()) {
 
 			for (String arg : splitArguments(argsStr)) {
-				params.add(parseArgument(arg.trim(), relatedTransformer.getRelatedEtlTransformTarget(), conn));
+				params.add(parseArgument(arg.trim(), relatedTransformer.getRelatedEtlTransformTarget()));
 			}
 		}
 
 		element.setParams(params);
-		element.init(conn);
+		element.init();
 
 		if (!next.isBlank()) {
-			element.setNextElements(buildChain(null, next, relatedTransformer, conn));
+			element.setNextElements(buildChain(null, next, relatedTransformer));
 		}
 
 		return element;
@@ -443,11 +448,11 @@ public class StringTranformerElements {
 		return arguments.toArray(new String[0]);
 	}
 
-	private static FieldsMapping parseArgument(String arg, EtlTransformTarget dstConf, Connection conn)
+	private static FieldsMapping parseArgument(String arg, EtlTransformTarget dstConf)
 			throws FieldAvaliableInMultipleDataSources, DBException {
 
 		if (FieldsMapping.isTransformerExpression(dstConf.getRelatedEtlConf(), arg)) {
-			return FieldsMapping.fastCreateWithTransformer(dstConf, "anknown_field", arg, conn);
+			return FieldsMapping.fastCreateWithTransformer(dstConf, "anknown_field", arg);
 		}
 
 		arg = arg.trim();
@@ -474,7 +479,7 @@ public class StringTranformerElements {
 		if (argInstance instanceof String) {
 
 			try {
-				map = FieldsMapping.fastCreate(dstConf, arg, conn);
+				map = FieldsMapping.fastCreate(dstConf, arg);
 
 				if (!map.hasDataSourceName()) {
 					map = null;
@@ -484,7 +489,7 @@ public class StringTranformerElements {
 		}
 
 		if (map == null) {
-			map = FieldsMapping.createSimpleFieldsMapping(dstConf, "anknown_field", argInstance, conn);
+			map = FieldsMapping.createSimpleFieldsMapping(dstConf, "anknown_field", argInstance);
 		}
 
 		return map;

@@ -60,7 +60,7 @@ The ETL configuration file is the core element of the application. It defines ho
 - *primaryKeyInitialIncrementValue*: A numeric value added to the primary key of the first destination record across all configured tables. This property cannot be used when *autoIncrementHandlingType* is set to *AS_SCHEMA_DEFINED*. If provided without explicitly setting *autoIncrementHandlingType*, the value will default to *IGNORE_SCHEMA_DEFINITION*. This setting can be overridden at the *EtlItemConfiguration* or *DstConf* level.
 - *dynamicSrcConf*: Enables dynamic configuration generation based on data stored in a database table. This allows a single configuration file to act as a template that is expanded into multiple configurations using table records. This is particularly useful when processing multiple source databases or environments dynamically.
 - *finalizer*: Defines additional tasks to be executed after the process has completed.
-- *startupScripts*: A list of SQL scripts to be executed during application startup. Scripts must be located in *@etlRootDirectory/dump-scripts/startup*. Scripts should be idempotent to avoid inconsistencies across multiple executions.
+- *startupScripts*: A list of SQL scripts to be executed during application startup. Scripts must be located in *@etlRootDirectory/dump-scripts/startup*. Scripts should be idempotent to avoid inconsistencies across multiple executions. Each execution is recorded on the target database itself (table *etl_executed_startup_script*), so a new or recreated database receives the scripts again.
 - *reRunable*: By default, completed processes are not re-executed. When set to true, the process can be restarted and executed again from the beginning.
 - *relatedEtlSrcTables*: Defines additional source tables that are not explicitly configured but are related to the main source tables. Declaring these tables ensures they are treated as part of the ETL domain rather than metadata, which is critical for correct relationship resolution, joins, and dependency handling.
 - *defaultInconsistencyBehavior*: Defines the default behavior when a data inconsistency is detected during the ETL process. This acts as a global fallback when no specific behavior is defined at a lower level (e.g., field or transformer).
@@ -202,6 +202,9 @@ If *connectionToUse* is not specified, the finalizer will default to using *srcC
 ```
 
 ## The Validator
+
+For validators configured by connector ID, see
+[Validator connectors](README.md#validator-connectors).
 Defines a list of validation rules that are executed during the ETL process.
 
 Validators allow dynamic validation of data, configuration values, or database state. They can be applied at any level of the ETL configuration and are useful for enforcing data integrity and business rules.
@@ -361,6 +364,9 @@ Each operation can be configured using the following fields:
   - *USE_MAX_RECORD_ID_AS_COUNT* – Uses the maximum record ID as an approximation of total count
   - *USE_PROVIDED_COUNT* – Uses a pre-defined total count
 - *totalAvaliableRecordsToProcess*: Specifies the total number of records to process when using *USE_PROVIDED_COUNT* strategy.
+- *resumeFinishedOnNewRecords*: If true, an ETL item already finished is reopened on the next start when its source has records beyond the saved max record id, and only those new records are processed. Can be overridden per ETL item. Ignored when *mustRestartInTheEnd* is true. Default: false. See [Resuming finished operations on new records](README.md#resuming-finished-operations-on-new-records).
+- *quickStatusCheck*: If true, the finished status of each ETL item is read from its file under the process status *threads* folder instead of querying *table_operation_progress_info*. Items not finished on file are loaded from the database. Default: false. See [Quick status check](README.md#quick-status-check).
+- *introMode* / *introModePercentage* (ETL configuration root): For configuration sweep tests. Each ETL item is finished as soon as the given percentage (default 10) of its records are processed. See [Intro mode](README.md#intro-mode).
 
 ## The etl item configuration
 The ETL item configuration defines the rules for data extraction, transformation, and loading. Each operation within a process applies its logic to the configured ETL items. These items represent the core units of work in the ETL pipeline.
@@ -1088,10 +1094,21 @@ Each **extraObjectDataSource** is defined by the following properties:
 		
 		The **FUNCTION_TRANSFORMER** should be used only for small and generic utility operations. Complex operations, database lookups, date processing, string manipulation, or domain-specific logic should continue to use their corresponding specialized transformers.
 
-    - **FAST_SQL_TRANSFORMER(sqlQuery)** Retrieves the field value by executing a SQL query against the source database. The SQL query must return at least one column; only the first column of the first row 
-of the result set will be used as the destination field value. If the query returns no rows or the resulting value is null, the transformer will:
+    - **FAST_SQL_TRANSFORMER(sqlQuery)** or **FAST_SQL_TRANSFORMER(query:sqlQuery, queryConnection:SOURCE|DESTINATION)** retrieves the field value by executing a SQL query. The query must return at least one column. The transformer uses the first column of the first row as the destination field value. If the query returns no rows or the resulting value is null, the transformer will:
       - apply the destination field default value if defined, or
       - raise an ETL transformation exception otherwise.
+
+      The optional `queryConnection` parameter selects which connection executes the query.
+
+      - `SOURCE` uses the source connection. This is the default when the parameter is omitted, including when the SQL query is supplied as the only argument.
+      - `DESTINATION` uses the destination connection.
+
+      To run the query on the destination connection, use the named `query` parameter together with `queryConnection`.
+
+      ```text
+      FAST_SQL_TRANSFORMER(query:select name from location where location_id = 25, queryConnection:DESTINATION)
+      ```
+
     - **COALESCE_TRANSFORMER(fieldOrValue1, ..., fieldOrValuen)** Returns the first non-null value obtained from a sequence of candidate inputs. Each parameter is evaluated in order and transformed into a value; if the result of the first parameter is null, the transformer evaluates the second, and so on until a non-null value is found. If all evaluated parameters result in null, the final result is null.
 Parameters may represent fixed values, dynamic parameters, or fields from available data sources. When referencing a field, it can be specified using the simple form "field" or the qualified form "dataSourceName.field" when disambiguation between data sources is required.
     - **SIMPLE_VALUE_TRANSFORMER(input:inputValue)** Performs a direct assignment to the destination field. When **input** is provided, the resolved input value is assigned. Otherwise, the resolved mapping **srcValue** is used. This transformer is applied automatically when no explicit transformer is defined..
@@ -1112,7 +1129,11 @@ Parameters may represent fixed values, dynamic parameters, or fields from availa
 
       The destination field must be allowed to receive null values. If the field is not configured to accept null, the ETL engine will apply the configured null-handling behavior.
 
+<<<<<<< HEAD
+    - **PARENT_ON_DEMAND_TRANSFORMER(parentTable,source_connector:connectorId,source_resource_name:resourceName,source_resource_alias:alias,parent_field_oin_datasource_object:srcField,on_demand_check_condition:conditionOrSqlFile,template:templateName,template_param_paramName:srcFieldOrValue,...,dstField₁:srcFieldOrValue₁,...,dstFieldₙ:srcFieldOrValueₙ, override_fields:field1,field2,...)**: Ensures that a related parent record exists in the destination table and returns its primary key as the transformed value. The transformer may resolve the parent from the source database, reuse an already existing parent previously created on demand in the destination database, or create the parent on demand when necessary. `source_connector` selects the JDBC connector used to inspect and read the parent source independently of the ETL item's primary source. `source_resource_name` defaults to `parentTable`. When `source_connector` is omitted, the ETL `defaultSourceConnector` is used. The generated destination resource keeps the connector of the principal destination and replaces only its resource name with `parentTable`.
+=======
     - **PARENT_ON_DEMAND_TRANSFORMER(parentTable,parent_field_oin_datasource_object:srcField,on_demand_check_condition:conditionOrSqlFile,template:templateName,template_param_paramName:srcFieldOrValue,...,dstField₁:srcFieldOrValue₁,...,dstFieldₙ:srcFieldOrValueₙ, override_fields:field1,field2,...,skip_relationship_resolution_for_fields:field1,field2,...)**: Ensures that a related parent record exists in the destination table and returns its primary key as the transformed value. The transformer may resolve the parent from the source database, reuse an already existing parent previously created on demand in the destination database, or create the parent on demand when necessary.
+>>>>>>> master
       The transformer requires the parent table name and at least one of the following special parameters:
       - *parent_field_oin_datasource_object:srcField* – identifies the source field used to resolve the parent record from the source database
       - *on_demand_check_condition:conditionOrSqlFile* – defines how the ETL engine should search for an already existing parent record previously created on demand in the destination database.  

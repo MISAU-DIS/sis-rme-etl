@@ -9,15 +9,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.Arrays;
 
 import org.junit.jupiter.api.Test;
-import org.openmrs.module.epts.etl.connector.ConnectorCapability;
-import org.openmrs.module.epts.etl.connector.ConnectorDirection;
+import org.openmrs.module.epts.etl.conf.GenericTableConfiguration;
+import org.openmrs.module.epts.etl.conf.types.EtlSide;
 import org.openmrs.module.epts.etl.connector.ConnectorEndpoint;
 import org.openmrs.module.epts.etl.connector.ConnectorResource;
 import org.openmrs.module.epts.etl.connector.ConnectorType;
 import org.openmrs.module.epts.etl.connector.UnsupportedConnectorCapabilityException;
-import org.openmrs.module.epts.etl.conf.GenericTableConfiguration;
+import org.openmrs.module.epts.etl.connector.capability.ConnectorCapability;
 import org.openmrs.module.epts.etl.utilities.ObjectMapperProvider;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBConnectionInfo;
+import org.openmrs.module.epts.etl.utilities.db.conn.DBConnectionIsolationLevel;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -42,6 +43,58 @@ class ConnectorConfigurationResolverTest {
 		assertEquals("com.mysql.cj.jdbc.Driver", jdbc.getDriveClassName());
 		assertEquals("openmrs", jdbc.getSchema());
 		assertFalse(configured.toString().contains("secret"));
+	}
+
+	@Test
+	void shouldPreserveOperationalJdbcPropertiesFromConnectorConfiguration() throws Exception {
+		ConnectorEndpointConfiguration configured = mapper.readValue("{\"properties\":{"
+				+ "\"isolationLevel\":\"TRANSACTION_READ_COMMITTED\",\"defaultAutoCommit\":false,"
+				+ "\"maxActiveConnections\":\"24\",\"maxIdleConnections\":8,\"minIdleConnections\":\"2\","
+				+ "\"databaseSchemaPath\":\"sis-rme-empty-db.sql\"}}", ConnectorEndpointConfiguration.class);
+		DBConnectionInfo resolved = ConnectorConfigurationResolver.resolveEndpoint(configured, null)
+				.unwrap(DBConnectionInfo.class);
+
+		assertEquals(DBConnectionIsolationLevel.TRANSACTION_READ_COMMITTED, resolved.getIsolationLevel());
+		assertEquals(Boolean.FALSE, resolved.getDefaultAutoCommit());
+		assertEquals(24, resolved.getMaxActiveConnections());
+		assertEquals(8, resolved.getMaxIdleConnections());
+		assertEquals(2, resolved.getMinIdleConnections());
+		assertEquals("sis-rme-empty-db.sql", resolved.getDatabaseSchemaPath());
+	}
+
+	@Test
+	void shouldKeepLegacyTransactionSettingsUnlessExplicitlyOverridden() throws Exception {
+		DBConnectionInfo legacy = new DBConnectionInfo();
+		legacy.setIsolationLevel(DBConnectionIsolationLevel.TRANSACTION_SERIALIZABLE);
+		legacy.setDefaultAutoCommit(Boolean.TRUE);
+		legacy.setMaxActiveConnections(12);
+		ConnectorEndpointConfiguration configured = mapper.readValue(
+				"{\"properties\":{\"maxIdleConnections\":3}}", ConnectorEndpointConfiguration.class);
+		DBConnectionInfo resolved = ConnectorConfigurationResolver.resolveEndpoint(configured, legacy)
+				.unwrap(DBConnectionInfo.class);
+		assertEquals(DBConnectionIsolationLevel.TRANSACTION_SERIALIZABLE, resolved.getIsolationLevel());
+		assertEquals(Boolean.TRUE, resolved.getDefaultAutoCommit());
+		assertEquals(12, resolved.getMaxActiveConnections());
+		assertEquals(3, resolved.getMaxIdleConnections());
+
+		configured = mapper.readValue("{\"properties\":{\"isolationLevel\":\"TRANSACTION_READ_COMMITTED\","
+				+ "\"defaultAutoCommit\":false}}", ConnectorEndpointConfiguration.class);
+		resolved = ConnectorConfigurationResolver.resolveEndpoint(configured, legacy).unwrap(DBConnectionInfo.class);
+		assertEquals(DBConnectionIsolationLevel.TRANSACTION_READ_COMMITTED, resolved.getIsolationLevel());
+		assertEquals(Boolean.FALSE, resolved.getDefaultAutoCommit());
+		assertEquals(DBConnectionIsolationLevel.TRANSACTION_SERIALIZABLE, legacy.getIsolationLevel());
+	}
+
+	@Test
+	void shouldRejectInvalidOperationalPropertiesInsteadOfSilentlyUsingDefaults() throws Exception {
+		ConnectorEndpointConfiguration invalidIsolation = mapper.readValue(
+				"{\"properties\":{\"isolationLevel\":\"UNKNOWN\"}}", ConnectorEndpointConfiguration.class);
+		assertThrows(IllegalArgumentException.class,
+				() -> ConnectorConfigurationResolver.resolveEndpoint(invalidIsolation, null));
+		ConnectorEndpointConfiguration invalidPool = mapper.readValue(
+				"{\"properties\":{\"maxActiveConnections\":\"not-a-number\"}}", ConnectorEndpointConfiguration.class);
+		assertThrows(IllegalArgumentException.class,
+				() -> ConnectorConfigurationResolver.resolveEndpoint(invalidPool, null));
 	}
 
 	@Test
@@ -79,17 +132,18 @@ class ConnectorConfigurationResolverTest {
 		assertEquals(ConnectorType.REST, endpoint.getType());
 		assertThrows(UnsupportedConnectorCapabilityException.class,
 				() -> ConnectorConfigurationResolver.requireDirectionCapability(endpoint,
-						ConnectorDirection.SOURCE));
+						EtlSide.SRC));
 	}
 
 	@Test
-	void shouldAdvertiseFileDestinationCapabilitiesOnly() {
+	void shouldAdvertiseFileSourceAndDestinationCapabilities() {
 		ConnectorEndpointConfiguration configured = new ConnectorEndpointConfiguration();
 		configured.setType(ConnectorType.FILE);
 		configured.setUri("data/out");
 		ConnectorEndpoint endpoint = ConnectorConfigurationResolver.resolveEndpoint(configured, null);
 
-		assertFalse(endpoint.supports(ConnectorCapability.READ));
+		assertTrue(endpoint.supports(ConnectorCapability.READ));
+		assertTrue(endpoint.supports(ConnectorCapability.BATCH_READ));
 		assertTrue(endpoint.supports(ConnectorCapability.WRITE));
 	}
 
@@ -100,14 +154,32 @@ class ConnectorConfigurationResolverTest {
 		GenericTableConfiguration table = new GenericTableConfiguration("patient");
 
 		ConnectorResource legacy = ConnectorConfigurationResolver.resolveResource(null, table,
-				ConnectorDirection.SOURCE, endpoint);
+				EtlSide.SRC, endpoint);
 		assertEquals("patient", legacy.getName());
 		assertSame(table, legacy.unwrap(GenericTableConfiguration.class));
 
 		ConnectorResourceConfiguration configured = new ConnectorResourceConfiguration();
 		configured.setName("another_patient");
 		assertThrows(IllegalArgumentException.class, () -> ConnectorConfigurationResolver.resolveResource(configured,
-				table, ConnectorDirection.SOURCE, endpoint));
+				table, EtlSide.SRC, endpoint));
+	}
+
+	@Test
+	void shouldUseResourceAliasAsJdbcTableAlias() {
+		DBConnectionInfo jdbc = new DBConnectionInfo();
+		ConnectorEndpoint endpoint = ConnectorConfigurationResolver.resolveEndpoint(null, jdbc);
+		GenericTableConfiguration table = new GenericTableConfiguration("patient");
+		ConnectorResourceConfiguration configured = new ConnectorResourceConfiguration();
+		configured.setName("patient");
+		configured.setAlias("source_patient");
+
+		ConnectorResource resource = ConnectorConfigurationResolver.resolveResource(configured, table,
+				EtlSide.SRC, endpoint);
+
+		assertEquals("patient", resource.getName());
+		assertEquals("source_patient", resource.getAlias());
+		assertEquals("source_patient", table.getTableAlias());
+		assertEquals("source_patient", configured.copy().getAlias());
 	}
 
 	@Test
@@ -128,9 +200,9 @@ class ConnectorConfigurationResolverTest {
 		DBConnectionInfo destination = new DBConnectionInfo();
 		ConnectorRegistry registry = new ConnectorRegistry(null, source, destination);
 
-		assertSame(source, registry.select(null, null, ConnectorDirection.SOURCE, true)
+		assertSame(source, registry.select(null, null, EtlSide.SRC, true)
 				.unwrap(DBConnectionInfo.class));
-		assertSame(destination, registry.select(null, null, ConnectorDirection.DESTINATION, true)
+		assertSame(destination, registry.select(null, null, EtlSide.DST, true)
 				.unwrap(DBConnectionInfo.class));
 	}
 
@@ -138,5 +210,31 @@ class ConnectorConfigurationResolverTest {
 		ConnectorEndpointConfiguration connector = new ConnectorEndpointConfiguration();
 		connector.setId(id);
 		return connector;
+	}
+
+	@Test
+	void shouldMapBinaryLogWritingProperty() throws Exception {
+		DBConnectionInfo disabled = ConnectorConfigurationResolver
+				.resolveEndpoint(mapper.readValue("{\"properties\":{\"binaryLogWriting\":\"false\"}}",
+						ConnectorEndpointConfiguration.class), null)
+				.unwrap(DBConnectionInfo.class);
+		DBConnectionInfo enabled = ConnectorConfigurationResolver
+				.resolveEndpoint(mapper.readValue("{\"properties\":{\"binaryLogWriting\":true}}",
+						ConnectorEndpointConfiguration.class), null)
+				.unwrap(DBConnectionInfo.class);
+		DBConnectionInfo serverDefault = ConnectorConfigurationResolver
+				.resolveEndpoint(mapper.readValue("{\"properties\":{\"binaryLogWriting\":\"DEFAULT\"}}",
+						ConnectorEndpointConfiguration.class), null)
+				.unwrap(DBConnectionInfo.class);
+		DBConnectionInfo omitted = ConnectorConfigurationResolver
+				.resolveEndpoint(mapper.readValue("{\"properties\":{}}", ConnectorEndpointConfiguration.class), null)
+				.unwrap(DBConnectionInfo.class);
+
+		assertEquals(Boolean.FALSE, disabled.getBinaryLogWriting());
+		assertEquals(Boolean.TRUE, enabled.getBinaryLogWriting());
+		assertEquals(null, serverDefault.getBinaryLogWriting());
+		assertEquals(null, omitted.getBinaryLogWriting());
+		assertThrows(IllegalArgumentException.class,
+				() -> ConnectorConfigurationResolver.parseBinaryLogWriting("sometimes"));
 	}
 }

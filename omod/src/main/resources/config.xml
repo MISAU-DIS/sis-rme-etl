@@ -38,6 +38,18 @@
 	</globalProperty>
 
 	<globalProperty>
+		<property>eptsetl.binaryLogWriting</property>
+		<description>Whether the changes made by the ETL must be written to the MySQL binary log (true, false or DEFAULT to keep the server setting).</description>
+		<defaultValue>false</defaultValue>
+	</globalProperty>
+
+	<globalProperty>
+		<property>eptsetl.openmrsIndexUpdateProcessor</property>
+		<description>Processor used by the OpenMRS search index update operation: org.openmrs.module.epts.etl.openmrs.processor.OpenMrsInternalIndexUpdateProcessor (in-process OpenMRS API, default) or org.openmrs.module.epts.etl.openmrs.processor.OpenMrsIndexUpdateProcessor (HTTP, for runs outside OpenMRS).</description>
+		<defaultValue>org.openmrs.module.epts.etl.openmrs.processor.OpenMrsInternalIndexUpdateProcessor</defaultValue>
+	</globalProperty>
+
+	<globalProperty>
 		<property>eptsetl.ccrProgramId</property>
 		<description>CCR program ID.</description>
 		<defaultValue>6</defaultValue>
@@ -162,6 +174,12 @@
 		<property>eptsetl.includedPatientExtraCondition</property>
 		<description>Enable additional patient extraction conditions.</description>
 		<defaultValue>true</defaultValue>
+	</globalProperty>
+
+	<globalProperty>
+		<property>eptsetl.encounterToMigrateCondition</property>
+		<description>Operator applied to sesp_sisrme_encounter_to_migrate on the encounter extraction conditions: exists migrates only the listed encounters (initial central migration); not exists migrates the remaining ones (local health facility server).</description>
+		<defaultValue>not exists</defaultValue>
 	</globalProperty>
 
 	<globalProperty>
@@ -430,6 +448,30 @@
 		<property>eptsetl.disableMultithreadingSearch</property>
 		<description>Disable multithreading during data search.</description>
 		<defaultValue>false</defaultValue>
+	</globalProperty>
+
+	<globalProperty>
+		<property>eptsetl.resumeFinishedOnNewRecords</property>
+		<description>When true, an ETL item already finished is reopened on the next start if its source has records beyond the saved max record id, and only those new records are processed. Ignored when mustRestartInTheEnd is true.</description>
+		<defaultValue>false</defaultValue>
+	</globalProperty>
+
+	<globalProperty>
+		<property>eptsetl.quickStatusCheck</property>
+		<description>When true, the finished status of each ETL item is read from its file under the process status "threads" folder instead of querying table_operation_progress_info. Items not finished on file are still loaded from the database. At process level, a process whose status file has a finish time is skipped without building its operations.</description>
+		<defaultValue>false</defaultValue>
+	</globalProperty>
+
+	<globalProperty>
+		<property>eptsetl.introMode</property>
+		<description>Intro mode for configuration sweep tests: each ETL item is finished as soon as introModePercentage of its records are processed, even if records remain. Turn it off to complete them later.</description>
+		<defaultValue>false</defaultValue>
+	</globalProperty>
+
+	<globalProperty>
+		<property>eptsetl.introModePercentage</property>
+		<description>Percentage (1 to 100) of the records of each ETL item processed in intro mode.</description>
+		<defaultValue>10</defaultValue>
 	</globalProperty>
 
 	<globalProperty>

@@ -1,10 +1,13 @@
 package org.openmrs.module.epts.etl.etl.controller;
 
 import java.lang.reflect.Constructor;
-import java.sql.Connection;
 import java.util.List;
 
 import org.openmrs.module.epts.etl.conf.EtlOperationConfig;
+import org.openmrs.module.epts.etl.connector.ConnectorType;
+import org.openmrs.module.epts.etl.connector.capability.reader.ConnectorRecordReadersAggregator;
+import org.openmrs.module.epts.etl.connector.capability.writer.ConnectorRecordWritersAggregator;
+import org.openmrs.module.epts.etl.connector.file.FileConnectorRecordReader;
 import org.openmrs.module.epts.etl.controller.ProcessController;
 import org.openmrs.module.epts.etl.controller.SiteOperationController;
 import org.openmrs.module.epts.etl.engine.AbstractEtlSearchParams;
@@ -35,6 +38,7 @@ public class EtlController extends SiteOperationController<EtlDatabaseObject> {
 	@Override
 	public TaskProcessor<EtlDatabaseObject> initRelatedTaskProcessor(Engine<EtlDatabaseObject> monitor,
 			IntervalExtremeRecord limits, boolean runningInConcurrency) {
+
 		if (getOperationConfig().getProcessorClazz() != null) {
 
 			Class[] parameterTypes = { Engine.class, IntervalExtremeRecord.class, Boolean.class };
@@ -54,12 +58,18 @@ public class EtlController extends SiteOperationController<EtlDatabaseObject> {
 
 	@Override
 	public long getMinRecordId(Engine<? extends EtlDatabaseObject> engine) {
+
+		if (engine.getEtlItemConfiguration().getResolvedSrcResource().getEndpoint().getType() == ConnectorType.FILE) {
+			return FileConnectorRecordReader.countRecords(engine.getEtlItemConfiguration().getResolvedSrcResource(),
+					engine.getPrimaryDataSource()) > 0 ? 1 : 0;
+		}
+
 		OpenConnection conn = null;
 
 		try {
 			conn = openSrcConnection(this);
 
-			return engine.getSrcConf().getMinRecordId(engine, conn);
+			return engine.getJdbcPrimaryDataSource().getMinRecordId(engine, conn);
 		} catch (DBException e) {
 			e.printStackTrace();
 
@@ -71,12 +81,18 @@ public class EtlController extends SiteOperationController<EtlDatabaseObject> {
 
 	@Override
 	public long getMaxRecordId(Engine<? extends EtlDatabaseObject> engine) {
+
+		if (engine.getEtlItemConfiguration().getResolvedSrcResource().getEndpoint().getType() == ConnectorType.FILE) {
+			return FileConnectorRecordReader.countRecords(engine.getEtlItemConfiguration().getResolvedSrcResource(),
+					engine.getPrimaryDataSource());
+		}
+
 		OpenConnection conn = null;
 
 		try {
 			conn = openSrcConnection(this);
 
-			return engine.getSrcConf().getMaxRecordId(engine, conn);
+			return engine.getJdbcPrimaryDataSource().getMaxRecordId(engine, conn);
 		} catch (DBException e) {
 			e.printStackTrace();
 
@@ -94,8 +110,8 @@ public class EtlController extends SiteOperationController<EtlDatabaseObject> {
 	public AbstractEtlSearchParams<EtlDatabaseObject> initMainSearchParams(
 			ThreadRecordIntervalsManager<EtlDatabaseObject> intervalsMgt, Engine<EtlDatabaseObject> engine) {
 
-		AbstractEtlSearchParams<EtlDatabaseObject> searchParams = new EtlDatabaseObjectSearchParams(engine.getSrcConf(),
-				intervalsMgt);
+		AbstractEtlSearchParams<EtlDatabaseObject> searchParams = new EtlDatabaseObjectSearchParams(
+				engine.getPrimaryDataSource(), intervalsMgt);
 		searchParams.setQtdRecordPerSelected(getQtyRecordsPerProcessing());
 		searchParams.setSyncStartDate(getEtlConfiguration().getStartDate());
 
@@ -103,7 +119,8 @@ public class EtlController extends SiteOperationController<EtlDatabaseObject> {
 	}
 
 	@Override
-	public void afterEtl(List<EtlDatabaseObject> objs, Connection srcConn, Connection dstConn) throws DBException {
+	public void afterEtl(List<EtlDatabaseObject> objs, ConnectorRecordReadersAggregator readers,
+			ConnectorRecordWritersAggregator writers) throws DBException {
 	}
 
 	@Override

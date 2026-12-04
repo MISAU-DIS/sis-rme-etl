@@ -1,6 +1,5 @@
 package org.openmrs.module.epts.etl.etl.processor.transformer;
 
-import java.sql.Connection;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -50,7 +49,7 @@ public class DefaultFieldTransformer extends AbstractEtlFieldTransformer {
 	}
 
 	public static DefaultFieldTransformer getInstance(List<Object> parameters,
-			EtlTransformTarget relatedEtlTransformTarget, TransformableField field, Connection conn) {
+			EtlTransformTarget relatedEtlTransformTarget, TransformableField field) {
 
 		if (INSTANCE == null) {
 			INSTANCE = new DefaultFieldTransformer(parameters, relatedEtlTransformTarget, field);
@@ -62,7 +61,9 @@ public class DefaultFieldTransformer extends AbstractEtlFieldTransformer {
 	@Override
 	public FieldTransformingInfo transform(EtlProcessor processor, EtlDatabaseObject srcObject,
 			EtlDatabaseObject transformedRecord, List<EtlDatabaseObject> additionalSrcObjects,
-			final TransformableField field, Connection srcConn, Connection dstConn)
+			final TransformableField field,
+			org.openmrs.module.epts.etl.connector.capability.ConnectorRecordReader<?> reader,
+			org.openmrs.module.epts.etl.connector.capability.ConnectorRecordWriter<?> writer)
 			throws DBException, EtlTransformationException {
 
 		List<EtlDatabaseObject> availableObjects = new ArrayList<>();

@@ -10,28 +10,30 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.openmrs.module.epts.etl.conf.GenericTableConfiguration;
-import org.openmrs.module.epts.etl.connector.ConnectorDirection;
+import org.openmrs.module.epts.etl.conf.types.EtlSide;
 import org.openmrs.module.epts.etl.connector.ConnectorReadRequest;
-import org.openmrs.module.epts.etl.connector.ConnectorRecordReader;
-import org.openmrs.module.epts.etl.connector.ConnectorRecordReaderFactory;
+import org.openmrs.module.epts.etl.connector.capability.ConnectorRecordReader;
+import org.openmrs.module.epts.etl.connector.capability.reader.ConnectorRecordReaderFactory;
+import org.openmrs.module.epts.etl.controller.OperationController;
 import org.openmrs.module.epts.etl.engine.AbstractEtlSearchParams;
 import org.openmrs.module.epts.etl.engine.record_intervals_manager.IntervalExtremeRecord;
 import org.openmrs.module.epts.etl.engine.record_intervals_manager.ThreadRecordIntervalsManager;
-import org.openmrs.module.epts.etl.controller.OperationController;
 import org.openmrs.module.epts.etl.model.SearchClauses;
 import org.openmrs.module.epts.etl.model.base.VOLoaderHelper;
 import org.openmrs.module.epts.etl.model.pojo.generic.GenericDatabaseObject;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBConnectionInfo;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
+import org.openmrs.module.epts.etl.utilities.db.conn.OpenConnection;
+import org.openmrs.module.epts.etl.utilities.db.conn.OpenConnectionTestFactory;
 
 class JdbcConnectorRecordReaderTest {
 
 	@Test
 	void shouldDelegateSingleThreadReadToExistingSearchPath() throws DBException {
-		JdbcTableResource resource = resource(ConnectorDirection.SOURCE);
+		JdbcTableResource resource = resource(EtlSide.SRC);
 		TrackingSearchParams searchParams = new TrackingSearchParams();
 		ConnectorRecordReader<GenericDatabaseObject> reader = ConnectorRecordReaderFactory.create(resource,
-				searchParams, null, null);
+				searchParams, newConnectionMarker());
 		IntervalExtremeRecord interval = new IntervalExtremeRecord(1, 10);
 
 		List<GenericDatabaseObject> result = reader.read(new ConnectorReadRequest<>(interval, null, null, false));
@@ -44,9 +46,9 @@ class JdbcConnectorRecordReaderTest {
 
 	@Test
 	void shouldExposeJdbcConnectionOnlyThroughNativeUnwrap() {
-		Connection connection = newConnectionMarker();
-		ConnectorRecordReader<GenericDatabaseObject> reader = ConnectorRecordReaderFactory.create(
-				resource(ConnectorDirection.SOURCE), new TrackingSearchParams(), connection, null);
+		OpenConnection connection = newConnectionMarker();
+		ConnectorRecordReader<GenericDatabaseObject> reader = ConnectorRecordReaderFactory
+				.create(resource(EtlSide.SRC), new TrackingSearchParams(), connection);
 
 		assertSame(connection, reader.unwrap(Connection.class));
 		assertThrows(IllegalArgumentException.class, () -> reader.unwrap(String.class));
@@ -55,11 +57,11 @@ class JdbcConnectorRecordReaderTest {
 	@Test
 	void shouldDelegateParallelReadWithoutChangingJdbcSemantics() throws DBException {
 		TrackingSearchParams searchParams = new TrackingSearchParams();
-		ConnectorRecordReader<GenericDatabaseObject> reader = ConnectorRecordReaderFactory.create(
-				resource(ConnectorDirection.SOURCE), searchParams, null, null);
+		ConnectorRecordReader<GenericDatabaseObject> reader = ConnectorRecordReaderFactory
+				.create(resource(EtlSide.SRC), searchParams, newConnectionMarker());
 
-		List<GenericDatabaseObject> result = reader.read(new ConnectorReadRequest<>(
-				new IntervalExtremeRecord(1, 10), null, null, true));
+		List<GenericDatabaseObject> result = reader
+				.read(new ConnectorReadRequest<>(new IntervalExtremeRecord(1, 10), null, null, true));
 
 		assertSame(searchParams.parallelResult, result);
 		assertEquals(0, searchParams.singleCalls);
@@ -68,17 +70,16 @@ class JdbcConnectorRecordReaderTest {
 
 	@Test
 	void shouldRejectDestinationResourceAsReaderSource() {
-		assertThrows(IllegalArgumentException.class, () -> ConnectorRecordReaderFactory.create(
-				resource(ConnectorDirection.DESTINATION), new TrackingSearchParams(), null, null));
+		assertThrows(IllegalArgumentException.class, () -> ConnectorRecordReaderFactory
+				.create(resource(EtlSide.DST), new TrackingSearchParams(), null));
 	}
 
-	private JdbcTableResource resource(ConnectorDirection direction) {
+	private JdbcTableResource resource(EtlSide direction) {
 		return new JdbcTableResource(new GenericTableConfiguration("patient"), direction, new DBConnectionInfo());
 	}
 
-	private Connection newConnectionMarker() {
-		return (Connection) java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
-				new Class<?>[] { Connection.class }, (proxy, method, args) -> null);
+	private OpenConnection newConnectionMarker() {
+		return OpenConnectionTestFactory.create(new GenericTableConfiguration("connection_owner"));
 	}
 
 	private static final class TrackingSearchParams extends AbstractEtlSearchParams<GenericDatabaseObject> {

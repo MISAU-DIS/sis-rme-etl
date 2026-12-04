@@ -1,6 +1,5 @@
 package org.openmrs.module.epts.etl.etl.processor.transformer;
 
-import java.sql.Connection;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -22,17 +21,18 @@ public class FunctionTransformer extends AbstractEtlFieldTransformer {
 	private FunctionTransformerType type;
 
 	private FunctionTransformer(List<Object> parameters, EtlTransformTarget relatedEtlTransformTarget,
-			TransformableField field, Connection conn)
+			TransformableField field)
 			throws InvalidDataSourceOnFieldDefifitionException, FieldAvaliableInMultipleDataSources, DBException {
 
-		super(parameters, relatedEtlTransformTarget, field, conn);
+		super(parameters, relatedEtlTransformTarget, field);
+		loadParameters();
 	}
 
 	@Override
-	protected void loadParameters(Connection conn)
+	protected void loadParameters()
 			throws InvalidDataSourceOnFieldDefifitionException, FieldAvaliableInMultipleDataSources, DBException {
 
-		super.loadParameters(conn);
+		super.loadParameters();
 
 		if (utilities.listHasElement(this.parameters)) {
 
@@ -66,13 +66,13 @@ public class FunctionTransformer extends AbstractEtlFieldTransformer {
 	}
 
 	public static FunctionTransformer getInstance(List<Object> parameters, EtlTransformTarget relatedEtlTransformTarget,
-			TransformableField field, Connection conn) {
+			TransformableField field) {
 
 		String key = buildCacheKey(relatedEtlTransformTarget, field, parameters);
 
 		return INSTANCES.computeIfAbsent(key, k -> {
 			try {
-				return new FunctionTransformer(parameters, relatedEtlTransformTarget, field, conn);
+				return new FunctionTransformer(parameters, relatedEtlTransformTarget, field);
 			} catch (DBException e) {
 				throw new EtlExceptionImpl(e);
 			}
@@ -83,7 +83,9 @@ public class FunctionTransformer extends AbstractEtlFieldTransformer {
 	@Override
 	public FieldTransformingInfo transform(EtlProcessor processor, EtlDatabaseObject srcObject,
 			EtlDatabaseObject transformedRecord, List<EtlDatabaseObject> additionalSrcObjects, TransformableField field,
-			Connection srcConn, Connection dstConn) throws DBException, EtlTransformationException {
+			org.openmrs.module.epts.etl.connector.capability.ConnectorRecordReader<?> reader,
+			org.openmrs.module.epts.etl.connector.capability.ConnectorRecordWriter<?> writer)
+			throws DBException, EtlTransformationException {
 
 		traceTransformationInitialization(field);
 
@@ -93,7 +95,7 @@ public class FunctionTransformer extends AbstractEtlFieldTransformer {
 
 			if (hasInput()) {
 				transformingInfo = this.input.getTransformerInstance().transform(processor, srcObject,
-						transformedRecord, additionalSrcObjects, this.input, srcConn, dstConn);
+						transformedRecord, additionalSrcObjects, this.input, reader, writer);
 
 				valueToTransform = transformingInfo.getTransformedValue();
 			}

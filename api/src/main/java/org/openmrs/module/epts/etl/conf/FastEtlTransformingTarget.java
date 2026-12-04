@@ -5,14 +5,17 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-import org.openmrs.module.epts.etl.conf.datasource.SrcConf;
+import org.openmrs.module.epts.etl.conf.datasource.PrimaryDataSourceConfiguration;
 import org.openmrs.module.epts.etl.conf.interfaces.EtlDataConfiguration;
 import org.openmrs.module.epts.etl.conf.interfaces.EtlDataSource;
 import org.openmrs.module.epts.etl.conf.interfaces.EtlTransformTarget;
 import org.openmrs.module.epts.etl.conf.interfaces.ParentTable;
 import org.openmrs.module.epts.etl.conf.interfaces.TableConfiguration;
 import org.openmrs.module.epts.etl.conf.types.ActionOnEtlIssue;
+import org.openmrs.module.epts.etl.conf.types.EtlSide;
 import org.openmrs.module.epts.etl.conf.types.FieldMappingResolutionStrategy;
+import org.openmrs.module.epts.etl.connector.ConnectorResource;
+import org.openmrs.module.epts.etl.connector.conf.ConnectorResourceConfiguration;
 import org.openmrs.module.epts.etl.controller.conf.tablemapping.FieldsMapping;
 import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
@@ -26,6 +29,17 @@ public class FastEtlTransformingTarget implements EtlTransformTarget {
 	private List<EtlDataSource> allAvaliableDataSource;
 	private String condition;
 	private EtlConfiguration relatedEtlConf;
+	private EtlSide etlSide;
+
+	@Override
+	public EtlSide getEtlSide() {
+		return etlSide;
+	}
+
+	@Override
+	public void setEtlSide(EtlSide etlSide) {
+		this.etlSide = etlSide;
+	}
 
 	private FastEtlTransformingTarget(EtlConfiguration relatedEtlConf, List<EtlDataSource> allAvaliableDataSource) {
 		this.relatedEtlConf = relatedEtlConf;
@@ -111,7 +125,7 @@ public class FastEtlTransformingTarget implements EtlTransformTarget {
 	}
 
 	@Override
-	public void generateRelatedPojoClass(DBConnectionInfo connInfo, Boolean fullClass) {
+	public void generateRelatedPojoClass(EtlSide connInfo, Boolean fullClass) {
 		throw new ForbiddenOperationException("Forbiden Method!");
 	}
 
@@ -169,6 +183,7 @@ public class FastEtlTransformingTarget implements EtlTransformTarget {
 			ds = new ArrayList<>();
 
 			for (EtlDatabaseObject obj : avaliableSrcObjects) {
+
 				if (obj.getRelatedConfiguration() instanceof EtlDataSource) {
 					ds.add((EtlDataSource) obj.getRelatedConfiguration());
 				}
@@ -297,7 +312,7 @@ public class FastEtlTransformingTarget implements EtlTransformTarget {
 	}
 
 	@Override
-	public SrcConf getSrcConf() {
+	public PrimaryDataSourceConfiguration getPrimaryDataSource() {
 		return null;
 	}
 
@@ -342,6 +357,31 @@ public class FastEtlTransformingTarget implements EtlTransformTarget {
 
 	@Override
 	public ActionOnEtlIssue getIncompleteMappingBehavior() {
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+	@Override
+	public ConnectorResourceConfiguration getResource() {
+		return null;
+	}
+
+	@Override
+	public void setResource(ConnectorResourceConfiguration resource) {
+	}
+
+	@Override
+	public void setResolvedResource(ConnectorResource resource) {
+	}
+
+	@Override
+	public TableConfiguration retrieveRelatedTableConf() {
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+	@Override
+	public List<String> getIgnorableFields() {
 		// TODO Auto-generated method stub
 		return null;
 	}

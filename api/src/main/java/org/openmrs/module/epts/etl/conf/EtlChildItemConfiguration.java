@@ -1,18 +1,21 @@
 package org.openmrs.module.epts.etl.conf;
 
 import java.sql.Connection;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import org.openmrs.module.epts.etl.conf.datasource.SrcConf;
+import org.openmrs.module.epts.etl.conf.datasource.JdbcTablePrimaryDataSourceConfiguration;
+import org.openmrs.module.epts.etl.conf.destination.EtlDestinationConfiguration;
 import org.openmrs.module.epts.etl.conf.interfaces.EtlDataSource;
 import org.openmrs.module.epts.etl.conf.interfaces.EtlTransformTarget;
 import org.openmrs.module.epts.etl.conf.interfaces.ParentTable;
 import org.openmrs.module.epts.etl.conf.interfaces.TableConfiguration;
 import org.openmrs.module.epts.etl.conf.types.ActionOnEtlIssue;
+import org.openmrs.module.epts.etl.conf.types.EtlSide;
 import org.openmrs.module.epts.etl.conf.types.FieldMappingResolutionStrategy;
+import org.openmrs.module.epts.etl.connector.ConnectorResource;
+import org.openmrs.module.epts.etl.connector.conf.ConnectorResourceConfiguration;
 import org.openmrs.module.epts.etl.controller.conf.tablemapping.FieldsMapping;
 import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
@@ -29,7 +32,7 @@ public class EtlChildItemConfiguration extends EtlItemConfiguration implements E
 
 	private String applyCondition;
 
-	private DstConf relatedParentDstConf;
+	private EtlDestinationConfiguration relatedParentDstConf;
 
 	private String relatedParentDstConfName;
 
@@ -43,6 +46,7 @@ public class EtlChildItemConfiguration extends EtlItemConfiguration implements E
 
 	private Boolean loadedDataSourceInfo;
 
+	@Override
 	public String applyCondition() {
 		return applyCondition;
 	}
@@ -63,11 +67,11 @@ public class EtlChildItemConfiguration extends EtlItemConfiguration implements E
 		this.relatedParentDstConfName = relatedParentDstConfName;
 	}
 
-	public DstConf getRelatedParentDstConf() {
+	public EtlDestinationConfiguration getRelatedParentDstConf() {
 		return relatedParentDstConf;
 	}
 
-	public void setRelatedParentDstConf(DstConf relatedParentDstConf) {
+	public void setRelatedParentDstConf(EtlDestinationConfiguration relatedParentDstConf) {
 		this.relatedParentDstConf = relatedParentDstConf;
 	}
 
@@ -97,7 +101,10 @@ public class EtlChildItemConfiguration extends EtlItemConfiguration implements E
 		Map<String, Object> parentParameters = this.getParentItemConf().retrieveAllAvailableTemplateParameters();
 
 		if (parentParameters != null && !parentParameters.isEmpty()) {
-			allParameters.putAll(parentParameters);
+
+			for (Map.Entry<String, Object> entry : parentParameters.entrySet()) {
+				allParameters.putIfAbsent(entry.getKey(), entry.getValue());
+			}
 		}
 
 		return allParameters;
@@ -107,26 +114,42 @@ public class EtlChildItemConfiguration extends EtlItemConfiguration implements E
 	public List<EtlDataSource> collectAllAvaliableDataSources(Connection conn) {
 		List<EtlDataSource> ds = super.collectAllAvaliableDataSources(conn);
 
-		if (ds == null) {
-			ds = new ArrayList<>();
+		if (!hasParentItemConf()) {
+			return ds;
 		}
 
-		List<EtlDataSource> allFromParent = this.getParentItemConf().collectAllAvaliableDataSources(conn);
+		resolveRelatedParentDestination();
+		EtlDestinationConfiguration parentDestination = getRelatedParentDstConf();
 
-		if (utilities.listHasElement(allFromParent)) {
-			// ds.addAll(allFromParent);
+		if (parentDestination == null) {
+			throw new ForbiddenOperationException(
+					"Parent destination '" + getRelatedParentDstConfName() + "' was not found");
 		}
 
-		DstConf parentDstConf = this.getParentItemConf().findDstConf(this.relatedParentDstConfName);
+		List<EtlDataSource> inherited;
 
-		if (!parentDstConf.isDisabled()) {
-			ds.add(parentDstConf);
-
-			ds.addAll(parentDstConf.getAllAvaliableDataSource());
+		if (parentDestination.isDisabled()) {
+			inherited = getParentItemConf().collectAllAvaliableDataSources(conn);
 		} else {
-			ds.addAll(parentDstConf.getParentEtlItemConf().collectAllAvaliableDataSources(conn));
+			ds.add(parentDestination);
+			inherited = parentDestination.getAllAvaliableDataSource();
+
+			// On-demand destinations may intentionally skip fullLoad during DB
+			// preparation. Their ancestor scope must not depend on that cache.
+			if (inherited == null || inherited.isEmpty()) {
+				inherited = getParentItemConf().collectAllAvaliableDataSources(conn);
+			}
 		}
 
+		if (inherited != null) {
+
+			for (EtlDataSource candidate : inherited) {
+
+				if (ds.stream().noneMatch(existing -> existing == candidate)) {
+					ds.add(candidate);
+				}
+			}
+		}
 		return ds;
 	}
 
@@ -145,23 +168,26 @@ public class EtlChildItemConfiguration extends EtlItemConfiguration implements E
 	}
 
 	@Override
-	public void fullLoad(EtlOperationConfig operationConfig, Connection srcConn, Connection dstConn)
-			throws DBException {
+	public synchronized void fullLoad(EtlOperationConfig operationConfig) throws DBException {
+		super.fullLoad(operationConfig);
+		resolveRelatedParentDestination();
+	}
 
-		super.fullLoad(operationConfig, srcConn, dstConn);
+	private void resolveRelatedParentDestination() {
 
 		if (this.hasParentItemConf() && this.getRelatedParentDstConf() == null) {
 
 			if (!utilities.stringHasValue(this.getRelatedParentDstConfName())) {
-				if (utilities.listHasExactlyOneElement(this.getParentItemConf().getDstConf())) {
-					this.setRelatedParentDstConfName(this.getParentItemConf().getDstConf().get(0).getName());
+
+				if (utilities.listHasExactlyOneElement(this.getParentItemConf().getDestinations())) {
+					this.setRelatedParentDstConfName(this.getParentItemConf().getDestinations().get(0).getName());
 				} else {
 					throw new ForbiddenOperationException("The relatedParentDstConfName was not defined for the conf "
 							+ this.getParentItemConf().getConfigCode());
 				}
 			}
 
-			this.setRelatedParentDstConf(this.getParentItemConf().findDstConf(this.getRelatedParentDstConfName()));
+			this.setRelatedParentDstConf(this.getParentItemConf().findDestination(this.getRelatedParentDstConfName()));
 		}
 	}
 
@@ -239,7 +265,7 @@ public class EtlChildItemConfiguration extends EtlItemConfiguration implements E
 	}
 
 	@Override
-	public void generateRelatedPojoClass(DBConnectionInfo connInfo, Boolean fullClass) {
+	public void generateRelatedPojoClass(EtlSide side, Boolean fullClass) {
 		throw new ForbiddenOperationException("Forbiden Method!");
 	}
 
@@ -276,19 +302,21 @@ public class EtlChildItemConfiguration extends EtlItemConfiguration implements E
 	@Override
 	public void loadDataSourceInfo(Connection conn) throws DBException {
 
-		if (isLoadedDataSourceInfo())
+		if (isLoadedDataSourceInfo()) {
 			return;
+		}
 
 		synchronized (LOCK) {
-			if (isLoadedDataSourceInfo())
+
+			if (isLoadedDataSourceInfo()) {
 				return;
+			}
 
-			this.addToAvaliableDataSource(this.getParentItemConf().getSrcConf());
+			this.addToAvaliableDataSource(this.getParentItemConf().getPrimaryDataSource());
 
-			this.addAllToAvaliableDataSource(this.getParentItemConf().getSrcConf().getAvaliableExtraDataSource());
+			this.addAllToAvaliableDataSource(this.getParentItemConf().getSource().getAvailableAdditionalDataSources());
 
-			this.addAllToAvaliableDataSource(
-					this.getSrcConf().getParentItemConf().collectAllAvaliableDataSources(conn));
+			this.addAllToAvaliableDataSource(this.getParentItemConf().collectAllAvaliableDataSources(conn));
 
 			this.setAllNotPrefferredDataSource(this.getAllAvaliableDataSource());
 
@@ -303,13 +331,14 @@ public class EtlChildItemConfiguration extends EtlItemConfiguration implements E
 	}
 
 	public static EtlChildItemConfiguration fastCreate(AbstractTableConfiguration tableConfig,
-			boolean useMainEtlTableAsSrcConfIfNotExists, Connection conn) throws DBException {
+			boolean useMainEtlTableAsPrimarySourceIfNotExists, Connection conn) throws DBException {
 
 		EtlChildItemConfiguration etl = new EtlChildItemConfiguration();
 
-		SrcConf src = SrcConf.fastCreate(tableConfig, etl, conn);
+		JdbcTablePrimaryDataSourceConfiguration src = JdbcTablePrimaryDataSourceConfiguration.fastCreate(tableConfig,
+				etl, conn);
 
-		etl.setSrcConf(src);
+		etl.setSource(sourceWithJdbcPrimary(src));
 
 		etl.setRelatedEtlConfig(tableConfig.getRelatedEtlConf());
 
@@ -417,4 +446,32 @@ public class EtlChildItemConfiguration extends EtlItemConfiguration implements E
 		return null;
 	}
 
+	@Override
+	public ConnectorResourceConfiguration getResource() {
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+	@Override
+	public void setResource(ConnectorResourceConfiguration resource) {
+		// TODO Auto-generated method stub
+
+	}
+
+	@Override
+	public void setResolvedResource(ConnectorResource resource) {
+		// TODO Auto-generated method stub
+
+	}
+
+	@Override
+	public TableConfiguration retrieveRelatedTableConf() {
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+	@Override
+	public List<String> getIgnorableFields() {
+		return null;
+	}
 }

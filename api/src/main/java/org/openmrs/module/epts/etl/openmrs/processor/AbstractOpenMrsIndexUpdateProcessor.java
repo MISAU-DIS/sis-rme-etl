@@ -3,10 +3,9 @@ package org.openmrs.module.epts.etl.openmrs.processor;
 import java.sql.Connection;
 import java.util.List;
 
-import org.openmrs.module.epts.etl.conf.interfaces.TableConfiguration;
 import org.openmrs.module.epts.etl.conf.types.EtlActionType;
-import org.openmrs.module.epts.etl.connector.ConnectorRecordReader;
-import org.openmrs.module.epts.etl.connector.ConnectorRecordWriters;
+import org.openmrs.module.epts.etl.connector.capability.reader.ConnectorRecordReadersAggregator;
+import org.openmrs.module.epts.etl.connector.capability.writer.ConnectorRecordWritersAggregator;
 import org.openmrs.module.epts.etl.engine.Engine;
 import org.openmrs.module.epts.etl.engine.record_intervals_manager.IntervalExtremeRecord;
 import org.openmrs.module.epts.etl.etl.model.EtlLoadStatus;
@@ -27,8 +26,8 @@ public abstract class AbstractOpenMrsIndexUpdateProcessor extends EtlProcessor {
 	}
 
 	@Override
-	public final void transformAndLoad(List<EtlDatabaseObject> records, ConnectorRecordReader<?> reader,
-			ConnectorRecordWriters writers) throws DBException {
+	public final void transformAndLoad(List<EtlDatabaseObject> records, ConnectorRecordReadersAggregator readers,
+			ConnectorRecordWritersAggregator writers) throws DBException {
 		OpenMrsIndexConfiguration configuration = getIndexConfiguration();
 		logInfo("Loaded OpenMRS index configuration: {}", configuration);
 		validateAfterEtlAction();
@@ -36,7 +35,7 @@ public abstract class AbstractOpenMrsIndexUpdateProcessor extends EtlProcessor {
 		beforeBatch(configuration);
 		try {
 			for (EtlDatabaseObject record : records)
-				processRecord(record, configuration, reader.unwrap(Connection.class));
+				processRecord(record, configuration, readers.getPrimary().unwrap(Connection.class));
 		} finally {
 			afterBatch();
 		}
@@ -133,6 +132,6 @@ public abstract class AbstractOpenMrsIndexUpdateProcessor extends EtlProcessor {
 
 		logWarn("Could not update the OpenMRS index for staging record {}. Error: {}", record.getObjectId(),
 				record.getFieldValue("processing_error"));
-		record.update((TableConfiguration) record.getRelatedConfiguration(), srcConn);
+		record.update(record.getRelatedConfiguration().requireRelatedTableConf(), srcConn);
 	}
 }

@@ -120,6 +120,23 @@ public class EtlOperationConfig extends AbstractEtlDataConfiguration {
 
 	private Boolean mustRestartInTheEnd;
 
+	/**
+	 * When true, an etl item whose operation was already finished is re-checked on
+	 * each start: if the source has records beyond the saved maxRecordId, the item
+	 * is reopened and only the new records ([savedMaxRecordId + 1, newMaxRecordId])
+	 * are processed. Updates on already processed records and old records that only
+	 * now satisfy the item filters are NOT detected. Can be overridden per etl item.
+	 */
+	private Boolean resumeFinishedOnNewRecords;
+
+	/**
+	 * When true, the finished status of each etl item is read from its file under
+	 * the "threads" folder (written when the item finishes) instead of querying the
+	 * table_operation_progress_info. Items without a finished status on file are
+	 * still loaded from the database.
+	 */
+	private Boolean quickStatusCheck;
+
 	private EtlConfiguration relatedEtlConf;
 
 	private Boolean finishAfterOneExecution;
@@ -223,6 +240,30 @@ public class EtlOperationConfig extends AbstractEtlDataConfiguration {
 
 	public void setMustRestartInTheEnd(Boolean mustRestartInTheEnd) {
 		this.mustRestartInTheEnd = mustRestartInTheEnd;
+	}
+
+	public Boolean getResumeFinishedOnNewRecords() {
+		return resumeFinishedOnNewRecords;
+	}
+
+	public void setResumeFinishedOnNewRecords(Boolean resumeFinishedOnNewRecords) {
+		this.resumeFinishedOnNewRecords = resumeFinishedOnNewRecords;
+	}
+
+	public boolean resumeFinishedOnNewRecords() {
+		return isTrue(this.resumeFinishedOnNewRecords);
+	}
+
+	public Boolean getQuickStatusCheck() {
+		return quickStatusCheck;
+	}
+
+	public void setQuickStatusCheck(Boolean quickStatusCheck) {
+		this.quickStatusCheck = quickStatusCheck;
+	}
+
+	public boolean quickStatusCheck() {
+		return isTrue(this.quickStatusCheck);
 	}
 
 	public String generateOperationId() {
@@ -811,6 +852,16 @@ public class EtlOperationConfig extends AbstractEtlDataConfiguration {
 		if (this.getParallelProcessingStrategy().isMultiThreaded() && this.getProcessingBatch() == 1) {
 			errorMsg += ++errNum + " 'parallelProcessingStrategy' is set to " + this.getParallelProcessingStrategy()
 					+ " while processingBatch is set to 1! Please provide a processingBatch  greater than 1 or set the parallelProcessingStrategy to SINGLE_THREAD";
+		}
+
+		if (this.quickStatusCheck() && this.isDoNotSaveOperationProgress()) {
+			errorMsg += ++errNum
+					+ ". 'quickStatusCheck' requires the operation progress to be saved. Remove 'doNotSaveOperationProgress' or disable 'quickStatusCheck'\n";
+		}
+
+		if (this.resumeFinishedOnNewRecords() && this.isDoNotSaveOperationProgress()) {
+			errorMsg += ++errNum
+					+ ". 'resumeFinishedOnNewRecords' requires the operation progress to be saved. Remove 'doNotSaveOperationProgress' or disable 'resumeFinishedOnNewRecords'\n";
 		}
 
 		try {

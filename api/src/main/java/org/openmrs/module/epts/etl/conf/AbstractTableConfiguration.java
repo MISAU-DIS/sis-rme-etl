@@ -20,6 +20,9 @@ import org.openmrs.module.epts.etl.conf.physical.PhysicalTableMetadataFingerprin
 import org.openmrs.module.epts.etl.conf.types.ActionOnEtlIssue;
 import org.openmrs.module.epts.etl.conf.types.AutoIncrementHandlingType;
 import org.openmrs.module.epts.etl.conf.types.ConflictResolutionType;
+import org.openmrs.module.epts.etl.connector.ConnectorResource;
+import org.openmrs.module.epts.etl.connector.ConnectorType;
+import org.openmrs.module.epts.etl.connector.conf.ConnectorResourceConfiguration;
 import org.openmrs.module.epts.etl.databasemodelgeneration.model.DatabaseModelManifest;
 import org.openmrs.module.epts.etl.databasemodelgeneration.model.FileDatabaseModelManifestRepository;
 import org.openmrs.module.epts.etl.exceptions.DatabaseResourceDoesNotExists;
@@ -40,6 +43,12 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 		implements Comparable<AbstractTableConfiguration>, TableConfiguration {
 
 	private String tableName;
+
+	private ConnectorResourceConfiguration resource;
+
+	private transient ConnectorResource resolvedResource;
+
+	private RecordSchemaConfiguration recordSchema;
 
 	private List<String> ignorableFields;
 
@@ -117,6 +126,77 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 	private Boolean allRelatedTablesFullLoaded;
 
 	private String schema;
+
+	public ConnectorResourceConfiguration getResource() {
+		return resource;
+	}
+
+	public void setResource(ConnectorResourceConfiguration resource) {
+		this.resource = resource;
+	}
+
+	@JsonIgnore
+	public ConnectorResource getResolvedResource() {
+		return resolvedResource;
+	}
+
+	@JsonIgnore
+	public void setResolvedResource(ConnectorResource resolvedResource) {
+		this.resolvedResource = resolvedResource;
+	}
+
+	public RecordSchemaConfiguration getRecordSchema() {
+		return recordSchema;
+	}
+
+	public void setRecordSchema(RecordSchemaConfiguration recordSchema) {
+		this.recordSchema = recordSchema;
+	}
+
+	@JsonIgnore
+	public boolean usesNonJdbcResource() {
+		return resolvedResource != null && resolvedResource.getEndpoint().getType() != ConnectorType.JDBC;
+	}
+
+	protected void loadConfiguredRecordSchema() throws DBException {
+
+		if (recordSchema == null) {
+			throw new EtlConfException("recordSchema is required for non-JDBC resource " + getResourceDescription());
+		}
+
+		this.tryToGenerateTableAlias(getRelatedEtlConf());
+		this.setFields(recordSchema.resolveFields(getResourceDescription()));
+		this.setFieldsLoaded(true);
+		this.setTableNameInfoLoaded(true);
+		this.setPrimaryKeyInfoLoaded(true);
+		this.setUniqueKeyInfoLoaded(true);
+		this.setParentsLoaded(true);
+		this.setEtlRecordClass(org.openmrs.module.epts.etl.model.pojo.generic.GenericDatabaseObject.class);
+		this.setAutoIncrementId(false);
+		this.setIncludePrimaryKeyOnInsert(true);
+		this.schemaMetadataLoadSource = SchemaMetadataLoadSource.CONFIGURED_RECORD_SCHEMA;
+	}
+
+	private String getResourceDescription() {
+
+		if (resolvedResource == null) {
+			return String.valueOf(this);
+		}
+		return resolvedResource.getEndpoint().getType() + " resource '" + resolvedResource.getName() + "'";
+	}
+
+	@Override
+	public void clone(TableConfiguration toCloneFrom, EtlDataConfiguration parent, EtlDatabaseObject schemaInfoSrc,
+			Connection conn) throws DBException {
+		TableConfiguration.super.clone(toCloneFrom, parent, schemaInfoSrc, conn);
+
+		if (toCloneFrom instanceof AbstractTableConfiguration) {
+			AbstractTableConfiguration source = (AbstractTableConfiguration) toCloneFrom;
+			ConnectorResourceConfiguration sourceResource = source.getResource();
+			this.setResource(sourceResource == null ? null : sourceResource.copy());
+			this.setRecordSchema(source.getRecordSchema() == null ? null : source.getRecordSchema().copy());
+		}
+	}
 
 	private Boolean usingManualDefinedAlias;
 
@@ -205,6 +285,17 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 		return patchFields;
 	}
 
+	public List<String> requirePatchFields() {
+
+		List<String> patchFields = this.getPatchFields();
+
+		if (!utilities.listHasElement(patchFields)) {
+			throw new EtlConfException("No patch field was defined!");
+		}
+
+		return patchFields;
+	}
+
 	public void setPatchFields(List<String> patchFields) {
 		this.patchFields = patchFields;
 	}
@@ -249,6 +340,22 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 
 	@Override
 	public void fullLoad(Connection conn) throws DBException {
+
+		if (this.usesNonJdbcResource()) {
+			if (this.isFullLoaded())
+				return;
+
+			synchronized (this) {
+				if (this.isFullLoaded())
+					return;
+				loadConfiguredRecordSchema();
+				this.loadOwnElements(null, conn);
+				this.setEtlRecordClass(org.openmrs.module.epts.etl.model.pojo.generic.GenericDatabaseObject.class);
+				this.setFullLoaded(true);
+			}
+			return;
+		}
+
 		boolean alreadyLoaded = this.isFullLoaded();
 
 		if (!alreadyLoaded) {
@@ -300,12 +407,14 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 		TableConfiguration.super.init(relatedParent, etlSchemaObject, srcConn, dstConn);
 
 		if (hasParents()) {
+
 			for (ParentTable p : this.getParents()) {
+				p.setEtlSide(requireEtlSide());
+				p.setResolvedResource(this.getResolvedResource());
 				p.setParentConf(this.getParentConf());
 			}
 		}
 
-		this.attachPhysicalTableConfiguration(dstConn);
 	}
 
 	private void attachPhysicalTableConfiguration(Connection conn) throws DBException {
@@ -334,6 +443,7 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 
 	private PhysicalTableMetadata resolvePhysicalTableMetadata(Connection conn)
 			throws java.io.IOException, SQLException {
+
 		if (this.getRelatedEtlConf().isDatabaseModelRegenerationMode()) {
 			this.physicalMetadataLoadedFromStaticData = false;
 			return null;
@@ -344,12 +454,13 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 		if (mode != null && mode.usesFilesFirst()) {
 			FilePhysicalTableMetadataRepository files = new FilePhysicalTableMetadataRepository(
 					this.getRelatedEtlConf().getSchemaMetadataDirectory());
-			String dataModelId = this.getRelatedEtlConf().getDataModelId(this.getRelatedConnInfo());
+			String dataModelId = resolveDataModelId();
 			java.util.Optional<PhysicalTableMetadata> stored = utilities.stringHasValue(dataModelId)
 					? files.find(dataModelId, this.getTableName())
-					: files.find(this.getRelatedEtlConf().getPojoPackage(this.getRelatedConnInfo()), this.getSchema(),
-							this.getTableName());
+					: files.find(resolvePojoPackage(), this.getSchema(), this.getTableName());
+
 			if (stored.isPresent()) {
+
 				try {
 					validateManifestAssociation(stored.get());
 					this.physicalMetadataLoadedFromStaticData = true;
@@ -362,6 +473,7 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 							this.getTableName(), exception.getMessage());
 				}
 			}
+
 			if (!mode.allowsJdbcFallback()) {
 				String modelDescription = utilities.stringHasValue(dataModelId) ? "data model " + dataModelId
 						: "schema " + this.getSchema();
@@ -380,7 +492,7 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 		java.io.File manifestFile = new java.io.File(metadataDirectory, "manifest.json").getAbsoluteFile();
 		DatabaseModelManifest manifest = new FileDatabaseModelManifestRepository(metadataDirectory).read();
 		String expectedKey = metadata.getKey().toString();
-		String expectedClass = this.generateFullClassName(this.getRelatedConnInfo());
+		String expectedClass = this.generateFullClassName(requireEtlSide());
 		String expectedFingerprint = PhysicalTableMetadataFingerprint.sha256(metadata);
 		DatabaseModelManifest.Entry matchingClass = null;
 		List<String> classesForKey = new ArrayList<>();
@@ -390,6 +502,7 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 				continue;
 
 			classesForKey.add(entry.getGeneratedClassName());
+
 			if (expectedClass.equals(entry.getGeneratedClassName())) {
 				matchingClass = entry;
 				if (expectedFingerprint.equals(entry.getMetadataFingerprint()))
@@ -428,12 +541,14 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 
 	@Override
 	public void loadFields(Connection conn) throws DBException {
+
 		if (this.physicalTableConfiguration == null) {
 			this.tryToLoadSchemaInfo(null, conn);
 			this.attachPhysicalTableConfiguration(conn);
 		}
 
 		synchronized (this.physicalTableConfiguration) {
+
 			if (this.physicalTableConfiguration.hasFields()) {
 				this.fields = filterIgnorableFields(this.physicalTableConfiguration.copyFields());
 				this.setFieldsLoaded(true);
@@ -450,7 +565,9 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 
 	private List<Field> filterIgnorableFields(List<Field> physicalFields) {
 		List<Field> contextualFields = new ArrayList<>();
+
 		for (Field field : physicalFields) {
+
 			if (!this.isIgnorableField(field)) {
 				contextualFields.add(field);
 			}
@@ -476,6 +593,7 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 		}
 
 		synchronized (this.physicalTableConfiguration) {
+
 			if (this.physicalTableConfiguration.isPrimaryKeyLoaded()) {
 				this.primaryKey = this.physicalTableConfiguration.copyPrimaryKey(this);
 				this.setPrimaryKeyInfoLoaded(true);
@@ -494,6 +612,7 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 
 		if (usesResolvedStaticSchemaMetadata()) {
 			this.uniqueKeys = this.physicalTableConfiguration.copyUniqueKeys(this);
+
 			if (this.uniqueKeys != null && utilities.listHasElement(this.ignorableFields)) {
 				this.uniqueKeys.removeIf(key -> key.getFields().stream().anyMatch(this::isIgnorableField));
 			}
@@ -509,6 +628,7 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 		}
 
 		if (this.physicalTableConfiguration == null) {
+
 			try {
 				this.tryToLoadSchemaInfo(null, conn);
 				this.attachPhysicalTableConfiguration(conn);
@@ -518,6 +638,7 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 		}
 
 		synchronized (this.physicalTableConfiguration) {
+
 			if (this.physicalTableConfiguration.areUniqueKeysLoaded()) {
 				this.uniqueKeys = this.physicalTableConfiguration.copyUniqueKeys(this);
 				this.setUniqueKeyInfoLoaded(true);
@@ -531,6 +652,7 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 
 	@Override
 	public void loadParents(Connection conn) throws DBException {
+
 		if (!usesResolvedStaticSchemaMetadata()) {
 			TableConfiguration.super.loadParents(conn);
 
@@ -548,16 +670,20 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 
 			ParentTableImpl parent = ParentTableImpl.init(foreignKey.getReferencedTable(), foreignKey.getName(), this);
 
+			parent.setEtlSide(requireEtlSide());
+			parent.setResolvedResource(this.getResolvedResource());
 			parent.setSchema(
 					resolveReferencedSchema(foreignKey.getReferencedSchema(), foreignKey.getReferencedCatalog()));
 			parent.setParentConf(this.getParentConf());
 			List<RefMapping> mappings = new ArrayList<>();
+
 			for (PhysicalForeignKeyMetadata.PhysicalForeignKeyMapping physicalMapping : foreignKey.getMappings()) {
 				if (utilities.containsAll(this.getIgnorableFields(), physicalMapping.getChildColumn()))
 					continue;
 				RefMapping mapping = RefMapping.fastCreate(physicalMapping.getChildColumn(),
 						physicalMapping.getParentColumn());
 				Field childField = this.getField(physicalMapping.getChildColumn());
+
 				if (childField != null) {
 					mapping.getChildField().setDataType(childField.getDataType());
 					mapping.getParentField().setDataType(childField.getDataType());
@@ -567,6 +693,7 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 				mappings.add(mapping);
 			}
 			parent.setRefMapping(mappings);
+
 			if (!mappings.isEmpty()) {
 				applyConfiguredParentContext(parent);
 				resolved.add(parent);
@@ -581,8 +708,10 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 
 	@Override
 	public void loadChildren(Connection conn) throws SQLException {
+
 		if (!usesResolvedStaticSchemaMetadata()) {
 			TableConfiguration.super.loadChildren(conn);
+
 			if (this.isMustLoadChildrenInfo()) {
 				this.physicalTableConfiguration.initializeExportedForeignKeys(toPhysicalExportedForeignKeys());
 			}
@@ -591,15 +720,20 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 		if (!this.isMustLoadChildrenInfo())
 			return;
 		List<ChildTable> children = new ArrayList<>();
+
 		for (PhysicalExportedForeignKeyMetadata foreignKey : this.physicalTableConfiguration.getExportedForeignKeys()) {
 			ChildTable child = ChildTable.init(foreignKey.getChildTable(), foreignKey.getName(), this);
+			child.setEtlSide(requireEtlSide());
+			child.setResolvedResource(this.getResolvedResource());
 			child.setSchema(resolveReferencedSchema(foreignKey.getChildSchema(), foreignKey.getChildCatalog()));
 			child.setParentConf(this.getParentConf());
 			List<RefMapping> mappings = new ArrayList<>();
+
 			for (PhysicalForeignKeyMetadata.PhysicalForeignKeyMapping physicalMapping : foreignKey.getMappings()) {
 				RefMapping mapping = RefMapping.fastCreate(physicalMapping.getChildColumn(),
 						physicalMapping.getParentColumn());
 				Field parentField = this.getField(physicalMapping.getParentColumn());
+
 				if (parentField != null) {
 					mapping.getChildField().setDataType(parentField.getDataType());
 					mapping.getParentField().setDataType(parentField.getDataType());
@@ -622,6 +756,7 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 			if (Boolean.TRUE.equals(parent.isManualyConfigured()) || !parent.hasMapping())
 				continue;
 			List<PhysicalForeignKeyMetadata.PhysicalForeignKeyMapping> mappings = new ArrayList<>();
+
 			for (RefMapping mapping : parent.getRefMapping()) {
 				mappings.add(new PhysicalForeignKeyMetadata.PhysicalForeignKeyMapping(mapping.getChildFieldName(),
 						mapping.getParentFieldName()));
@@ -642,6 +777,7 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 			if (Boolean.TRUE.equals(child.isManualyConfigured()) || !child.hasMapping())
 				continue;
 			List<PhysicalForeignKeyMetadata.PhysicalForeignKeyMapping> mappings = new ArrayList<>();
+
 			for (RefMapping mapping : child.getRefMapping()) {
 				mappings.add(new PhysicalForeignKeyMetadata.PhysicalForeignKeyMapping(mapping.getChildFieldName(),
 						mapping.getParentFieldName()));
@@ -660,10 +796,18 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 	 * explicit schema.
 	 */
 	private String toPortableReferencedSchema(String referencedSchema) {
-		String dataModelId = this.getRelatedEtlConf().getDataModelId(this.getRelatedConnInfo());
+		String dataModelId = resolveDataModelId();
 		if (utilities.stringHasValue(dataModelId) && sameSchema(referencedSchema, this.getSchema()))
 			return "";
 		return referencedSchema;
+	}
+
+	private String resolveDataModelId() {
+		return this.getRelatedEtlConf().getDataModelId(requireEtlSide());
+	}
+
+	private String resolvePojoPackage() {
+		return this.getRelatedEtlConf().getPojoPackage(requireEtlSide());
 	}
 
 	private String resolveReferencedSchema(String schema, String catalog) {
@@ -684,10 +828,12 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 	 * already full-loaded before the physical registry entry was attached.
 	 */
 	public void synchronizePhysicalTableConfiguration() {
+
 		if (this.physicalTableConfiguration == null) {
 			throw new IllegalStateException(
 					"No physical table configuration attached to " + this.getFullTableDescription());
 		}
+
 		if (!this.isFullLoaded()) {
 			throw new IllegalStateException(
 					"Cannot synchronize a table that is not full-loaded: " + this.getFullTableDescription());
@@ -699,6 +845,7 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 	private void applyConfiguredParentContext(ParentTableImpl discovered) {
 		if (!utilities.listHasElement(this.getParents()))
 			return;
+
 		for (ParentTable configured : this.getParents()) {
 			boolean sameReference = utilities.stringHasValue(configured.getRefCode())
 					&& configured.getRefCode().equals(discovered.getRefCode());
@@ -708,10 +855,13 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 			discovered.setDefaultValueDueInconsistency(configured.getDefaultValueDueInconsistency());
 			discovered.setSetNullDueInconsistency(configured.isSetNullDueInconsistency());
 			discovered.setIgnorableFields(configured.getIgnorableFields());
+
 			if (configured.hasMapping()) {
+
 				for (RefMapping mapping : discovered.getRefMapping()) {
 					RefMapping configuredMapping = configured.findRefMapping(mapping.getChildFieldName(),
 							mapping.getParentFieldName());
+
 					if (configuredMapping == null) {
 						throw new ForbiddenOperationException("Configured parent mapping " + mapping
 								+ " does not match physical foreign key " + discovered.getRefCode());
@@ -728,12 +878,14 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 	private void addManualOnlyParents(List<ParentTable> resolved) {
 		if (!utilities.listHasElement(this.getParents()))
 			return;
+
 		for (ParentTable configured : this.getParents()) {
 			boolean alreadyResolved = false;
 
 			configured.setRelatedTabConf(this);
 
 			for (ParentTable parent : resolved) {
+
 				if ((utilities.stringHasValue(configured.getRefCode())
 						&& configured.getRefCode().equals(parent.getRefCode()))
 						|| (configured.hasMapping() && configured.equals(parent))) {
@@ -741,6 +893,7 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 					break;
 				}
 			}
+
 			if (!alreadyResolved && configured.hasMapping()) {
 				configured.setChildTableConf(this);
 				configured.setManualyConfigured(true);
@@ -756,6 +909,7 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 		List<String> childFields = new ArrayList<>();
 		for (RefMapping mapping : parent.getRefMapping())
 			childFields.add(mapping.getChildFieldName());
+
 		if (primaryKeyFields.size() == childFields.size() && childFields.containsAll(primaryKeyFields)) {
 			this.setSharePkWith(parent.getTableName());
 		}
@@ -775,6 +929,7 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 	public void loadOwnElements(EtlDatabaseObject schemaInfo, Connection conn) throws DBException {
 
 		if (this.hasExtraConditionForExtract()) {
+
 			if (!SQLUtilities.isValidSelectSqlQuery("select * from where " + this.getExtraConditionForExtract(),
 					null)) {
 				throw new EtlConfException("Invalid extraConditionForExtract  \n" + this.getExtraConditionForExtract());
@@ -792,6 +947,7 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 		if (this.onConflict == null) {
 			this.onConflict = ConflictResolutionType.MAKE_YOUR_DECISION;
 		} else {
+
 			if (!this.onConflict.isAllowedForConfiguration()) {
 				throw new EtlConfException("The value for onConflict " + this.onConflict
 						+ " is not allowed for table configuration [" + this.getTableAlias() + "]");
@@ -799,7 +955,7 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 		}
 
 		try {
-			this.setEtlRecordClass(this.generateEtlRecordClass(getRelatedConnInfo()));
+			this.setEtlRecordClass(this.generateEtlRecordClass(requireEtlSide()));
 		} catch (PojoNotFoundException e) {
 		}
 	}
@@ -972,9 +1128,12 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 
 	@Override
 	public void loadManualConfiguredPk(Connection conn) throws ForbiddenOperationException, DBException {
+
 		if (this.primaryKey != null) {
+
 			if (!isPrimaryKeyInfoLoaded()) {
 				this.primaryKey.setManualConfigured(true);
+
 				try {
 					this.primaryKey.setTabConf(this);
 				} catch (NullPointerException e) {
@@ -1005,6 +1164,7 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 	}
 
 	private void tryToManualLoadConfiguredPk(Connection conn) throws DBException {
+
 		try {
 			loadManualConfiguredPk(conn);
 		} catch (ForbiddenOperationException e) {
@@ -1013,6 +1173,7 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 
 	@Override
 	public PrimaryKey getPrimaryKey() {
+
 		if (isPrimaryKeyInfoLoaded()) {
 			return primaryKey;
 		}
@@ -1020,7 +1181,7 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 		OpenConnection conn = null;
 
 		try {
-			conn = getRelatedConnInfo().openConnection(this);
+			conn = this.openConnection(this);
 
 			tryToManualLoadConfiguredPk(conn);
 
@@ -1094,6 +1255,7 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 	}
 
 	public void setTableAlias(String tableAlias) {
+
 		if (hasAlias() && !hasDynamicAlias() && !tableAlias.equals(this.getTableAlias())) {
 			throw new ForbiddenOperationException("This table has already an alias and change is forbidden!");
 		}
@@ -1204,6 +1366,7 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 
 	@Override
 	public List<ChildTable> getChildRefInfo() {
+
 		if (!this.mustLoadChildrenInfo) {
 			throw new ForbiddenOperationException(
 					"The table configuration is set to not load Children. Please change configuration if you what to access Children ifo.");
@@ -1313,6 +1476,7 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 		setTableAlias(utilities.tryToReplacePlaceholders(getTableAlias(), schemaInfoSrc));
 
 		if (hasParents()) {
+
 			for (ParentTable p : this.getParents()) {
 				p.tryToReplacePlaceholders(schemaInfoSrc);
 			}

@@ -8,38 +8,57 @@ import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.openmrs.module.epts.etl.conf.datasource.EtlItemSrcConf;
-import org.openmrs.module.epts.etl.conf.datasource.SrcConf;
+import org.openmrs.module.epts.etl.conf.datasource.EtlSourceConfiguration;
+import org.openmrs.module.epts.etl.conf.datasource.JdbcTablePrimaryDataSourceConfiguration;
+import org.openmrs.module.epts.etl.conf.datasource.JsonDataSource;
+import org.openmrs.module.epts.etl.conf.datasource.JsonMainOutputDataSource;
+import org.openmrs.module.epts.etl.conf.datasource.JsonSimpleOutputDataSource;
+import org.openmrs.module.epts.etl.conf.datasource.PrimaryDataSourceConfiguration;
+import org.openmrs.module.epts.etl.conf.datasource.QueryDataSourceConfig;
+import org.openmrs.module.epts.etl.conf.datasource.SourceProcessingPolicy;
+import org.openmrs.module.epts.etl.conf.destination.EtlDestinationConfiguration;
 import org.openmrs.module.epts.etl.conf.interfaces.BaseConfiguration;
+import org.openmrs.module.epts.etl.conf.interfaces.EtlAdditionalDataSource;
 import org.openmrs.module.epts.etl.conf.interfaces.EtlDataConfiguration;
 import org.openmrs.module.epts.etl.conf.interfaces.EtlDataSource;
 import org.openmrs.module.epts.etl.conf.interfaces.ParentTable;
 import org.openmrs.module.epts.etl.conf.interfaces.TableConfiguration;
 import org.openmrs.module.epts.etl.conf.types.AutoIncrementHandlingType;
 import org.openmrs.module.epts.etl.conf.types.EtlDstType;
+import org.openmrs.module.epts.etl.conf.types.EtlSide;
 import org.openmrs.module.epts.etl.conf.types.ParallelProcessingStrategyType;
-import org.openmrs.module.epts.etl.connector.ConnectorDirection;
 import org.openmrs.module.epts.etl.connector.ConnectorEndpoint;
-import org.openmrs.module.epts.etl.connector.ConnectorRecordReader;
-import org.openmrs.module.epts.etl.connector.ConnectorRecordReaderFactory;
-import org.openmrs.module.epts.etl.connector.ConnectorRecordWriter;
-import org.openmrs.module.epts.etl.connector.ConnectorRecordWriterFactory;
-import org.openmrs.module.epts.etl.connector.ConnectorRecordWriters;
 import org.openmrs.module.epts.etl.connector.ConnectorResource;
 import org.openmrs.module.epts.etl.connector.ConnectorType;
+import org.openmrs.module.epts.etl.connector.capability.ConnectorRecordReader;
+import org.openmrs.module.epts.etl.connector.capability.ConnectorRecordWriter;
+import org.openmrs.module.epts.etl.connector.capability.reader.ConnectorRecordReaderFactory;
+import org.openmrs.module.epts.etl.connector.capability.reader.ConnectorRecordReadersAggregator;
+import org.openmrs.module.epts.etl.connector.capability.reader.ResourceBoundConnectorRecordReader;
+import org.openmrs.module.epts.etl.connector.capability.writer.ConnectorRecordWriterFactory;
+import org.openmrs.module.epts.etl.connector.capability.writer.ConnectorRecordWritersAggregator;
 import org.openmrs.module.epts.etl.connector.conf.ConnectorConfigurationResolver;
+import org.openmrs.module.epts.etl.connector.conf.ConnectorEndpointConfiguration;
 import org.openmrs.module.epts.etl.connector.conf.ConnectorRegistry;
 import org.openmrs.module.epts.etl.connector.conf.ConnectorResourceConfiguration;
+import org.openmrs.module.epts.etl.connector.jdbc.JdbcConnectorEndpoint;
 import org.openmrs.module.epts.etl.engine.AbstractEtlSearchParams;
 import org.openmrs.module.epts.etl.etl.model.EtlDatabaseObjectSearchParams;
 import org.openmrs.module.epts.etl.etl.model.EtlDynamicItemSearchParams;
+import org.openmrs.module.epts.etl.etl.model.stage.StageAreaStorageManager;
 import org.openmrs.module.epts.etl.etl.processor.EtlProcessor;
 import org.openmrs.module.epts.etl.exceptions.DatabaseResourceDoesNotExists;
+import org.openmrs.module.epts.etl.exceptions.EtlConfException;
 import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
+import org.openmrs.module.epts.etl.model.Field;
 import org.openmrs.module.epts.etl.model.SearchClauses;
+import org.openmrs.module.epts.etl.model.base.BaseDAO;
 import org.openmrs.module.epts.etl.model.pojo.generic.DatabaseObjectDAO;
+import org.openmrs.module.epts.etl.model.pojo.generic.EtlObjectConfiguration;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBConnectionInfo;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
 import org.openmrs.module.epts.etl.utilities.db.conn.OpenConnection;
@@ -54,9 +73,20 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 
 	private EtlItemSrcConf etlItemSrcConf;
 
-	private SrcConf srcConf;
+	private EtlSourceConfiguration source;
 
-	private List<DstConf> dstConf;
+	/**
+	 * JDBC view of this item's record model on the ETL database. Unlike the primary
+	 * data source, this datasource is always bound to the legacy source connector
+	 * created from {@link EtlConfiguration#getSrcConnInfo()}.
+	 */
+	@JsonIgnore
+	private transient JdbcTablePrimaryDataSourceConfiguration etlDatabaseDataSource;
+
+	@JsonIgnore
+	private transient String generatedDestinationConnector;
+
+	private List<EtlDestinationConfiguration> destinations;
 
 	private Boolean disabled;
 
@@ -79,6 +109,12 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 
 	private ParallelProcessingStrategyType threadingMode;
 
+	/**
+	 * Overrides {@link EtlOperationConfig#getResumeFinishedOnNewRecords()} for this
+	 * item. Null means the operation level value is used.
+	 */
+	private Boolean resumeFinishedOnNewRecords;
+
 	private AutoIncrementHandlingType autoIncrementHandlingType;
 
 	/**
@@ -92,13 +128,23 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 
 	private List<EtlChildItemConfiguration> childItemConf;
 
-	private Boolean doNotFullLoadDstConf;
+	private Boolean doNotFullLoadDestinations;
 
 	private String shortCode;
 
 	private EtlConfiguration relatedEtlConf;
 
 	public EtlItemConfiguration() {
+	}
+
+	@JsonIgnore
+	public String getGeneratedDestinationConnector() {
+		return generatedDestinationConnector;
+	}
+
+	@JsonIgnore
+	public void setGeneratedDestinationConnector(String generatedDestinationConnector) {
+		this.generatedDestinationConnector = generatedDestinationConnector;
 	}
 
 	public void setRelatedEtlConf(EtlConfiguration relatedEtlConf) {
@@ -118,12 +164,12 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 		this.shortCode = shortCode;
 	}
 
-	public Boolean isDoNotFullLoadDstConf() {
-		return doNotFullLoadDstConf != null && doNotFullLoadDstConf;
+	public Boolean isDoNotFullLoadDestinations() {
+		return doNotFullLoadDestinations != null && doNotFullLoadDestinations;
 	}
 
-	public void setDoNotFullLoadDstConf(Boolean doNotFullLoadDstConf) {
-		this.doNotFullLoadDstConf = doNotFullLoadDstConf;
+	public void setDoNotFullLoadDestinations(Boolean doNotFullLoadDestinations) {
+		this.doNotFullLoadDestinations = doNotFullLoadDestinations;
 	}
 
 	public List<EtlChildItemConfiguration> getChildItemConf() {
@@ -160,6 +206,14 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 
 	public Boolean hasParallelProcessingStrategyType() {
 		return this.getParallelProcessingStrategyType() != null;
+	}
+
+	public Boolean getResumeFinishedOnNewRecords() {
+		return resumeFinishedOnNewRecords;
+	}
+
+	public void setResumeFinishedOnNewRecords(Boolean resumeFinishedOnNewRecords) {
+		this.resumeFinishedOnNewRecords = resumeFinishedOnNewRecords;
 	}
 
 	public EtlDatabaseObject getRelatedEtlSchemaObject() {
@@ -206,46 +260,228 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 		this.manualMapPrimaryKeyOnField = manualMapPrimaryKeyOnField;
 	}
 
-	public SrcConf getSrcConf() {
-		return srcConf;
+	public EtlSourceConfiguration getSource() {
+		return source;
 	}
 
-	public void setSrcConf(SrcConf srcConf) {
-		this.srcConf = srcConf;
+	public void setSource(EtlSourceConfiguration source) {
+		this.source = source;
 	}
 
-	public List<DstConf> getDstConf() {
-		return dstConf;
+	void prepareSourceConfiguration() {
+
+		if (source == null) {
+			throw new EtlConfException("etlItemConfiguration must define 'source'");
+		}
+
+		this.source.initialize(this);
+		applySourceProcessingPolicy();
 	}
 
-	public void setDstConf(List<DstConf> dstConf) {
-		this.dstConf = dstConf;
+	private void applySourceProcessingPolicy() {
+		SourceProcessingPolicy policy = source.getProcessingPolicy();
+		PrimaryDataSourceConfiguration primary = source.getPrimaryDataSource();
+
+		if (policy != null && primary instanceof JdbcTablePrimaryDataSourceConfiguration) {
+			JdbcTablePrimaryDataSourceConfiguration jdbc = (JdbcTablePrimaryDataSourceConfiguration) primary;
+
+			if (policy.getLimitToOneResult() != null) {
+				jdbc.setLimitToOneResult(policy.getLimitToOneResult());
+			}
+
+			if (policy.getTrackProcessingState() != null) {
+				jdbc.setTrackProcessingState(policy.getTrackProcessingState());
+			}
+
+		}
+	}
+
+	@JsonIgnore
+	public PrimaryDataSourceConfiguration getPrimaryDataSource() {
+
+		if (source == null) {
+			throw new IllegalStateException("Source configuration has not been prepared");
+		}
+
+		return source.getPrimaryDataSource();
+	}
+
+	/**
+	 * Returns the JDBC datasource used by processors that operate on the ETL
+	 * database itself. It deliberately does not replace the configured primary
+	 * datasource, which may be JSON, CSV or use another JDBC connector.
+	 */
+	@JsonIgnore
+	public synchronized JdbcTablePrimaryDataSourceConfiguration getEtlDatabaseDataSource() {
+
+		if (etlDatabaseDataSource == null) {
+			etlDatabaseDataSource = createEtlDatabaseDataSource();
+		}
+		return etlDatabaseDataSource;
+	}
+
+	private JdbcTablePrimaryDataSourceConfiguration createEtlDatabaseDataSource() {
+
+		prepareSourceConfiguration();
+
+		if (getRelatedEtlConf() == null || getRelatedEtlConf().getSrcConnInfo() == null) {
+			throw new IllegalStateException(
+					"srcConnInfo is required to create the ETL database datasource for item '" + getConfigCode() + "'");
+		}
+
+		PrimaryDataSourceConfiguration primary = getPrimaryDataSource();
+
+		if (primary instanceof JdbcTablePrimaryDataSourceConfiguration && primary.getParentConf() == null) {
+			primary.setParentConf(this);
+		}
+
+		JdbcTablePrimaryDataSourceConfiguration jdbc = new JdbcTablePrimaryDataSourceConfiguration();
+
+		String tableName = primary instanceof JdbcTablePrimaryDataSourceConfiguration
+				? ((JdbcTablePrimaryDataSourceConfiguration) primary).getTableName()
+				: primary.getName();
+
+		if (!utilities.stringHasValue(tableName)) {
+			throw new EtlConfException(
+					"Unable to determine the ETL database table name for item '" + getConfigCode() + "'");
+		}
+
+		jdbc.setTableName(tableName);
+		jdbc.setTableAlias(primary.getAlias());
+		jdbc.setSchema(getRelatedEtlConf().getSrcConnInfo().determineSchema());
+		jdbc.setParentConf(this);
+		jdbc.setParentSource(source);
+		jdbc.setFields(copyFields(primary.getFields()));
+
+		if (Boolean.TRUE.equals(primary.hasPK()) && primary.getPrimaryKey() instanceof PrimaryKey) {
+			PrimaryKey primaryKey = new PrimaryKey();
+			primaryKey.copy(primary.getPrimaryKey());
+			jdbc.setPrimaryKeyInfoLoaded(true);
+			jdbc.setPrimaryKey(primaryKey);
+		}
+
+		jdbc.setFullLoaded(true);
+
+		if (primary instanceof JdbcTablePrimaryDataSourceConfiguration) {
+			JdbcTablePrimaryDataSourceConfiguration configuredJdbc = (JdbcTablePrimaryDataSourceConfiguration) primary;
+			jdbc.setDoNotUseAsDatasource(configuredJdbc.getDoNotUseAsDatasource());
+			jdbc.setEtlFields(configuredJdbc.getEtlFields());
+		}
+
+		ConnectorEndpoint endpoint = resolveEtlDatabaseConnector();
+
+		jdbc.setResolvedResource(ConnectorConfigurationResolver.resolveResource(null, jdbc, EtlSide.SRC, endpoint));
+
+		return jdbc;
+	}
+
+	private ConnectorEndpoint resolveEtlDatabaseConnector() {
+		ConnectorRegistry registry = getRelatedEtlConf().getInitializedConnectorRegistry();
+		ConnectorEndpoint endpoint = registry.getEndpoints().get(ConnectorRegistry.LEGACY_SOURCE_CONNECTOR_ID);
+
+		if (endpoint == null && utilities.stringHasValue(getRelatedEtlConf().getDefaultSourceConnector())) {
+			endpoint = registry.get(getRelatedEtlConf().getDefaultSourceConnector());
+		}
+
+		if (endpoint == null || endpoint.getType() != ConnectorType.JDBC) {
+			throw new EtlConfException("No JDBC connector is available for the ETL database datasource of item '"
+					+ getConfigCode() + "'; configure srcConnInfo or a JDBC defaultSourceConnector");
+		}
+
+		return endpoint;
+	}
+
+	private List<Field> copyFields(List<Field> fields) {
+
+		if (fields == null) {
+			return new ArrayList<>();
+		}
+
+		List<Field> copies = new ArrayList<>(fields.size());
+
+		for (Field field : fields) {
+
+			if (field != null) {
+				Field copy = new Field();
+				copy.copyFrom(field);
+				copies.add(copy);
+			}
+		}
+		return copies;
+	}
+
+	@JsonIgnore
+	public JdbcTablePrimaryDataSourceConfiguration requireJdbcPrimaryDataSource() {
+		return getPrimaryDataSource().requireJdbc();
+	}
+
+	public List<EtlDestinationConfiguration> getDestinations() {
+		return destinations;
+	}
+
+	/** JDBC-only view used by relational processing internals. */
+	@JsonIgnore
+	public List<JdbcTableDestinationConfiguration> getJdbcDestinations() {
+		List<JdbcTableDestinationConfiguration> jdbcDestinations = new ArrayList<>();
+
+		if (destinations != null) {
+
+			for (EtlDestinationConfiguration destination : destinations) {
+
+				if (destination.isJdbcDestination()) {
+					jdbcDestinations.add(destination.requireJdbcTableDestination());
+				}
+			}
+		}
+		return jdbcDestinations;
+	}
+
+	@JsonIgnore
+	public JdbcTableDestinationConfiguration findJdbcDestination(String destinationName) {
+		EtlDestinationConfiguration destination = findDestination(destinationName);
+		return destination == null ? null : destination.requireJdbcTableDestination();
+	}
+
+	@JsonIgnore
+	public JdbcTableDestinationConfiguration findJdbcDestination(EtlOperationConfig operationConfig, String name)
+			throws DBException {
+		EtlDestinationConfiguration destination = findDestination(operationConfig, name);
+		return destination == null ? null : destination.requireJdbcTableDestination();
+	}
+
+	public void setDestinations(List<EtlDestinationConfiguration> destinations) {
+		this.destinations = destinations;
 	}
 
 	@JsonIgnore
 	public ConnectorResource getResolvedSrcResource() {
-		return srcConf == null ? null : srcConf.getResolvedResource();
+		return source == null ? null : source.getResolvedResource();
 	}
 
 	@JsonIgnore
 	public List<ConnectorResource> getResolvedDstResources() {
-		if (dstConf == null || dstConf.isEmpty()) {
+
+		if (destinations == null || destinations.isEmpty()) {
 			return Collections.emptyList();
 		}
 
-		List<ConnectorResource> resources = new ArrayList<>(dstConf.size());
-		for (DstConf destination : dstConf) {
+		List<ConnectorResource> resources = new ArrayList<>(destinations.size());
+
+		for (EtlDestinationConfiguration destination : destinations) {
 			ConnectorResource resource = destination.getResolvedResource();
+
 			if (resource == null) {
 				return Collections.emptyList();
 			}
+
 			resources.add(resource);
 		}
+
 		return Collections.unmodifiableList(resources);
 	}
 
 	@JsonIgnore
-	public ConnectorResource getResolvedDstResource(DstConf dstConfiguration) {
+	public ConnectorResource getResolvedDstResource(EtlDestinationConfiguration dstConfiguration) {
 
 		ConnectorResource resource = dstConfiguration.getResolvedResource();
 
@@ -257,38 +493,61 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 	}
 
 	@JsonIgnore
-	public boolean usesLegacyDestinationResource(DstConf dstConfiguration) {
+	public boolean usesLegacyDestinationResource(EtlDestinationConfiguration dstConfiguration) {
 		return dstConfiguration.getResource() == null;
 	}
 
+	@JsonIgnore
+	public boolean usesLegacyDestinationResource(JdbcTableDestinationConfiguration jdbcAdapter) {
+		return jdbcAdapter instanceof JdbcTableDestinationConfiguration
+				&& usesLegacyDestinationResource(jdbcAdapter.getMainDestination());
+	}
+
 	private void initializeConnectorResources() throws DBException {
-		if (!this.hasDstConf()) {
-			this.setDstConf(DstConf.generateDefaultDstConf(this));
-		}
-		
+		prepareSourceConfiguration();
+		ensureDefaultConnectorDestination();
 		ConnectorRegistry registry = getRelatedEtlConf().getInitializedConnectorRegistry();
 		ConnectorResource source = resolveSrcResource(registry);
-		List<ConnectorResource> destinations = Collections.unmodifiableList(resolveDstResources(registry));
+		List<ConnectorResource> destinationResources = Collections.unmodifiableList(resolveDstResources(registry));
 
-		if (srcConf != null) {
-			srcConf.setResolvedResource(source);
+		this.source.setResolvedResource(source);
+		this.source.getPrimaryDataSource().setEtlSide(EtlSide.SRC);
+		resolveAdditionalSourceResources(registry, source, true);
+
+		if (this.source.getResource() != null && utilities.stringHasValue(this.source.getResource().getAlias())) {
+			this.source.getPrimaryDataSource().setAlias(this.source.getResource().getAlias());
 		}
 
-		if (dstConf != null) {
-			for (int index = 0; index < dstConf.size(); index++) {
-				if (index >= destinations.size()) {
+		if (this.source.getPrimaryDataSource() instanceof JdbcTablePrimaryDataSourceConfiguration) {
+			JdbcTablePrimaryDataSourceConfiguration jdbcSource = (JdbcTablePrimaryDataSourceConfiguration) this.source
+					.getPrimaryDataSource();
+			jdbcSource.setResolvedResource(source);
+
+		}
+
+		if (destinationResources != null) {
+
+			for (int index = 0; index < destinationResources.size(); index++) {
+
+				if (index >= this.destinations.size()) {
 					throw new IllegalStateException("No resolved destination resource for dstConf at index " + index);
 				}
-				dstConf.get(index).setResolvedResource(destinations.get(index));
+
+				EtlDestinationConfiguration destinationConfiguration = this.destinations.get(index);
+				ConnectorResource destinationResource = destinationResources.get(index);
+				destinationConfiguration.setEtlSide(EtlSide.DST);
+				destinationConfiguration.initialize(this);
+				destinationConfiguration.setResolvedResource(destinationResource);
 			}
 		}
 	}
 
 	public <T extends EtlDatabaseObject> ConnectorRecordReader<T> createSourceReader(
-			AbstractEtlSearchParams<T> searchParams, BaseConfiguration openedFrom, ConnectorRecordWriters writers)
-			throws DBException {
+			AbstractEtlSearchParams<T> searchParams, BaseConfiguration openedFrom, OpenConnection etlSrcConn,
+			ConnectorRecordWritersAggregator writers) throws DBException {
 
-		ConnectorResource sourceResource = getResolvedSrcResource();
+		ConnectorResource sourceResource = this.getResolvedSrcResource();
+
 		if (sourceResource == null) {
 			throw new IllegalStateException("Source resource has not been initialized");
 		}
@@ -296,123 +555,481 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 		OpenConnection srcConnection = null;
 
 		try {
+
 			if (sourceResource.getEndpoint().getType() == ConnectorType.JDBC) {
-				srcConnection = getRelatedEtlConf().openSourceConnectorConnection(sourceResource, openedFrom);
+
+				if (((JdbcConnectorEndpoint) sourceResource.getEndpoint()).getConnectionInfo() == etlSrcConn
+						.getDbConnInfo()) {
+					srcConnection = etlSrcConn;
+				} else {
+					srcConnection = getRelatedEtlConf().openSourceConnectorConnection(sourceResource, openedFrom);
+				}
+			} else {
+				srcConnection = getRelatedEtlConf().openSrcConn(openedFrom);
 			}
-			Connection destinationConnection = writers == null ? null : writers.unwrapShared(Connection.class);
-			return ConnectorRecordReaderFactory.create(sourceResource, searchParams, srcConnection,
-					destinationConnection);
+
+			return ConnectorRecordReaderFactory.create(sourceResource, searchParams, srcConnection);
 		} catch (RuntimeException e) {
+
 			if (srcConnection != null) {
 				srcConnection.finalizeConnection(openedFrom);
 			}
+
 			throw e;
 		}
 	}
 
-	public ConnectorRecordWriters createDestinationWriters(BaseConfiguration openedFrom) throws DBException {
-		Map<ConnectorResource, ConnectorRecordWriter<? extends EtlDatabaseObject>> writers = new IdentityHashMap<>();
-		Map<DstConf, ConnectorResource> resources = new IdentityHashMap<>();
-		Map<String, Connection> connections = new HashMap<>();
+	/** Creates the primary and additional reader scope for one ETL worker. */
+	public <T extends EtlDatabaseObject> ConnectorRecordReadersAggregator createSourceReaders(
+			AbstractEtlSearchParams<T> searchParams, BaseConfiguration openedFrom,
+			ConnectorRecordWritersAggregator writers) throws DBException {
 
-		for (DstConf destination : getDstConf()) {
-			ConnectorResource resource = getResolvedDstResource(destination);
-			String endpointKey = resource.getEndpoint().getType() + "|" + resource.getEndpoint().getUri() + "|"
-					+ resource.getEndpoint().getUserName();
-			Connection connection = connections.get(endpointKey);
-			if (connection == null && resource.getEndpoint().getType() == ConnectorType.JDBC) {
-				connection = getRelatedEtlConf().openDestinationConnectorConnection(resource, openedFrom);
-				connections.put(endpointKey, connection);
+		Map<ConnectorResource, ConnectorRecordReader<? extends EtlDatabaseObject>> readers = new IdentityHashMap<>();
+		Map<EtlDataSource, ConnectorResource> resources = new IdentityHashMap<>();
+		Map<ConnectorEndpoint, OpenConnection> jdbcConnections = new IdentityHashMap<>();
+		List<OpenConnection> openedConnections = new ArrayList<>();
+
+		OpenConnection etlSrcConn = this.getRelatedEtlConf().openSrcConn(openedFrom);
+
+		try {
+			ConnectorRecordReader<T> primaryReader = this.createSourceReader(searchParams, openedFrom, etlSrcConn,
+					writers);
+
+			if (source == null) {
+
+				try {
+					OpenConnection primaryConnection = primaryReader.unwrap(OpenConnection.class);
+					openedConnections.add(primaryConnection);
+				} catch (IllegalArgumentException ignored) {
+				}
+
+				return new ConnectorRecordReadersAggregator(etlSrcConn, primaryReader, readers, resources);
 			}
-			writers.put(resource, ConnectorRecordWriterFactory.create(resource, connection));
-			resources.put(destination, resource);
+
+			PrimaryDataSourceConfiguration primary = this.getPrimaryDataSource();
+			ConnectorResource primaryResource = this.getResolvedSrcResource();
+
+			readers.put(primaryResource, primaryReader);
+			resources.put(primary, primaryResource);
+
+			try {
+				OpenConnection primaryConnection = primaryReader.unwrap(OpenConnection.class);
+				openedConnections.add(primaryConnection);
+			} catch (IllegalArgumentException ignored) {
+				// A connector reader is not required to expose a JDBC supporting connection.
+			}
+
+			if (primaryResource.getEndpoint().getType() == ConnectorType.JDBC) {
+				OpenConnection primaryConnection = primaryReader.unwrap(OpenConnection.class);
+				jdbcConnections.put(primaryResource.getEndpoint(), primaryConnection);
+			}
+
+			Map<EtlDataSource, ConnectorResource> sourceResources = collectSourceConfigurations();
+
+			for (Map.Entry<EtlDataSource, ConnectorResource> entry : sourceResources.entrySet()) {
+				EtlDataSource dataSource = entry.getKey();
+				ConnectorResource resource = entry.getValue();
+
+				if (dataSource == primary) {
+					continue;
+				}
+
+				if (resource == null) {
+					throw new IllegalStateException("No resolved resource for data source " + dataSource);
+				}
+
+				ConnectorRecordReader<? extends EtlDatabaseObject> reader = readers.get(resource);
+
+				if (reader == null) {
+					Object nativeState = null;
+
+					if (resource.getEndpoint().getType() == ConnectorType.JDBC) {
+						ConnectorEndpoint endpoint = resource.getEndpoint();
+						OpenConnection connection = jdbcConnections.get(endpoint);
+
+						if (connection == null) {
+							connection = getRelatedEtlConf().openSourceConnectorConnection(resource, openedFrom);
+							jdbcConnections.put(endpoint, connection);
+							openedConnections.add(connection);
+						}
+						nativeState = connection;
+					}
+					reader = new ResourceBoundConnectorRecordReader<>(resource, nativeState);
+					readers.put(resource, reader);
+				}
+				resources.put(dataSource, resource);
+			}
+
+			ConnectorRecordReadersAggregator agg = new ConnectorRecordReadersAggregator(etlSrcConn, primaryReader,
+					readers, resources);
+
+			return agg;
+		} catch (DBException | RuntimeException exception) {
+			OpenConnection.finalizeAllConnections(openedConnections, openedFrom);
+			throw exception;
 		}
-		return new ConnectorRecordWriters(writers, resources);
 	}
 
-	public ConnectorRecordWriters bindDestinationWriters(Connection connection) {
-		Map<ConnectorResource, ConnectorRecordWriter<? extends EtlDatabaseObject>> writers = new IdentityHashMap<>();
-		Map<DstConf, ConnectorResource> resources = new IdentityHashMap<>();
-		for (DstConf destination : getDstConf()) {
-			ConnectorResource resource = getResolvedDstResource(destination);
-			writers.put(resource, ConnectorRecordWriterFactory.create(resource, connection));
-			resources.put(destination, resource);
+	private Map<EtlDataSource, ConnectorResource> collectSourceConfigurations() {
+		Map<EtlDataSource, ConnectorResource> sourceResources = new IdentityHashMap<>();
+		Set<EtlItemConfiguration> visited = Collections.newSetFromMap(new IdentityHashMap<>());
+		collectSourceConfigurations(this, sourceResources, visited);
+		return sourceResources;
+	}
+
+	private void collectSourceConfigurations(EtlItemConfiguration item,
+			Map<EtlDataSource, ConnectorResource> sourceResources, Set<EtlItemConfiguration> visited) {
+
+		if (item == null || !visited.add(item) || item.getSource() == null) {
+			return;
 		}
-		return new ConnectorRecordWriters(writers, resources);
+
+		PrimaryDataSourceConfiguration itemPrimary = item.getPrimaryDataSource();
+
+		if (itemPrimary != null) {
+			sourceResources.put(itemPrimary, item.getResolvedSrcResource());
+		}
+
+		Set<EtlAdditionalDataSource> additionalSources = Collections.newSetFromMap(new IdentityHashMap<>());
+		additionalSources.addAll(item.getSource().getConfiguredAdditionalDataSources());
+		additionalSources.addAll(item.getSource().getAvailableAdditionalDataSources());
+
+		for (EtlAdditionalDataSource additional : additionalSources) {
+			sourceResources.put(additional, additional.getResolvedResource());
+		}
+
+		if (item.getChildItemConf() != null) {
+
+			for (EtlChildItemConfiguration child : item.getChildItemConf()) {
+				collectSourceConfigurations(child, sourceResources, visited);
+			}
+		}
+	}
+
+	public ConnectorRecordWritersAggregator createDestinationWriters(BaseConfiguration openedFrom) throws DBException {
+
+		Map<ConnectorResource, ConnectorRecordWriter<? extends EtlDatabaseObject>> writers = new IdentityHashMap<>();
+		Map<EtlDestinationConfiguration, ConnectorResource> resources = new IdentityHashMap<>();
+		Map<String, OpenConnection> connections = new HashMap<>();
+
+		try {
+
+			for (EtlDestinationConfiguration destination : collectDestinationConfigurations()) {
+				ConnectorResource resource = getResolvedDstResource(destination);
+
+				String endpointKey = resource.getEndpoint().getType() + "|" + resource.getEndpoint().getUri() + "|"
+						+ resource.getEndpoint().getUserName();
+
+				OpenConnection connection = connections.get(endpointKey);
+
+				if (connection == null && resource.getEndpoint().getType() == ConnectorType.JDBC) {
+					connection = getRelatedEtlConf().openDestinationConnectorConnection(resource, openedFrom);
+					connections.put(endpointKey, connection);
+				}
+
+				writers.put(resource,
+						ConnectorRecordWriterFactory.create(resource,
+								destination.isJdbcDestination() ? destination.requireJdbcTableDestination() : null,
+								connection));
+				resources.put(destination, resource);
+			}
+		} catch (DBException | RuntimeException exception) {
+			OpenConnection.finalizeAllConnections(new ArrayList<>(connections.values()), openedFrom);
+			throw exception;
+		}
+
+		ConnectorRecordWritersAggregator agg = new ConnectorRecordWritersAggregator(writers, resources);
+
+		return agg;
+	}
+
+	/**
+	 * Creates the writer scope used by processors that persist on the ETL database.
+	 */
+	public ConnectorRecordWritersAggregator createEtlDatabaseWriters(BaseConfiguration openedFrom) throws DBException {
+		JdbcTablePrimaryDataSourceConfiguration dataSource = getEtlDatabaseDataSource();
+		ConnectorEndpoint endpoint = dataSource.getResolvedResource().getEndpoint();
+		ConnectorResource resource = ConnectorConfigurationResolver.resolveResource(null, dataSource, EtlSide.DST,
+				endpoint);
+		Connection connection = getRelatedEtlConf().openDestinationConnectorConnection(resource, openedFrom);
+
+		Map<ConnectorResource, ConnectorRecordWriter<? extends EtlDatabaseObject>> writers = new IdentityHashMap<>();
+		writers.put(resource, ConnectorRecordWriterFactory.create(resource, dataSource, connection));
+
+		ConnectorRecordWritersAggregator agg = new ConnectorRecordWritersAggregator(writers, Collections.emptyMap());
+
+		return agg;
+	}
+
+	/** Creates the reader used by processors that operate on the ETL database. */
+	/*
+	 * public <T extends EtlDatabaseObject> ConnectorRecordReader<T>
+	 * createEtlDatabaseReader_( AbstractEtlSearchParams<T> searchParams,
+	 * BaseConfiguration openedFrom, ConnectorRecordWritersAggregator writers)
+	 * throws DBException { ConnectorResource resource =
+	 * getEtlDatabaseDataSource().getResolvedResource(); OpenConnection
+	 * sourceConnection = null;
+	 *
+	 * try { sourceConnection =
+	 * getRelatedEtlConf().openSourceConnectorConnection(resource, openedFrom);
+	 *
+	 * return ConnectorRecordReaderFactory.create(resource, searchParams,
+	 * sourceConnection); } catch (RuntimeException exception) {
+	 *
+	 * if (sourceConnection != null) {
+	 * sourceConnection.finalizeConnection(openedFrom); } throw exception; } }
+	 */
+
+	/**
+	 * Creates the lazy connection scope for this item's destinations. No JDBC
+	 * connection is opened until a destination is requested from the returned
+	 * aggregator.
+	 * 
+	 * @throws DBException
+	 */
+	public DestinationConnectorConnections createDestinationConnections(BaseConfiguration openedFrom)
+			throws DBException {
+		prepareDestinationConfigurationsForConnectorFullLoad();
+
+		return new DestinationConnectorConnections(getRelatedEtlConf(), getDestinations(), openedFrom);
+	}
+
+	private List<EtlDestinationConfiguration> collectDestinationConfigurations() {
+
+		List<EtlDestinationConfiguration> destinations = new ArrayList<>();
+
+		Set<EtlItemConfiguration> visited = Collections.newSetFromMap(new IdentityHashMap<>());
+
+		collectDestinationConfigurations(this, destinations, visited);
+
+		return destinations;
+	}
+
+	private void collectDestinationConfigurations(EtlItemConfiguration item,
+			List<EtlDestinationConfiguration> destinations, Set<EtlItemConfiguration> visited) {
+
+		if (item == null || !visited.add(item)) {
+			return;
+		}
+
+		if (item.getDestinations() != null) {
+			destinations.addAll(item.getDestinations());
+		}
+
+		if (item.getChildItemConf() != null) {
+
+			for (EtlItemConfiguration child : item.getChildItemConf()) {
+				collectDestinationConfigurations(child, destinations, visited);
+			}
+		}
 	}
 
 	private ConnectorResource resolveSrcResource(ConnectorRegistry registry) {
-		ConnectorResourceConfiguration configured = srcConf == null ? null : srcConf.getResource();
-		String connectorId = configured == null ? null : configured.getConnector();
+		prepareSourceConfiguration();
 
-		ConnectorEndpoint endpoint = selectConnector(registry, connectorId, ConnectorDirection.SOURCE,
-				configured == null && srcConf != null);
+		PrimaryDataSourceConfiguration primary = source.getPrimaryDataSource();
+		ConnectorResourceConfiguration configured;
 
-		return ConnectorConfigurationResolver.resolveResource(configured, srcConf, ConnectorDirection.SOURCE, endpoint);
+		if (source.getResource() != null) {
+			configured = source.getResource();
+		} else {
+			configured = new ConnectorResourceConfiguration();
+			configured.setConnector(source.getConnector());
+			configured.setName(primary.getResourceName());
+			configured.setProperties(primary.getResourceProperties());
+		}
+
+		ConnectorEndpoint endpoint = selectConnector(registry, source.getConnector(), EtlSide.SRC,
+				source.getConnector() == null && primary instanceof JdbcTablePrimaryDataSourceConfiguration);
+
+		TableConfiguration legacyTable = primary.retrieveRelatedTableConf();
+
+		return ConnectorConfigurationResolver.resolveResource(configured, legacyTable, EtlSide.SRC, endpoint);
+	}
+
+	private List<ConnectorResource> resolveAdditionalSourceResources(ConnectorRegistry registry,
+			ConnectorResource primaryResource, boolean assign) {
+		List<ConnectorResource> resolved = new ArrayList<>();
+
+		for (EtlAdditionalDataSource additional : source.getConfiguredAdditionalDataSources()) {
+			additional.setEtlSide(EtlSide.SRC);
+			ConnectorResource resource = resolveAdditionalSourceResource(registry, primaryResource, additional);
+			resolved.add(resource);
+
+			if (assign) {
+				additional.setResolvedResource(resource);
+			}
+
+			if (additional instanceof JsonDataSource) {
+				resolveJsonOutputResources(registry, (JsonDataSource) additional, resource, assign, resolved);
+			}
+		}
+
+		return resolved;
+	}
+
+	private void resolveJsonOutputResources(ConnectorRegistry registry, JsonDataSource jsonDataSource,
+			ConnectorResource parentResource, boolean assign, List<ConnectorResource> resolved) {
+		JsonMainOutputDataSource output = jsonDataSource.getOutputDataSource();
+
+		if (output == null) {
+			return;
+		}
+
+		ConnectorResource outputResource = resolveAdditionalSourceResource(registry, parentResource, output);
+		resolved.add(outputResource);
+
+		if (assign) {
+			output.setEtlSide(EtlSide.SRC);
+			output.setResolvedResource(outputResource);
+		}
+
+		if (output.hasParents()) {
+
+			for (JsonSimpleOutputDataSource parent : output.getParentOutputDataSource()) {
+				ConnectorResource parentOutputResource = resolveAdditionalSourceResource(registry, outputResource,
+						parent);
+				resolved.add(parentOutputResource);
+
+				if (assign) {
+					parent.setEtlSide(EtlSide.SRC);
+					parent.setResolvedResource(parentOutputResource);
+				}
+			}
+		}
+	}
+
+	private ConnectorResource resolveAdditionalSourceResource(ConnectorRegistry registry,
+			ConnectorResource primaryResource, EtlAdditionalDataSource additional) {
+		ConnectorResourceConfiguration configured = additional.getResource();
+		TableConfiguration relatedTable = additional.retrieveRelatedTableConf();
+		boolean requiresJdbc = relatedTable != null || additional instanceof QueryDataSourceConfig;
+
+		if (configured == null && !requiresJdbc) {
+			return primaryResource;
+		}
+
+		ConnectorResourceConfiguration effective = configured == null ? new ConnectorResourceConfiguration()
+				: configured.copy();
+
+		if (!utilities.stringHasValue(effective.getName())) {
+			effective.setName(additional.getName());
+		}
+
+		ConnectorEndpoint endpoint = utilities.stringHasValue(effective.getConnector())
+				? selectConnector(registry, effective.getConnector(), EtlSide.SRC, false)
+				: primaryResource.getEndpoint();
+
+		if (requiresJdbc && endpoint.getType() != ConnectorType.JDBC) {
+			throw new EtlConfException(
+					"Additional data source '" + additional.getName() + "' requires a JDBC connector");
+		}
+
+		return ConnectorConfigurationResolver.resolveResource(effective, relatedTable, EtlSide.SRC, endpoint);
 	}
 
 	private List<ConnectorResource> resolveDstResources(ConnectorRegistry registry) {
+
 		List<ConnectorResource> resolved = new ArrayList<>();
-		if (dstConf == null) {
+
+		if (destinations == null) {
 			return resolved;
 		}
 
-		for (DstConf destination : dstConf) {
+		for (EtlDestinationConfiguration destination : destinations) {
+			destination.initialize(this);
 			ConnectorResourceConfiguration configured = destination.getResource();
 
 			String connectorId = configured == null ? null : configured.getConnector();
 
-			ConnectorEndpoint endpoint = selectConnector(registry, connectorId, ConnectorDirection.DESTINATION,
-					configured == null);
+			ConnectorEndpoint endpoint = selectConnector(registry, connectorId, EtlSide.DST, configured == null);
 
-			resolved.add(ConnectorConfigurationResolver.resolveResource(configured, destination,
-					ConnectorDirection.DESTINATION, endpoint));
+			resolved.add(ConnectorConfigurationResolver.resolveResource(configured, null, EtlSide.DST, endpoint));
 		}
 
 		return resolved;
 	}
 
 	void validateConnectorResources(ConnectorRegistry registry, List<String> issues) {
+
 		try {
-			if (srcConf != null) {
-				resolveSrcResource(registry);
+			prepareSourceConfiguration();
+
+			if (source != null) {
+				ConnectorResource source = resolveSrcResource(registry);
+				resolveAdditionalSourceResources(registry, source, false);
+
+				if (getPrimaryDataSource() instanceof AbstractTableConfiguration) {
+					validateRecordSchema((AbstractTableConfiguration) getPrimaryDataSource(), source);
+				}
 			}
 		} catch (RuntimeException e) {
 			issues.add("Invalid source connector on etlItemConfiguration '" + getConfigCode() + "': " + e.getMessage());
 		}
 
 		try {
-			resolveDstResources(registry);
+			List<ConnectorResource> destinations = resolveDstResources(registry);
+
+			for (int index = 0; this.destinations != null && index < this.destinations.size(); index++) {
+				EtlDestinationConfiguration destination = this.destinations.get(index);
+				destination.setEtlSide(EtlSide.DST);
+				destination.initialize(this);
+				destination.setResolvedResource(destinations.get(index));
+
+				if (destination.getTableDataDestination() != null) {
+					validateRecordSchema(destination.getTableDataDestination(), destinations.get(index));
+				}
+			}
 		} catch (RuntimeException e) {
 			issues.add("Invalid destination connector on etlItemConfiguration '" + getConfigCode() + "': "
 					+ e.getMessage());
 		}
 	}
 
-	private ConnectorEndpoint selectConnector(ConnectorRegistry registry, String connectorId,
-			ConnectorDirection direction, boolean preferLegacy) {
-		String defaultId = direction == ConnectorDirection.SOURCE ? getRelatedEtlConf().getDefaultSourceConnector()
+	private void validateRecordSchema(AbstractTableConfiguration configuration, ConnectorResource resource) {
+
+		if (resource != null && resource.getEndpoint().getType() != ConnectorType.JDBC) {
+
+			if (configuration.getRecordSchema() == null) {
+				throw new IllegalArgumentException(
+						"recordSchema is required for non-JDBC resource '" + resource.getName() + "'");
+			}
+
+			configuration.getRecordSchema()
+					.resolveFields(resource.getEndpoint().getType() + " resource '" + resource.getName() + "'");
+		}
+	}
+
+	private ConnectorEndpoint selectConnector(ConnectorRegistry registry, String connectorId, EtlSide direction,
+			boolean preferLegacy) {
+
+		String defaultId = direction == EtlSide.SRC ? getRelatedEtlConf().getDefaultSourceConnector()
 				: getRelatedEtlConf().getDefaultDestinationConnector();
+
 		return registry.select(connectorId, defaultId, direction, preferLegacy);
 	}
 
 	public static EtlItemConfiguration fastCreate(AbstractTableConfiguration tableConfig,
-			boolean useMainEtlTableAsSrcConfIfNotExists, Connection conn) throws DBException {
+			boolean useMainEtlTableAsPrimarySourceIfNotExists, Connection conn) throws DBException {
 
 		EtlItemConfiguration etl = new EtlItemConfiguration();
-
-		if (tableConfig instanceof SrcConf) {
-			etl.setSrcConf((SrcConf) tableConfig);
-		} else {
-			SrcConf src = SrcConf.fastCreate(tableConfig, etl, conn);
-
-			etl.setSrcConf(src);
-		}
-
 		etl.setRelatedEtlConfig(tableConfig.getRelatedEtlConf());
+
+		if (tableConfig instanceof JdbcTablePrimaryDataSourceConfiguration) {
+			etl.setSource(sourceWithJdbcPrimary((JdbcTablePrimaryDataSourceConfiguration) tableConfig));
+		} else {
+			JdbcTablePrimaryDataSourceConfiguration.fastCreate(tableConfig, etl, conn);
+		}
 
 		return etl;
 
+	}
+
+	protected static EtlSourceConfiguration sourceWithJdbcPrimary(
+			JdbcTablePrimaryDataSourceConfiguration primaryDataSource) {
+		EtlSourceConfiguration source = new EtlSourceConfiguration();
+		source.setTableDataSource(primaryDataSource);
+		return source;
 	}
 
 	public static EtlItemConfiguration fastCreate(AbstractTableConfiguration tableConfig, Connection conn)
@@ -437,8 +1054,8 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 		this.fullLoaded = fullLoaded;
 	}
 
-	public Boolean hasDstConf() {
-		return utilities.listHasElement(this.getDstConf());
+	public Boolean hasDestinations() {
+		return utilities.listHasElement(this.getDestinations());
 	}
 
 	public String getId() {
@@ -449,49 +1066,54 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 		this.id = id;
 	}
 
-	public void init(EtlConfiguration relatedEtlConf, boolean testing, Connection srcConn, Connection dstConn)
-			throws DBException {
+	public void init(EtlConfiguration relatedEtlConf, boolean testing, Connection srcConn) throws DBException {
 
-		if (isInitialized())
+		if (isInitialized()) {
 			return;
+		}
 
 		this.setRelatedEtlConf(relatedEtlConf);
 
 		this.applyIncludes();
-
 		this.tryToLoadFromTemplate();
+
 		this.setRelatedEtlConfig(relatedEtlConf);
 		this.setTesting(testing);
+		this.prepareSourceConfiguration();
 		this.initializeConnectorResources();
 
-		if (!this.getSrcConf().doNotUseAsDatasource()) {
-			this.getSrcConf().init(this, srcConn, dstConn);
-
-			relatedEtlConf.addConfiguredTable(this.getSrcConf());
-		}
+		this.getSource().initializeDataSources();
 
 		String codeElements = "";
 
 		List<String> alreadyIncludedTables = new ArrayList<>();
 
-		if (utilities.listHasElement(this.getDstConf())) {
-			for (DstConf dst : this.getDstConf()) {
-				dst.init(this, srcConn, dstConn);
+		if (utilities.listHasElement(this.getDestinations())) {
 
-				relatedEtlConf.addConfiguredTable(dst);
+			try (DestinationConnectorConnections destinationConnections = createDestinationConnections(this)) {
 
-				if (!alreadyIncludedTables.contains(dst.getTableName())) {
-					alreadyIncludedTables.add(dst.getTableName());
+				for (EtlDestinationConfiguration dst : this.getDestinations()) {
+					dst.initialize(this);
 
-					codeElements = utilities.stringHasValue(codeElements) ? codeElements + "_and_" + dst.getTableName()
-							: dst.getTableName();
+					if (destinationConnections.isJdbc(dst)) {
+						relatedEtlConf.addConfiguredTable(dst.requireJdbcTableDestination());
+					}
+
+					if (!alreadyIncludedTables.contains(dst.getName())) {
+						alreadyIncludedTables.add(dst.getName());
+
+						codeElements = utilities.stringHasValue(codeElements) ? codeElements + "_and_" + dst.getAlias()
+								: dst.getAlias();
+					}
 				}
 			}
 		}
 
-		codeElements = utilities.stringHasValue(codeElements) ? codeElements : this.getSrcConf().getTableAlias();
+		String sourceAlias = this.getPrimaryDataSource().getAlias();
 
-		codeElements = this.getSrcConf().getTableAlias() + "_to_" + codeElements;
+		codeElements = utilities.stringHasValue(codeElements) ? codeElements : sourceAlias;
+
+		codeElements = sourceAlias + "_to_" + codeElements;
 
 		this.setShortCode(codeElements);
 
@@ -499,7 +1121,7 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 			this.setConfigCode(getRelatedEtlConf().finalizeItemCodeGeneration(codeElements));
 		}
 
-		this.tryToLoadChildItemConf(testing, srcConn, dstConn);
+		this.tryToLoadChildItemConf(testing, srcConn);
 
 		this.markAsInitialized();
 	}
@@ -510,87 +1132,99 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 		return codeElements;
 	}
 
-	private void tryToLoadChildItemConf(boolean testing, Connection srcConn, Connection dstConn) throws DBException {
+	private void tryToLoadChildItemConf(boolean testing, Connection srcConn) throws DBException {
 
 		if (this.hasChildItemConf()) {
+
 			for (EtlChildItemConfiguration childItem : this.getChildItemConf()) {
 				childItem.setParentItemConf(this);
 
 				if (!utilities.stringHasValue(childItem.getRelatedParentDstConfName())) {
-					if (utilities.listHasExactlyOneElement(this.getDstConf())) {
-						childItem.setRelatedParentDstConfName(this.getDstConf().get(0).getName());
+
+					if (utilities.listHasExactlyOneElement(this.getDestinations())) {
+						childItem.setRelatedParentDstConfName(this.getDestinations().get(0).getName());
 					} else {
 						throw new ForbiddenOperationException(
 								"The relatedParentDstConfName was not defined for the conf " + this.getConfigCode());
 					}
 				}
 
-				childItem.setRelatedParentDstConf(this.findDstConf(childItem.getRelatedParentDstConfName()));
+				childItem.setRelatedParentDstConf(this.findDestination(childItem.getRelatedParentDstConfName()));
 				childItem.setRelatedEtlConfig(getRelatedEtlConf());
-				childItem.init(getRelatedEtlConf(), testing, srcConn, dstConn);
+				childItem.init(getRelatedEtlConf(), testing, srcConn);
 			}
 		}
 	}
 
 	public void tryToCreateDefaultRecordsForAllTables() throws DBException {
-		OpenConnection dstConn = getRelatedEtlConf().tryOpenDstConn(this);
 		OpenConnection srcConn = getRelatedEtlConf().openSrcConn(this);
 
-		if (dstConn == null)
-			return;
-
 		try {
-			if (!this.hasDstConf()) {
-				this.setDstConf(DstConf.generateDefaultDstConf(this));
-			}
 
-			if (this.hasDstConf()) {
+			try (DestinationConnectorConnections destinationConnections = createDestinationConnections(this)) {
 
-				for (DstConf dst : this.getDstConf()) {
-					if (!dst.isParentsLoaded()) {
-						dst.loadParents(dstConn);
-					}
+				if (this.hasDestinations()) {
 
-					if (!dst.hasParentRefInfo()) {
-						continue;
-					}
+					for (EtlDestinationConfiguration dst : this.getDestinations()) {
 
-					for (ParentTable refInfo : dst.getParentRefInfo()) {
-						if (refInfo.isMetadata())
+						// Disabled destinations are never full loaded (see fullLoad), so their
+						// fields are unknown and their parents cannot be resolved.
+						if (dst.isDisabled()) {
 							continue;
-
-						if (!refInfo.isFullLoaded()) {
-							refInfo.fullLoad(dstConn);
 						}
 
-						if (refInfo.useSharedPKKey()) {
-							if (!refInfo.getSharedKeyRefInfo(dstConn).isFullLoaded()) {
-								refInfo.getSharedKeyRefInfo(dstConn).fullLoad(dstConn);
+						if (!destinationConnections.isJdbc(dst)) {
+							continue;
+						}
+						Connection dstConn = destinationConnections.get(dst);
+
+						JdbcTableDestinationConfiguration jdbcDestination = dst.requireJdbcTableDestination();
+
+						if (!jdbcDestination.isParentsLoaded()) {
+							jdbcDestination.loadParents(dstConn);
+						}
+
+						if (!jdbcDestination.hasParentRefInfo()) {
+							continue;
+						}
+
+						for (ParentTable refInfo : jdbcDestination.getParentRefInfo()) {
+
+							if (refInfo.isMetadata()) {
+								continue;
 							}
-						}
 
-						if (refInfo.getDefaultObject(dstConn) == null) {
-							getRelatedEtlConf()
-									.debug("Creating default dstRecord for table " + refInfo.getFullTableDescription());
+							if (!refInfo.isFullLoaded()) {
+								refInfo.fullLoad(dstConn);
+							}
 
-							try {
-								refInfo.generateAndSaveDefaultObject(srcConn, dstConn);
-							} catch (Exception e) {
-								getRelatedEtlConf()
-										.err("Error creating default record for table: " + refInfo.getTableAlias(), e);
+							if (refInfo.useSharedPKKey()) {
+
+								if (!refInfo.getSharedKeyRefInfo(dstConn).isFullLoaded()) {
+									refInfo.getSharedKeyRefInfo(dstConn).fullLoad(dstConn);
+								}
+							}
+
+							if (refInfo.getDefaultObject(dstConn) == null) {
+								getRelatedEtlConf().debug(
+										"Creating default dstRecord for table " + refInfo.getFullTableDescription());
+
+								try {
+									refInfo.generateAndSaveDefaultObject(srcConn, dstConn);
+								} catch (Exception e) {
+									getRelatedEtlConf().err(
+											"Error creating default record for table: " + refInfo.getTableAlias(), e);
+								}
 							}
 						}
 					}
+					destinationConnections.markAllAsSuccessfullyTerminated();
 				}
-
-				dstConn.markAsSuccessifullyTerminated();
-				srcConn.markAsSuccessifullyTerminated();
 			}
+			srcConn.markAsSuccessifullyTerminated();
 		} finally {
-			dstConn.finalizeConnection(this);
 			srcConn.finalizeConnection(this);
 		}
-
 	}
 
 	public Boolean hasManualMapPrimaryKeyOnField() {
@@ -599,145 +1233,203 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 
 	public synchronized void fullLoad(EtlOperationConfig operationConfig) throws DBException {
 
-		OpenConnection dstConn = this.getRelatedEtlConf().tryOpenDstConn(this);
-		OpenConnection srcConn = this.getRelatedEtlConf().openSrcConn(this);
-
-		try {
-			this.fullLoad(operationConfig, srcConn, dstConn);
-		} finally {
-			finalizeConnection(srcConn, this);
-
-			finalizeConnection(dstConn, this);
-		}
-
-	}
-
-	public synchronized void fullLoad(EtlOperationConfig operationConfig, Connection srcConn, Connection dstConn)
-			throws DBException {
-
 		if (this.isFullLoaded()) {
 			return;
 		}
+
+		prepareDestinationConfigurationsForConnectorFullLoad();
+
+		this.getSource().fullLoad();
+
+		JdbcTablePrimaryDataSourceConfiguration jdbcSource = getPrimaryDataSource() instanceof JdbcTablePrimaryDataSourceConfiguration
+				? (JdbcTablePrimaryDataSourceConfiguration) getPrimaryDataSource()
+				: null;
+
+		EtlObjectConfiguration sourceConnectionOwner = jdbcSource != null ? jdbcSource
+				: this.getEtlDatabaseDataSource();
+		OpenConnection sourceConnection = sourceConnectionOwner.openConnection(sourceConnectionOwner);
+
+		try {
+			fullLoad(operationConfig, jdbcSource, sourceConnection);
+
+			sourceConnection.markAsSuccessifullyTerminated();
+		} finally {
+			sourceConnection.finalizeConnection(sourceConnectionOwner);
+		}
+	}
+
+	private void prepareDestinationConfigurationsForConnectorFullLoad() throws DBException {
+		initializeConnectorResources();
+	}
+
+	private void ensureDefaultConnectorDestination() {
+		prepareSourceConfiguration();
+
+		if (!hasDestinations()
+				&& (utilities.stringHasValue(generatedDestinationConnector) || getRelatedEtlConf().hasDstConnInfo()
+						|| utilities.stringHasValue(getRelatedEtlConf().getDefaultDestinationConnector()))) {
+			ConnectorEndpoint endpoint = selectConnector(getRelatedEtlConf().getInitializedConnectorRegistry(),
+					generatedDestinationConnector, EtlSide.DST, true);
+
+			if (endpoint.getType() == ConnectorType.JDBC) {
+				EtlDestinationConfiguration destination = new EtlDestinationConfiguration();
+				ConnectorResourceConfiguration resource = new ConnectorResourceConfiguration();
+				resource.setConnector(
+						utilities.stringHasValue(generatedDestinationConnector) ? generatedDestinationConnector
+								: getRelatedEtlConf().getDefaultDestinationConnector());
+				resource.setName(getPrimaryDataSource().getName());
+				destination.setResource(resource);
+				JdbcTableDestinationConfiguration table = new JdbcTableDestinationConfiguration(
+						getPrimaryDataSource().getName());
+				if (getPrimaryDataSource() instanceof JdbcTablePrimaryDataSourceConfiguration) {
+					JdbcTablePrimaryDataSourceConfiguration jdbc = getPrimaryDataSource().requireJdbc();
+					table.setDstType(jdbc.getDstType());
+					table.setObservationDateFields(jdbc.getObservationDateFields());
+					table.setRemoveForbidden(jdbc.isRemoveForbidden());
+					table.setOnConflict(jdbc.onConflict());
+					table.setWinningRecordFieldsInfo(jdbc.getWinningRecordFieldsInfo());
+					table.setManualMapPrimaryKeyOnField(jdbc.getManualMapPrimaryKeyOnField());
+				}
+				table.setAutomaticalyGenerated(true);
+				Object schema = null;
+
+				if (getRelatedEtlConf().getConnectors() != null) {
+
+					for (ConnectorEndpointConfiguration configuredEndpoint : getRelatedEtlConf().getConnectors()) {
+
+						if (resource.getConnector() != null
+								&& resource.getConnector().equals(configuredEndpoint.getId())) {
+							schema = configuredEndpoint.getProperties().get("schema");
+							break;
+						}
+					}
+				}
+
+				if (schema != null) {
+					table.setSchema(String.valueOf(schema));
+				}
+				destination.setTableDataDestination(table);
+				setDestinations(Collections.singletonList(destination));
+			}
+		}
+	}
+
+	private void fullLoad(EtlOperationConfig operationConfig, JdbcTablePrimaryDataSourceConfiguration jdbcSource,
+			Connection sourceConnection) throws DBException {
+
 		this.getRelatedEtlConf().info("Starting full load of etlItemConfiguration {}", this);
 
 		if (!hasManualMapPrimaryKeyOnField()) {
 			setManualMapPrimaryKeyOnField(getRelatedEtlConf().getManualMapPrimaryKeyOnField());
 		}
 
-		if (!this.srcConf.hasDstType()) {
-			this.srcConf.setDstType(operationConfig.getDstType());
-		}
-
-		if (!this.getSrcConf().doNotUseAsDatasource()) {
-			this.getSrcConf().init(this, srcConn, dstConn);
-
-			this.getSrcConf().fullLoad(srcConn);
+		if (jdbcSource != null && !jdbcSource.hasDstType()) {
+			jdbcSource.setDstType(operationConfig.getDstType());
 		}
 
 		try {
 
-			getSrcConf().setParentConf(this);
+			if (jdbcSource != null) {
+				jdbcSource.setParentConf(this);
+			}
 
-			if (this.getRelatedEtlConf().hasDstConnInfo()) {
+			if (hasDestinations()) {
 
-				if (!this.hasDstConf()) {
-					this.setDstConf(DstConf.generateDefaultDstConf(this));
-				}
+				for (EtlDestinationConfiguration map : getDestinations()) {
 
-				for (DstConf map : this.getDstConf()) {
-
-					if (map.isDisabled())
+					if (map.isDisabled()) {
 						continue;
-
-					map.setRelatedConnInfo(getRelatedEtlConf().getDstConnInfo());
-
-					map.setParentConf(this);
-					map.setDstType(this.getSrcConf().getDstType());
-
-					try {
-						map.tryToLoadSchemaInfo(this.relatedEtlSchemaObject, dstConn);
-					} catch (DatabaseResourceDoesNotExists e) {
-						if (map.getDstType().isDb() && !this.createDstTableIfNotExists()) {
-							throw e;
-						}
-
-						map.setInMemoryTable(true);
 					}
 
-					if (map.isInMemoryTable()) {
-						map.fullLoad(dstConn);
+					map.initialize(this);
 
-						if (map.getDstType().isDb() && this.createDstTableIfNotExists()) {
-							map.createTable(dstConn);
-						}
+					if (map.getResolvedResource().getEndpoint().getType() != ConnectorType.JDBC) {
+						map.fullLoad(null);
 					} else {
-						map.loadFields(dstConn);
-
-						if (map.isAutomaticalyGenerated() && getSrcConf().hasParents()) {
-							map.setParents(getSrcConf().tryToCloneAllParentsForOtherTable(map, dstConn));
-						}
-
-						if (!isDoNotFullLoadDstConf()) {
-							map.init(this, srcConn, dstConn);
-
-							map.fullLoad(dstConn);
-
-							map.generateAllFieldsMapping(dstConn);
-						}
-
+						this.fullLoadJdbcDestination(map, jdbcSource, sourceConnection);
 					}
-
-				}
-			} else {
-				if (hasDstConf()) {
-					// Force the dstConf to be inMemory
-
-					for (DstConf dstConf : this.getDstConf()) {
-						dstConf.init(this, srcConn, dstConn);
-
-						dstConf.setInMemoryTable(true);
-						dstConf.setDstType(this.getSrcConf().getDstType());
-
-						dstConf.fullLoad(srcConn);
-					}
-
 				}
 			}
 
 			if (operationConfig.writeOperationHistory()
 					|| operationConfig.getRelatedEtlConf().getGeneralBehaviourOnEtlException().log()) {
 
-				if (!this.getSrcConf().doNotUseAsDatasource()) {
-					this.getSrcConf().generateStagingTables(srcConn);
+				if (jdbcSource != null && !jdbcSource.doNotUseAsDatasource()) {
+					jdbcSource.generateStagingTables(sourceConnection);
 				}
 			}
 
-			this.setFullLoaded(true);
+			setFullLoaded(true);
 
-			this.getRelatedEtlConf().info("Full load done for etlItemConfiguration {}", this);
-
+			getRelatedEtlConf().info("Full load done for etlItemConfiguration {}", this);
 		} catch (SQLException e) {
 			throw new DBException(e);
 		}
-
 	}
 
-	public DstConf findDstConf(String dstConfName) {
-		if (this.hasDstConf()) {
-			for (DstConf conf : this.getDstConf()) {
-				if (conf.getTableAlias() != null && conf.getTableAlias().equals(dstConfName)) {
+	private void fullLoadJdbcDestination(EtlDestinationConfiguration map,
+			JdbcTablePrimaryDataSourceConfiguration jdbcSource, Connection sourceConnection)
+			throws DBException, SQLException {
+		OpenConnection destinationConnection = map.openConnection(map);
+		JdbcTableDestinationConfiguration jdbcDestination = map.requireJdbcTableDestination();
+
+		try {
+
+			try {
+				jdbcDestination.tryToLoadSchemaInfo(relatedEtlSchemaObject, destinationConnection);
+			} catch (DatabaseResourceDoesNotExists e) {
+
+				if (!createDstTableIfNotExists()) {
+					throw e;
+				}
+				jdbcDestination.setInMemoryTable(true);
+			}
+
+			if (jdbcDestination.isInMemoryTable()) {
+				map.fullLoad(destinationConnection);
+
+				if (createDstTableIfNotExists()) {
+					jdbcDestination.createTable(destinationConnection);
+				}
+			} else {
+				jdbcDestination.loadFields(destinationConnection);
+
+				if (jdbcDestination.isAutomaticalyGenerated() && jdbcSource != null && jdbcSource.hasParents()) {
+					jdbcDestination.setParents(
+							jdbcSource.tryToCloneAllParentsForOtherTable(jdbcDestination, destinationConnection));
+				}
+
+				if (!isDoNotFullLoadDestinations()) {
+					map.fullLoad(destinationConnection);
+					map.generateAllFieldsMapping(destinationConnection);
+				}
+			}
+			destinationConnection.markAsSuccessifullyTerminated();
+		} finally {
+			destinationConnection.finalizeConnection(map);
+		}
+	}
+
+	public EtlDestinationConfiguration findDestination(String destinationName) {
+
+		if (this.hasDestinations()) {
+
+			for (EtlDestinationConfiguration conf : this.getDestinations()) {
+
+				if (conf.getAlias() != null && conf.getAlias().equals(destinationName)) {
 					return conf;
 				}
 			}
 
-			DstConf found = null;
+			EtlDestinationConfiguration found = null;
 
-			for (DstConf conf : this.getDstConf()) {
+			for (EtlDestinationConfiguration conf : this.getDestinations()) {
 
-				if (conf.getTableName().equals(dstConfName)) {
+				if (conf.getName().equals(destinationName)) {
+
 					if (found != null) {
-						throw new ForbiddenOperationException("Multiple dstParent found with name '" + dstConfName
-								+ "'. Please use tableAlias to refere one of them.");
+						throw new ForbiddenOperationException("Multiple destinations found with name '"
+								+ destinationName + "'. Please use an alias to refer to one of them.");
 					}
 
 					found = conf;
@@ -758,6 +1450,7 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 		this.setRelatedEtlConf(relatedEtlConf);
 
 		if (this.hasChildItemConf()) {
+
 			for (EtlChildItemConfiguration child : this.getChildItemConf()) {
 				child.setRelatedEtlConf(relatedEtlConf);
 			}
@@ -773,7 +1466,7 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 	}
 
 	public String getConfigCode() {
-		return hasManualConfigCode() ? configCode : this.srcConf == null ? null : this.srcConf.getTableName();
+		return hasManualConfigCode() ? configCode : source == null ? null : getPrimaryDataSource().getObjectName();
 	}
 
 	public void setConfigCode(String configCode) {
@@ -788,13 +1481,16 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 		return getRelatedEtlConf().getOriginAppLocationCode();
 	}
 
+	@Override
 	public DBConnectionInfo getSrcConnInfo() {
 		return getRelatedEtlConf().getSrcConnInfo();
 	}
 
 	public Boolean hasDstWithJoinFieldsToSrc() {
-		for (DstConf dst : this.dstConf) {
-			if (dst.hasJoinFields()) {
+
+		for (EtlDestinationConfiguration dst : this.destinations) {
+
+			if (utilities.listHasElement(dst.getJoinFields())) {
 				return true;
 			}
 		}
@@ -809,15 +1505,15 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 
 	public EtlDatabaseObject retrieveRecordInSrc(EtlDatabaseObject parentRecordInOrigin, Connection srcConn)
 			throws DBException {
+		JdbcTablePrimaryDataSourceConfiguration jdbcSource = requireJdbcPrimaryDataSource();
 
-		if (!this.getSrcConf().isComplex()) {
-			return DatabaseObjectDAO.getByOid(srcConf, parentRecordInOrigin.getObjectId(), srcConn);
+		if (!jdbcSource.isComplex()) {
+			return DatabaseObjectDAO.getByOid(jdbcSource, parentRecordInOrigin.getObjectId(), srcConn);
 		} else {
 
-			EtlDatabaseObjectSearchParams searchParams = new EtlDatabaseObjectSearchParams(srcConf, null);
+			EtlDatabaseObjectSearchParams searchParams = new EtlDatabaseObjectSearchParams(jdbcSource, null);
 
-			searchParams
-					.setExtraCondition(this.getSrcConf().getPrimaryKey().parseToParametrizedStringConditionWithAlias());
+			searchParams.setExtraCondition(jdbcSource.getPrimaryKey().parseToParametrizedStringConditionWithAlias());
 
 			searchParams.setSyncStartDate(getRelatedEtlConf().getStartDate());
 
@@ -828,22 +1524,26 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 
 			String sql = searchClauses.generateSQL(srcConn);
 
-			EtlDatabaseObject simpleValue = DatabaseObjectDAO.find(getSrcConf().getLoadHealper(),
-					getSrcConf().generateEtlRecordClass(getSrcConnInfo()), sql, searchClauses.getParameters(), srcConn);
+			EtlDatabaseObject simpleValue = BaseDAO.find(jdbcSource.getLoadHealper(),
+					jdbcSource.generateEtlRecordClass(EtlSide.SRC), sql, searchClauses.getParameters(), srcConn);
 
 			return simpleValue;
 		}
 	}
 
 	public Boolean containsDstTable(String tableName) {
-		if (utilities.listHasElement(getDstConf())) {
-			for (DstConf dst : getDstConf()) {
-				if (dst.getTableName().equals(tableName)) {
+
+		if (utilities.listHasElement(getDestinations())) {
+
+			for (EtlDestinationConfiguration dst : getDestinations()) {
+
+				if (dst.getName().equals(tableName)) {
 					return true;
 				}
 			}
 		} else {
-			if (getSrcConf().getTableName().equals(tableName)) {
+
+			if (getPrimaryDataSource().getObjectName().equals(tableName)) {
 				return true;
 			}
 		}
@@ -851,17 +1551,20 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 		return false;
 	}
 
-	public DstConf findDstTable_(EtlOperationConfig operationConfig, String tableName) throws DBException {
+	public EtlDestinationConfiguration findDestination(EtlOperationConfig operationConfig, String tableName)
+			throws DBException {
 
-		if (!containsDstTable(tableName))
+		if (!containsDstTable(tableName)) {
 			return null;
+		}
 
 		if (!isFullLoaded()) {
 			fullLoad(operationConfig);
 		}
 
-		for (DstConf dst : getDstConf()) {
-			if (dst.getTableName().equals(tableName)) {
+		for (EtlDestinationConfiguration dst : getDestinations()) {
+
+			if (dst.getName().equals(tableName)) {
 				return dst;
 			}
 		}
@@ -879,6 +1582,7 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 
 	public List<EtlItemConfiguration> generateDynamicItems(EtlConfiguration relatedEtlConf, Connection conn)
 			throws DBException {
+
 		if (!this.isDynamic()) {
 			throw new ForbiddenOperationException(
 					"This item [" + this.getConfigCode() + " Is not dynamic!!! You cannot generate Dynamic Items");
@@ -906,18 +1610,23 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 			Connection conn) throws DBException {
 
 		EtlItemConfiguration item = new EtlItemConfiguration();
+
 		item.setRelatedEtlConfig(relatedEtlConf);
+
 		if (hasManualConfigCode()) {
 			item.setConfigCode(this.configCode);
 		}
 
-		item.setSrcConf(new SrcConf());
-		item.getSrcConf().copyFromOther(this.getSrcConf(), schemaInfoSrc, item, conn);
+		JdbcTablePrimaryDataSourceConfiguration clonedPrimary = new JdbcTablePrimaryDataSourceConfiguration();
+		item.setSource(sourceWithJdbcPrimary(clonedPrimary));
+		item.prepareSourceConfiguration();
+		clonedPrimary.copyFromOther(this.requireJdbcPrimaryDataSource(), schemaInfoSrc, item, conn);
 
-		if (this.hasDstConf()) {
-			item.setDstConf(DstConf.cloneAll(this.getDstConf(), this, schemaInfoSrc, conn));
+		if (this.hasDestinations()) {
+			item.setDestinations(EtlDestinationConfiguration.copyAll(this.getDestinations()));
 		}
 		item.setThreadingMode(this.getParallelProcessingStrategyType());
+		item.setResumeFinishedOnNewRecords(this.getResumeFinishedOnNewRecords());
 		item.setDisabled(this.isDisabled());
 		item.setManualMapPrimaryKeyOnField(this.getManualMapPrimaryKeyOnField());
 		item.setCreateDstTableIfNotExists(this.isCreateDstTableIfNotExists());
@@ -933,17 +1642,19 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 	public void copyFromOther(EtlItemConfiguration toCopyFrom, EtlConfiguration relatedEtlConf,
 			Boolean ignoreMissingParamsOnElements, Connection conn) throws DBException {
 
-		this.setSrcConf(new SrcConf());
 		this.setRelatedEtlConfig(relatedEtlConf);
+		JdbcTablePrimaryDataSourceConfiguration clonedPrimary = new JdbcTablePrimaryDataSourceConfiguration();
+		this.setSource(sourceWithJdbcPrimary(clonedPrimary));
+		this.prepareSourceConfiguration();
+		clonedPrimary.setIgnoreMissingParameters(ignoreMissingParamsOnElements);
+		clonedPrimary.copyFromOther(toCopyFrom.requireJdbcPrimaryDataSource(), null, this, conn);
 
-		this.getSrcConf().setIgnoreMissingParameters(ignoreMissingParamsOnElements);
-		this.getSrcConf().copyFromOther(toCopyFrom.getSrcConf(), null, this, conn);
-
-		if (toCopyFrom.hasDstConf()) {
-			this.setDstConf(DstConf.cloneAll(toCopyFrom.getDstConf(), this, null, conn));
+		if (toCopyFrom.hasDestinations()) {
+			this.setDestinations(EtlDestinationConfiguration.copyAll(toCopyFrom.getDestinations()));
 		}
 
 		this.setDisabled(toCopyFrom.isDisabled());
+		this.setResumeFinishedOnNewRecords(toCopyFrom.getResumeFinishedOnNewRecords());
 		this.setManualMapPrimaryKeyOnField(toCopyFrom.getManualMapPrimaryKeyOnField());
 		this.setCreateDstTableIfNotExists(toCopyFrom.isCreateDstTableIfNotExists());
 		this.setTesting(toCopyFrom.isTesting());
@@ -953,28 +1664,30 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 
 	@Override
 	public void tryToReplacePlaceholders(EtlDatabaseObject schemaInfoSrc) {
+
 		if (hasManualConfigCode()) {
 			setConfigCode(utilities.tryToReplacePlaceholders(this.configCode, schemaInfoSrc));
 		}
 
-		this.getSrcConf().tryToReplacePlaceholders(schemaInfoSrc);
+		this.getSource().tryToReplacePlaceholders(schemaInfoSrc);
 
-		if (hasDstConf()) {
-			for (DstConf dstConf : this.getDstConf()) {
-				dstConf.tryToReplacePlaceholders(schemaInfoSrc);
+		if (hasDestinations()) {
+
+			for (EtlDestinationConfiguration destination : this.getDestinations()) {
+				destination.tryToReplacePlaceholders(schemaInfoSrc);
 			}
 		}
 	}
 
-	public void doMinimalTableInitialization(Connection srcConn, Connection dstConn)
+	public void doMinimalTableInitialization(Connection srcConn, DestinationConnectorConnections destinationConnections)
 			throws DatabaseResourceDoesNotExists, DBException, ForbiddenOperationException {
 
-		this.srcConf.tryToLoadSchemaInfo(null, srcConn);
+		this.getPrimaryDataSource().tryToLoadSchemaInfo(null, srcConn);
 
-		if (hasDstConf()) {
-			for (DstConf conf : this.getDstConf()) {
-				conf.tryToLoadSchemaInfo(null, dstConn);
+		if (hasDestinations()) {
 
+			for (EtlDestinationConfiguration conf : this.getDestinations()) {
+				conf.tryToLoadSchemaInfo(null, destinationConnections.getIfJdbc(conf));
 			}
 		}
 	}
@@ -987,6 +1700,7 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 		super.tryToLoadFromTemplate();
 
 		setDisabled(disabled);
+
 		if (utilities.stringHasValue(manuallyConfiguredCode)) {
 			setConfigCode(manuallyConfiguredCode);
 		}
@@ -1005,32 +1719,47 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 		return allParameters;
 	}
 
-	public void ensureEtlStageTableExists(EtlCounter counter, EtlOperationConfig operationConfig, Connection srcConn,
-			Connection dstConn) throws DBException {
+	public void ensureEtlStageTableExists(EtlCounter counter, EtlOperationConfig operationConfig, Connection srcConn)
+			throws DBException {
 
+		try (DestinationConnectorConnections destinationConnections = createDestinationConnections(this)) {
+			ensureEtlStageTableExists(counter, operationConfig, srcConn, destinationConnections);
+		}
+	}
+
+	public void ensureEtlStageTableExists(EtlCounter counter, EtlOperationConfig operationConfig, Connection srcConn,
+			DestinationConnectorConnections destinationConnections) throws DBException {
 		counter.increase();
 
-		this.fullLoad(operationConfig, srcConn, dstConn);
+		this.fullLoad(operationConfig);
 
-		if (!this.getSrcConf().doNotUseAsDatasource()) {
-			this.getSrcConf().ensureEtlStageTableExists(counter, srcConn, dstConn);
+		PrimaryDataSourceConfiguration primaryDataSource = getPrimaryDataSource();
+
+		if (!(primaryDataSource instanceof JdbcTablePrimaryDataSourceConfiguration)
+				|| !((JdbcTablePrimaryDataSourceConfiguration) primaryDataSource).doNotUseAsDatasource()) {
+			StageAreaStorageManager.ensureSourceStageTables(primaryDataSource, srcConn);
 		}
 
-		if (hasDstConf()) {
-			for (DstConf dstConf : this.getDstConf()) {
+		if (hasDestinations()) {
 
-				if (dstConf.isDisabled())
+			for (EtlDestinationConfiguration destination : this.getDestinations()) {
+
+				// Disabled destinations are never loaded nor written, so they need no stage table.
+				if (destination.isDisabled()) {
 					continue;
+				}
 
-				dstConf.setRelatedConnInfo(((OpenConnection) dstConn).getDbConnInfo());
-
-				dstConf.ensureEtlStageTableExists(counter, srcConn, dstConn);
+				if (destinationConnections.isJdbc(destination)) {
+					destination.requireJdbcTableDestination().ensureEtlStageTableExists(counter, srcConn,
+							destinationConnections);
+				}
 			}
 		}
 
 		if (hasChildItemConf()) {
+
 			for (EtlItemConfiguration child : this.getChildItemConf()) {
-				child.ensureEtlStageTableExists(counter, operationConfig, srcConn, dstConn);
+				child.ensureEtlStageTableExists(counter, operationConfig, srcConn);
 			}
 		}
 	}
@@ -1038,30 +1767,36 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 	public List<EtlDataSource> collectAllAvaliableDataSources(Connection conn) {
 		List<EtlDataSource> ds = new ArrayList<>();
 
-		if (!this.getSrcConf().doNotUseAsDatasource()) {
-			ds.add(this.getSrcConf());
+		PrimaryDataSourceConfiguration primary = this.getPrimaryDataSource();
 
-			ds.addAll(this.getSrcConf().getAvaliableExtraDataSource());
+		if (primary instanceof EtlDataSource && (!(primary instanceof JdbcTablePrimaryDataSourceConfiguration)
+				|| !((JdbcTablePrimaryDataSourceConfiguration) primary).doNotUseAsDatasource())) {
+			ds.add(primary);
+			ds.addAll(this.getSource().getAvailableAdditionalDataSources());
 		}
 
-		if (this.getSrcConf().hasExpansionDs()) {
-			ds.add(this.getSrcConf().getExpansionDataSource());
+		if (primary instanceof JdbcTablePrimaryDataSourceConfiguration
+				&& ((JdbcTablePrimaryDataSourceConfiguration) primary).hasExpansionDs()) {
+			ds.add(((JdbcTablePrimaryDataSourceConfiguration) primary).getExpansionDataSource());
 		}
 
-		if (this.getSrcConf().hasAuxExtractTable()) {
-			ds.addAll(this.getSrcConf().getAuxExtractTable());
+		if (primary instanceof JdbcTablePrimaryDataSourceConfiguration
+				&& ((JdbcTablePrimaryDataSourceConfiguration) primary).hasAuxExtractTable()) {
+			ds.addAll(((JdbcTablePrimaryDataSourceConfiguration) primary).getAuxExtractTable());
 		}
 
 		return ds;
 	}
 
 	public boolean ignoreNoDstIssue() {
-		return hasAllDstConfDisabled() || allDstConfIgnoreNoDstIssue();
+		return hasAllDestinationsDisabled() || allDestinationsIgnoreNoDstIssue();
 	}
 
-	public boolean hasAllDstConfDisabled() {
-		for (DstConf dstConf : this.getDstConf()) {
-			if (!dstConf.isDisabled()) {
+	public boolean hasAllDestinationsDisabled() {
+
+		for (EtlDestinationConfiguration destination : this.getDestinations()) {
+
+			if (!destination.isDisabled()) {
 				return false;
 			}
 		}
@@ -1069,9 +1804,11 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 		return true;
 	}
 
-	public boolean allDstConfIgnoreNoDstIssue() {
-		for (DstConf dstConf : this.getDstConf()) {
-			if (!dstConf.ignoreNoDstIssue()) {
+	public boolean allDestinationsIgnoreNoDstIssue() {
+
+		for (EtlDestinationConfiguration destination : this.getDestinations()) {
+
+			if (!destination.ignoreNoDstIssue()) {
 				return false;
 			}
 		}
@@ -1081,6 +1818,7 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 
 	@Override
 	public boolean equals(Object obj) {
+
 		if (obj instanceof EtlItemConfiguration) {
 			EtlItemConfiguration objAsItem = (EtlItemConfiguration) obj;
 
@@ -1093,11 +1831,12 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 	}
 
 	public boolean canQuickTransform(EtlProcessor processor) {
-		if (this.getDstConf().size() != 1) {
+
+		if (this.getDestinations().size() != 1) {
 			return false;
 		}
 
-		DstConf destination = this.getDstConf().get(0);
+		EtlDestinationConfiguration destination = this.getDestinations().get(0);
 		ConnectorType connectorType = getResolvedDstResource(destination).getEndpoint().getType();
 
 		if (connectorType == ConnectorType.FILE) {
@@ -1105,7 +1844,8 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 		}
 
 		if (connectorType == ConnectorType.JDBC) {
-			EtlDstType dstType = processor.determineDstType(destination);
+			EtlDstType dstType = processor.determineDstType(destination.requireJdbcTableDestination());
+
 			if (dstType.isFile()) {
 				return true;
 			}

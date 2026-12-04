@@ -3,9 +3,9 @@ package org.openmrs.module.epts.etl.connector.conf;
 import java.util.Collections;
 import java.util.Set;
 
-import org.openmrs.module.epts.etl.connector.ConnectorCapability;
 import org.openmrs.module.epts.etl.connector.ConnectorEndpoint;
 import org.openmrs.module.epts.etl.connector.ConnectorType;
+import org.openmrs.module.epts.etl.connector.capability.ConnectorCapability;
 
 /** Endpoint representation used before a concrete connector is installed. */
 final class ConfiguredConnectorEndpoint implements ConnectorEndpoint {
@@ -39,7 +39,8 @@ final class ConfiguredConnectorEndpoint implements ConnectorEndpoint {
 	@Override
 	public Set<ConnectorCapability> getCapabilities() {
 		if (configuration.getType() == ConnectorType.FILE) {
-			return java.util.EnumSet.of(ConnectorCapability.WRITE, ConnectorCapability.BATCH_WRITE);
+			return java.util.EnumSet.of(ConnectorCapability.READ, ConnectorCapability.BATCH_READ,
+					ConnectorCapability.WRITE, ConnectorCapability.BATCH_WRITE);
 		}
 		return Collections.emptySet();
 	}

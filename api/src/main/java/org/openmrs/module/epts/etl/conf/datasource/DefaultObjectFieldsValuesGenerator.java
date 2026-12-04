@@ -28,17 +28,21 @@ public class DefaultObjectFieldsValuesGenerator implements JavaObjectFieldsValue
 			throws DBException, ForbiddenOperationException {
 
 		Map<String, FieldTransformingInfo> map = new HashMap<>();
+		org.openmrs.module.epts.etl.connector.capability.ConnectorRecordReader<?> reader =
+				org.openmrs.module.epts.etl.connector.jdbc.JdbcConnectorRuntimeAdapters.reader(srcConn);
+		org.openmrs.module.epts.etl.connector.capability.ConnectorRecordWriter<?> writer =
+				org.openmrs.module.epts.etl.connector.jdbc.JdbcConnectorRuntimeAdapters.writer(dstConn);
 
 		Set<EtlDatabaseObject> set = avaliableSrcObjects != null ? new HashSet<>(avaliableSrcObjects) : null;
 
 		for (TransformableDataSourceField field : dataSource.getObjectFields()) {
-			if (field.shouldBeProcessed(srcObject, set, srcConn, dstConn)) {
+			if (field.shouldBeProcessed(srcObject, set, reader, writer)) {
 				if (field.hasAuxFieldMapping()) {
 
 					try {
 						field.setValue(field
 								.getAuxFieldMapping().getTransformerInstance().transform(processor, srcObject,
-										dstObject, avaliableSrcObjects, field.getAuxFieldMapping(), srcConn, dstConn)
+										dstObject, avaliableSrcObjects, field.getAuxFieldMapping(), reader, writer)
 								.getTransformedValue());
 
 						if (field.getDefaultValue() != null) {
@@ -53,7 +57,7 @@ public class DefaultObjectFieldsValuesGenerator implements JavaObjectFieldsValue
 				}
 
 				FieldTransformingInfo fieldInfo = field.getTransformerInstance().transform(processor, srcObject,
-						dstObject, avaliableSrcObjects, field, srcConn, dstConn);
+						dstObject, avaliableSrcObjects, field, reader, writer);
 
 				if (dstObject.getEtlDefaultEtlException() != null) {
 					throw (EtlExceptionImpl) dstObject.getEtlDefaultEtlException();
@@ -67,12 +71,14 @@ public class DefaultObjectFieldsValuesGenerator implements JavaObjectFieldsValue
 	}
 
 	public static JavaObjectFieldsValuesGenerator getInstance() {
-		if (defaultGenerator != null)
+		if (defaultGenerator != null) {
 			return defaultGenerator;
+		}
 
 		synchronized (LOCK_STRING) {
-			if (defaultGenerator != null)
+			if (defaultGenerator != null) {
 				return defaultGenerator;
+			}
 
 			defaultGenerator = new DefaultObjectFieldsValuesGenerator();
 

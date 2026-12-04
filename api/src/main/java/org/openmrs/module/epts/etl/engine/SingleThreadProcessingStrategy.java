@@ -2,12 +2,11 @@ package org.openmrs.module.epts.etl.engine;
 
 import java.util.List;
 
+import org.openmrs.module.epts.etl.connector.capability.reader.ConnectorRecordReadersAggregator;
+import org.openmrs.module.epts.etl.connector.capability.writer.ConnectorRecordWritersAggregator;
 import org.openmrs.module.epts.etl.engine.record_intervals_manager.IntervalExtremeRecord;
-import org.openmrs.module.epts.etl.connector.ConnectorRecordReader;
-import org.openmrs.module.epts.etl.connector.ConnectorRecordWriters;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
 import org.openmrs.module.epts.etl.processor.TaskProcessor;
-import org.openmrs.module.epts.etl.utilities.db.conn.OpenConnection;
 
 /** Executes extraction, transformation and loading sequentially. */
 public class SingleThreadProcessingStrategy implements EngineProcessingStrategy {
@@ -17,6 +16,7 @@ public class SingleThreadProcessingStrategy implements EngineProcessingStrategy 
 			throws Exception {
 
 		for (IntervalExtremeRecord interval : intervals) {
+
 			if (engine.stopRequested() || engine.isStopped()) {
 				engine.logWarn("Aborting engine as stop requested!", 10, true);
 				return;
@@ -26,20 +26,19 @@ public class SingleThreadProcessingStrategy implements EngineProcessingStrategy 
 
 			boolean persistWork = !engine.getRelatedEtlConf().hasTestingItem();
 
-			ConnectorRecordWriters writers = engine.getEtlItemConfiguration().createDestinationWriters(engine);
-			ConnectorRecordReader<T> reader = engine.getEtlItemConfiguration().createSourceReader(
-					engine.getSearchParams(), engine, writers);
-			OpenConnection srcConn = reader.unwrap(OpenConnection.class);
-			OpenConnection dstConn = writers.unwrapShared(OpenConnection.class);
+			ConnectorRecordWritersAggregator writers = engine.getEtlItemConfiguration()
+					.createDestinationWriters(engine);
+			ConnectorRecordReadersAggregator readers = engine.getEtlItemConfiguration()
+					.createSourceReaders(engine.getSearchParams(), engine, writers);
 
 			try {
-				engine.performExtractTransformationAndLoading(processor, true, persistWork, reader, writers);
+				engine.performExtractTransformationAndLoading(processor, true, persistWork, readers, writers);
 
 				if (processor.getTaskResultInfo().hasFatalError()) {
 					engine.stopOperationDueError(processor.getTaskResultInfo().getFatalException());
 				}
 			} finally {
-				OpenConnection.finalizeAllConnections(engine, srcConn, dstConn);
+				engine.finalizeConnections(readers, writers);
 			}
 		}
 	}

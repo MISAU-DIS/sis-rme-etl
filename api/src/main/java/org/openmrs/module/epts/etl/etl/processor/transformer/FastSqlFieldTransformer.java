@@ -10,9 +10,11 @@ import org.openmrs.module.epts.etl.conf.datasource.QueryDataSourceConfig;
 import org.openmrs.module.epts.etl.conf.interfaces.EtlTransformTarget;
 import org.openmrs.module.epts.etl.conf.interfaces.TransformableField;
 import org.openmrs.module.epts.etl.conf.types.ActionOnEtlIssue;
+import org.openmrs.module.epts.etl.conf.types.EtlSide;
+import org.openmrs.module.epts.etl.connector.capability.ConnectorRecordReader;
+import org.openmrs.module.epts.etl.connector.jdbc.JdbcConnectorRuntimeAdapters;
 import org.openmrs.module.epts.etl.etl.processor.EtlProcessor;
 import org.openmrs.module.epts.etl.exceptions.EmptyTransformedValueException;
-import org.openmrs.module.epts.etl.exceptions.EtlConfException;
 import org.openmrs.module.epts.etl.exceptions.EtlExceptionImpl;
 import org.openmrs.module.epts.etl.exceptions.EtlTransformationException;
 import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
@@ -66,48 +68,56 @@ public class FastSqlFieldTransformer extends AbstractEtlFieldTransformer {
 
 	private String name;
 
+	private EtlSide queryConnection;
+
 	private ActionOnEtlIssue onMultipleSrcObjectsFound;
 
 	private volatile QueryDataSourceConfig dataSourceConfig;
 
 	public FastSqlFieldTransformer(List<Object> parameters, EtlTransformTarget relatedEtlTransformTarget,
-			TransformableField field, Connection conn) {
+			TransformableField field) {
 
 		super(parameters, relatedEtlTransformTarget, field);
 
-		this.retrieveSqlQueryFromParameters(parameters);
-
-		try {
-			this.tryToLoadDumpScriptContentToFieldAndValidate("sqlQuery",
-					relatedEtlTransformTarget != null
-							? relatedEtlTransformTarget.retrieveAllAvailableTemplateParameters()
-							: null,
-					conn);
-		} catch (DBException e) {
-			throw new EtlConfException(e);
+		if (this.queryConnection == null) {
+			this.queryConnection = EtlSide.SRC;
 		}
+
+		loadSqlField("sqlQuery", relatedEtlTransformTarget == null ? null
+				: relatedEtlTransformTarget.retrieveAllAvailableTemplateParameters());
 	}
 
 	public String getSqlQuery() {
 		return sqlQuery;
 	}
 
+	public EtlSide getQueryConnection() {
+		return queryConnection;
+	}
+
+	public void setQueryConnection(EtlSide queryConnection) {
+		this.queryConnection = queryConnection;
+	}
+
 	public static FastSqlFieldTransformer getInstance(List<Object> parameters,
-			EtlTransformTarget relatedEtlTransformTarget, TransformableField field, Connection conn) {
+			EtlTransformTarget relatedEtlTransformTarget, TransformableField field) {
 
 		String key = buildCacheKey(relatedEtlTransformTarget, field, parameters);
 
 		return INSTANCES.computeIfAbsent(key,
-				k -> new FastSqlFieldTransformer(parameters, relatedEtlTransformTarget, field, conn));
+				k -> new FastSqlFieldTransformer(parameters, relatedEtlTransformTarget, field));
 	}
 
-	private void retrieveSqlQueryFromParameters(List<Object> parameters) {
+	@Override
+	protected void loadParameters() {
+		List<Object> parameters = this.parameters;
+
 		if (parameters == null || parameters.isEmpty()) {
 			throw new EtlExceptionImpl("A FastSqlFieldTransformer needs a sqlQuery as parameter.\n"
 					+ "ex: org.openmrs.module.epts.etl.etl.processor.transformer.FastSqlFieldTransformer(select uuid())");
 		}
 
-		if (parameters.size() == 1) {
+		if (parameters.size() == 1 && parameters.get(0).toString().split(":", 2).length == 1) {
 			this.sqlQuery = parameters.get(0).toString();
 
 			return;
@@ -129,11 +139,14 @@ public class FastSqlFieldTransformer extends AbstractEtlFieldTransformer {
 						+ " has no value on transformer:  " + getTransformerDsc());
 			}
 
-			if (paramName.equalsIgnoreCase("query")) {
+			if (paramName.equalsIgnoreCase("query_connection")) {
+				this.queryConnection = EtlSide.valueOf(paramValue);
+			} else if (paramName.equalsIgnoreCase("query")) {
 				this.sqlQuery = paramValue;
 			} else if (paramName.equalsIgnoreCase("name")) {
 				this.name = paramValue;
 			} else if (paramName.equalsIgnoreCase("onMultipleSrcObjectsFound")) {
+
 				try {
 					this.onMultipleSrcObjectsFound = ActionOnEtlIssue.valueOf(paramValue);
 				} catch (Exception e) {
@@ -142,6 +155,7 @@ public class FastSqlFieldTransformer extends AbstractEtlFieldTransformer {
 				}
 
 			} else if (paramName.equalsIgnoreCase("onNullTransformedValue")) {
+
 				try {
 					this.onNullTransformedValue = ActionOnEtlIssue.valueOf(paramValue);
 				} catch (Exception e) {
@@ -158,29 +172,54 @@ public class FastSqlFieldTransformer extends AbstractEtlFieldTransformer {
 	@Override
 	public FieldTransformingInfo transform(EtlProcessor processor, EtlDatabaseObject srcObject,
 			EtlDatabaseObject transformedRecord, List<EtlDatabaseObject> additionalSrcObjects, TransformableField field,
-			Connection srcConn, Connection dstConn) throws DBException, EtlTransformationException {
+			org.openmrs.module.epts.etl.connector.capability.ConnectorRecordReader<?> reader,
+			org.openmrs.module.epts.etl.connector.capability.ConnectorRecordWriter<?> writer)
+			throws DBException, EtlTransformationException {
+
+		Connection conn;
+		ConnectorRecordReader<?> queryReader;
+
+		if (hasOverrideConnection()) {
+			conn = getOverrideConnection();
+			queryReader = JdbcConnectorRuntimeAdapters.reader(conn);
+		} else if (this.queryConnection.isDestination()) {
+			conn = writer.unwrap(Connection.class);
+			queryReader = JdbcConnectorRuntimeAdapters.reader(conn);
+		} else {
+			conn = reader.unwrap(Connection.class);
+			queryReader = reader;
+		}
 
 		traceTransformationInitialization(field);
 
 		if (this.dataSourceConfig == null) {
-			synchronized (LOCK) {
-				if (this.dataSourceConfig == null) {
 
-					EtlConfiguration relatedEtlConfiguration = field.getTransformationTargetObject()
-							.getSrcConf() != null
-									? field.getTransformationTargetObject().getSrcConf().getRelatedEtlConf()
-									: field.getTransformationTargetObject().getRelatedEtlConf();
+			synchronized (LOCK) {
+
+				if (this.dataSourceConfig == null) {
+					validateSqlField("sqlQuery", conn);
+
+					EtlTransformTarget target = getRelatedEtlTransformTarget();
+					EtlConfiguration relatedEtlConfiguration = target.getRelatedEtlConf();
 
 					QueryDataSourceConfig conf = new QueryDataSourceConfig(this.sqlQuery,
-							field.getTransformationTargetObject().getSrcConf());
+							target.getPrimaryDataSource());
 
 					conf.setRelatedEtlConf(relatedEtlConfiguration);
+					/*
+					 * This query data source is created lazily, after configuration initialization.
+					 * Bind it to the capability that actually executes the query instead of
+					 * inheriting the transformation target's primary source.
+					 */
+					conf.setEtlSide(this.queryConnection);
+					conf.setResolvedResource(
+							this.queryConnection.isDestination() ? writer.getResource() : reader.getResource());
 
 					conf.setName(this.name);
 
 					conf.setOnMultipleSrcObjectsFound(this.onMultipleSrcObjectsFound);
 
-					conf.fullLoad(hasOverrideConnection() ? getOverrideConnection() : srcConn);
+					conf.fullLoad(conn);
 
 					this.dataSourceConfig = conf;
 				}
@@ -189,8 +228,7 @@ public class FastSqlFieldTransformer extends AbstractEtlFieldTransformer {
 
 		try {
 			EtlDatabaseObject srcObj = this.dataSourceConfig.loadRelatedSrcObject(processor, srcObject,
-					transformedRecord, additionalSrcObjects,
-					hasOverrideConnection() ? getOverrideConnection() : srcConn);
+					transformedRecord, additionalSrcObjects, queryReader);
 
 			Object dstValue = null;
 
@@ -204,6 +242,7 @@ public class FastSqlFieldTransformer extends AbstractEtlFieldTransformer {
 			}
 
 			if (field.getDefaultValue() == null) {
+
 				if (this.getOnNullTransformedValue() != null && this.getOnNullTransformedValue().setToNull()) {
 					return new FieldTransformingInfo(field, null, null);
 				}

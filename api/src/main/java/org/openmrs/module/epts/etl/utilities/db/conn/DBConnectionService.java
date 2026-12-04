@@ -2,12 +2,18 @@ package org.openmrs.module.epts.etl.utilities.db.conn;
 
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.WeakHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import org.apache.tomcat.jdbc.pool.DataSource;
 import org.openmrs.module.epts.etl.conf.interfaces.BaseConfiguration;
 import org.openmrs.module.epts.etl.exceptions.EtlConfException;
+import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
 import org.openmrs.module.epts.etl.utilities.db.DBUtilities;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
@@ -26,9 +32,36 @@ public class DBConnectionService {
 
 	private final List<OpenConnection> openConnections = new CopyOnWriteArrayList<>();
 
+	/**
+	 * Binary log writing policy applied to the sessions of this service.
+	 * <ul>
+	 * <li>{@code null}: the session value is not touched (server default);</li>
+	 * <li>{@link Boolean#FALSE}: changes made through this service are not written to the binary
+	 * log ({@code SET SESSION sql_log_bin = 0});</li>
+	 * <li>{@link Boolean#TRUE}: changes are explicitly written to the binary log
+	 * ({@code SET SESSION sql_log_bin = 1}).</li>
+	 * </ul>
+	 * The binary log itself stays enabled on the MySQL server; only the sessions opened by this
+	 * service are affected.
+	 */
+	private volatile Boolean binaryLogWriting;
+
+	/**
+	 * Value of {@code sql_log_bin} already applied to each physical (pooled) connection. A
+	 * connection is only present when a value other than the server default was applied, so pooled
+	 * sessions are only touched again when the policy changes.
+	 */
+	private final Map<Connection, Boolean> appliedBinaryLogWriting = Collections
+			.synchronizedMap(new WeakHashMap<Connection, Boolean>());
+
 	private DBConnectionService(DBConnectionInfo dbConnInfo) {
 
 		this.dbConnInfo = dbConnInfo;
+
+		if (dbConnInfo.getBinaryLogWriting() != null) {
+			setBinaryLogWriting(dbConnInfo.getBinaryLogWriting());
+		}
+
 		this.dataSource = new DataSource();
 
 		this.dataSource.setDriverClassName(dbConnInfo.getDriveClassName());
@@ -150,9 +183,163 @@ public class DBConnectionService {
 			service = new DBConnectionService(dbConnInfo);
 
 			services.add(service);
+		} else if (dbConnInfo.getBinaryLogWriting() != null
+				&& !Objects.equals(dbConnInfo.getBinaryLogWriting(), service.getBinaryLogWriting())) {
+
+			DBConnectionInfo.logWarn(
+					"A connection service for '{}' already exists with binaryLogWriting={}. The requested value {} "
+							+ "is ignored because the service is shared by all configurations using this URI",
+					dbConnInfo.getConnectionURI(), service.getBinaryLogWriting(), dbConnInfo.getBinaryLogWriting());
 		}
 
 		return service;
+	}
+
+	/**
+	 * Stops writing to the binary log the changes made by the sessions of this service, without
+	 * disabling the binary log on the database server. Requires the MySQL privilege
+	 * {@code SESSION_VARIABLES_ADMIN} (or {@code SYSTEM_VARIABLES_ADMIN}/{@code SUPER}).
+	 * <p>
+	 * The new policy is applied to each connection when it is obtained from the pool; connections
+	 * already opened keep their current value until they are returned and obtained again.
+	 */
+	public void disableBinaryLogWriting() {
+		setBinaryLogWriting(Boolean.FALSE);
+	}
+
+	/**
+	 * Forces the sessions of this service to write their changes to the binary log.
+	 *
+	 * @see #disableBinaryLogWriting()
+	 */
+	public void enableBinaryLogWriting() {
+		setBinaryLogWriting(Boolean.TRUE);
+	}
+
+	/**
+	 * Stops controlling the binary log writing: sessions previously changed by this service are reset
+	 * to the server default ({@code SET SESSION sql_log_bin = DEFAULT}) when obtained again.
+	 */
+	public void useServerDefaultBinaryLogWriting() {
+		setBinaryLogWriting(null);
+	}
+
+	/**
+	 * @param binaryLogWriting {@code true} to write, {@code false} to skip writing, {@code null} to
+	 *            use the server default.
+	 * @throws ForbiddenOperationException if a value is requested for a non MySQL connection
+	 */
+	public void setBinaryLogWriting(Boolean binaryLogWriting) {
+		if (binaryLogWriting != null && !supportsBinaryLogWritingControl()) {
+			throw new ForbiddenOperationException("Binary log writing control is only supported on MySQL connections. "
+					+ "Connection: " + dbConnInfo.getConnectionURI());
+		}
+
+		Boolean previous = this.binaryLogWriting;
+
+		this.binaryLogWriting = binaryLogWriting;
+
+		if (!Objects.equals(previous, binaryLogWriting)) {
+			DBConnectionInfo.logInfo("Binary log writing for '{}' changed from {} to {}", dbConnInfo.getConnectionURI(),
+					describeBinaryLogWriting(previous), describeBinaryLogWriting(binaryLogWriting));
+		}
+	}
+
+	/**
+	 * @return the current policy: {@code true}, {@code false} or {@code null} (server default)
+	 */
+	public Boolean getBinaryLogWriting() {
+		return binaryLogWriting;
+	}
+
+	/**
+	 * @return {@code true} unless this service was explicitly configured to skip the binary log
+	 */
+	public boolean isBinaryLogWritingEnabled() {
+		return !Boolean.FALSE.equals(binaryLogWriting);
+	}
+
+	public boolean supportsBinaryLogWritingControl() {
+		String uri = dbConnInfo.getConnectionURI();
+
+		return uri != null && uri.toUpperCase().contains("MYSQL");
+	}
+
+	private static String describeBinaryLogWriting(Boolean value) {
+		return value == null ? "SERVER_DEFAULT" : (value ? "ENABLED" : "DISABLED");
+	}
+
+	/**
+	 * Applies the current binary log policy to a connection obtained from the pool. The statement is
+	 * only executed when the physical session does not have the expected value yet.
+	 *
+	 * @param connection the connection just obtained from the pool
+	 * @throws SQLException if the session variable could not be changed (e.g. missing privileges)
+	 */
+	void applyBinaryLogWriting(Connection connection) throws SQLException {
+		Boolean desired = this.binaryLogWriting;
+
+		Connection physical = unwrapPhysicalConnection(connection);
+
+		synchronized (appliedBinaryLogWriting) {
+			boolean alreadyChanged = appliedBinaryLogWriting.containsKey(physical);
+
+			if (!alreadyChanged && desired == null) {
+				return;
+			}
+
+			if (alreadyChanged && Objects.equals(appliedBinaryLogWriting.get(physical), desired)) {
+				return;
+			}
+		}
+
+		String value = desired == null ? "DEFAULT" : (desired ? "1" : "0");
+
+		try (Statement st = connection.createStatement()) {
+			st.execute("SET SESSION sql_log_bin = " + value);
+		}
+
+		DBConnectionInfo.logTrace("sql_log_bin set to {} on a session of '{}'", value, dbConnInfo.getConnectionURI());
+
+		if (desired == null) {
+			appliedBinaryLogWriting.remove(physical);
+		} else {
+			appliedBinaryLogWriting.put(physical, desired);
+		}
+	}
+
+	private static Connection unwrapPhysicalConnection(Connection connection) {
+		try {
+			if (connection.isWrapperFor(Connection.class)) {
+				Connection physical = connection.unwrap(Connection.class);
+
+				if (physical != null) {
+					return physical;
+				}
+			}
+		} catch (SQLException | RuntimeException e) {
+			DBConnectionInfo.logTrace("Could not unwrap the physical connection: {}", e.getMessage());
+		}
+
+		return connection;
+	}
+
+	private void prepareSession(Connection connection) throws DBException {
+		try {
+			applyBinaryLogWriting(connection);
+		} catch (SQLException e) {
+			DBConnectionInfo.logError("Could not apply binaryLogWriting={} on '{}'. Check that the user has the "
+					+ "SESSION_VARIABLES_ADMIN (or SYSTEM_VARIABLES_ADMIN/SUPER) privilege and that no transaction "
+					+ "is active", e, describeBinaryLogWriting(binaryLogWriting), dbConnInfo.getConnectionURI());
+
+			try {
+				connection.close();
+			} catch (SQLException closeException) {
+				DBConnectionInfo.logError("Error returning the connection to the pool", closeException);
+			}
+
+			throw new DBException(e);
+		}
 	}
 
 	@JsonIgnore
@@ -190,6 +377,8 @@ public class DBConnectionService {
 
 			try {
 				Connection connection = dataSource.getConnection();
+
+				prepareSession(connection);
 
 				DBConnectionInfo.logTrace(
 						"Conexão obtida. attempt={}, active={}, idle={}, size={}, waitCount={}", attempt,

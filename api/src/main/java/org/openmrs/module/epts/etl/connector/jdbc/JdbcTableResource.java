@@ -1,37 +1,46 @@
 package org.openmrs.module.epts.etl.connector.jdbc;
 
-import org.openmrs.module.epts.etl.connector.ConnectorDirection;
+import org.openmrs.module.epts.etl.conf.interfaces.TableConfiguration;
+import org.openmrs.module.epts.etl.conf.types.EtlSide;
 import org.openmrs.module.epts.etl.connector.ConnectorEndpoint;
 import org.openmrs.module.epts.etl.connector.ConnectorResource;
-import org.openmrs.module.epts.etl.conf.interfaces.TableConfiguration;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBConnectionInfo;
 
 /** Compatibility adapter exposing a table configuration as a resource. */
 public final class JdbcTableResource implements ConnectorResource {
 
 	private final TableConfiguration tableConfiguration;
-	private final ConnectorDirection direction;
-	private final JdbcConnectorEndpoint endpoint;
+	private final EtlSide direction;
+	private final ConnectorEndpoint endpoint;
 
-	public JdbcTableResource(TableConfiguration tableConfiguration, ConnectorDirection direction) {
+	public JdbcTableResource(TableConfiguration tableConfiguration, EtlSide direction) {
 		this(tableConfiguration, direction,
 				tableConfiguration == null ? null : tableConfiguration.getRelatedConnInfo());
 	}
 
-	public JdbcTableResource(TableConfiguration tableConfiguration, ConnectorDirection direction,
+	public JdbcTableResource(TableConfiguration tableConfiguration, EtlSide direction,
 			DBConnectionInfo connectionInfo) {
+		this(tableConfiguration, direction,
+				connectionInfo == null ? null : new JdbcConnectorEndpoint(connectionInfo));
+	}
+
+	public JdbcTableResource(TableConfiguration tableConfiguration, EtlSide direction,
+			ConnectorEndpoint endpoint) {
 		if (tableConfiguration == null) {
 			throw new IllegalArgumentException("tableConfiguration cannot be null");
 		}
 		if (direction == null) {
 			throw new IllegalArgumentException("direction cannot be null");
 		}
-		if (connectionInfo == null) {
+		if (endpoint == null) {
 			throw new IllegalArgumentException("tableConfiguration must have related connection information");
+		}
+		if (endpoint.getType() != org.openmrs.module.epts.etl.connector.ConnectorType.JDBC) {
+			throw new IllegalArgumentException("JDBC table resource requires a JDBC endpoint");
 		}
 		this.tableConfiguration = tableConfiguration;
 		this.direction = direction;
-		this.endpoint = new JdbcConnectorEndpoint(connectionInfo);
+		this.endpoint = endpoint;
 	}
 
 	@Override
@@ -40,7 +49,12 @@ public final class JdbcTableResource implements ConnectorResource {
 	}
 
 	@Override
-	public ConnectorDirection getDirection() {
+	public String getAlias() {
+		return tableConfiguration.getAlias();
+	}
+
+	@Override
+	public EtlSide getDirection() {
 		return direction;
 	}
 
@@ -60,6 +74,7 @@ public final class JdbcTableResource implements ConnectorResource {
 
 	@Override
 	public String toString() {
-		return "JdbcTableResource[name=" + getName() + ", direction=" + direction + ", endpoint=" + endpoint + "]";
+		return "JdbcTableResource[name=" + getName() + ", alias=" + getAlias() + ", direction=" + direction
+				+ ", endpoint=" + endpoint + "]";
 	}
 }

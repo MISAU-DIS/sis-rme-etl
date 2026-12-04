@@ -4,8 +4,8 @@ import java.sql.Connection;
 import java.util.List;
 import java.util.function.Consumer;
 
-import org.openmrs.module.epts.etl.conf.DstConf;
-import org.openmrs.module.epts.etl.connector.ConnectorRecordWriters;
+import org.openmrs.module.epts.etl.conf.JdbcTableDestinationConfiguration;
+import org.openmrs.module.epts.etl.connector.capability.writer.ConnectorRecordWritersAggregator;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
 import org.openmrs.module.epts.etl.model.pojo.generic.DatabaseObjectDAO;
 import org.openmrs.module.epts.etl.model.pojo.generic.EtlOperationResultHeader;
@@ -21,10 +21,10 @@ final class TaskProcessorConnectorSupport {
 	}
 
 	static <T extends EtlDatabaseObject> void initializeIdGenerators(TaskProcessor<T> processor, List<T> records,
-			ConnectorRecordWriters writers, Consumer<org.openmrs.module.epts.etl.conf.IdGeneratorManager> collector)
+			ConnectorRecordWritersAggregator writers, Consumer<org.openmrs.module.epts.etl.conf.IdGeneratorManager> collector)
 			throws DBException {
 
-		for (DstConf destination : processor.getEtlItemConfiguration().getDstConf()) {
+		for (JdbcTableDestinationConfiguration destination : processor.getEtlItemConfiguration().getJdbcDestinations()) {
 			if (!destination.isDisabled() && destination.useManualGeneratedObjectId()) {
 				Connection connection = writers.get(destination).unwrap(Connection.class);
 				// collector.accept(destination.initIdGenerator(processor, records,
@@ -35,10 +35,10 @@ final class TaskProcessorConnectorSupport {
 
 	@SuppressWarnings("unchecked")
 	static <T extends EtlDatabaseObject> EtlOperationResultHeader<T> delete(TaskProcessor<T> processor, List<T> records,
-			ConnectorRecordWriters writers) throws DBException {
+			ConnectorRecordWritersAggregator writers) throws DBException {
 		Connection connection = writers.unwrapShared(Connection.class);
 
 		return (EtlOperationResultHeader<T>) DatabaseObjectDAO.deleteAll((List<EtlDatabaseObject>) records,
-				processor.getSrcConf(), connection);
+				processor.getJdbcPrimaryDataSource(), connection);
 	}
 }

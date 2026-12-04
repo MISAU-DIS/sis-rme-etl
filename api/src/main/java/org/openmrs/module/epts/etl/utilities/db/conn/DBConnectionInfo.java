@@ -54,6 +54,13 @@ public class DBConnectionInfo extends AbstractEtlDataConfiguration {
 
 	private EtlDBConnectionType connType;
 
+	/**
+	 * Whether the changes made through this connection must be written to the MySQL binary log.
+	 * {@code null} keeps the server default; {@code false} skips the binary log for these sessions
+	 * without disabling it on the server. See {@link DBConnectionService#setBinaryLogWriting(Boolean)}.
+	 */
+	private Boolean binaryLogWriting;
+
 	public DBConnectionInfo() {
 		isolationLevel = DBConnectionIsolationLevel.TRANSACTION_REPEATABLE_READ;
 	}
@@ -122,6 +129,14 @@ public class DBConnectionInfo extends AbstractEtlDataConfiguration {
 
 	public boolean isAutoCommit() {
 		return isTrue(getDefaultAutoCommit());
+	}
+
+	public Boolean getBinaryLogWriting() {
+		return binaryLogWriting;
+	}
+
+	public void setBinaryLogWriting(Boolean binaryLogWriting) {
+		this.binaryLogWriting = binaryLogWriting;
 	}
 
 	public DBConnectionIsolationLevel getIsolationLevel() {
@@ -262,6 +277,7 @@ public class DBConnectionInfo extends AbstractEtlDataConfiguration {
 
 	public DBConnectionInfo clone(String connURI) {
 		DBConnectionInfo db = new DBConnectionInfo(dataBaseUserName, dataBaseUserPassword, connURI, driveClassName);
+		db.setBinaryLogWriting(binaryLogWriting);
 
 		return db;
 	}
@@ -305,6 +321,7 @@ public class DBConnectionInfo extends AbstractEtlDataConfiguration {
 		this.setMaxIdleConnections(toCopyFrom.getMaxIdleConnections());
 		this.setMinIdleConnections(toCopyFrom.getMinIdleConnections());
 		this.setDatabaseSchemaPath(toCopyFrom.getDatabaseSchemaPath());
+		this.setBinaryLogWriting(toCopyFrom.getBinaryLogWriting());
 	}
 
 	public void tryToLoadPlaceHolders(EtlDatabaseObject schemaInfoSrc) {
