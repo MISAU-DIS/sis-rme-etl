@@ -10,6 +10,7 @@ import org.openmrs.module.epts.etl.conf.types.EtlDstType;
 import org.openmrs.module.epts.etl.conf.types.EtlOperationType;
 import org.openmrs.module.epts.etl.conf.types.EtlProcessingModeType;
 import org.openmrs.module.epts.etl.conf.types.EtlTotalRecordsCountStrategy;
+import org.openmrs.module.epts.etl.conf.types.ExtraDataSourcesCountMode;
 import org.openmrs.module.epts.etl.conf.types.ParallelProcessingStrategyType;
 import org.openmrs.module.epts.etl.consolitation.controller.DatabaseIntegrityConsolidationController;
 import org.openmrs.module.epts.etl.controller.OperationController;
@@ -115,6 +116,13 @@ public class EtlOperationConfig extends AbstractEtlDataConfiguration {
 	 * The strategy to be used to calculate the total of records to be processed.
 	 */
 	private EtlTotalRecordsCountStrategy totalCountStrategy;
+
+	/**
+	 * Defines whether the extra data sources (and the destinations applyCondition) are considered when
+	 * the total of records is calculated. See {@link ExtraDataSourcesCountMode}. Can be overridden per
+	 * etl item.
+	 */
+	private ExtraDataSourcesCountMode extraDataSourcesCountMode;
 
 	private Integer totalAvaliableRecordsToProcess;
 
@@ -288,6 +296,14 @@ public class EtlOperationConfig extends AbstractEtlDataConfiguration {
 
 	public EtlTotalRecordsCountStrategy totalCountStrategy() {
 		return this.getTotalCountStrategy();
+	}
+
+	public ExtraDataSourcesCountMode getExtraDataSourcesCountMode() {
+		return extraDataSourcesCountMode;
+	}
+
+	public void setExtraDataSourcesCountMode(ExtraDataSourcesCountMode extraDataSourcesCountMode) {
+		this.extraDataSourcesCountMode = extraDataSourcesCountMode;
 	}
 
 	public boolean isFinishOnNoRemainRecordsToProcess() {

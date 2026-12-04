@@ -457,6 +457,12 @@
 	</globalProperty>
 
 	<globalProperty>
+		<property>eptsetl.extraDataSourcesCountMode</property>
+		<description>Defines whether the extra data sources are considered on the count of the total of records (table_operation_progress_info.total_records): IGNORE (default, main query only), SQL (required extra data sources on the same database server are added to the count query as EXISTS conditions) or EVALUATE (each record is evaluated as on the transformation, including the destinations applyCondition; works with any connector but is slower).</description>
+		<defaultValue>IGNORE</defaultValue>
+	</globalProperty>
+
+	<globalProperty>
 		<property>eptsetl.quickStatusCheck</property>
 		<description>When true, the finished status of each ETL item is read from its file under the process status "threads" folder instead of querying table_operation_progress_info. Items not finished on file are still loaded from the database. At process level, a process whose status file has a finish time is skipped without building its operations.</description>
 		<defaultValue>false</defaultValue>

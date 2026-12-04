@@ -22,6 +22,7 @@ import org.openmrs.module.epts.etl.conf.types.EtlDstType;
 import org.openmrs.module.epts.etl.conf.types.EtlOperationStatus;
 import org.openmrs.module.epts.etl.conf.types.EtlOperationType;
 import org.openmrs.module.epts.etl.conf.types.EtlTotalRecordsCountStrategy;
+import org.openmrs.module.epts.etl.conf.types.ExtraDataSourcesCountMode;
 import org.openmrs.module.epts.etl.conf.types.ParallelProcessingStrategyType;
 import org.openmrs.module.epts.etl.connector.ConnectorReadRequest;
 import org.openmrs.module.epts.etl.connector.ConnectorType;
@@ -99,6 +100,16 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 	private MigrationFinalCheckStatus finalCheckStatus;
 
 	private List<TaskProcessor<T>> currentTaskProcessor;
+
+	/**
+	 * Cache of the SQL filter generated for ExtraDataSourcesCountMode.SQL
+	 */
+	private ExtraDataSourcesCountSqlFilter extraDataSourcesCountSqlFilter;
+
+	/**
+	 * Cache of the verification of support for ExtraDataSourcesCountMode.EVALUATE
+	 */
+	private Boolean extraDataSourcesCountEvaluationSupported;
 
 	private Map<String, List<EtlDatabaseObject>> recordsToDisplay;
 
@@ -753,6 +764,9 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 
 		if (countByMaxRecordId) {
 			qtyNewRecords = increment.getMaxRecordId() - increment.getResumeFromRecordId() + 1;
+		} else if (prepareExtraDataSourcesCountMode()) {
+			qtyNewRecords = new ExtraDataSourcesCountEvaluator(asEtlEngine()).count(increment.getResumeFromRecordId(),
+					increment.getMaxRecordId());
 		} else {
 			OpenConnection conn = getController().openSrcConnection(this);
 
@@ -1658,8 +1672,14 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 				} else {
 					logDebug("Loading from Database...");
 
-					total = getSearchParams().countAllRecords(this.getController(), conn);
-					remaining = getSearchParams().countNotProcessedRecords(this.getController(), conn);
+					if (prepareExtraDataSourcesCountMode()) {
+						total = (int) new ExtraDataSourcesCountEvaluator(asEtlEngine())
+								.count(getProgressMeter().getMinRecordId(), getProgressMeter().getMaxRecordId());
+						remaining = total;
+					} else {
+						total = getSearchParams().countAllRecords(this.getController(), conn);
+						remaining = getSearchParams().countNotProcessedRecords(this.getController(), conn);
+					}
 				}
 
 				processed = total - remaining;
@@ -1682,6 +1702,65 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 		} finally {
 			conn.finalizeConnection(this);
 		}
+	}
+
+	@SuppressWarnings("unchecked")
+	private Engine<EtlDatabaseObject> asEtlEngine() {
+		return (Engine<EtlDatabaseObject>) (Engine<?>) this;
+	}
+
+	/**
+	 * Applies the {@link ExtraDataSourcesCountMode} of the current item to the count of records. For
+	 * the SQL mode the translated extra data sources are set as counting condition on the search params.
+	 * 
+	 * @return true if the records must be counted by evaluation (ExtraDataSourcesCountMode.EVALUATE)
+	 */
+	boolean prepareExtraDataSourcesCountMode() {
+		ExtraDataSourcesCountMode mode = getEtlItemConfiguration()
+				.resolveExtraDataSourcesCountMode(getRelatedEtlOperationConfig());
+
+		if (mode.isEvaluate()) {
+
+			if (this.extraDataSourcesCountEvaluationSupported == null) {
+				this.extraDataSourcesCountEvaluationSupported = ExtraDataSourcesCountEvaluator
+						.isSupported(asEtlEngine());
+			}
+
+			if (this.extraDataSourcesCountEvaluationSupported) {
+				getSearchParams().setCountingExtraCondition(null);
+
+				return true;
+			}
+
+			logWarn("extraDataSourcesCountMode EVALUATE is not supported by the operation {}. Using SQL instead.",
+					getRelatedEtlOperationConfig().getOperationType());
+
+			mode = ExtraDataSourcesCountMode.SQL;
+		}
+
+		if (mode.isSql()) {
+
+			if (this.extraDataSourcesCountSqlFilter == null) {
+				this.extraDataSourcesCountSqlFilter = ExtraDataSourcesCountSqlFilter.generate(getEtlItemConfiguration());
+
+				if (!this.extraDataSourcesCountSqlFilter.getTranslated().isEmpty()) {
+					logInfo("Extra data sources included on the count of {}: {}",
+							getEtlItemConfiguration().getConfigCode(), this.extraDataSourcesCountSqlFilter.getTranslated());
+				}
+
+				if (!this.extraDataSourcesCountSqlFilter.getNotConsidered().isEmpty()) {
+					logWarn("Required extra data sources NOT considered on the count of {}: {}",
+							getEtlItemConfiguration().getConfigCode(),
+							this.extraDataSourcesCountSqlFilter.getNotConsidered());
+				}
+			}
+
+			getSearchParams().setCountingExtraCondition(this.extraDataSourcesCountSqlFilter.getCondition());
+		} else {
+			getSearchParams().setCountingExtraCondition(null);
+		}
+
+		return false;
 	}
 
 	void stopOperationDueError(Exception e) {

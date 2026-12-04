@@ -52,6 +52,27 @@ public abstract class AbstractEtlSearchParams<T extends EtlDatabaseObject> exten
 
 	protected int savedCount;
 
+	/**
+	 * An extra SQL condition applied only to the count of records (see ExtraDataSourcesCountMode.SQL).
+	 */
+	private String countingExtraCondition;
+
+	public String getCountingExtraCondition() {
+		return countingExtraCondition;
+	}
+
+	/**
+	 * Defines an extra SQL condition applied only when counting the records. The saved count is cleared
+	 * when the condition changes.
+	 */
+	public void setCountingExtraCondition(String countingExtraCondition) {
+		if (!java.util.Objects.equals(this.countingExtraCondition, countingExtraCondition)) {
+			this.clearSavedCount();
+		}
+
+		this.countingExtraCondition = countingExtraCondition;
+	}
+
 	private PrimaryDataSourceConfiguration primaryDataSource;
 
 	private MigrationFinalCheckStatus finalCheckStatus;
@@ -294,7 +315,14 @@ public abstract class AbstractEtlSearchParams<T extends EtlDatabaseObject> exten
 			tasks.add(CompletableFuture.supplyAsync(() -> {
 
 				try {
-					return SearchParamsDAO.countAll(this.cloneMe(), limits, conn);
+					AbstractEtlSearchParams<T> countParams = this.cloneMe();
+
+					if (utilities.stringHasValue(this.countingExtraCondition)) {
+						countParams.setExtraCondition(utilities.concatCondition(countParams.getExtraCondition(),
+								this.countingExtraCondition, "AND"));
+					}
+
+					return SearchParamsDAO.countAll(countParams, limits, conn);
 				} catch (DBException e) {
 					throw new EtlExceptionImpl(e);
 				}

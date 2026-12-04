@@ -29,6 +29,7 @@ import org.openmrs.module.epts.etl.conf.interfaces.TableConfiguration;
 import org.openmrs.module.epts.etl.conf.types.AutoIncrementHandlingType;
 import org.openmrs.module.epts.etl.conf.types.EtlDstType;
 import org.openmrs.module.epts.etl.conf.types.EtlSide;
+import org.openmrs.module.epts.etl.conf.types.ExtraDataSourcesCountMode;
 import org.openmrs.module.epts.etl.conf.types.ParallelProcessingStrategyType;
 import org.openmrs.module.epts.etl.connector.ConnectorEndpoint;
 import org.openmrs.module.epts.etl.connector.ConnectorResource;
@@ -114,6 +115,12 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 	 * item. Null means the operation level value is used.
 	 */
 	private Boolean resumeFinishedOnNewRecords;
+
+	/**
+	 * Overrides {@link EtlOperationConfig#getExtraDataSourcesCountMode()} for this item. Null means the
+	 * operation level value is used.
+	 */
+	private ExtraDataSourcesCountMode extraDataSourcesCountMode;
 
 	private AutoIncrementHandlingType autoIncrementHandlingType;
 
@@ -214,6 +221,22 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 
 	public void setResumeFinishedOnNewRecords(Boolean resumeFinishedOnNewRecords) {
 		this.resumeFinishedOnNewRecords = resumeFinishedOnNewRecords;
+	}
+
+	public ExtraDataSourcesCountMode getExtraDataSourcesCountMode() {
+		return extraDataSourcesCountMode;
+	}
+
+	public void setExtraDataSourcesCountMode(ExtraDataSourcesCountMode extraDataSourcesCountMode) {
+		this.extraDataSourcesCountMode = extraDataSourcesCountMode;
+	}
+
+	/**
+	 * @return the effective {@link ExtraDataSourcesCountMode} for this item within the given operation
+	 */
+	public ExtraDataSourcesCountMode resolveExtraDataSourcesCountMode(EtlOperationConfig operationConfig) {
+		return ExtraDataSourcesCountMode.resolve(this.getExtraDataSourcesCountMode(),
+				operationConfig != null ? operationConfig.getExtraDataSourcesCountMode() : null);
 	}
 
 	public EtlDatabaseObject getRelatedEtlSchemaObject() {
@@ -1627,6 +1650,7 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 		}
 		item.setThreadingMode(this.getParallelProcessingStrategyType());
 		item.setResumeFinishedOnNewRecords(this.getResumeFinishedOnNewRecords());
+		item.setExtraDataSourcesCountMode(this.getExtraDataSourcesCountMode());
 		item.setDisabled(this.isDisabled());
 		item.setManualMapPrimaryKeyOnField(this.getManualMapPrimaryKeyOnField());
 		item.setCreateDstTableIfNotExists(this.isCreateDstTableIfNotExists());
@@ -1655,6 +1679,7 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 
 		this.setDisabled(toCopyFrom.isDisabled());
 		this.setResumeFinishedOnNewRecords(toCopyFrom.getResumeFinishedOnNewRecords());
+		this.setExtraDataSourcesCountMode(toCopyFrom.getExtraDataSourcesCountMode());
 		this.setManualMapPrimaryKeyOnField(toCopyFrom.getManualMapPrimaryKeyOnField());
 		this.setCreateDstTableIfNotExists(toCopyFrom.isCreateDstTableIfNotExists());
 		this.setTesting(toCopyFrom.isTesting());
