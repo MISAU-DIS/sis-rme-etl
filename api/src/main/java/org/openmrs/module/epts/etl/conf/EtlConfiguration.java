@@ -21,6 +21,7 @@ import java.util.regex.Matcher;
 import org.openmrs.module.epts.etl.conf.datasource.EtlConfParamsAsDataSource;
 import org.openmrs.module.epts.etl.conf.datasource.EtlConfigurationSrcConf;
 import org.openmrs.module.epts.etl.conf.datasource.EtlItemSrcConf;
+import org.openmrs.module.epts.etl.conf.external.ExternalDataSourceConfiguration;
 import org.openmrs.module.epts.etl.conf.interfaces.BaseConfiguration;
 import org.openmrs.module.epts.etl.conf.interfaces.EtlDataConfiguration;
 import org.openmrs.module.epts.etl.conf.interfaces.TableAliasesGenerator;
@@ -41,6 +42,7 @@ import org.openmrs.module.epts.etl.controller.ProcessController;
 import org.openmrs.module.epts.etl.databasemodelgeneration.model.DatabaseModelGenerationContext;
 import org.openmrs.module.epts.etl.databasemodelgeneration.processor.DatabaseModelGenerationProcessor;
 import org.openmrs.module.epts.etl.exceptions.EtlConfException;
+import org.openmrs.module.epts.etl.external.ExternalDataSourceMaterializer;
 import org.openmrs.module.epts.etl.exceptions.EtlExceptionImpl;
 import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
@@ -241,6 +243,12 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 	private Map<String, String> defaultFieldValues;
 
 	private List<EtlFragmentInclude> include;
+
+	/**
+	 * Data not visible from the source database (ex: on the destination database) which is copied to
+	 * local tables when the process starts. See {@link ExternalDataSourceConfiguration}
+	 */
+	private List<ExternalDataSourceConfiguration> externalDataSources;
 
 	private EtlItemConfiguration defaultEtlItemConf;
 
@@ -562,6 +570,18 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 
 	public void setInclude(List<EtlFragmentInclude> include) {
 		this.include = include;
+	}
+
+	public List<ExternalDataSourceConfiguration> getExternalDataSources() {
+		return externalDataSources;
+	}
+
+	public void setExternalDataSources(List<ExternalDataSourceConfiguration> externalDataSources) {
+		this.externalDataSources = externalDataSources;
+	}
+
+	public boolean hasExternalDataSources() {
+		return utilities.listHasElement(this.externalDataSources);
 	}
 
 	public Map<String, String> getDefaultFieldValues() {
@@ -1224,6 +1244,8 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 
 				ensureEtlBaseSchemaTablesExists(srcConn);
 
+				materializeExternalDataSources();
+
 				dstConn = tryOpenDstConn(this);
 
 				if (hasEtlItemsConf()) {
@@ -1426,6 +1448,19 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		}
 
 		tryToExecuteStartupScripts(getSrcConnInfo(), getDstConnInfo());
+	}
+
+	/**
+	 * Copies the external data sources to their local tables. Runs after the startup scripts and before
+	 * the initialization of the items, so the items can reference the local tables. Dynamic
+	 * configurations (with parent) use the tables materialized by the parent.
+	 */
+	private void materializeExternalDataSources() throws DBException {
+		if (this.hasParentEtlConf() || !this.hasExternalDataSources()) {
+			return;
+		}
+
+		new ExternalDataSourceMaterializer(this).materializeAll(this.getExternalDataSources());
 	}
 
 	private void tryToExecuteStartupScripts(DBConnectionInfo srcConnInfo, DBConnectionInfo dstConnInfo)

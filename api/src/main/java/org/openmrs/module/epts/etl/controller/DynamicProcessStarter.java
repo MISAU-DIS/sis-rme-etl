@@ -141,6 +141,8 @@ public class DynamicProcessStarter extends ProcessStarter implements ControllerS
 			throw e;
 		} catch (DBException e) {
 			throw new RuntimeException(e);
+		} finally {
+			endExternalDataSourcesRun();
 		}
 	}
 

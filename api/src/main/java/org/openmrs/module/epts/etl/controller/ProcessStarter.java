@@ -10,6 +10,7 @@ import java.util.concurrent.ExecutorService;
 
 import org.openmrs.module.epts.etl.conf.EtlConfiguration;
 import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
+import org.openmrs.module.epts.etl.external.ExternalDataSourceRunRegistry;
 import org.openmrs.module.epts.etl.utilities.CommonUtilities;
 import org.openmrs.module.epts.etl.utilities.EtlLogger;
 import org.openmrs.module.epts.etl.utilities.concurrent.ThreadPoolService;
@@ -169,7 +170,28 @@ public class ProcessStarter implements ControllerStarter {
 			logger.err("ProcessStarter failed", e);
 
 			this.requestStop();
+		} finally {
+			endExternalDataSourcesRun();
 		}
+	}
+
+	/**
+	 * Ends the run of the external data sources: drops the local tables marked with dropOnFinish and
+	 * allows the next run to refresh them again.
+	 */
+	protected void endExternalDataSourcesRun() {
+		ExternalDataSourceRunRegistry.endRun(new ExternalDataSourceRunRegistry.RunEndListener() {
+
+			@Override
+			public void info(String msg) {
+				logger.info(msg);
+			}
+
+			@Override
+			public void error(String msg, Exception e) {
+				logger.err(msg, e);
+			}
+		});
 	}
 
 	public synchronized void requestStop() {
