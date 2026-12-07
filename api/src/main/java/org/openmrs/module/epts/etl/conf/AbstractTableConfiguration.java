@@ -896,6 +896,9 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 
 			if (!alreadyResolved && configured.hasMapping()) {
 				configured.setChildTableConf(this);
+				configured.setParentConf(this.getParentConf());
+				configured.setEtlSide(requireEtlSide());
+				configured.setResolvedResource(this.getResolvedResource());
 				configured.setManualyConfigured(true);
 				resolved.add(configured);
 			}
