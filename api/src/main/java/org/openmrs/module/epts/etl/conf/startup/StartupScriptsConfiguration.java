@@ -6,7 +6,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-import org.openmrs.module.epts.etl.conf.types.StartupScriptPreconditionFailureAction;
+import org.openmrs.module.epts.etl.conf.DefaultEtlValidator;
+import org.openmrs.module.epts.etl.conf.types.ActionOnEtlIssue;
 import org.openmrs.module.epts.etl.conf.types.StartupScriptRunPolicy;
 import org.openmrs.module.epts.etl.utilities.CommonUtilities;
 
@@ -27,7 +28,7 @@ import com.fasterxml.jackson.databind.JsonNode;
  *     "connector": "migr-dst",
  *     "database": "${migrDstDb}",
  *     "scripts": ["dst/prepare_schema.sql"],
- *     "precondition": "select count(*) > 0 from location where location_id = 1",
+ *     "validators": [ ... ],
  *     "runPolicy": "ONCE"
  *   }
  * ]
@@ -50,12 +51,11 @@ public class StartupScriptsConfiguration {
 	private List<String> scripts;
 
 	/**
-	 * Optional SQL executed on the database before the scripts. Its first column must be true
-	 * (non zero)
+	 * Checks executed before the scripts (only when at least one script has to run). A validator
+	 * without connector runs on the connector of the list. Behavior ABORT_PROCESS (default) aborts
+	 * the process; IGNORE skips the list.
 	 */
-	private String precondition;
-
-	private StartupScriptPreconditionFailureAction onPreconditionFailure;
+	private List<DefaultEtlValidator> validators;
 
 	private StartupScriptRunPolicy runPolicy;
 
@@ -150,20 +150,12 @@ public class StartupScriptsConfiguration {
 		return this.scripts == null || this.scripts.isEmpty();
 	}
 
-	public String getPrecondition() {
-		return precondition;
+	public List<DefaultEtlValidator> getValidators() {
+		return validators;
 	}
 
-	public void setPrecondition(String precondition) {
-		this.precondition = precondition;
-	}
-
-	public StartupScriptPreconditionFailureAction getOnPreconditionFailure() {
-		return onPreconditionFailure;
-	}
-
-	public void setOnPreconditionFailure(StartupScriptPreconditionFailureAction onPreconditionFailure) {
-		this.onPreconditionFailure = onPreconditionFailure;
+	public void setValidators(List<DefaultEtlValidator> validators) {
+		this.validators = validators;
 	}
 
 	public StartupScriptRunPolicy getRunPolicy() {
@@ -188,19 +180,13 @@ public class StartupScriptsConfiguration {
 	}
 
 	@JsonIgnore
-	public boolean hasPrecondition() {
-		return utilities.stringHasValue(this.precondition);
+	public boolean hasValidators() {
+		return this.validators != null && !this.validators.isEmpty();
 	}
 
 	@JsonIgnore
 	public StartupScriptRunPolicy resolveRunPolicy() {
 		return this.runPolicy != null ? this.runPolicy : StartupScriptRunPolicy.ONCE;
-	}
-
-	@JsonIgnore
-	public StartupScriptPreconditionFailureAction resolveOnPreconditionFailure() {
-		return this.onPreconditionFailure != null ? this.onPreconditionFailure
-				: StartupScriptPreconditionFailureAction.ABORT;
 	}
 
 	/**
@@ -244,6 +230,27 @@ public class StartupScriptsConfiguration {
 
 		if (isBlank(this.database)) {
 			issues.add(id + "the database is required");
+		}
+
+		if (hasValidators()) {
+			for (DefaultEtlValidator v : this.validators) {
+				if (v == null) {
+					issues.add(id + "validators contains an empty entry");
+					continue;
+				}
+
+				String vid = id + "validator '" + v.getName() + "': ";
+
+				if (v.getValue() == null || v.getRule() == null) {
+					issues.add(vid + "value and rule are required");
+				}
+
+				ActionOnEtlIssue behavior = v.getBehavior();
+
+				if (behavior != null && behavior != ActionOnEtlIssue.ABORT_PROCESS && behavior != ActionOnEtlIssue.IGNORE) {
+					issues.add(vid + "only the behaviors ABORT_PROCESS and IGNORE are allowed on startup scripts");
+				}
+			}
 		}
 
 		if (hasNoScripts()) {

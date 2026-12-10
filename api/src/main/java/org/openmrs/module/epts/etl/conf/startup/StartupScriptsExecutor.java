@@ -16,13 +16,16 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import org.openmrs.module.epts.etl.conf.DefaultEtlValidator;
 import org.openmrs.module.epts.etl.conf.EtlConfiguration;
 import org.openmrs.module.epts.etl.conf.StartupScriptExecutionRegistry;
 import org.openmrs.module.epts.etl.conf.StartupScriptExecutionRegistry.Decision;
 import org.openmrs.module.epts.etl.conf.StartupScriptExecutionRegistry.ExecutionRecord;
+import org.openmrs.module.epts.etl.conf.types.ActionOnEtlIssue;
 import org.openmrs.module.epts.etl.connector.ConnectorEndpoint;
 import org.openmrs.module.epts.etl.connector.ConnectorType;
 import org.openmrs.module.epts.etl.exceptions.EtlConfException;
+import org.openmrs.module.epts.etl.utilities.CommonUtilities;
 import org.openmrs.module.epts.etl.utilities.db.DBUtilities;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBConnectionInfo;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
@@ -32,12 +35,14 @@ import org.openmrs.module.epts.etl.utilities.db.conn.OpenConnection;
  * Executes the startup scripts explicitly declared on an {@link EtlConfiguration}
  * ("startupScripts"). Each list is bound to one database: before executing anything the ETL checks
  * that the connector of the list is connected to that database and, when defined, that the
- * precondition is satisfied.
+ * validators are satisfied.
  */
 public class StartupScriptsExecutor {
 
 	private static final Pattern USE_STATEMENT = Pattern.compile("^\\s*USE\\s+",
 			Pattern.CASE_INSENSITIVE | Pattern.MULTILINE);
+
+	private static final CommonUtilities utilities = CommonUtilities.getInstance();
 
 	private final EtlConfiguration etlConf;
 
@@ -158,7 +163,7 @@ public class StartupScriptsExecutor {
 
 		this.etlConf.warn(plan.toString());
 
-		if (anyToExecute && list.hasPrecondition() && !checkPrecondition(list, connInfo)) {
+		if (anyToExecute && list.hasValidators() && !checkValidators(list, connInfo)) {
 			return;
 		}
 
@@ -227,55 +232,53 @@ public class StartupScriptsExecutor {
 		}
 	}
 
-	private boolean checkPrecondition(StartupScriptsConfiguration list, DBConnectionInfo connInfo) throws DBException {
-		OpenConnection conn = connInfo.openConnection(this.etlConf);
+	/**
+	 * Runs the validators of the list. A validator without connector runs on the connector of the
+	 * list.
+	 *
+	 * @return false if the list must be skipped (a validator with behavior IGNORE failed)
+	 */
+	private boolean checkValidators(StartupScriptsConfiguration list, DBConnectionInfo connInfo) throws DBException {
+		for (DefaultEtlValidator validator : list.getValidators()) {
+			if (validator.isDisabled()) {
+				continue;
+			}
 
-		boolean satisfied;
+			if (!utilities.stringHasValue(validator.getConnector())) {
+				validator.setConnector(list.getConnector());
+			}
 
-		try (Statement st = conn.createStatement(); ResultSet rs = st.executeQuery(list.getPrecondition())) {
-			satisfied = rs.next() && isTrue(rs.getObject(1));
+			OpenConnection conn = connInfo.openConnection(this.etlConf);
 
-			conn.markAsSuccessifullyTerminated();
-		}
-		catch (SQLException e) {
-			throw new EtlConfException(list + ": error evaluating the precondition: " + e.getMessage(), e);
-		}
-		finally {
-			conn.finalizeConnection(this.etlConf);
-		}
+			boolean valid;
 
-		if (satisfied) {
-			return true;
-		}
+			try {
+				validator.init(this.etlConf, conn);
 
-		String msg = list + ": the precondition is not satisfied (" + list.getPrecondition() + ")";
+				valid = validator.evaluate(null, null, null, null, conn, conn);
 
-		switch (list.resolveOnPreconditionFailure()) {
-			case SKIP:
-				this.etlConf.warn(msg + ". The scripts of the list were skipped");
+				conn.markAsSuccessifullyTerminated();
+			}
+			finally {
+				conn.finalizeConnection(this.etlConf);
+			}
+
+			if (valid) {
+				continue;
+			}
+
+			String msg = list + ": " + validator.generateFailureMessage();
+
+			if (validator.getBehavior() == ActionOnEtlIssue.IGNORE) {
+				this.etlConf.warn(msg + " The scripts of the list were skipped");
 
 				return false;
-			default:
-				throw new EtlConfException(msg + ". The scripts were NOT executed");
-		}
-	}
+			}
 
-	static boolean isTrue(Object value) {
-		if (value == null) {
-			return false;
+			throw new EtlConfException(msg + " The scripts were NOT executed");
 		}
 
-		if (value instanceof Boolean) {
-			return (Boolean) value;
-		}
-
-		if (value instanceof Number) {
-			return ((Number) value).doubleValue() != 0;
-		}
-
-		String s = value.toString().trim();
-
-		return !s.isEmpty() && !s.equals("0") && !s.equalsIgnoreCase("false");
+		return true;
 	}
 
 	static boolean containsUseStatement(String sql) {

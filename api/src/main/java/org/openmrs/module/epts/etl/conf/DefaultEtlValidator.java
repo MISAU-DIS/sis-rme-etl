@@ -241,6 +241,20 @@ public class DefaultEtlValidator extends AbstractEtlDataConfiguration implements
 			List<EtlDatabaseObject> additionalSrcObjects, Connection srcConn, Connection dstConn)
 			throws EtlExceptionImpl, DBException {
 
+		if (!evaluate(processor, srcObject, transformedRecord, additionalSrcObjects, srcConn, dstConn)) {
+			handleFailure(transformedRecord);
+		}
+	}
+
+	/**
+	 * Evaluates the rule without applying the {@link #getBehavior()}.
+	 *
+	 * @return true if the rule is satisfied
+	 */
+	public boolean evaluate(EtlProcessor processor, EtlDatabaseObject srcObject, EtlDatabaseObject transformedRecord,
+			List<EtlDatabaseObject> additionalSrcObjects, Connection srcConn, Connection dstConn)
+			throws EtlExceptionImpl, DBException {
+
 		if (!initialized)
 			throw new EtlExceptionImpl("The Validator is not initialized!");
 
@@ -260,12 +274,14 @@ public class DefaultEtlValidator extends AbstractEtlDataConfiguration implements
 			OpenConnection connection = etl.openResolvedSourceConnectorConnection(resource, this);
 
 			try {
-				validateValue(processor, srcObject, transformedRecord, additionalSrcObjects, connection, connection);
+				boolean valid = evaluateValue(processor, srcObject, transformedRecord, additionalSrcObjects, connection,
+						connection);
 				connection.markAsSuccessifullyTerminated();
+
+				return valid;
 			} finally {
 				connection.finalizeConnection(this);
 			}
-			return;
 		}
 
 		if (connectionToUse != null && connectionToUse.isDst()) {
@@ -273,7 +289,7 @@ public class DefaultEtlValidator extends AbstractEtlDataConfiguration implements
 		}
 
 		try {
-			validateValue(processor, srcObject, transformedRecord, additionalSrcObjects, srcConn, dstConn);
+			return evaluateValue(processor, srcObject, transformedRecord, additionalSrcObjects, srcConn, dstConn);
 		} finally {
 
 			if (connectionToUse != null && connectionToUse.isDst()) {
@@ -282,22 +298,25 @@ public class DefaultEtlValidator extends AbstractEtlDataConfiguration implements
 		}
 	}
 
-	private void validateValue(EtlProcessor processor, EtlDatabaseObject srcObject, EtlDatabaseObject transformedRecord,
-			List<EtlDatabaseObject> additionalSrcObjects, Connection srcConn, Connection dstConn) throws DBException {
-		boolean valid;
+	private boolean evaluateValue(EtlProcessor processor, EtlDatabaseObject srcObject,
+			EtlDatabaseObject transformedRecord, List<EtlDatabaseObject> additionalSrcObjects, Connection srcConn,
+			Connection dstConn) throws DBException {
 
 		try {
 			FieldTransformingInfo value = getValue().transform(processor, srcObject, transformedRecord,
 					additionalSrcObjects, JdbcConnectorRuntimeAdapters.reader(srcConn),
 					JdbcConnectorRuntimeAdapters.writer(dstConn));
 
-			valid = this.getRule().evaluate(value.getTransformedValue());
+			return this.getRule().evaluate(value.getTransformedValue());
 		} catch (EmptyTransformedValueException e) {
-			valid = false;
+			return false;
 		}
+	}
 
-		if (!valid) {
-			handleFailure(transformedRecord);
-		}
+	/**
+	 * @return the failure message of this validator
+	 */
+	public String generateFailureMessage() {
+		return buildMessage();
 	}
 }

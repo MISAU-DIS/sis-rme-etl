@@ -11,7 +11,7 @@ import java.util.Arrays;
 import java.util.Collections;
 
 import org.junit.Test;
-import org.openmrs.module.epts.etl.conf.types.StartupScriptPreconditionFailureAction;
+import org.openmrs.module.epts.etl.conf.types.ActionOnEtlIssue;
 import org.openmrs.module.epts.etl.conf.types.StartupScriptRunPolicy;
 import org.openmrs.module.epts.etl.exceptions.EtlConfException;
 
@@ -45,7 +45,6 @@ public class StartupScriptsConfigurationTest {
 
 		assertTrue(l.validate(dir).toString(), l.validate(dir).isEmpty());
 		assertEquals(StartupScriptRunPolicy.ONCE, l.resolveRunPolicy());
-		assertEquals(StartupScriptPreconditionFailureAction.ABORT, l.resolveOnPreconditionFailure());
 		assertEquals("src/b.sql", StartupScriptsConfiguration.normalizePath("./src\\b.sql"));
 	}
 
@@ -79,15 +78,7 @@ public class StartupScriptsConfigurationTest {
 	}
 
 	@Test
-	public void preconditionValuesAndUseStatements() {
-		assertTrue(StartupScriptsExecutor.isTrue(1L));
-		assertTrue(StartupScriptsExecutor.isTrue(Boolean.TRUE));
-		assertTrue(StartupScriptsExecutor.isTrue("yes"));
-		assertFalse(StartupScriptsExecutor.isTrue(0));
-		assertFalse(StartupScriptsExecutor.isTrue(null));
-		assertFalse(StartupScriptsExecutor.isTrue("false"));
-		assertFalse(StartupScriptsExecutor.isTrue("0"));
-
+	public void useStatements() {
 		assertTrue(StartupScriptsExecutor.containsUseStatement("select 1;\n  use other_db;\nselect 2;"));
 		assertFalse(StartupScriptsExecutor.containsUseStatement("update t set used = 1; -- because x"));
 	}
@@ -125,14 +116,23 @@ public class StartupScriptsConfigurationTest {
 	@Test
 	public void deserializesFromJson() throws Exception {
 		String json = "{\"name\":\"dst\",\"connector\":\"migr-dst\",\"database\":\"sisrme\","
-				+ "\"scripts\":[\"dst/prepare_schema.sql\"],\"precondition\":\"select 1\","
-				+ "\"onPreconditionFailure\":\"SKIP\",\"runPolicy\":\"ON_CHANGE\",\"disabled\":true}";
+				+ "\"scripts\":[\"dst/prepare_schema.sql\"],\"validators\":[{\"name\":\"loc\",\"value\":{\"name\":\"location_id\","
+				+ "\"dataType\":\"int\",\"transformer\":\"FAST_SQL_TRANSFORMER(select 1)\"},"
+				+ "\"rule\":{\"type\":\"EQUALS\",\"expectedValue\":\"1\"},\"behavior\":\"IGNORE\"}],"
+				+ "\"runPolicy\":\"ON_CHANGE\",\"disabled\":true}";
 
 		StartupScriptsConfiguration l = new ObjectMapper().readValue(json, StartupScriptsConfiguration.class);
 
 		assertEquals(StartupScriptRunPolicy.ON_CHANGE, l.resolveRunPolicy());
-		assertEquals(StartupScriptPreconditionFailureAction.SKIP, l.resolveOnPreconditionFailure());
 		assertTrue(l.mustBeIgnored());
-		assertTrue(l.hasPrecondition());
+		assertTrue(l.hasValidators());
+		assertEquals(ActionOnEtlIssue.IGNORE, l.getValidators().get(0).getBehavior());
+		assertTrue(l.validate(new File("/nowhere")).toString(), l.validate(new File("/nowhere")).size() == 1);
+
+		l.getValidators().get(0).setBehavior(ActionOnEtlIssue.MARK_RECORD_AS_FAILED);
+		assertEquals(2, l.validate(new File("/nowhere")).size());
+
+		l.getValidators().get(0).setRule(null);
+		assertEquals(3, l.validate(new File("/nowhere")).size());
 	}
 }

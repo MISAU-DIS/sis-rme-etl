@@ -937,7 +937,19 @@ Startup scripts are never discovered from a directory: each configuration declar
     "connector": "migr-dst",
     "database": "${migrDstDb}",
     "scripts": ["dst/prepare_schema.sql"],
-    "precondition": "select count(*) > 0 from location where location_id = ${hivDestinationLocationId}",
+    "validators": [
+      {
+        "name": "destination_location_exists",
+        "value": {
+          "name": "location_id",
+          "dataType": "int",
+          "transformer": "FAST_SQL_TRANSFORMER(select location_id from location where location_id = ${hivDestinationLocationId})"
+        },
+        "rule": { "type": "EQUALS", "expectedValue": "${hivDestinationLocationId}" },
+        "message": "The destination location does not exist",
+        "behavior": "ABORT_PROCESS"
+      }
+    ],
     "runPolicy": "ONCE"
   }
 ]
@@ -955,10 +967,11 @@ Startup scripts are never discovered from a directory: each configuration declar
   (`"scripts": "${migrSrcStartupScripts}"` with `migrSrcStartupScripts=a.sql;b.sql`; prefer `;`
   when the value comes from a CSV file). A list with no scripts (empty placeholder) is skipped
   with a warning;
-- `precondition`: SQL executed on the database before the scripts (only when at least one script
-  has to run). Its first column must be true (not null, not zero, not `false`). Protects against
-  a database with the right name on the wrong environment;
-- `onPreconditionFailure`: `ABORT` (default) or `SKIP` (the list is skipped with a warning);
+- `validators`: the same validators of the rest of the ETL (see [Validator connectors](#validator-connectors)),
+  executed before the scripts, only when at least one script has to run. A validator without
+  `connector` runs on the connector of the list. Behaviors: `ABORT_PROCESS` (default) aborts the
+  process; `IGNORE` skips the list with a warning; the others are rejected. `phase` is not used.
+  Useful to protect against a database with the right name on the wrong environment;
 - `runPolicy`: `ONCE` (default, executed once per database), `ON_CHANGE` (executed again when the
   SHA-256 of the script changes) or `ALWAYS` (each start; only for idempotent scripts);
 - `disabled`: skips the list.
