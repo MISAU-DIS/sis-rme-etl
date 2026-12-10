@@ -171,6 +171,24 @@
 	</globalProperty>
 
 	<globalProperty>
+		<property>eptsetl.migrSrcStartupScripts</property>
+		<description>Startup scripts (separated by ;) executed on the migration source database.</description>
+		<defaultValue>migr/src/metadata_mapping.sql;migr/src/sesp_sisrme_drug.sql</defaultValue>
+	</globalProperty>
+
+	<globalProperty>
+		<property>eptsetl.migrDstStartupScripts</property>
+		<description>Startup scripts (separated by ;) executed on the migration destination database.</description>
+		<defaultValue>migr/dst/prepare_schema.sql</defaultValue>
+	</globalProperty>
+
+	<globalProperty>
+		<property>eptsetl.syncSrcStartupScripts</property>
+		<description>Startup scripts (separated by ;) executed on the sync source database.</description>
+		<defaultValue>sync/src/metadata_mapping.sql;sync/src/sync_data_structure.sql</defaultValue>
+	</globalProperty>
+
+	<globalProperty>
 		<property>eptsetl.includedPatientExtraCondition</property>
 		<description>Enable additional patient extraction conditions.</description>
 		<defaultValue>true</defaultValue>
@@ -454,12 +472,6 @@
 		<property>eptsetl.resumeFinishedOnNewRecords</property>
 		<description>When true, an ETL item already finished is reopened on the next start if its source has records beyond the saved max record id, and only those new records are processed. Ignored when mustRestartInTheEnd is true.</description>
 		<defaultValue>false</defaultValue>
-	</globalProperty>
-
-	<globalProperty>
-		<property>eptsetl.extraDataSourcesCountMode</property>
-		<description>Defines whether the extra data sources are considered on the count of the total of records (table_operation_progress_info.total_records): IGNORE (default, main query only), SQL (required extra data sources on the same database server are added to the count query as EXISTS conditions) or EVALUATE (each record is evaluated as on the transformation, including the destinations applyCondition; works with any connector but is slower).</description>
-		<defaultValue>IGNORE</defaultValue>
 	</globalProperty>
 
 	<globalProperty>

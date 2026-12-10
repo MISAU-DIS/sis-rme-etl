@@ -921,26 +921,67 @@ In the OpenMRS module the value comes from the global property
 
 ## Startup scripts
 
-The SQL files in `<etlRootDirectory>/dump-scripts/startup/src` and `.../startup/dst` are executed,
-in name order, on the source and destination databases when the main configuration starts
-(child configurations do not run them). `ignoreAllStartupScripts` and `ignorableStartupScripts`
-still allow skipping all or some of them.
+Startup scripts are never discovered from a directory: each configuration declares, on
+`startupScripts`, the lists of scripts it needs, and each list is bound to one database.
 
-Each execution is recorded on the database where the script ran, in the table
-`etl_executed_startup_script` (created on demand on the schema of the connection), keyed by side
-(`SRC`/`DST`) and script file name, together with the SHA-256 of the script, the process id and the
-date. A script is executed only when that database has no record of it, so:
+```jsonc
+"startupScripts": [
+  {
+    "name": "migr_src_metadata",
+    "connector": "migr-src",
+    "database": "${migrSrcDb}",
+    "scripts": ["src/metadata_mapping.sql", "src/sesp_sisrme_drug.sql"]
+  },
+  {
+    "name": "migr_dst_schema",
+    "connector": "migr-dst",
+    "database": "${migrDstDb}",
+    "scripts": ["dst/prepare_schema.sql"],
+    "precondition": "select count(*) > 0 from location where location_id = ${hivDestinationLocationId}",
+    "runPolicy": "ONCE"
+  }
+]
+```
 
-- pointing the ETL to another database, or recreating a database, runs the scripts again on it;
-- a database that already received a script does not receive it twice, whatever ETL root
-  directory is used.
+- `name` (required, unique on the configuration);
+- `connector` (required): a JDBC connector of `connectors` (or `legacy-src`/`legacy-dst`);
+- `database` (required): the database where the scripts run. Before executing anything the ETL
+  checks that the connector is connected to that database, both on its URI and with
+  `SELECT DATABASE()`. On mismatch the process is aborted and nothing is executed;
+- `scripts`: executed in the declared order. Relative paths are resolved on
+  `<etlRootDirectory>/dump-scripts/startup`; absolute paths are allowed. A missing file aborts the
+  process before any script runs. It can be a list or a string, and each element can hold several
+  paths separated by `;` or `,`, so the scripts can be injected by a placeholder
+  (`"scripts": "${migrSrcStartupScripts}"` with `migrSrcStartupScripts=a.sql;b.sql`; prefer `;`
+  when the value comes from a CSV file). A list with no scripts (empty placeholder) is skipped
+  with a warning;
+- `precondition`: SQL executed on the database before the scripts (only when at least one script
+  has to run). Its first column must be true (not null, not zero, not `false`). Protects against
+  a database with the right name on the wrong environment;
+- `onPreconditionFailure`: `ABORT` (default) or `SKIP` (the list is skipped with a warning);
+- `runPolicy`: `ONCE` (default, executed once per database), `ON_CHANGE` (executed again when the
+  SHA-256 of the script changes) or `ALWAYS` (each start; only for idempotent scripts);
+- `disabled`: skips the list.
 
-Previous versions marked the scripts as executed with files in
-`<etlRootDirectory>/process_status/executed-startup-scripts`, without saying on which database.
-When such a file exists and the database has no record, the script is not executed again: the
-record is written on the database in use (`registered_from_legacy_marker = 1`) and the file is
-renamed to `*.migrated`, so that it is never applied to another database. To force a script to run
-again on a database, delete its row from `etl_executed_startup_script`.
+Every configuration of a chain (`childConfigFilePath`) runs its own lists, so a script can be
+declared where it is needed. Dynamic configurations do not run startup scripts.
+`ignoreAllStartupScripts` still skips all of them. The lists can also come from fragments
+(`include` with `target: "startupScripts"`, one list per file).
+
+At start the ETL logs the plan of each list (what runs and why) and lists the files of the startup
+directory that the configuration does not declare (they are never executed). A script with a `USE`
+statement produces a warning: the database check covers the connection, not the statements of the
+script, so a `USE` or a table qualified with another schema can still change another database.
+
+Each execution is recorded on the database where the script ran, on the table
+`etl_startup_script_execution` (created on the schema of the connection), keyed by the declared
+path of the script, with the list, the SHA-256, the status (`SUCCESS`/`FAILED`), the error, the
+process id and the date. A failed script is executed again on the next start. The records of the
+previous versions (table `etl_executed_startup_script`) are only read: a script found there is recorded as executed
+(`registered_from_legacy_record = 1`) without running again (the legacy records are matched by
+the file name only). To force a script to run again on a
+database, delete its row from `etl_startup_script_execution` (and from the legacy table, if
+present).
 
 ## External data sources
 

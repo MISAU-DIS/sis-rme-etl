@@ -42,9 +42,6 @@
   ],
   "defaultSourceConnector": "jdbc-src-connector",
   "defaultDestinationConnector": "jdbc-dst-connector",
-  "ignorableStartupScripts": [
-    "prepare_schema.sql"
-  ],
   "dataModel": {
     "databaseObjectInstantiationMode": "PRECOMPILED_POJO_WITH_FALLBACK",
     "schemaMetadataMode": "PRECOMPILED_WITH_FALLBACK",

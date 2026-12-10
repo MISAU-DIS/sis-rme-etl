@@ -4,8 +4,6 @@ import java.io.File;
 import java.io.IOException;
 import java.sql.Connection;
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Comparator;
 import java.util.ConcurrentModificationException;
 import java.util.Date;
 import java.util.HashMap;
@@ -27,6 +25,8 @@ import org.openmrs.module.epts.etl.conf.interfaces.EtlDataConfiguration;
 import org.openmrs.module.epts.etl.conf.interfaces.TableAliasesGenerator;
 import org.openmrs.module.epts.etl.conf.interfaces.TableConfiguration;
 import org.openmrs.module.epts.etl.conf.physical.PhysicalTableConfigurationRegistry;
+import org.openmrs.module.epts.etl.conf.startup.StartupScriptsConfiguration;
+import org.openmrs.module.epts.etl.conf.startup.StartupScriptsExecutor;
 import org.openmrs.module.epts.etl.conf.types.ActionOnEtlIssue;
 import org.openmrs.module.epts.etl.conf.types.AutoIncrementHandlingType;
 import org.openmrs.module.epts.etl.conf.types.EtlDBConnectionType;
@@ -42,9 +42,9 @@ import org.openmrs.module.epts.etl.controller.ProcessController;
 import org.openmrs.module.epts.etl.databasemodelgeneration.model.DatabaseModelGenerationContext;
 import org.openmrs.module.epts.etl.databasemodelgeneration.processor.DatabaseModelGenerationProcessor;
 import org.openmrs.module.epts.etl.exceptions.EtlConfException;
-import org.openmrs.module.epts.etl.external.ExternalDataSourceMaterializer;
 import org.openmrs.module.epts.etl.exceptions.EtlExceptionImpl;
 import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
+import org.openmrs.module.epts.etl.external.ExternalDataSourceMaterializer;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
 import org.openmrs.module.epts.etl.model.base.BaseDAO;
 import org.openmrs.module.epts.etl.utilities.CommonUtilities;
@@ -238,7 +238,10 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 
 	private Boolean disableDefaultObjectCreation;
 
-	private List<String> ignorableStartupScripts;
+	/**
+	 * The startup scripts, each list bound to one database. See {@link StartupScriptsConfiguration}
+	 */
+	private List<StartupScriptsConfiguration> startupScripts;
 
 	private Map<String, String> defaultFieldValues;
 
@@ -596,12 +599,12 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		return this.getDefaultFieldValues() != null && !this.getDefaultFieldValues().isEmpty();
 	}
 
-	public List<String> getIgnorableStartupScripts() {
-		return ignorableStartupScripts;
+	public List<StartupScriptsConfiguration> getStartupScripts() {
+		return startupScripts;
 	}
 
-	public void setIgnorableStartupScripts(List<String> ignorableStartupScripts) {
-		this.ignorableStartupScripts = ignorableStartupScripts;
+	public void setStartupScripts(List<StartupScriptsConfiguration> startupScripts) {
+		this.startupScripts = startupScripts;
 	}
 
 	public Boolean getDisableDefaultObjectCreation() {
@@ -1447,7 +1450,7 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 			}
 		}
 
-		tryToExecuteStartupScripts(getSrcConnInfo(), getDstConnInfo());
+		tryToExecuteStartupScripts();
 	}
 
 	/**
@@ -1463,122 +1466,24 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		new ExternalDataSourceMaterializer(this).materializeAll(this.getExternalDataSources());
 	}
 
-	private void tryToExecuteStartupScripts(DBConnectionInfo srcConnInfo, DBConnectionInfo dstConnInfo)
-			throws DBException {
+	/**
+	 * Executes the startup scripts explicitly declared on "startupScripts". Nothing is discovered
+	 * from the startup scripts directory: each list names its scripts and the database where they
+	 * run (see {@link StartupScriptsExecutor}).
+	 */
+	private void tryToExecuteStartupScripts() throws DBException {
 
 		if (ignoreAllStartupScripts()) {
+			warn("All startup scripts are ignored (ignoreAllStartupScripts)");
+
 			return;
 		}
 
-		if (!this.hasParentEtlConf()) {
-
-			warn("Ensuring execution of startup scripts...");
-
-			executeStartupScripts(EtlSide.SRC, srcConnInfo, this.getSrcSqlStartupScriptsDirectory());
-			executeStartupScripts(EtlSide.DST, dstConnInfo, this.getDstSqlStartupScriptsDirectory());
-		}
-	}
-
-	/**
-	 * Executes the startup scripts of one side on the database of that side. The executions are
-	 * recorded on the database itself (see {@link StartupScriptExecutionRegistry}), so a new database
-	 * receives the scripts even when they were already executed on another database.
-	 */
-	private void executeStartupScripts(EtlSide etlSide, DBConnectionInfo connInfo, File scriptsDir)
-			throws DBException {
-
-		File[] scripts = scriptsDir.listFiles(File::isFile);
-
-		if (scripts == null || scripts.length == 0) {
+		if (this.hasParentEtlConf()) {
 			return;
 		}
 
-		if (connInfo == null) {
-			throw new ForbiddenOperationException("There are " + etlSide + " startup scripts on '" + scriptsDir
-					+ "' but no " + etlSide + " connection is configured");
-		}
-
-		Arrays.sort(scripts, Comparator.comparing(File::getName));
-
-		debug("Found " + scripts.length + " scripts on " + etlSide + " startup scripts!");
-
-		StartupScriptExecutionRegistry registry = new StartupScriptExecutionRegistry(connInfo, etlSide, this);
-
-		for (File script : scripts) {
-			boolean ignorable = isIgnorableStartupScript(script);
-
-			StartupScriptExecutionRegistry.Decision decision = StartupScriptExecutionRegistry.decide(ignorable,
-					!ignorable && registry.isExecuted(script), !ignorable && legacyScriptMarkerExists(etlSide, script));
-
-			switch (decision) {
-				case SKIP_IGNORED:
-					break;
-				case SKIP_ALREADY_EXECUTED:
-					warn("Script was already executed on database '" + connInfo.determineSchema() + "': " + script);
-					break;
-				case REGISTER_LEGACY_EXECUTION:
-					warn("Script '" + script + "' was marked as executed by a previous ETL version. Recording it on database '"
-							+ connInfo.determineSchema() + "' without executing it again");
-
-					registry.markAsExecuted(script, this.generateProcessId(), true);
-					retireLegacyScriptMarker(etlSide, script);
-					break;
-				case EXECUTE:
-					try {
-						DBUtilities.runScriptOnDbServer(connInfo, script.getAbsolutePath());
-					}
-					catch (Exception e) {
-						err("Error found while executing script '" + script + "'", e);
-
-						throw e;
-					}
-
-					registry.markAsExecuted(script, this.generateProcessId(), false);
-					break;
-			}
-		}
-	}
-
-	private boolean isIgnorableStartupScript(File script) {
-
-		if (utilities.listHasElement(this.getIgnorableStartupScripts())) {
-
-			for (String s : this.getIgnorableStartupScripts()) {
-
-				if (s.equals(script.getName())) {
-					return true;
-				}
-			}
-		}
-
-		return false;
-	}
-
-	/**
-	 * Path of the file used by previous ETL versions to mark a startup script as executed. These
-	 * markers do not say on which database the script ran; they are only read to record the scripts
-	 * already executed on the database in use, and are then retired.
-	 */
-	private String generateLegacyExecutedScriptPath(EtlSide etlSide, File script) {
-		return this.getEtlRootDirectory() + "/process_status/executed-startup-scripts/" + etlSide + "_"
-				+ FileUtilities.generateFileName(script);
-	}
-
-	private boolean legacyScriptMarkerExists(EtlSide etlSide, File script) {
-		return new File(generateLegacyExecutedScriptPath(etlSide, script)).exists();
-	}
-
-	private void retireLegacyScriptMarker(EtlSide etlSide, File script) {
-		File marker = new File(generateLegacyExecutedScriptPath(etlSide, script));
-		File retired = new File(marker.getAbsolutePath() + ".migrated");
-
-		if (retired.exists()) {
-			retired.delete();
-		}
-
-		if (!marker.renameTo(retired)) {
-			warn("Could not retire the legacy startup script marker '" + marker + "'");
-		}
+		new StartupScriptsExecutor(this).executeAll(this.getStartupScripts());
 	}
 
 	public boolean hasTestingItem() {
@@ -2234,18 +2139,11 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		return new File(scriptsDir);
 	}
 
-	public File getSrcSqlStartupScriptsDirectory() {
-		String scriptsDir = getSqlScriptsDirectory() + FileUtilities.getPathSeparator() + "startup"
-				+ FileUtilities.getPathSeparator() + "src";
-
-		return new File(scriptsDir);
-	}
-
-	public File getDstSqlStartupScriptsDirectory() {
-		String scriptsDir = getSqlScriptsDirectory() + FileUtilities.getPathSeparator() + "startup"
-				+ FileUtilities.getPathSeparator() + "dst";
-
-		return new File(scriptsDir);
+	/**
+	 * @return the directory where the relative paths of the startup scripts are resolved
+	 */
+	public File getStartupScriptsDirectory() {
+		return new File(getSqlScriptsDirectory() + FileUtilities.getPathSeparator() + "startup");
 	}
 
 	public void refreshTables() {
@@ -3115,7 +3013,9 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 	}
 
 	public boolean checkIfIsValidDumpScript(String path) {
-		if (path == null || path.trim().isEmpty()) return false;
+		if (path == null || path.trim().isEmpty()) {
+			return false;
+		}
 		File scriptDir = getSqlScriptsDirectory();
 
 		File fileToCheck = new File(scriptDir.getAbsoluteFile() + File.separator + path);
