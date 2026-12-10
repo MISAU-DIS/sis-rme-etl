@@ -250,12 +250,12 @@ public class StartupScriptsExecutor {
 
 			OpenConnection conn = connInfo.openConnection(this.etlConf);
 
-			boolean valid;
+			DefaultEtlValidator.ValidationOutcome outcome;
 
 			try {
 				validator.init(this.etlConf, conn);
 
-				valid = validator.evaluate(null, null, null, null, conn, conn);
+				outcome = validator.evaluate(null, null, null, null, conn, conn);
 
 				conn.markAsSuccessifullyTerminated();
 			}
@@ -263,11 +263,17 @@ public class StartupScriptsExecutor {
 				conn.finalizeConnection(this.etlConf);
 			}
 
-			if (valid) {
+			if (outcome.isValid()) {
 				continue;
 			}
 
-			String msg = list + ": " + validator.generateFailureMessage();
+			String msg = list + ": " + validator.generateFailureMessage(outcome.getObtainedValue());
+
+			if (validator.getBehavior() == ActionOnEtlIssue.LOG) {
+				this.etlConf.warn(msg);
+
+				continue;
+			}
 
 			if (validator.getBehavior() == ActionOnEtlIssue.IGNORE) {
 				this.etlConf.warn(msg + " The scripts of the list were skipped");

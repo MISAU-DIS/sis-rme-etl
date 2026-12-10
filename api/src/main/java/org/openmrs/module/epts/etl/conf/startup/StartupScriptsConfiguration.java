@@ -53,7 +53,7 @@ public class StartupScriptsConfiguration {
 	/**
 	 * Checks executed before the scripts (only when at least one script has to run). A validator
 	 * without connector runs on the connector of the list. Behavior ABORT_PROCESS (default) aborts
-	 * the process; IGNORE skips the list.
+	 * the process; IGNORE skips the list; LOG only logs.
 	 */
 	private List<DefaultEtlValidator> validators;
 
@@ -241,14 +241,15 @@ public class StartupScriptsConfiguration {
 
 				String vid = id + "validator '" + v.getName() + "': ";
 
-				if (v.getValue() == null || v.getRule() == null) {
-					issues.add(vid + "value and rule are required");
+				for (String issue : v.validateDefinition()) {
+					issues.add(id + issue);
 				}
 
 				ActionOnEtlIssue behavior = v.getBehavior();
 
-				if (behavior != null && behavior != ActionOnEtlIssue.ABORT_PROCESS && behavior != ActionOnEtlIssue.IGNORE) {
-					issues.add(vid + "only the behaviors ABORT_PROCESS and IGNORE are allowed on startup scripts");
+				if (behavior != null && behavior != ActionOnEtlIssue.ABORT_PROCESS && behavior != ActionOnEtlIssue.IGNORE
+						&& behavior != ActionOnEtlIssue.LOG) {
+					issues.add(vid + "only the behaviors ABORT_PROCESS, IGNORE and LOG are allowed on startup scripts");
 				}
 			}
 		}

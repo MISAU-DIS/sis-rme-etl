@@ -659,6 +659,49 @@ Validation occurs before processing. In particular:
   resolved connector;
 - unknown JSON configuration properties are rejected.
 
+### Validators: short form
+
+For the common case, a validator is a single expression (`check`):
+
+```json
+{
+  "validators": [
+    {
+      "name": "mapping_loaded",
+      "check": "SQL(select count(*) from sesp_sisrme_metadata_mapping) > 0",
+      "message": "The metadata mapping is empty"
+    },
+    {
+      "check": "1 = SQL[migr-dst](select count(*) from location where location_id = ${destination_location_id})"
+    },
+    {
+      "check": "SQL[migr-dst](select count(*) from person) >= SQL[migr-src](select count(*) from person)",
+      "behavior": "LOG"
+    }
+  ]
+}
+```
+
+- forms: `expr1 operator expr2`, `expr IS [NOT] NULL`, `expr [NOT] IN (a, b, ...)` and
+  `[NOT] EXISTS SQL(...)` (true if the query returns at least one row). Keywords are case insensitive;
+- operators: `=`, `<>` (or `!=`), `>`, `>=`, `<`, `<=`;
+- an operand is a literal (a number, `'text'` or `"text"`, `NULL`, `TRUE`, `FALSE`, or a bare word
+  taken as text) or a query `SQL(select ...)`. A query is worth the first column of its first row
+  (no row means `NULL`). Parentheses and quotes inside the query are handled;
+- `SQL[connector](select ...)` runs the query on that JDBC connector. Without it the query runs on
+  the validator `connector` when set, otherwise on the default connection (on startup scripts, the
+  connector of the list);
+- values are compared by type (numbers, booleans, otherwise text), so `1 = SQL(select count(*) ...)`
+  and `'1' = ...` both work and no `dataType` is needed. The long form (`value` + `rule`) compares
+  the same way. As in SQL, `=`/`<>` with a `NULL` side is false (use `IS NULL`);
+- `name` is optional (the expression is used in the messages when it is missing);
+- `check` and `value`/`rule` are exclusive; a syntax error aborts when the configuration starts;
+- `behavior`: `ABORT_PROCESS` (default), `LOG` (only a warning) or `IGNORE`;
+- the failure message includes the evaluated values, e.g.
+  `Validator: mapping_loaded failed due:The metadata mapping is empty! (check: SQL(select count(*) from sesp_sisrme_metadata_mapping) > 0; evaluated: 0 > 0)`.
+
+The validators of the configuration run when it starts.
+
 ### Validator connectors
 
 Set `connector` in a `validators` entry to run its SQL against a named JDBC
@@ -940,14 +983,8 @@ Startup scripts are never discovered from a directory: each configuration declar
     "validators": [
       {
         "name": "destination_location_exists",
-        "value": {
-          "name": "location_id",
-          "dataType": "int",
-          "transformer": "FAST_SQL_TRANSFORMER(select location_id from location where location_id = ${hivDestinationLocationId})"
-        },
-        "rule": { "type": "EQUALS", "expectedValue": "${hivDestinationLocationId}" },
-        "message": "The destination location does not exist",
-        "behavior": "ABORT_PROCESS"
+        "check": "EXISTS SQL(select 1 from location where location_id = ${hivDestinationLocationId})",
+        "message": "The destination location does not exist"
       }
     ],
     "runPolicy": "ONCE"
@@ -967,10 +1004,10 @@ Startup scripts are never discovered from a directory: each configuration declar
   (`"scripts": "${migrSrcStartupScripts}"` with `migrSrcStartupScripts=a.sql;b.sql`; prefer `;`
   when the value comes from a CSV file). A list with no scripts (empty placeholder) is skipped
   with a warning;
-- `validators`: the same validators of the rest of the ETL (see [Validator connectors](#validator-connectors)),
+- `validators`: the same validators of the rest of the ETL (see [Validators: short form](#validators-short-form)),
   executed before the scripts, only when at least one script has to run. A validator without
   `connector` runs on the connector of the list. Behaviors: `ABORT_PROCESS` (default) aborts the
-  process; `IGNORE` skips the list with a warning; the others are rejected. `phase` is not used.
+  process; `IGNORE` skips the list with a warning; `LOG` only logs; the others are rejected. `phase` is not used.
   Useful to protect against a database with the right name on the wrong environment;
 - `runPolicy`: `ONCE` (default, executed once per database), `ON_CHANGE` (executed again when the
   SHA-256 of the script changes) or `ALWAYS` (each start; only for idempotent scripts);
