@@ -104,7 +104,7 @@ In this ETL we have "system_table" as the main source table. Our destination tab
 - (4) [Run the application using the conf.json as configuration file](https://github.com/csaude/openmrs-module-epts-etl/tree/master?tab=readme-ov-file#running-the-application)
 
 #### Exploring ObjectDataSource Field Transformers
-As explained [here](https://github.com/csaude/openmrs-module-epts-etl/blob/master/README.md#the-extraobjectdatasource-configuration) ObjectDataSource allows to add an object as an extra datasource. In this demo example we will be showing a simple ObjectDataSource which doesn't use a custom Object fields Generator. The field value will be fixed and transformed using "transformers". A transformer allows custom transformation of datasource field value. There are 4 types of field transformers that can be used out of the box, namely:
+As explained [here](../guide/sources.md#extraobjectdatasource) ObjectDataSource allows to add an object as an extra datasource. In this demo example we will be showing a simple ObjectDataSource which doesn't use a custom Object fields Generator. The field value will be fixed and transformed using "transformers". A transformer allows custom transformation of datasource field value. There are 4 types of field transformers that can be used out of the box, namely:
  - (1) the **ArithmeticFieldTransformer** which allow the evaluation of arithmetic expressions;
  - (2) **StringTranformer** which allow the transformation through string methods;
  - (3) the **MappingFieldTransformer** which allows the transformation through a database table mapping. This transformer require 3 parameters which must be passed within () as shown:
