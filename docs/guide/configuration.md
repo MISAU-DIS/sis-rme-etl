@@ -103,7 +103,10 @@ The file is usually organized in eight sections:
   Supported values:
   - *LOG* – The exception is logged and processing continues with the next record.
   - *MARK_RECORD_AS_FAILED* – The record is marked as failed and processing continues.
-  - *ABORT_PROCESS* – The exception is propagated and the ETL process is interrupted.
+  - *ABORT_PROCESS* – The exception is propagated and the ETL process is interrupted. This is the default.
+  - *USE_EXCEPTION_BEHAVIOR* – The action carried by the exception itself decides: when the exception declares a
+    logging action (*LOG* or *MARK_RECORD_AS_FAILED*) the error is logged and the record is marked as failed;
+    when it declares any other action, or none, the exception is propagated and the process is interrupted.
 - *defaultSourceTable*: Defines the source table that should be used as the default source context when the ETL engine needs to create or transform records that do not originate from an actual source table.
 
   This property is primarily used by on-demand mechanisms such as *PARENT_ON_DEMAND_TRANSFORMER* and *DEFAULT_PARENT_ON_DEMAND_TRANSFORMER*. When an on-demand record must be created and no corresponding source record exists in the source database, the ETL engine uses the table specified in *defaultSourceTable* as the source configuration for the generated record.
