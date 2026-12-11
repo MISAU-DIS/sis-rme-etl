@@ -212,7 +212,17 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 
 	private boolean reRunable;
 
+	/**
+	 * Behavior applied to an exception that carries no behavior of its own. The behavior configured on an ETL element
+	 * (for example missingRequiredObjectBehavior or nullValueBehavior) always takes precedence.
+	 */
 	private ActionOnEtlIssue defaultExceptionBehavior;
+
+	/**
+	 * Optional. When defined, it is applied to every exception and overrides the behavior configured on the ETL
+	 * elements as well as {@link #defaultExceptionBehavior}.
+	 */
+	private ActionOnEtlIssue forceExceptionBehavior;
 
 	private ActionOnEtlIssue defaultInconsistencyBehavior;
 
@@ -1765,9 +1775,16 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 					+ (this.getDefaultExceptionBehavior() + " is not allowed!");
 		}
 
+		if (this.getForceExceptionBehavior() != null
+				&& !this.getForceExceptionBehavior().allowedAsForcedExceptionBehavior()) {
+			errorMsg += ++errNum + ". The forceExceptionBehavior: " + this.getForceExceptionBehavior()
+					+ " is not allowed! Allowed values: "
+					+ java.util.Arrays.toString(ActionOnEtlIssue.FORCEABLE_EXCEPTION_BEHAVIOR);
+		}
+
 		if (!getDefaultInconsistencyBehavior().allowedOnEtlConfiguration()) {
 			errorMsg += ++errNum + ". The defaultInconsistencyBehavior: "
-					+ (this.getDefaultExceptionBehavior() + " is not allowed!");
+					+ (this.getDefaultInconsistencyBehavior() + " is not allowed!");
 		}
 
 		if (this.containsOperation(EtlOperationType.DATABASE_MODEL_GENERATION)) {
@@ -2649,6 +2666,8 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		clonedEtlConf.setManualMapPrimaryKeyOnField(this.getManualMapPrimaryKeyOnField());
 		clonedEtlConf.setWaitTimeToCheckStatus(this.getWaitTimeToCheckStatus());
 		clonedEtlConf.setRelationshipResolutionStrategy(this.getRelationshipResolutionStrategy());
+		clonedEtlConf.setDefaultExceptionBehavior(this.getDefaultExceptionBehavior());
+		clonedEtlConf.setForceExceptionBehavior(this.getForceExceptionBehavior());
 		clonedEtlConf.setPrimaryKeyInitialIncrementValue(this.getPrimaryKeyInitialIncrementValue());
 		clonedEtlConf.setAutoIncrementHandlingType(this.getAutoIncrementHandlingType());
 		clonedEtlConf.setConfigFilePath(this.getConfigFilePath());
@@ -2735,7 +2754,40 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 
 	@Override
 	public ActionOnEtlIssue getGeneralBehaviourOnEtlException() {
-		return this.defaultExceptionBehavior;
+		return this.forceExceptionBehavior != null ? this.forceExceptionBehavior : this.defaultExceptionBehavior;
+	}
+
+	/**
+	 * Determines how an exception must be handled. The precedence is:
+	 * <ol>
+	 * <li>{@code forceExceptionBehavior}, when defined;</li>
+	 * <li>the behavior carried by the exception, which comes from the configuration of the ETL element that raised
+	 * it (for example missingRequiredObjectBehavior or nullValueBehavior);</li>
+	 * <li>{@code defaultExceptionBehavior}.</li>
+	 * </ol>
+	 *
+	 * @param exceptionBehavior the behavior carried by the exception, may be null
+	 * @return the behavior to apply: LOG, IGNORE, MARK_RECORD_AS_FAILED or ABORT_PROCESS
+	 */
+	public ActionOnEtlIssue resolveExceptionBehavior(ActionOnEtlIssue exceptionBehavior) {
+
+		if (this.forceExceptionBehavior != null) {
+			return this.forceExceptionBehavior;
+		}
+
+		if (exceptionBehavior != null && exceptionBehavior.isExceptionHandling()) {
+			return exceptionBehavior;
+		}
+
+		return this.defaultExceptionBehavior != null ? this.defaultExceptionBehavior : ActionOnEtlIssue.ABORT_PROCESS;
+	}
+
+	public ActionOnEtlIssue getForceExceptionBehavior() {
+		return forceExceptionBehavior;
+	}
+
+	public void setForceExceptionBehavior(ActionOnEtlIssue forceExceptionBehavior) {
+		this.forceExceptionBehavior = forceExceptionBehavior;
 	}
 
 	public ActionOnEtlIssue getDefaultExceptionBehavior() {
@@ -3065,17 +3117,6 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		}
 
 		return null;
-	}
-
-	public ActionOnEtlIssue determineFinalActionOnIssue(ActionOnEtlIssue action) {
-
-		if (!action.comparable(this.getDefaultExceptionBehavior())) {
-			throw new EtlExceptionImpl(
-					"The action " + action + " Is Not comparable To etlConfiguration defaultExceptionBehavior: "
-							+ this.getDefaultExceptionBehavior());
-		}
-
-		return action.compareTo(this.getDefaultExceptionBehavior()) > 0 ? action : this.getDefaultExceptionBehavior();
 	}
 
 	public boolean hasDefaultEtlTable() {

@@ -99,14 +99,18 @@ The file is usually organized in eight sections:
   - *MARK_RECORD_AS_FAILED* – The record is marked as failed and processing continues.
   - *SET_TO_NULL* – The affected field value is set to null.
   - *ABORT_PROCESS* – The process is interrupted by throwing an exception.
-- *defaultExceptionBehavior*: Defines the default behavior when an exception occurs during any phase of the ETL process (extraction, transformation, or loading). This setting acts as a global fallback when no more specific handling is defined.
-  Supported values:
-  - *LOG* – The exception is logged and processing continues with the next record.
-  - *MARK_RECORD_AS_FAILED* – The record is marked as failed and processing continues.
-  - *ABORT_PROCESS* – The exception is propagated and the ETL process is interrupted. This is the default.
-  - *USE_EXCEPTION_BEHAVIOR* – The action carried by the exception itself decides: when the exception declares a
-    logging action (*LOG* or *MARK_RECORD_AS_FAILED*) the error is logged and the record is marked as failed;
-    when it declares any other action, or none, the exception is propagated and the process is interrupted.
+- *defaultExceptionBehavior*: The behavior applied to an exception that carries no behavior of its own, such as an
+  unexpected database or transformation error. Several ETL elements define their own behavior for the issues they
+  detect, and that behavior always takes precedence over this property (see
+  [Exception handling](#exception-handling)). The default is *ABORT_PROCESS*. Supported values:
+  - *ABORT_PROCESS* – The exception is propagated and the ETL process is interrupted.
+  - *LOG* – The exception is logged and the record is marked as failed; processing continues with the next record.
+  - *MARK_RECORD_AS_FAILED* – Same as *LOG*: the record is marked as failed and processing continues.
+  - *IGNORE* – A warning is logged and the record is skipped without being marked as failed.
+- *forceExceptionBehavior*: Optional. When defined, it is applied to every exception and overrides both the
+  behavior defined by the ETL elements and *defaultExceptionBehavior*. Useful, for example, to abort on any error
+  while testing a configuration (`ABORT_PROCESS`) or to never stop a long run (`LOG`). Supported values:
+  *ABORT_PROCESS*, *LOG* and *MARK_RECORD_AS_FAILED*.
 - *defaultSourceTable*: Defines the source table that should be used as the default source context when the ETL engine needs to create or transform records that do not originate from an actual source table.
 
   This property is primarily used by on-demand mechanisms such as *PARENT_ON_DEMAND_TRANSFORMER* and *DEFAULT_PARENT_ON_DEMAND_TRANSFORMER*. When an on-demand record must be created and no corresponding source record exists in the source database, the ETL engine uses the table specified in *defaultSourceTable* as the source configuration for the generated record.
@@ -128,6 +132,32 @@ The file is usually organized in eight sections:
 - *ignoreAllStartupScripts*: When true, no startup script is executed.
 - *quickStatusCheck*, *introMode*, *introModePercentage*: see
   [Operation tuning](../advanced/operation-tuning.md).
+
+## Exception handling
+
+When an error happens while a record is processed, the ETL decides what to do in this order:
+
+| Order | Source of the behavior | Applies when |
+|---|---|---|
+| 1 | *forceExceptionBehavior* (root) | it is defined |
+| 2 | The behavior defined by the ETL element that raised the error | the element defines one |
+| 3 | *defaultExceptionBehavior* (root) | always, as the fallback |
+
+The ETL elements that define their own behavior include:
+
+- *missingRequiredObjectBehavior* of the source or its `processingPolicy`, applied when a required
+  extra data source returns no record (see [Processing policy](sources.md#processing-policy));
+- *nullValueBehavior* of a destination field mapping, applied when the mapping produces a `null` value (see
+  [Destinations](destinations.md));
+- *on_missing* of the [MAPPING_TRANSFORMER](transformers.md#mapping_transformer), applied when no mapping is
+  found.
+
+For example, with `"defaultExceptionBehavior": "ABORT_PROCESS"` and a source with
+`"missingRequiredObjectBehavior": "MARK_RECORD_AS_FAILED"`, a missing required object marks the record as failed
+and the process continues, while any other error still aborts the process.
+
+The value `USE_EXCEPTION_BEHAVIOR` was removed: letting the element decide is now the normal rule. A
+configuration that still uses it is rejected when loaded; use `ABORT_PROCESS` to keep the previous result.
 
 ## Placeholders (`${...}`)
 

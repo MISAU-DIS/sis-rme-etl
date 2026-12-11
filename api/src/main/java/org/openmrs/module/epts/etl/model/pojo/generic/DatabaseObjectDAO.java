@@ -986,7 +986,7 @@ public class DatabaseObjectDAO extends BaseDAO {
 				record.delete(conn);
 			} catch (DBException e) {
 
-				if (!config.getRelatedEtlConf().getDefaultExceptionBehavior().ignore()) {
+				if (!config.getRelatedEtlConf().resolveExceptionBehavior(e.getAction()).ignore()) {
 					throw e;
 				}
 			}

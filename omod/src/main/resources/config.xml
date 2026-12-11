@@ -82,7 +82,7 @@
 
 	<globalProperty>
 		<property>eptsetl.defaultExceptionBehavior</property>
-		<description>Default behavior when an exception occurs.</description>
+		<description>Behavior applied to exceptions that carry no behavior of their own.</description>
 		<defaultValue>ABORT_PROCESS</defaultValue>
 	</globalProperty>
 

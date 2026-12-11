@@ -414,63 +414,53 @@ public class EtlProcessor extends TaskProcessor<EtlDatabaseObject> {
 	private void tryToLogOrThrowNoDstForGivenSrcException(List<EtlDatabaseObject> records, NoDstForGivenSrcException e,
 			ConnectorRecordReadersAggregator readers, Connection dstConn) throws DBException {
 
-		ActionOnEtlIssue defaultBehavior = this.getRelatedEtlConf().getDefaultExceptionBehavior();
-		ActionOnEtlIssue exceptionBehavior = e.getAction();
+		ActionOnEtlIssue behavior = this.getRelatedEtlConf().resolveExceptionBehavior(e.getAction());
 
-		if (defaultBehavior.abort()) {
+		if (behavior.abort()) {
 			throw e;
 		}
 
-		if (defaultBehavior.useExceptionBehavior()) {
+		if (behavior.ignore()) {
+			logWarn("Ignoring records with no destination {} \n\t -> {}", e, records, e.getLocalizedMessage());
 
-			if (exceptionBehavior == null) {
-				throw e;
-			}
-
-			if (exceptionBehavior.logging()) {
-				Connection srcConn = readers.getEtlSrcConn();
-
-				for (EtlDatabaseObject record : records) {
-					EtlStageAreaObject r = record.generateSrcStageRecord(srcConn, dstConn);
-					r.setFieldValue("last_sync_try_err", utilities.garantirXCaracteres(e.getLocalizedMessage(), 499));
-					r.save(r.getStageTableConfiguration(), srcConn);
-				}
-			} else {
-				throw e;
-			}
+			return;
 		}
 
+		logWarn("Records with no destination {} \n\t -> {}", e, records, e.getLocalizedMessage());
+
+		Connection srcConn = readers.getEtlSrcConn();
+
+		for (EtlDatabaseObject record : records) {
+			EtlStageAreaObject r = record.generateSrcStageRecord(srcConn, dstConn);
+			r.setFieldValue("last_sync_try_err", utilities.garantirXCaracteres(e.getLocalizedMessage(), 499));
+			r.save(r.getStageTableConfiguration(), srcConn);
+		}
 	}
 
+	/**
+	 * Handles an exception raised while transforming a record, applying
+	 * {@link org.openmrs.module.epts.etl.conf.EtlConfiguration#resolveExceptionBehavior(ActionOnEtlIssue)}:
+	 * forceExceptionBehavior, then the behavior carried by the exception, then defaultExceptionBehavior.
+	 */
 	private void tryToLogOrThrowException(EtlDatabaseObject record, EtlDestinationConfiguration mappingInfo,
 			EtlTransformationException e) {
-		ActionOnEtlIssue defaultBehavior = mappingInfo.getRelatedEtlConf().getDefaultExceptionBehavior();
-		ActionOnEtlIssue exceptionBehavior = e.getAction();
+		ActionOnEtlIssue behavior = mappingInfo.getRelatedEtlConf().resolveExceptionBehavior(e.getAction());
 
-		if (defaultBehavior.abort()) {
+		if (behavior.abort()) {
 			logError("Error Happen while processing record {} \n\t -> {}", e, record, e.getLocalizedMessage());
 
 			throw e;
 		}
 
-		if (defaultBehavior.logging()) {
-			logWarn("Errror Happen while processing record {} \n\t -> {}", e, record, e.getLocalizedMessage());
+		if (behavior.ignore()) {
+			logWarn("Ignoring error while processing record {} \n\t -> {}", e, record, e.getLocalizedMessage());
 
-			createDefaultFailedDstObject(record, mappingInfo, e);
-		} else if (defaultBehavior.useExceptionBehavior()) {
-
-			if (exceptionBehavior == null) {
-				throw e;
-			}
-
-			if (exceptionBehavior.logging()) {
-				logWarn("Error Happen while processing record {} \n\t -> {}", e, record, e.getLocalizedMessage());
-
-				createDefaultFailedDstObject(record, mappingInfo, e);
-			} else {
-				throw e;
-			}
+			return;
 		}
+
+		logWarn("Error Happen while processing record {} \n\t -> {}", e, record, e.getLocalizedMessage());
+
+		createDefaultFailedDstObject(record, mappingInfo, e);
 	}
 
 	/**

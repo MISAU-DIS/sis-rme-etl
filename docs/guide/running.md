@@ -44,7 +44,7 @@ them are placeholders used by the SIS-RME migration and synchronization configur
 | `eptsetl.connectionIsolationLevel` | `TRANSACTION_REPEATABLE_READ` | Database transaction isolation level. |
 | `eptsetl.driveClassName` | `com.mysql.cj.jdbc.Driver` | JDBC driver class. |
 | `eptsetl.dataModelType` | `static` | EPTS ETL data model type. |
-| `eptsetl.defaultExceptionBehavior` | `ABORT_PROCESS` | Default behavior when an exception occurs. |
+| `eptsetl.defaultExceptionBehavior` | `ABORT_PROCESS` | Behavior applied to exceptions that carry no behavior of their own. |
 | `eptsetl.defaultInconsistencyBehavior` | `ABORT_PROCESS` | Default behavior when an inconsistency is detected. |
 | `eptsetl.disableDemographics` | `true` | Disable demographic processing. |
 | `eptsetl.syncDstConnectionURI` |  | SYNC: Destination database connection URI. |
