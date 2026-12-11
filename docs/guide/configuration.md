@@ -80,7 +80,15 @@ The file is usually organized in eight sections:
   - *IGNORE_SCHEMA_DEFINITION* – The ETL process ignores the schema definition and manually controls primary key generation.
   This value can be overridden at the ETL item configuration level.
 - *defaultFieldValues*: Global default values used when the ETL engine creates default records in the destination; see [Default field values](#default-field-values).
-- *primaryKeyInitialIncrementValue*: A numeric value added to the primary key of the first destination record across all configured tables. This property cannot be used when *autoIncrementHandlingType* is set to *AS_SCHEMA_DEFINED*. If provided without explicitly setting *autoIncrementHandlingType*, the value will default to *IGNORE_SCHEMA_DEFINITION*. This setting can be overridden at the ETL item or destination level.
+- *primaryKeyInitialIncrementValue*: The initial value of the `AUTO_INCREMENT` of the destination tables. When the
+  ETL configuration is loaded, each destination table that is empty, belongs to a MySQL database and has an
+  auto-increment primary key gets `ALTER TABLE <table> AUTO_INCREMENT = <value>`; the records loaded afterwards
+  receive their primary keys from the database, starting at that value. Tables that already have records keep their
+  current sequence, and the value is ignored when it is not greater than zero. When the ETL generates the primary
+  keys itself, the value is also used as the id of the default record created for a destination table. If
+  *autoIncrementHandlingType* is not set and the value is greater than zero, it defaults to
+  *IGNORE_SCHEMA_DEFINITION* (used for the tables that cannot have their `AUTO_INCREMENT` changed). This setting can
+  be overridden at the ETL item or destination level.
 - *dynamicSrcConf*: Expands the configuration once per record of a database table. See [Dynamic configuration](../advanced/dynamic-src-conf.md).
 - *finalizer*: Defines additional tasks to be executed after the process has completed. See [Finalizer](../advanced/finalizer.md).
 - *startupScripts*: Lists of SQL scripts executed when the configuration starts, each bound to one database. See [Startup scripts](../advanced/startup-scripts.md).
