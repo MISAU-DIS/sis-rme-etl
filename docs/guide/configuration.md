@@ -6,16 +6,22 @@ class.
 
 An `EtlConfiguration` normally contains:
 
+- general settings, such as `originAppLocationCode` and `etlRootDirectory`;
 - a reusable `connectors` catalog;
-- optional default source and destination connectors;
-- one or more root `etlItemConfiguration` entries;
+- optional `validators` checked before the process starts;
 - one or more `operations`;
-- optional data-model, template, validation and finalization settings.
+- optional `dataModel`, `startupScripts` and `params` settings;
+- one or more root `etlItemConfiguration` entries.
 
 ```text
 EtlConfiguration
+  ├─ originAppLocationCode, etlRootDirectory, ...
   ├─ connectors[]
+  ├─ validators[]
   ├─ operations[]
+  ├─ dataModel
+  ├─ startupScripts[]
+  ├─ params
   └─ etlItemConfiguration[]
        ├─ source
        │    ├─ connector ──────────────> connector endpoint
@@ -33,15 +39,24 @@ The primary source is inferred during initialization. There is no `primary`
 property: exactly one of `tableDataSource`, `jsonDataSource` or
 `csvDataSource` must be configured.
 
-The file is usually organized in four sections:
+The file is usually organized in eight sections:
 
 ![config-sections](../config-sections.png)
 
-- **Section 1** contains general configurations that are typically applied across all operations and ETL items within the process.
-- **Section 2** defines the endpoints of the source and destination systems: the
-  [connectors](connectors.md) (or the legacy database connections).
-- **Section 3** specifies the configuration parameters for each [operation](operations.md) in the process.
-- **Section 4** lists the [ETL items](sources.md), defining the rules for how data extraction, transformation, and loading should be performed.
+1. **General settings** applied across all operations and ETL items of the process, such as
+   `originAppLocationCode` and `etlRootDirectory` (see [Root properties](#root-properties)).
+2. **`connectors`**: the endpoints of the source and destination systems (see [Connectors](connectors.md)).
+3. **`validators`**: conditions checked when the configuration starts; a failure can abort the process or
+   only be logged (see [Validators](../advanced/validators.md)).
+4. **`operations`**: the parameters of each [operation](operations.md) in the process.
+5. **`dataModel`**: how database objects and the physical schema metadata are represented and loaded (see
+   [Data model](../advanced/data-model.md)).
+6. **`startupScripts`**: SQL scripts run on the source or destination databases before the ETL items are
+   processed (see [Startup scripts](../advanced/startup-scripts.md)).
+7. **`params`**: values that can be referenced throughout the configuration, typically in queries and
+   transformers (see [Parameters in SQL](sources.md#parameters-in-sql-param)).
+8. **`etlItemConfiguration`**: the [ETL items](sources.md), defining the rules for how data extraction,
+   transformation and loading should be performed.
 
 ## Root properties
 
