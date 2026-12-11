@@ -32,10 +32,11 @@ import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
 import org.openmrs.module.epts.etl.utilities.db.conn.OpenConnection;
 
 /**
- * Executes the startup scripts explicitly declared on an {@link EtlConfiguration}
- * ("startupScripts"). Each list is bound to one database: before executing anything the ETL checks
- * that the connector of the list is connected to that database and, when defined, that the
- * validators are satisfied.
+ * Executes the startup scripts explicitly declared on an
+ * {@link EtlConfiguration} ("startupScripts"). Each list is bound to one
+ * database: before executing anything the ETL checks that the connector of the
+ * list is connected to that database and, when defined, that the validators are
+ * satisfied.
  */
 public class StartupScriptsExecutor {
 
@@ -54,7 +55,8 @@ public class StartupScriptsExecutor {
 	}
 
 	/**
-	 * Validates the lists of startup scripts (names, connectors, databases and files).
+	 * Validates the lists of startup scripts (names, connectors, databases and
+	 * files).
 	 *
 	 * @throws EtlConfException if any issue is found
 	 */
@@ -64,6 +66,7 @@ public class StartupScriptsExecutor {
 		Set<String> names = new HashSet<>();
 
 		for (StartupScriptsConfiguration list : lists) {
+
 			if (list == null) {
 				issues.add("startupScripts contains an empty entry");
 				continue;
@@ -84,11 +87,19 @@ public class StartupScriptsExecutor {
 	public void executeAll(List<StartupScriptsConfiguration> lists) throws DBException {
 		List<StartupScriptsConfiguration> declared = lists != null ? lists : new ArrayList<>();
 
+		for (StartupScriptsConfiguration list : declared) {
+
+			if (list != null) {
+				list.setRelatedEtlConf(this.etlConf);
+			}
+		}
+
 		validate(declared, this.startupScriptsDir);
 
 		warnUndeclaredScripts(declared);
 
 		for (StartupScriptsConfiguration list : declared) {
+
 			if (list.mustBeIgnored()) {
 				this.etlConf.warn("Startup scripts list '" + list.getName() + "' is disabled. Skipping...");
 
@@ -110,8 +121,7 @@ public class StartupScriptsExecutor {
 
 		try {
 			endpoint = this.etlConf.getInitializedConnectorRegistry().get(list.getConnector());
-		}
-		catch (IllegalArgumentException e) {
+		} catch (IllegalArgumentException e) {
 			throw new EtlConfException(list + ": " + e.getMessage());
 		}
 
@@ -149,7 +159,8 @@ public class StartupScriptsExecutor {
 
 			boolean legacy = record == null && registry.isLegacyExecuted(path);
 
-			Decision decision = StartupScriptExecutionRegistry.decide(list.resolveRunPolicy(), record, legacy, checksum);
+			Decision decision = StartupScriptExecutionRegistry.decide(list.resolveRunPolicy(), record, legacy,
+					checksum);
 
 			files.add(file);
 			paths.add(path);
@@ -185,8 +196,7 @@ public class StartupScriptsExecutor {
 
 			try {
 				DBUtilities.runScriptOnDbServer(connInfo, files.get(i).getAbsolutePath());
-			}
-			catch (Exception e) {
+			} catch (Exception e) {
 				this.etlConf.err("Error executing the startup script '" + paths.get(i) + "' of " + list, e);
 
 				registry.record(paths.get(i), list.getName(), checksums.get(i), this.etlConf.generateProcessId(),
@@ -201,15 +211,16 @@ public class StartupScriptsExecutor {
 	}
 
 	/**
-	 * Checks that the connector is connected to the declared database (by the connection URI and by
-	 * the database actually in use on the server).
+	 * Checks that the connector is connected to the declared database (by the
+	 * connection URI and by the database actually in use on the server).
 	 */
 	private void checkDatabase(StartupScriptsConfiguration list, DBConnectionInfo connInfo) throws DBException {
 		String configured = connInfo.determineSchema();
 
 		if (!list.getDatabase().equalsIgnoreCase(configured)) {
-			throw new EtlConfException(list + ": the connector '" + list.getConnector() + "' is connected to the database '"
-					+ configured + "' and not to '" + list.getDatabase() + "'. The scripts were NOT executed");
+			throw new EtlConfException(
+					list + ": the connector '" + list.getConnector() + "' is connected to the database '" + configured
+							+ "' and not to '" + list.getDatabase() + "'. The scripts were NOT executed");
 		}
 
 		OpenConnection conn = connInfo.openConnection(this.etlConf);
@@ -223,23 +234,24 @@ public class StartupScriptsExecutor {
 			}
 
 			conn.markAsSuccessifullyTerminated();
-		}
-		catch (SQLException e) {
+		} catch (SQLException e) {
 			throw e instanceof DBException ? (DBException) e : new DBException(e);
-		}
-		finally {
+		} finally {
 			conn.finalizeConnection(this.etlConf);
 		}
 	}
 
 	/**
-	 * Runs the validators of the list. A validator without connector runs on the connector of the
-	 * list.
+	 * Runs the validators of the list. A validator without connector runs on the
+	 * connector of the list.
 	 *
-	 * @return false if the list must be skipped (a validator with behavior IGNORE failed)
+	 * @return false if the list must be skipped (a validator with behavior IGNORE
+	 *         failed)
 	 */
 	private boolean checkValidators(StartupScriptsConfiguration list, DBConnectionInfo connInfo) throws DBException {
+
 		for (DefaultEtlValidator validator : list.getValidators()) {
+
 			if (validator.isDisabled()) {
 				continue;
 			}
@@ -255,11 +267,10 @@ public class StartupScriptsExecutor {
 			try {
 				validator.init(this.etlConf, conn);
 
-				outcome = validator.evaluate(null, null, null, null, conn, conn);
+				outcome = validator.evaluate(conn);
 
 				conn.markAsSuccessifullyTerminated();
-			}
-			finally {
+			} finally {
 				conn.finalizeConnection(this.etlConf);
 			}
 
@@ -292,22 +303,25 @@ public class StartupScriptsExecutor {
 	}
 
 	private void warnUseStatements(StartupScriptsConfiguration list, File script) {
+
 		try {
+
 			if (containsUseStatement(new String(Files.readAllBytes(script.toPath()), StandardCharsets.UTF_8))) {
 				this.etlConf.warn("The startup script '" + script + "' of " + list
-						+ " contains a USE statement: it can change a database other than '" + list.getDatabase() + "'");
+						+ " contains a USE statement: it can change a database other than '" + list.getDatabase()
+						+ "'");
 			}
-		}
-		catch (IOException e) {
+		} catch (IOException e) {
 			// The execution itself will report the problem
 		}
 	}
 
 	/**
-	 * Warns about the files on the startup scripts directory which are not declared on this
-	 * configuration (they are never executed).
+	 * Warns about the files on the startup scripts directory which are not declared
+	 * on this configuration (they are never executed).
 	 */
 	private void warnUndeclaredScripts(List<StartupScriptsConfiguration> lists) {
+
 		if (!this.startupScriptsDir.isDirectory()) {
 			return;
 		}
@@ -315,7 +329,9 @@ public class StartupScriptsExecutor {
 		Set<String> declared = new HashSet<>();
 
 		for (StartupScriptsConfiguration list : lists) {
+
 			if (list.getScripts() != null) {
+
 				for (String s : list.getScripts()) {
 					declared.add(StartupScriptsConfiguration.resolveScriptFile(this.startupScriptsDir, s)
 							.getAbsoluteFile().toPath().normalize().toString());
@@ -333,8 +349,7 @@ public class StartupScriptsExecutor {
 			if (!undeclared.isEmpty()) {
 				this.etlConf.info("Startup scripts not declared on this configuration (not executed): " + undeclared);
 			}
-		}
-		catch (IOException e) {
+		} catch (IOException e) {
 			// Only informative
 		}
 	}

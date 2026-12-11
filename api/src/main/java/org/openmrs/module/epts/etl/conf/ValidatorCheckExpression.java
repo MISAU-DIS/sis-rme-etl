@@ -83,7 +83,7 @@ public final class ValidatorCheckExpression {
 
 		private final List<Object> list;
 
-		private final String sql;
+		private String sql;
 
 		private final String connector;
 
@@ -197,7 +197,173 @@ public final class ValidatorCheckExpression {
 		return connectors;
 	}
 
+	/**
+	 * Replaces the SQL of each query operand by the result of the resolver (e.g. to load a SQL file)
+	 */
+	public void resolveQueries(java.util.function.UnaryOperator<String> resolver) {
+		for (Operand o : new Operand[] { left, right }) {
+			if (o != null && o.isQuery()) {
+				o.sql = resolver.apply(o.sql);
+			}
+		}
+	}
+
 	// ------------------------------------------------------------------ parsing
+
+	/**
+	 * Builds an expression from its parts (the "comparison" form of a validator).
+	 *
+	 * @param leftOperand an operand text (literal or SQL(...)), a number or a boolean
+	 * @param operator =, &lt;&gt;, !=, &gt;, &gt;=, &lt;, &lt;=, IN, NOT IN, IS NULL, IS NOT NULL, EXISTS, NOT EXISTS
+	 * @param rightOperand like the leftOperand; a JSON list or "(a, b)" for IN; absent for IS [NOT] NULL
+	 *            and [NOT] EXISTS
+	 */
+	public static ValidatorCheckExpression of(Object leftOperand, String operator, Object rightOperand) {
+		String source = describe(leftOperand) + " " + (operator == null ? "?" : operator.trim()) + " "
+				+ (rightOperand == null ? "" : describe(rightOperand));
+
+		try {
+			if (operator == null || operator.trim().isEmpty()) {
+				throw new EtlConfException("the operator is missing");
+			}
+
+			Operator op = toOperator(operator);
+
+			if (leftOperand == null) {
+				throw new EtlConfException("the leftOperand is missing");
+			}
+
+			Operand left = toOperand(leftOperand);
+
+			if (left.isList()) {
+				throw new EtlConfException("the leftOperand cannot be a list");
+			}
+
+			switch (op) {
+				case EXISTS:
+				case NOT_EXISTS:
+					if (!left.isQuery()) {
+						throw new EtlConfException(op.getSymbol() + " requires a query (SQL(...)) on the leftOperand");
+					}
+
+					if (rightOperand != null) {
+						throw new EtlConfException("the rightOperand is not used with " + op.getSymbol());
+					}
+
+					return new ValidatorCheckExpression(op.getSymbol() + " " + left, null, op, left);
+				case IS_NULL:
+				case IS_NOT_NULL:
+					if (rightOperand != null) {
+						throw new EtlConfException("the rightOperand is not used with " + op.getSymbol());
+					}
+
+					return new ValidatorCheckExpression(left + " " + op.getSymbol(), left, op, null);
+				default:
+					break;
+			}
+
+			if (rightOperand == null) {
+				throw new EtlConfException("the rightOperand is missing");
+			}
+
+			Operand right = toOperand(rightOperand);
+
+			boolean listOperator = op == Operator.IN || op == Operator.NOT_IN;
+
+			if (listOperator && !right.isList()) {
+				throw new EtlConfException("the rightOperand of " + op.getSymbol() + " must be a list");
+			}
+
+			if (!listOperator && right.isList()) {
+				throw new EtlConfException("a list can only be used with IN / NOT IN");
+			}
+
+			return new ValidatorCheckExpression(left + " " + op.getSymbol() + " " + right, left, op, right);
+		}
+		catch (EtlConfException e) {
+			throw new EtlConfException("Invalid comparison '" + source.trim() + "': " + e.getMessage());
+		}
+	}
+
+	private static String describe(Object o) {
+		return o instanceof String ? (String) o : String.valueOf(o);
+	}
+
+	private static Operator toOperator(String operator) {
+		String op = operator.trim().toUpperCase().replaceAll("\\s+", " ");
+
+		switch (op) {
+			case "=":
+				return Operator.EQ;
+			case "<>":
+			case "!=":
+				return Operator.NE;
+			case ">":
+				return Operator.GT;
+			case ">=":
+				return Operator.GE;
+			case "<":
+				return Operator.LT;
+			case "<=":
+				return Operator.LE;
+			case "IN":
+				return Operator.IN;
+			case "NOT IN":
+				return Operator.NOT_IN;
+			case "IS NULL":
+				return Operator.IS_NULL;
+			case "IS NOT NULL":
+				return Operator.IS_NOT_NULL;
+			case "EXISTS":
+				return Operator.EXISTS;
+			case "NOT EXISTS":
+				return Operator.NOT_EXISTS;
+			default:
+				throw new EtlConfException("unknown operator '" + operator
+						+ "' (use =, <>, !=, >, >=, <, <=, IN, NOT IN, IS NULL, IS NOT NULL, EXISTS, NOT EXISTS)");
+		}
+	}
+
+	private static Operand toOperand(Object value) {
+		if (value instanceof Number) {
+			return new Operand(new BigDecimal(value.toString()), null, null, null, value.toString());
+		}
+
+		if (value instanceof Boolean) {
+			return new Operand(value, null, null, null, value.toString());
+		}
+
+		if (value instanceof List) {
+			List<Object> values = new ArrayList<>();
+			List<String> shown = new ArrayList<>();
+
+			for (Object item : (List<?>) value) {
+				Operand o = toOperand(item == null ? "NULL" : item);
+
+				if (o.isQuery() || o.isList()) {
+					throw new EtlConfException("a list can only hold literals");
+				}
+
+				values.add(o.getLiteral());
+				shown.add(o.toString());
+			}
+
+			if (values.isEmpty()) {
+				throw new EtlConfException("the list is empty");
+			}
+
+			return new Operand(null, values, null, null, "(" + String.join(", ", shown) + ")");
+		}
+
+		Parser p = new Parser(value.toString());
+
+		Operand o = p.parseOperand();
+		p.expectEnd();
+
+		return o;
+	}
+
+	// ------------------------------------------------------------------ parsing (expression)
 
 	public static ValidatorCheckExpression parse(String expression) {
 		if (expression == null || expression.trim().isEmpty()) {

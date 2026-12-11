@@ -116,9 +116,9 @@ public class StartupScriptsConfigurationTest {
 	@Test
 	public void deserializesFromJson() throws Exception {
 		String json = "{\"name\":\"dst\",\"connector\":\"migr-dst\",\"database\":\"sisrme\","
-				+ "\"scripts\":[\"dst/prepare_schema.sql\"],\"validators\":[{\"name\":\"loc\",\"value\":{\"name\":\"location_id\","
-				+ "\"dataType\":\"int\",\"transformer\":\"FAST_SQL_TRANSFORMER(select 1)\"},"
-				+ "\"rule\":{\"type\":\"EQUALS\",\"expectedValue\":\"1\"},\"behavior\":\"IGNORE\"}],"
+				+ "\"scripts\":[\"dst/prepare_schema.sql\"],\"validators\":[{\"name\":\"loc\","
+				+ "\"comparison\":{\"leftOperand\":\"SQL(select 1)\",\"operator\":\"=\",\"rightOperand\":1},"
+				+ "\"behavior\":\"IGNORE\"}],"
 				+ "\"runPolicy\":\"ON_CHANGE\",\"disabled\":true}";
 
 		StartupScriptsConfiguration l = new ObjectMapper().readValue(json, StartupScriptsConfiguration.class);
@@ -132,7 +132,7 @@ public class StartupScriptsConfigurationTest {
 		l.getValidators().get(0).setBehavior(ActionOnEtlIssue.MARK_RECORD_AS_FAILED);
 		assertEquals(2, l.validate(new File("/nowhere")).size());
 
-		l.getValidators().get(0).setRule(null);
+		l.getValidators().get(0).setComparison(null);
 		assertEquals(3, l.validate(new File("/nowhere")).size());
 	}
 }

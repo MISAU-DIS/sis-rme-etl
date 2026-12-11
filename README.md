@@ -659,82 +659,71 @@ Validation occurs before processing. In particular:
   resolved connector;
 - unknown JSON configuration properties are rejected.
 
-### Validators: short form
+### Validators
 
-For the common case, a validator is a single expression (`check`):
+A validator is an expression evaluated when the configuration starts (and before the scripts of a
+startup script list). It is written in one of two forms:
 
 ```json
 {
   "validators": [
     {
-      "name": "mapping_loaded",
-      "check": "SQL(select count(*) from sesp_sisrme_metadata_mapping) > 0",
-      "message": "The metadata mapping is empty"
+      "name": "dst_location_is_smi_department",
+      "connector": "migr-dst",
+      "message": "The location ${smiDestinationLocationId} is not a valid smi department",
+      "expression": "1872 = SQL(select service_concept_id from clinical_service where location_id = ${smiDestinationLocationId} and service_concept_id = 1872)"
     },
     {
-      "check": "1 = SQL[migr-dst](select count(*) from location where location_id = ${destination_location_id})"
+      "name": "dst_location_is_smi_department_detailed",
+      "connector": "migr-dst",
+      "comparison": {
+        "leftOperand": "SQL(select service_concept_id from clinical_service where location_id = ${smiDestinationLocationId} and service_concept_id = 1872)",
+        "operator": "=",
+        "rightOperand": 1872
+      }
     },
     {
-      "check": "SQL[migr-dst](select count(*) from person) >= SQL[migr-src](select count(*) from person)",
+      "expression": "SQL[migr-dst](select count(*) from person) >= SQL[migr-src](select count(*) from person)",
       "behavior": "LOG"
+    },
+    {
+      "expression": "SQL(validators/metadata_mapping_count.sql) > 0",
+      "connector": "migr-src"
     }
   ]
 }
 ```
 
-- forms: `expr1 operator expr2`, `expr IS [NOT] NULL`, `expr [NOT] IN (a, b, ...)` and
-  `[NOT] EXISTS SQL(...)` (true if the query returns at least one row). Keywords are case insensitive;
-- operators: `=`, `<>` (or `!=`), `>`, `>=`, `<`, `<=`;
+- `expression`: `leftOperand operator rightOperand`, `operand IS [NOT] NULL`,
+  `operand [NOT] IN (a, b, ...)` or `[NOT] EXISTS SQL(...)` (true if the query returns at least one
+  row). Keywords are case insensitive;
+- `comparison`: the same parts given separately (`leftOperand`, `operator`, `rightOperand`). The
+  operands are written like in `expression` and can also be a JSON number, boolean or (for `IN` /
+  `NOT IN`) a JSON list. `rightOperand` is not used with `IS [NOT] NULL` and `[NOT] EXISTS` (with
+  `EXISTS` the query is the `leftOperand`). `expression` and `comparison` are exclusive;
+- operators: `=`, `<>` (or `!=`), `>`, `>=`, `<`, `<=`, `IN`, `NOT IN`, `IS NULL`, `IS NOT NULL`,
+  `EXISTS`, `NOT EXISTS`;
 - an operand is a literal (a number, `'text'` or `"text"`, `NULL`, `TRUE`, `FALSE`, or a bare word
   taken as text) or a query `SQL(select ...)`. A query is worth the first column of its first row
   (no row means `NULL`). Parentheses and quotes inside the query are handled;
-- `SQL[connector](select ...)` runs the query on that JDBC connector. Without it the query runs on
-  the validator `connector` when set, otherwise on the default connection (on startup scripts, the
-  connector of the list);
+- `SQL(file.sql)`: like `FAST_SQL_TRANSFORMER` and `extraConditionForExtract`, the query can be a
+  SQL file, relative to `<etlRootDirectory>/dump-scripts` (absolute paths are allowed). Its
+  placeholders are resolved and a trailing `;` is ignored. A missing file aborts at startup;
+- connections: `SQL[connector](select ...)` runs the query on that JDBC connector. Without it the
+  query runs on the validator `connector` (a JDBC connector of `connectors` with read capability;
+  the validator opens and closes its own connection); without both, on the ETL source connection
+  (on startup scripts, the connector of the list);
 - values are compared by type (numbers, booleans, otherwise text), so `1 = SQL(select count(*) ...)`
-  and `'1' = ...` both work and no `dataType` is needed. The long form (`value` + `rule`) compares
-  the same way. As in SQL, `=`/`<>` with a `NULL` side is false (use `IS NULL`);
+  and `'1' = ...` both work and no `dataType` is needed. As in SQL, `=`/`<>` with a `NULL` side is
+  false (use `IS NULL`);
 - `name` is optional (the expression is used in the messages when it is missing);
-- `check` and `value`/`rule` are exclusive; a syntax error aborts when the configuration starts;
 - `behavior`: `ABORT_PROCESS` (default), `LOG` (only a warning) or `IGNORE`;
-- the failure message includes the evaluated values, e.g.
-  `Validator: mapping_loaded failed due:The metadata mapping is empty! (check: SQL(select count(*) from sesp_sisrme_metadata_mapping) > 0; evaluated: 0 > 0)`.
+- `message`: added to the failure message, which also shows the evaluated values, e.g.
+  `Validator: mapping_loaded failed due:The metadata mapping is empty! (expression: SQL(select count(*) from sesp_sisrme_metadata_mapping) > 0; evaluated: 0 > 0)`;
+- `disabled`: skips the validator;
+- syntax errors abort when the configuration starts.
 
-The validators of the configuration run when it starts.
-
-### Validator connectors
-
-Set `connector` in a `validators` entry to run its SQL against a named JDBC
-connector with read capability. The ID must match an entry in the top-level
-`connectors` catalogue. The validator opens and closes its own connection.
-
-```json
-{
-  "validators": [
-    {
-      "name": "destination_location_exists",
-      "connector": "migr-dst",
-      "value": {
-        "name": "location_id",
-        "dataType": "int",
-        "transformer": "FAST_SQL_TRANSFORMER(select location_id from location where location_id = ${destination_location_id})"
-      },
-      "rule": {
-        "type": "EQUALS",
-        "expectedValue": "${destination_location_id}"
-      },
-      "phase": "BEFORE_LOAD",
-      "behavior": "ABORT_PROCESS"
-    }
-  ]
-}
-```
-
-If both `connector` and `connectionToUse` are set, `connector` takes precedence.
-If `connector` is omitted, the legacy `connectionToUse` setting applies and
-defaults to the ETL source connection. See the
-[legacy validator reference](README-legacy.md#the-validator) for the other
-validator properties.
+The validators run when the configuration starts; `phase` is accepted but not used yet.
 
 ## Operations and item selection
 
@@ -983,7 +972,7 @@ Startup scripts are never discovered from a directory: each configuration declar
     "validators": [
       {
         "name": "destination_location_exists",
-        "check": "EXISTS SQL(select 1 from location where location_id = ${hivDestinationLocationId})",
+        "expression": "EXISTS SQL(select 1 from location where location_id = ${hivDestinationLocationId})",
         "message": "The destination location does not exist"
       }
     ],
@@ -1004,7 +993,7 @@ Startup scripts are never discovered from a directory: each configuration declar
   (`"scripts": "${migrSrcStartupScripts}"` with `migrSrcStartupScripts=a.sql;b.sql`; prefer `;`
   when the value comes from a CSV file). A list with no scripts (empty placeholder) is skipped
   with a warning;
-- `validators`: the same validators of the rest of the ETL (see [Validators: short form](#validators-short-form)),
+- `validators`: the same validators of the rest of the ETL (see [Validators](#validators)),
   executed before the scripts, only when at least one script has to run. A validator without
   `connector` runs on the connector of the list. Behaviors: `ABORT_PROCESS` (default) aborts the
   process; `IGNORE` skips the list with a warning; `LOG` only logs; the others are rejected. `phase` is not used.

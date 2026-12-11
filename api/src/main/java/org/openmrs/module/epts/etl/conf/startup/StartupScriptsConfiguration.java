@@ -6,10 +6,10 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import org.openmrs.module.epts.etl.conf.AbstractBaseConfiguration;
 import org.openmrs.module.epts.etl.conf.DefaultEtlValidator;
-import org.openmrs.module.epts.etl.conf.types.ActionOnEtlIssue;
+import org.openmrs.module.epts.etl.conf.EtlConfiguration;
 import org.openmrs.module.epts.etl.conf.types.StartupScriptRunPolicy;
-import org.openmrs.module.epts.etl.utilities.CommonUtilities;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonSetter;
@@ -34,9 +34,7 @@ import com.fasterxml.jackson.databind.JsonNode;
  * ]
  * </pre>
  */
-public class StartupScriptsConfiguration {
-
-	private static final CommonUtilities utilities = CommonUtilities.getInstance();
+public class StartupScriptsConfiguration extends AbstractBaseConfiguration {
 
 	private String name;
 
@@ -55,11 +53,23 @@ public class StartupScriptsConfiguration {
 	 * without connector runs on the connector of the list. Behavior ABORT_PROCESS (default) aborts
 	 * the process; IGNORE skips the list; LOG only logs.
 	 */
-	private List<DefaultEtlValidator> validators;
-
 	private StartupScriptRunPolicy runPolicy;
 
 	private Boolean disabled;
+
+	@JsonIgnore
+	private EtlConfiguration relatedEtlConf;
+
+	@Override
+	@JsonIgnore
+	public EtlConfiguration getRelatedEtlConf() {
+		return relatedEtlConf;
+	}
+
+	@JsonIgnore
+	public void setRelatedEtlConf(EtlConfiguration relatedEtlConf) {
+		this.relatedEtlConf = relatedEtlConf;
+	}
 
 	public String getName() {
 		return name;
@@ -150,14 +160,6 @@ public class StartupScriptsConfiguration {
 		return this.scripts == null || this.scripts.isEmpty();
 	}
 
-	public List<DefaultEtlValidator> getValidators() {
-		return validators;
-	}
-
-	public void setValidators(List<DefaultEtlValidator> validators) {
-		this.validators = validators;
-	}
-
 	public StartupScriptRunPolicy getRunPolicy() {
 		return runPolicy;
 	}
@@ -181,7 +183,7 @@ public class StartupScriptsConfiguration {
 
 	@JsonIgnore
 	public boolean hasValidators() {
-		return this.validators != null && !this.validators.isEmpty();
+		return hasValidator();
 	}
 
 	@JsonIgnore
@@ -233,24 +235,17 @@ public class StartupScriptsConfiguration {
 		}
 
 		if (hasValidators()) {
-			for (DefaultEtlValidator v : this.validators) {
+			for (DefaultEtlValidator v : this.getValidators()) {
 				if (v == null) {
 					issues.add(id + "validators contains an empty entry");
 					continue;
 				}
 
-				String vid = id + "validator '" + v.getName() + "': ";
 
 				for (String issue : v.validateDefinition()) {
 					issues.add(id + issue);
 				}
 
-				ActionOnEtlIssue behavior = v.getBehavior();
-
-				if (behavior != null && behavior != ActionOnEtlIssue.ABORT_PROCESS && behavior != ActionOnEtlIssue.IGNORE
-						&& behavior != ActionOnEtlIssue.LOG) {
-					issues.add(vid + "only the behaviors ABORT_PROCESS, IGNORE and LOG are allowed on startup scripts");
-				}
 			}
 		}
 

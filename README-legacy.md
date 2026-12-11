@@ -203,81 +203,9 @@ If *connectionToUse* is not specified, the finalizer will default to using *srcC
 
 ## The Validator
 
-For validators configured by connector ID, see
-[Validator connectors](README.md#validator-connectors).
-Defines a list of validation rules that are executed during the ETL process.
+Validators are now described in [Validators](README.md#validators) (`expression` or `comparison`).
+The old `value` / `rule` / `connectionToUse` form was removed.
 
-Validators allow dynamic validation of data, configuration values, or database state. They can be applied at any level of the ETL configuration and are useful for enforcing data integrity and business rules.
-
-### Structure
-
-```
-{
-   "validators":[
-      {
-         "name":"",
-         "value":{
-            "value":"",
-            "transformer":""
-         },
-         "rule":{
-            "type":"",
-            "expectedValue":""
-         },
-         "message":"",
-         "phase":"",
-         "behavior":"",
-         "connectionToUse":""
-      }
-   ]
-}
-```
-
-### Fields
-
-- **name** – Unique identifier of the validator
-- **value** – Defines how the value to be validated is obtained
-  - *value* – source value
-  - *transformer* – optional transformer to compute the value
-- **rule** – Defines the validation rule
-  - *type* – validation type (e.g., EQUALS, NOT_NULL, EXISTS)
-  - *expectedValue* – expected value (if applicable)
-- **message** – Custom error message if validation fails
-- **phase** – When the validation should be executed
-  - BEFORE_LOAD
-  - AFTER_LOAD
-- **behavior** – Action to take if validation fails
-  - MARK_RECORD_AS_FAILED
-  - IGNORE
-  - ABORT_PROCESS
-- **connectionToUse** – Specifies which database connection should be used when executing the validator. By default, validators use the *srcConnInfo* connection. This property allows overriding the connection to *dstConnInfo* or *mainConnInfo* when required.  
-
-### Example
-
-```
-  "validators": [
-    {
-      "name": "dst_location_is_hiv_department",
-      "connectionToUse":"DST",
-      "value": {
-        "name": "${destination_location_id}",
-        "dataType":"int",
-        "transformer": "FAST_SQL_TRANSFORMER(select value_reference from ${dst_db}.location_attribute where attribute_type_id = 25 and location_id = ${destination_location_id})"
-      },
-
-      "rule": {
-        "type": "EQUALS",
-        "expectedValue":233595
-      },
-
-      "message": "The provided destination location ${destination_location_id} does not represent a valid hiv  department",
-      
-      "phase": "BEFORE_LOAD",
-      
-      "behavior": "ABORT_PROCESS"
-    }
-  ]
-```
 ## Default Fields Values
 Defines a global set of default values to be applied when the ETL engine needs to create default records in the destination database.
 

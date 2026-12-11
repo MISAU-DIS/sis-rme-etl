@@ -44,20 +44,6 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 	private transient boolean flatResourceConfigured;
 	private transient boolean nestedResourceConfigured;
 
-	private SourceResourceConfiguration flatResource() {
-		if (nestedResourceConfigured) {
-			throw new EtlConfException("Do not mix source.resource with root resource fields");
-		}
-		flatResourceConfigured = true;
-
-		if (resource == null) {
-			resource = new SourceResourceConfiguration();
-			resource.setConnector(connector);
-			connector = null;
-		}
-		return resource;
-	}
-
 	private JdbcTablePrimaryDataSourceConfiguration tableDataSource;
 
 	private JsonPrimaryDataSourceConfiguration jsonDataSource;
@@ -118,6 +104,21 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 		flatResource().setRecordPath(path);
 	}
 
+	private SourceResourceConfiguration flatResource() {
+
+		if (nestedResourceConfigured) {
+			throw new EtlConfException("Do not mix source.resource with root resource fields");
+		}
+		flatResourceConfigured = true;
+
+		if (resource == null) {
+			resource = new SourceResourceConfiguration();
+			resource.setConnector(connector);
+			connector = null;
+		}
+		return resource;
+	}
+
 	public ActionOnEtlIssue getMissingRequiredObjectBehavior() {
 		return missingRequiredObjectBehavior;
 	}
@@ -145,6 +146,7 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 	}
 
 	public void setConnector(String connector) {
+
 		if (flatResourceConfigured) {
 			resource.setConnector(connector);
 		} else {
@@ -157,6 +159,7 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 	}
 
 	public void setResource(SourceResourceConfiguration resource) {
+
 		if (resource != null && flatResourceConfigured) {
 			throw new EtlConfException("Do not mix source.resource with root resource fields");
 		}
@@ -315,8 +318,7 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 		try {
 
 			if (additional instanceof AbstractTableConfiguration) {
-				ownedConnection = additional
-						.openConnection(additional);
+				ownedConnection = additional.openConnection(additional);
 				connection = ownedConnection;
 			}
 			additional.init(primaryDataSource, parentItem.getRelatedEtlSchemaObject(), connection, null);
@@ -627,7 +629,8 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 			tableDataSource.setTableName(resource.getName());
 		}
 
-		if (!utilities.stringHasValue(tableDataSource.getTableAlias()) && utilities.stringHasValue(resource.getAlias())) {
+		if (!utilities.stringHasValue(tableDataSource.getTableAlias())
+				&& utilities.stringHasValue(resource.getAlias())) {
 			tableDataSource.setTableAlias(resource.getAlias());
 		}
 	}
@@ -645,6 +648,7 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 					&& !connector.equals(resource.getConnector())) {
 				throw new EtlConfException("source.connector differs from source.resource.connector");
 			}
+
 			if (!flatResourceConfigured) {
 				connector = resource.getConnector();
 			}

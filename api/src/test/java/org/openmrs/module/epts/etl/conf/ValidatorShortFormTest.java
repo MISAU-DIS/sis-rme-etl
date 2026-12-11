@@ -6,7 +6,11 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
+import java.io.File;
 import java.lang.reflect.Proxy;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.Arrays;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.ResultSet;
@@ -17,7 +21,7 @@ import java.util.Map;
 import org.junit.Test;
 import org.openmrs.module.epts.etl.conf.ValidatorCheckExpression.Operator;
 import org.openmrs.module.epts.etl.conf.ValidatorCheckExpression.QueryResult;
-import org.openmrs.module.epts.etl.conf.types.ValidationRuleType;
+import org.openmrs.module.epts.etl.conf.types.ActionOnEtlIssue;
 import org.openmrs.module.epts.etl.exceptions.EtlConfException;
 import org.openmrs.module.epts.etl.exceptions.EtlExceptionImpl;
 
@@ -108,57 +112,126 @@ public class ValidatorShortFormTest {
 	}
 
 	@Test
-	public void longFormRuleComparesExpectedTextWithObtainedNumbers() {
-		assertTrue(new DefaultValidationRule(ValidationRuleType.EQUALS, "5").evaluate(5));
-		assertTrue(new DefaultValidationRule(ValidationRuleType.GREATER_THAN, "5").evaluate(6L));
-		assertFalse(new DefaultValidationRule(ValidationRuleType.NOT_EQUALS, "5").evaluate(5));
+	public void comparisonBuildsTheSameExpression() throws Exception {
+		Map<String, Object> r = rows("select a", 1872L, "select s", "X");
+
+		ValidatorCheckExpression e = ValidatorCheckExpression.of("SQL(select a)", "=", 1872);
+		assertEquals(Operator.EQ, e.getOperator());
+		assertTrue(e.evaluate(runner(r)).isValid());
+		assertFalse(ValidatorCheckExpression.of("SQL(select a)", "<>", 1872).evaluate(runner(r)).isValid());
+		assertTrue(ValidatorCheckExpression.of("SQL(select a)", "in", Arrays.asList(1, 1872)).evaluate(runner(r))
+				.isValid());
+		assertTrue(ValidatorCheckExpression.of("SQL(select a)", "IN", "(1, 1872)").evaluate(runner(r)).isValid());
+		assertTrue(ValidatorCheckExpression.of("SQL(select s)", "not  in", Arrays.asList("a", "b")).evaluate(runner(r))
+				.isValid());
+		assertTrue(ValidatorCheckExpression.of("SQL(select a)", "is not null", null).evaluate(runner(r)).isValid());
+		assertTrue(ValidatorCheckExpression.of("SQL(select none)", "NOT EXISTS", null).evaluate(runner(r)).isValid());
+		assertTrue(ValidatorCheckExpression.of("SQL(select s)", "=", "'X'").evaluate(runner(r)).isValid());
+		assertTrue(ValidatorCheckExpression.of(1872, "=", "SQL[migr-dst](select a)").getRight().isQuery());
+
+		Object[][] invalid = { { "SQL(select a)", null, 1 }, { "SQL(select a)", "~", 1 }, { null, "=", 1 },
+				{ "SQL(select a)", "=", null }, { "SQL(select a)", "IN", 1 }, { "SQL(select a)", "=", Arrays.asList(1) },
+				{ "1", "EXISTS", null }, { "SQL(select a)", "IS NULL", 1 }, { "SQL(select a", "=", 1 } };
+
+		for (Object[] i : invalid) {
+			try {
+				ValidatorCheckExpression.of(i[0], (String) i[1], i[2]);
+				fail("Should be invalid: " + Arrays.toString(i));
+			}
+			catch (EtlConfException ex) {
+				assertTrue(ex.getMessage(), ex.getMessage().startsWith("Invalid comparison"));
+			}
+		}
 	}
 
 	@Test
 	public void definitionIsValidated() throws Exception {
-		DefaultEtlValidator v = new ObjectMapper().readValue(
-				"{\"check\":\"SQL(select count(*) from   location\\n where 1=1) > 0\",\"behavior\":\"LOG\"}",
+		ObjectMapper mapper = new ObjectMapper();
+
+		DefaultEtlValidator v = mapper.readValue(
+				"{\"expression\":\"SQL(select count(*) from   location\\n where 1=1) > 0\",\"behavior\":\"LOG\"}",
 				DefaultEtlValidator.class);
 
 		assertTrue(v.validateDefinition().isEmpty());
-		assertTrue(v.isShortForm());
 		assertEquals("SQL(select count(*) from location where 1=1) > 0", v.getName());
 
-		v.setCheck("select count(*) from location");
+		v.setExpression("select count(*) from location");
 		assertEquals(1, v.validateDefinition().size());
 
-		v.setCheck("1 = SQL(select 1)");
-		v.setRule(new DefaultValidationRule());
-		assertEquals(1, v.validateDefinition().size());
+		DefaultEtlValidator c = mapper.readValue("{\"name\":\"dst_location\",\"connector\":\"migr-dst\","
+				+ "\"comparison\":{\"leftOperand\":\"SQL(select service_concept_id from clinical_service)\","
+				+ "\"operator\":\"=\",\"rightOperand\":1872}}",
+				DefaultEtlValidator.class);
+		assertTrue(c.validateDefinition().isEmpty());
+		assertEquals(Operator.EQ, c.buildExpression().getOperator());
+
+		c.setExpression("1 = 1");
+		assertEquals(1, c.validateDefinition().size());
 
 		assertEquals(1, new DefaultEtlValidator().validateDefinition().size());
 
-		try {
-			new ObjectMapper().readValue("{\"check\":\"1 = 1\",\"expect\":\"> 0\"}", DefaultEtlValidator.class);
-			fail("expect no longer exists");
-		}
-		catch (Exception e) {
-			assertTrue(e.getMessage(), e.getMessage().contains("expect"));
+		DefaultEtlValidator marking = new DefaultEtlValidator();
+		marking.setExpression("1 = 1");
+		marking.setBehavior(ActionOnEtlIssue.MARK_RECORD_AS_FAILED);
+		assertEquals(1, marking.validateDefinition().size());
+
+		for (String removed : new String[] { "check", "value", "rule", "connectionToUse" }) {
+			try {
+				mapper.readValue("{\"expression\":\"1 = 1\",\"" + removed + "\":\"x\"}", DefaultEtlValidator.class);
+				fail(removed + " no longer exists");
+			}
+			catch (Exception e) {
+				assertTrue(e.getMessage(), e.getMessage().contains(removed));
+			}
 		}
 	}
 
 	@Test
-	public void shortFormRunsTheQueriesAndReportsTheEvaluatedValues() throws Exception {
+	public void queriesCanComeFromSqlFiles() throws Exception {
+		File dir = Files.createTempDirectory("validator-sql").toFile();
+		File sql = new File(dir, "count_dup.sql");
+		Files.write(sql.toPath(), "select count(*)\nfrom dup;\n".getBytes(StandardCharsets.UTF_8));
+
 		DefaultEtlValidator v = new DefaultEtlValidator();
-		v.setName("no_duplicates");
-		v.setCheck("SQL(select count(*) from dup) = 0");
+		v.setExpression("SQL(" + sql.getAbsolutePath() + ") = 0");
 		v.init(null, null);
 
-		assertTrue(v.evaluate(null, null, null, null, connection(0L), null).isValid());
+		String[] executed = new String[1];
+		assertTrue(v.evaluate(connection(0L, executed)).isValid());
+		assertEquals("select count(*)\nfrom dup", executed[0]);
 
-		DefaultEtlValidator.ValidationOutcome bad = v.evaluate(null, null, null, null, connection(3L), null);
+		DefaultEtlValidator missing = new DefaultEtlValidator();
+		missing.setExpression("SQL(" + new File(dir, "missing.sql").getAbsolutePath() + ") = 0");
+
+		try {
+			missing.init(null, null);
+			fail();
+		}
+		catch (EtlConfException e) {
+			assertTrue(e.getMessage(), e.getMessage().contains("SQL file not found"));
+		}
+
+		assertTrue(DefaultEtlValidator.isSqlFileName("queries/a.SQL"));
+		assertFalse(DefaultEtlValidator.isSqlFileName("select x from a.sql"));
+	}
+
+	@Test
+	public void runsTheQueriesAndReportsTheEvaluatedValues() throws Exception {
+		DefaultEtlValidator v = new DefaultEtlValidator();
+		v.setName("no_duplicates");
+		v.setExpression("SQL(select count(*) from dup) = 0");
+		v.init(null, null);
+
+		assertTrue(v.evaluate(connection(0L)).isValid());
+
+		DefaultEtlValidator.ValidationOutcome bad = v.evaluate(connection(3L));
 		assertFalse(bad.isValid());
 		assertEquals("3 = 0", bad.getObtainedValue());
 
 		String msg = v.generateFailureMessage(bad.getObtainedValue());
-		assertTrue(msg, msg.contains("(check: SQL(select count(*) from dup) = 0; evaluated: 3 = 0)"));
+		assertTrue(msg, msg.contains("(expression: SQL(select count(*) from dup) = 0; evaluated: 3 = 0)"));
 
-		assertFalse(v.evaluate(null, null, null, null, connection(null), null).isValid());
+		assertFalse(v.evaluate(connection(null)).isValid());
 
 		try {
 			v.validate(null, null, null, null, connection(3L), null);
@@ -169,18 +242,37 @@ public class ValidatorShortFormTest {
 		}
 
 		DefaultEtlValidator exists = new DefaultEtlValidator();
-		exists.setCheck("EXISTS SQL(select 1 from location where location_id = 1234)");
+		ValidatorComparison comparison = new ValidatorComparison();
+		comparison.setLeftOperand("SQL(select 1 from location where location_id = 1234)");
+		comparison.setOperator("EXISTS");
+		exists.setComparison(comparison);
 		exists.init(null, null);
-		assertTrue(exists.evaluate(null, null, null, null, connection(1), null).isValid());
-		assertFalse(exists.evaluate(null, null, null, null, connection(null), null).isValid());
+		assertTrue(exists.evaluate(connection(1)).isValid());
+		assertFalse(exists.evaluate(connection(null)).isValid());
+		assertEquals("EXISTS SQL(select 1 from location where location_id = 1234)", exists.getName());
+	}
+
+	private static ValidatorCheckExpression.QueryRunner runner(Map<String, Object> results) {
+		return (c, sql) -> results.containsKey(sql) ? new QueryResult(true, results.get(sql))
+				: new QueryResult(false, null);
+	}
+
+	private static Connection connection(Object value) {
+		return connection(value, new String[1]);
 	}
 
 	/**
 	 * A connection whose queries return one row with the given value (or no row when null)
 	 */
-	private static Connection connection(Object value) {
+	private static Connection connection(Object value, String[] executed) {
 		Statement st = (Statement) Proxy.newProxyInstance(getLoader(), new Class<?>[] { Statement.class },
-				(p, m, a) -> m.getName().equals("executeQuery") ? resultSet(value) : null);
+				(p, m, a) -> {
+					if (m.getName().equals("executeQuery")) {
+						executed[0] = (String) a[0];
+						return resultSet(value);
+					}
+					return null;
+				});
 
 		return (Connection) Proxy.newProxyInstance(getLoader(), new Class<?>[] { Connection.class },
 				(p, m, a) -> m.getName().equals("createStatement") ? st : null);
