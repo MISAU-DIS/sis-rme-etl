@@ -3,8 +3,8 @@
 ## Build
 
 ```bash
-git clone https://github.com/csaude/openmrs-module-epts-etl.git
-cd openmrs-module-epts-etl
+git clone git@github.com:MISAU-DIS/sis-rme-etl.git
+cd sis-rme-etl
 mvn clean install -DskipTests
 ```
 

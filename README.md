@@ -15,8 +15,8 @@ This project is under active development: some features may be incomplete or cha
 Build the project and run a configuration:
 
 ```bash
-git clone https://github.com/csaude/openmrs-module-epts-etl.git
-cd openmrs-module-epts-etl
+git clone git@github.com:MISAU-DIS/sis-rme-etl.git
+cd sis-rme-etl
 mvn clean install -DskipTests
 java -Dlog.level=INFO -jar api/target/sisrme-etl-api-1.0.jar "path/to/configuration/file.json"
 ```
