@@ -80,19 +80,41 @@ At the highest level of the sisrme-etl architecture is the **ETL execution**, wh
 
 ![eptssync_arquitecture](docs/Eptssync_Arquitecture.png)
 
-From a code perspective, a process is managed by the [ProcessController](api/src/main/java/org/openmrs/module/epts/etl/controller/ProcessController.java), while individual tasks (operations) are handled by the [OperationController](api/src/main/java/org/openmrs/module/epts/etl/controller/OperationController.java).
+From a code perspective, the execution starts in the
+[ProcessStarter](api/src/main/java/org/openmrs/module/epts/etl/controller/ProcessStarter.java). It receives
+one or more configuration files (the command-line arguments, or the comma-separated list in the global property
+`eptsetl.startupFile` when the ETL runs inside OpenMRS) and creates one
+[ProcessController](api/src/main/java/org/openmrs/module/epts/etl/controller/ProcessController.java) for each of
+them. Every ProcessController is started on its own thread pool, so **several processes run in parallel**, for
+example a migration and a synchronization. The ProcessStarter waits until all of them finish, and a stop request
+is passed to every running process.
+
+A process can name the next one with `childConfigFilePath`. When it finishes, the ProcessStarter loads that
+configuration and starts a new ProcessController for it, so the processes of a chain run in sequence while other
+chains keep running in parallel. A dynamic configuration is started by the
+[DynamicProcessStarter](api/src/main/java/org/openmrs/module/epts/etl/controller/DynamicProcessStarter.java), which
+runs one process for each source it discovers, one after the other (see
+[Dynamic source configuration](docs/advanced/dynamic-src-conf.md)). Static and dynamic configurations cannot be
+started together.
 
 The ETL execution and its operations are defined through a JSON configuration file. This file contains all the information required to execute the workflow.
 
 The process configuration is mapped to the [EtlConfiguration](api/src/main/java/org/openmrs/module/epts/etl/conf/EtlConfiguration.java) class, while each operation is mapped to the [EtlOperationConfig](api/src/main/java/org/openmrs/module/epts/etl/conf/EtlOperationConfig.java) class.
 
+Inside a process, each operation is handled by an
+[OperationController](api/src/main/java/org/openmrs/module/epts/etl/controller/OperationController.java). The
+operations listed in the configuration start in parallel, and an operation declared as `child` of another starts
+when its parent finishes.
+
 By default, each operation is applied to all configured root items. An operation can restrict that scope through an ETL-item whitelist and/or blacklist. The items are defined using the [EtlItemConfiguration](api/src/main/java/org/openmrs/module/epts/etl/conf/EtlItemConfiguration.java), which specifies the rules for extraction, transformation, and loading.
 
-An [OperationController](api/src/main/java/org/openmrs/module/epts/etl/controller/OperationController.java) executes its tasks using a [TaskProcessor](api/src/main/java/org/openmrs/module/epts/etl/processor/TaskProcessor.java). These processors are orchestrated and monitored by the [Engine](api/src/main/java/org/openmrs/module/epts/etl/engine/Engine.java), which manages the execution lifecycle of the ETL process.
+For each item, the OperationController creates an [Engine](api/src/main/java/org/openmrs/module/epts/etl/engine/Engine.java); the items are processed in sequence or in parallel according to the operation `processingMode`. The Engine manages the execution lifecycle of the item and monitors one or more [TaskProcessor](api/src/main/java/org/openmrs/module/epts/etl/processor/TaskProcessor.java)s, which perform the extraction, transformation and loading on the threads defined by the operation `parallelProcessingStrategy`.
 
 The interaction between these core components is illustrated in the diagram below.
 
 ![how-the-process-is-performed](docs/how-the-process-is-performed.png)
+
+The editable source of the diagram is [how-the-process-is-performed.svg](docs/how-the-process-is-performed.svg).
 
 ## Documentation
 
