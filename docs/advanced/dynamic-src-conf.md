@@ -1,27 +1,129 @@
-# Dynamic configuration (`dynamicSrcConf`)
+# Dynamic configuration (`dynamicSrcConf` and `etlItemSrcConf`)
 
-This parameter enables dynamic generation of the *EtlConfiguration*. In this context, "dynamic" refers to the ability to derive configuration parameters from records stored in a database table, allowing multiple configurations to be produced from a single JSON definition.
+A dynamic source expands a configuration once per record it returns. There are two kinds:
 
-With this approach, the configuration file acts as a template, which is expanded at runtime using data retrieved from the specified table. This is particularly useful when working with multiple source databases or environments, where the same ETL logic must be executed repeatedly with different input parameters.
+| Property | Declared on | Each record produces |
+|---|---|---|
+| `dynamicSrcConf` | the configuration root | one complete `EtlConfiguration`, run as its own process |
+| `etlItemSrcConf` | an ETL item | one ETL item, added to the configuration in place of the declaring item |
 
-For example, database connection details can be stored in a table (e.g., *src_database*), and each record can be used to generate and execute a distinct ETL configuration.
+With this approach, the configuration file (or the item) acts as a template, which is expanded at
+runtime using the records of the dynamic source. This is useful when the same ETL logic must run
+for several databases, sites or tables. For example, the connection details of several source
+databases can be stored in a table (`src_database`), and each record generates and runs a distinct
+configuration.
 
-The basic structure of this parameter is shown below:
+## Declaring a dynamic source
 
-```
+A dynamic source is configured exactly like the [`source`](../guide/sources.md#the-source) of an
+ETL item: one primary data source (`tableDataSource`, `jsonDataSource` or `csvDataSource`) read
+through a [connector](../guide/connectors.md).
+
+```json
 {
-...
-	"dynamicSrcConf":{
-		"tableName":"",
-		"extraConditionForExtract":"",
-		"auxExtractTable":[
-		
-		  ]
-		}
-...
+  "connectors": [
+    {
+      "id": "main-db",
+      "type": "JDBC",
+      "uri": "jdbc:mysql://localhost:3306/etl_control",
+      "userName": "etl",
+      "password": "${mainDbPassword}"
+    },
+    {
+      "id": "site-db",
+      "type": "JDBC",
+      "uri": "jdbc:mysql://@db_host:3306/@db_name",
+      "userName": "@db_user",
+      "password": "@db_password"
+    }
+  ],
+  "defaultSourceConnector": "site-db",
+  "dynamicSrcConf": {
+    "connector": "main-db",
+    "tableDataSource": {
+      "tableName": "src_database",
+      "extraConditionForExtract": "src_database.active = 1",
+      "auxExtractTable": []
+    }
+  },
+  "etlItemConfiguration": [ ... ]
 }
 ```
 
-- *tableName*: The name of the database table that serves as the source for dynamic configuration generation.
-- *extraConditionForExtract*: An optional SQL condition appended to the extraction query when retrieving records from the dynamic source table.
-- *auxExtractTable*: An optional list of additional tables used to enrich or filter the extraction process (see [auxExtractTable](../guide/sources.md#auxiliary-extraction-tables-auxextracttable)). These tables can be joined to introduce extra conditions or act as supplementary data sources.
+The same dynamic source can be read from a file. For example, from a CSV file with one line per
+site:
+
+```json
+"dynamicSrcConf": {
+  "connector": "control-files",
+  "resource": { "name": "sites.csv" },
+  "csvDataSource": {
+    "name": "sites",
+    "hasHeader": true,
+    "fields": [
+      { "name": "site_code" },
+      { "name": "db_host" },
+      { "name": "db_name" }
+    ]
+  }
+}
+```
+
+Rules:
+
+- `connector` is required. A dynamic source is always associated with a connector of the
+  `connectors` catalog that is **fully configured**: the dynamic source is read before any record
+  exists, so its connector cannot use `@field` placeholders. Other connectors (like `site-db`
+  above) can, and are resolved per record.
+- The primary data source accepts its usual properties; for a table, for example,
+  `extraConditionForExtract` and `auxExtractTable` (see
+  [JDBC table source](../guide/sources.md#jdbc-table-source)).
+- Extra data sources (`extra*DataSource`) are not supported on a dynamic source.
+- The old format, with `tableName`, `extraConditionForExtract` or `auxExtractTable` directly on
+  `dynamicSrcConf`, is rejected when the configuration is loaded.
+- `mainConnInfo` no longer exists: the connector of the dynamic source replaces it.
+
+## Placeholders (`@field`)
+
+Every field of a record of the dynamic source can be referenced as `@field_name`.
+
+For `dynamicSrcConf`, the whole configuration JSON is generated again for each record, with every
+`@field` replaced in every text value: connectors (URI, user, password, properties), the
+connections, items, operations, `etlRootDirectory`, `originAppLocationCode`, `params`, and so on.
+The `${...}` placeholders are resolved before, once, when the file is loaded.
+
+For `etlItemSrcConf`, the placeholders are replaced on the declaring item: its source table (the
+template item must use a `tableDataSource`), its destinations and its other properties.
+
+A `@name` whose field does not exist in the record is left untouched, so the
+[`@param` references](../guide/sources.md#parameters-in-sql-param) of the queries keep working.
+Avoid naming a field of the dynamic source like a parameter, since the field wins.
+
+## Dynamic items (`etlItemSrcConf`)
+
+```json
+{
+  "source": {
+    "tableDataSource": { "tableName": "@table_name" }
+  },
+  "destinations": [ ... ],
+  "etlItemSrcConf": {
+    "connector": "main-db",
+    "tableDataSource": {
+      "tableName": "tables_to_copy",
+      "extraConditionForExtract": "tables_to_copy.enabled = 1"
+    }
+  }
+}
+```
+
+Each record of `tables_to_copy` generates one item, where `@table_name` is replaced by the value of
+the `table_name` field. The connector rules above apply: `connector` is required and must be fully
+configured.
+
+## Execution
+
+- The processes generated by `dynamicSrcConf` run one after the other, in the order the records
+  are returned by the connector.
+- A dynamic configuration cannot define `childConfigFilePath`.
+- Static and dynamic configurations cannot be started together.

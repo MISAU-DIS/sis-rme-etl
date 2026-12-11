@@ -43,10 +43,12 @@ public class SqlProcessFInalizer extends AbstractProcessFinalizer implements Bas
 
 		try {
 
-			if (super.getRelatedFinalizerConf().getConnectionToUse().isMain()) {
-				conn = super.getRelatedProcessController().tryToOpenMainConnection(this);
-			} else if (super.getRelatedFinalizerConf().getConnectionToUse().isDst()) {
-				conn = super.getRelatedProcessController().tryToOpenMainConnection(this);
+			if (super.getRelatedFinalizerConf().getConnectionToUse().isDst()) {
+				conn = super.getRelatedProcessController().tryToOpenDstConn(this);
+
+				if (conn == null) {
+					throw new EtlExceptionImpl("The finalizer uses dstConnInfo but no destination connection is defined");
+				}
 			} else {
 				conn = super.getRelatedProcessController().openConnection(this);
 			}

@@ -6,8 +6,7 @@ A finalizer is implemented as a Java class. Currently, the only supported implem
 
 To use this finalizer, you must provide the *sqlFinalizerQuery*, which defines the SQL command to be executed. Optionally, you can specify the database connection to be used through the *connectionToUse* parameter.
 
-Supported values for *connectionToUse* (see [legacy connections](../guide/connectors.md#legacy-connections-srcconninfo-dstconninfo-mainconninfo)):
-- *mainConnInfo* – Uses the main application connection
+Supported values for *connectionToUse* (see [legacy connections](../guide/connectors.md#legacy-connections-srcconninfo-dstconninfo)):
 - *srcConnInfo* – Uses the source database connection (default)
 - *dstConnInfo* – Uses the destination database connection
 

@@ -50,8 +50,9 @@ Item properties:
 - *primaryKeyInitialIncrementValue*: overrides the same property defined on the configuration.
 - *resumeFinishedOnNewRecords*, *extraDataSourcesCountMode*: override the operation settings for
   this item; see [Operation tuning](../advanced/operation-tuning.md).
-- *etlItemSrcConf*: dynamic configuration of ETL items, gathered from one or more tables. It
-  accepts the same elements as a [JDBC table source](#jdbc-table-source).
+- *etlItemSrcConf*: a dynamic source that expands the item once per record. It is configured like
+  the [source](#the-source) (table, JSON or CSV) with an explicit `connector`; see
+  [Dynamic configuration](../advanced/dynamic-src-conf.md#dynamic-items-etlitemsrcconf).
 - *template*: the [template](../advanced/templates.md) used to build the item.
 
 ### Child items (`childItemConf`)

@@ -218,10 +218,6 @@ public class DBConnectionInfo extends AbstractEtlDataConfiguration {
 		return this.getConnType() != null && this.getConnType().isDst();
 	}
 
-	public boolean isMainConn() {
-		return this.getConnType() != null && this.getConnType().isMain();
-	}
-
 	public boolean isAutoCommit() {
 		return isTrue(this.getDefaultAutoCommit());
 	}

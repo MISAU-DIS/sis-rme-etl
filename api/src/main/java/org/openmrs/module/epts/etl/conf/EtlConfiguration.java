@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.ConcurrentModificationException;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -15,10 +16,10 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.openmrs.module.epts.etl.conf.datasource.EtlConfParamsAsDataSource;
-import org.openmrs.module.epts.etl.conf.datasource.EtlConfigurationSrcConf;
-import org.openmrs.module.epts.etl.conf.datasource.EtlItemSrcConf;
+import org.openmrs.module.epts.etl.conf.datasource.DynamicSourceConfiguration;
 import org.openmrs.module.epts.etl.conf.external.ExternalDataSourceConfiguration;
 import org.openmrs.module.epts.etl.conf.interfaces.BaseConfiguration;
 import org.openmrs.module.epts.etl.conf.interfaces.EtlDataConfiguration;
@@ -62,6 +63,11 @@ import org.openmrs.module.epts.etl.utilities.io.FileUtilities;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.core.JsonParseException;
 import com.fasterxml.jackson.databind.JsonMappingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.fasterxml.jackson.databind.node.TextNode;
 
 public class EtlConfiguration extends AbstractBaseConfiguration implements TableAliasesGenerator, EtlDataConfiguration {
 
@@ -89,13 +95,18 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 
 	private String originAppLocationCode;
 
-	private EtlConfigurationSrcConf dynamicSrcConf;
+	private DynamicSourceConfiguration dynamicSrcConf;
+
+	/**
+	 * The configuration JSON, with the ${...} placeholders already resolved, kept by a dynamic configuration to
+	 * generate one configuration per record of its dynamic source.
+	 */
+	@JsonIgnore
+	private transient String dynamicTemplateJson;
 
 	private List<EtlItemConfiguration> etlItemConfiguration;
 
 	private EtlItemConfiguration testingEtlItemConfiguration;
-
-	private DBConnectionInfo mainConnInfo;
 
 	private DBConnectionInfo srcConnInfo;
 
@@ -350,12 +361,20 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		this.originAppLocationCode = originAppLocationCode;
 	}
 
-	public EtlConfigurationSrcConf getDynamicSrcConf() {
+	public DynamicSourceConfiguration getDynamicSrcConf() {
 		return this.dynamicSrcConf;
 	}
 
-	public void setDynamicSrcConf(EtlConfigurationSrcConf dynamicSrcConf) {
+	public void setDynamicSrcConf(DynamicSourceConfiguration dynamicSrcConf) {
 		this.dynamicSrcConf = dynamicSrcConf;
+	}
+
+	public String getDynamicTemplateJson() {
+		return this.dynamicTemplateJson;
+	}
+
+	public void setDynamicTemplateJson(String dynamicTemplateJson) {
+		this.dynamicTemplateJson = dynamicTemplateJson;
 	}
 
 	public List<EtlItemConfiguration> getEtlItemConfiguration() {
@@ -380,14 +399,6 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 
 	public void setTestingEtlItemConfiguration(EtlItemConfiguration testingEtlItemConfiguration) {
 		this.testingEtlItemConfiguration = testingEtlItemConfiguration;
-	}
-
-	public DBConnectionInfo getMainConnInfo() {
-		return this.mainConnInfo;
-	}
-
-	public void setMainConnInfo(DBConnectionInfo mainConnInfo) {
-		this.mainConnInfo = mainConnInfo;
 	}
 
 	@Override
@@ -1203,8 +1214,7 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 			return this.getDstSchema();
 		}
 
-		if (connInfo == this.getSrcConnInfo() || connInfo == this.getMainConnInfo() || connInfo.isSrcConn()
-				|| connInfo.isMainConn()) {
+		if (connInfo == this.getSrcConnInfo() || connInfo.isSrcConn()) {
 			return this.getSrcSchema();
 		}
 		return utilities.stringHasValue(connInfo.getSchema()) ? connInfo.getSchema() : this.getSrcSchema();
@@ -1261,6 +1271,18 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 	}
 
 	@JsonIgnore
+	/**
+	 * Initializes the connector registry when needed and returns it. Used to read dynamic sources, which are read
+	 * before the configuration that declares them is initialized.
+	 *
+	 * @return the connector registry
+	 */
+	public ConnectorRegistry initializeAndGetConnectorRegistry() {
+		this.initializeConnectorRegistry();
+
+		return this.connectorRegistry;
+	}
+
 	public ConnectorRegistry getInitializedConnectorRegistry() {
 
 		if (this.connectorRegistry == null) {
@@ -1365,10 +1387,6 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 						this.getRecordWithDefaultParentInfoTableName(), this);
 
 				this.recordWithDefaultParentsInfoTabConf.setParentConf(this);
-
-				if (this.hasMainConnInfo()) {
-					this.getMainConnInfo().init(this);
-				}
 
 				if (this.hasSrcConnInfo()) {
 					this.getSrcConnInfo().init(this);
@@ -1719,21 +1737,11 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 				return;
 			}
 
-			this.getMainConnInfo().setRelatedEtlConf(this);
-
-			for (EtlItemConfiguration item : this.getEtlItemConfiguration()) {
-				item.setRelatedEtlConfig(this);
-
-				item.getPrimaryDataSource().setParentConf(item);
-
-				if (item.hasDestinations()) {
-
-					for (org.openmrs.module.epts.etl.conf.destination.EtlDestinationConfiguration dst : item
-							.getDestinations()) {
-						dst.initialize(item);
-					}
-				}
+			if (this.getChildConfigFilePath() != null) {
+				throw new EtlConfException("A dynamic configuration cannot define childConfigFilePath");
 			}
+
+			this.getDynamicSrcConf().validateDefinition("The dynamicSrcConf");
 
 			this.setInitialized(true);
 		}
@@ -1853,11 +1861,6 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 			if (this.getFinalizer().getFinalizerClazz() == null) {
 				errorMsg += ++errNum + ". The Finalizer class [" + this.getFinalizer().getFinalizerFullClassName()
 						+ "] cannot be found\n";
-			}
-
-			if (this.getFinalizer().getConnectionToUse().isMain() && !this.hasMainConnInfo()) {
-				errorMsg += ++errNum
-						+ ". The Finalizer 'connectionToUse' is set to 'mainConnInfo' but there is no mainConnInfo  \n";
 			}
 
 		}
@@ -2087,12 +2090,6 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 			return issues;
 		}
 
-		issues = this.validateTransationConf(this.getMainConnInfo());
-
-		if (utilities.stringHasValue(issues)) {
-			return issues;
-		}
-
 		return null;
 	}
 
@@ -2149,10 +2146,6 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 			if (utilities.stringHasValue(this.getDataModel().getDstSchema())) {
 				this.getDstConnInfo().setSchema(this.getDataModel().getDstSchema());
 			}
-		}
-
-		if (this.hasMainConnInfo()) {
-			this.getMainConnInfo().setConnType(EtlDBConnectionType.mainConnInfo);
 		}
 	}
 
@@ -2333,10 +2326,6 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		return this.getDstConnInfo() != null;
 	}
 
-	public boolean hasMainConnInfo() {
-		return this.getMainConnInfo() != null;
-	}
-
 	public void finalizeAllApps() {
 
 		if (this.hasSrcConnInfo()) {
@@ -2345,10 +2334,6 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 
 		if (this.hasDstConnInfo()) {
 			this.getDstConnInfo().finalize();
-		}
-
-		if (this.hasMainConnInfo()) {
-			this.getMainConnInfo().finalize();
 		}
 	}
 
@@ -2591,15 +2576,6 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		}
 	}
 
-	public OpenConnection tryOpenMainConn(BaseConfiguration opendFrom) throws DBException {
-
-		try {
-			return this.openMainConn(opendFrom);
-		} catch (ForbiddenOperationException e) {
-			return null;
-		}
-	}
-
 	public OpenConnection openDstConn(BaseConfiguration opendFrom) throws DBException, ForbiddenOperationException {
 		OpenConnection dstConn = null;
 
@@ -2615,18 +2591,6 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		}
 
 		return dstConn;
-	}
-
-	public OpenConnection openMainConn(BaseConfiguration opendFrom) throws DBException, ForbiddenOperationException {
-		OpenConnection mainConn = null;
-
-		if (this.hasMainConnInfo()) {
-			mainConn = this.getMainConnInfo().openConnection(opendFrom);
-		} else {
-			throw new ForbiddenOperationException("No main conn config defined!");
-		}
-
-		return mainConn;
 	}
 
 	public OpenConnection openSrcConn(BaseConfiguration opendFrom) throws DBException, ForbiddenOperationException {
@@ -2690,88 +2654,47 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		return this.getRelationshipResolutionStrategy().skip();
 	}
 
+	/**
+	 * Generates the configuration related to one record of the dynamic source. The configuration JSON is parsed again
+	 * with every {@code @field} placeholder replaced by the value of the field of the record, so every property
+	 * (connectors, items, operations, ...) can depend on the record.
+	 *
+	 * @param schemaInfoSrc a record of the dynamic source
+	 * @return the generated configuration, already initialized
+	 */
 	public EtlConfiguration cloneDynamic(EtlDatabaseObject schemaInfoSrc) {
 
+		ObjectMapper mapper;
+		ObjectNode root;
+		Class<?>[] types;
 		EtlConfiguration clonedEtlConf;
-		OpenConnection conn = null;
 
 		if (!this.isInitialized()) {
 			throw new ForbiddenOperationException("The main EtlConfiguration is not initialized!");
 		}
 
-		clonedEtlConf = new EtlConfiguration();
-
-		clonedEtlConf.setEtlRootDirectory(this.tryToLoadPlaceHolders(this.getEtlRootDirectory(), schemaInfoSrc));
-
-		clonedEtlConf
-				.setOriginAppLocationCode(this.tryToLoadPlaceHolders(this.getOriginAppLocationCode(), schemaInfoSrc));
-
-		clonedEtlConf.setEtlItemConfiguration(new ArrayList<>());
-
-		if (this.hasTestingItem()) {
-			clonedEtlConf.setTestingEtlItemConfiguration(this.getTestingEtlItemConfiguration());
+		if (!utilities.stringHasValue(this.getDynamicTemplateJson())) {
+			throw new ForbiddenOperationException("The dynamic configuration has no template to generate from!");
 		}
 
-		clonedEtlConf.setMainConnInfo(this.getMainConnInfo());
-
-		clonedEtlConf.setSrcConnInfo(new DBConnectionInfo());
-		clonedEtlConf.getSrcConnInfo().copyFromOther(this.getSrcConnInfo());
-		clonedEtlConf.getSrcConnInfo().tryToLoadPlaceHolders(schemaInfoSrc);
-
-		clonedEtlConf.setDstConnInfo(new DBConnectionInfo());
-		clonedEtlConf.getDstConnInfo().copyFromOther(this.getDstConnInfo());
-		clonedEtlConf.getDstConnInfo().tryToLoadPlaceHolders(schemaInfoSrc);
-
-		clonedEtlConf.setRelatedConfFile(this.getRelatedConfFile());
-		clonedEtlConf.setOperations(this.getOperations());
-		clonedEtlConf.setManualStart(this.isManualStart());
-		clonedEtlConf.setChildConfigFilePath(this.tryToLoadPlaceHolders(this.getChildConfigFilePath(), schemaInfoSrc));
-		clonedEtlConf.setConfigFilePath(this.getChildConfigFilePath());
-		clonedEtlConf.setDisabled(this.isDisabled());
-		clonedEtlConf.setModuleRootDirectory(this.getModuleRootDirectory());
-		clonedEtlConf.setSyncStageSchema(this.tryToLoadPlaceHolders(this.getSyncStageSchema(), schemaInfoSrc));
-		clonedEtlConf.setFinalizer(this.getFinalizer());
-		clonedEtlConf.setParams(this.tryToLoadPlaceHolders(this.getParams(), schemaInfoSrc));
-		clonedEtlConf.setClassPath(this.getClassPath());
-		clonedEtlConf.setDoNotTransformsPrimaryKeys(this.isDoNotTransformsPrimaryKeys());
-		clonedEtlConf.setManualMapPrimaryKeyOnField(this.getManualMapPrimaryKeyOnField());
-		clonedEtlConf.setWaitTimeToCheckStatus(this.getWaitTimeToCheckStatus());
-		clonedEtlConf.setRelationshipResolutionStrategy(this.getRelationshipResolutionStrategy());
-		clonedEtlConf.setDefaultExceptionBehavior(this.getDefaultExceptionBehavior());
-		clonedEtlConf.setForceExceptionBehavior(this.getForceExceptionBehavior());
-		clonedEtlConf.setPrimaryKeyInitialIncrementValue(this.getPrimaryKeyInitialIncrementValue());
-		clonedEtlConf.setAutoIncrementHandlingType(this.getAutoIncrementHandlingType());
-		clonedEtlConf.setConfigFilePath(this.getConfigFilePath());
-		clonedEtlConf.setDataModel(this.getDataModel());
+		types = new Class<?>[1];
+		types[0] = ParentTableImpl.class;
 
 		try {
-			conn = clonedEtlConf.openSrcConn(this);
+			mapper = new ObjectMapperProvider(types).getContext(EtlConfiguration.class);
+			root = (ObjectNode) mapper.readTree(this.getDynamicTemplateJson());
+			root.remove("dynamicSrcConf");
 
-			for (EtlOperationConfig o : this.getOperations()) {
-				o.setInitialized(false);
-			}
+			EtlConfiguration.replaceDynamicPlaceholders(root, schemaInfoSrc);
 
-			for (EtlItemConfiguration item : this.getEtlItemConfiguration()) {
-
-				EtlItemConfiguration cloned = new EtlItemConfiguration();
-
-				cloned.copyFromOther(item, clonedEtlConf, true, conn);
-				cloned.tryToReplacePlaceholders(schemaInfoSrc);
-
-				if (item.getEtlItemSrcConf() != null) {
-					cloned.setEtlItemSrcConf(new EtlItemSrcConf());
-					cloned.getEtlItemSrcConf().copyFromOther(item.getEtlItemSrcConf(), null, cloned, conn);
-				}
-
-				clonedEtlConf.getEtlItemConfiguration().add(cloned);
-			}
-
-			clonedEtlConf.init(conn);
-
-		} catch (DBException e) {
+			clonedEtlConf = mapper.treeToValue(root, EtlConfiguration.class);
+			clonedEtlConf.setConfigFilePath(this.getConfigFilePath());
+			clonedEtlConf.setRelatedConfFile(this.getRelatedConfFile());
+			clonedEtlConf.setModuleRootDirectory(this.getModuleRootDirectory());
+			clonedEtlConf.init(null);
+		}
+		catch (IOException | DBException e) {
 			throw new EtlExceptionImpl(e);
-		} finally {
-			this.finalizeConnection(conn, this);
 		}
 
 		return clonedEtlConf;
@@ -3198,6 +3121,7 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 			if (!etlConfiguration.isDynamic()) {
 				etlConfiguration.init(null);
 			} else {
+				etlConfiguration.setDynamicTemplateJson(json);
 				etlConfiguration.initDynamic();
 			}
 
@@ -3219,4 +3143,74 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		}
 	}
 
+
+	/**
+	 * Replaces, in every text value of the node, the {@code @field} placeholders whose field exists in the record.
+	 * Placeholders of fields that the record does not have are left untouched.
+	 */
+	private static void replaceDynamicPlaceholders(JsonNode node, EtlDatabaseObject record) {
+
+		Iterator<Map.Entry<String, JsonNode>> fields;
+		Map.Entry<String, JsonNode> field;
+		ArrayNode array;
+
+		if (node instanceof ObjectNode) {
+			fields = node.fields();
+
+			while (fields.hasNext()) {
+				field = fields.next();
+
+				if (field.getValue().isTextual()) {
+					field.setValue(new TextNode(EtlConfiguration.replaceDynamicPlaceholders(field.getValue().asText(), record)));
+				} else {
+					EtlConfiguration.replaceDynamicPlaceholders(field.getValue(), record);
+				}
+			}
+		} else if (node instanceof ArrayNode) {
+			array = (ArrayNode) node;
+
+			for (int i = 0; i < array.size(); i++) {
+
+				if (array.get(i).isTextual()) {
+					array.set(i, new TextNode(EtlConfiguration.replaceDynamicPlaceholders(array.get(i).asText(), record)));
+				} else {
+					EtlConfiguration.replaceDynamicPlaceholders(array.get(i), record);
+				}
+			}
+		}
+	}
+
+	static String replaceDynamicPlaceholders(String text, EtlDatabaseObject record) {
+
+		Matcher matcher;
+		StringBuffer result;
+		Object value;
+
+		matcher = Pattern.compile("@(\\w+)").matcher(text);
+		result = new StringBuffer();
+
+		while (matcher.find()) {
+			value = EtlConfiguration.tryGetFieldValue(record, matcher.group(1));
+
+			if (value != null && !value.toString().isEmpty()) {
+				matcher.appendReplacement(result, Matcher.quoteReplacement(value.toString()));
+			} else {
+				matcher.appendReplacement(result, Matcher.quoteReplacement(matcher.group()));
+			}
+		}
+
+		matcher.appendTail(result);
+
+		return result.toString();
+	}
+
+	private static Object tryGetFieldValue(EtlDatabaseObject record, String fieldName) {
+
+		try {
+			return record.getFieldValue(fieldName);
+		}
+		catch (RuntimeException e) {
+			return null;
+		}
+	}
 }

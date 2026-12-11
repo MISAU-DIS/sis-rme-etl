@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import org.openmrs.module.epts.etl.conf.datasource.EtlItemSrcConf;
+import org.openmrs.module.epts.etl.conf.datasource.DynamicSourceConfiguration;
 import org.openmrs.module.epts.etl.conf.datasource.EtlSourceConfiguration;
 import org.openmrs.module.epts.etl.conf.datasource.JdbcTablePrimaryDataSourceConfiguration;
 import org.openmrs.module.epts.etl.conf.datasource.JsonDataSource;
@@ -48,7 +48,6 @@ import org.openmrs.module.epts.etl.connector.conf.ConnectorResourceConfiguration
 import org.openmrs.module.epts.etl.connector.jdbc.JdbcConnectorEndpoint;
 import org.openmrs.module.epts.etl.engine.AbstractEtlSearchParams;
 import org.openmrs.module.epts.etl.etl.model.EtlDatabaseObjectSearchParams;
-import org.openmrs.module.epts.etl.etl.model.EtlDynamicItemSearchParams;
 import org.openmrs.module.epts.etl.etl.model.stage.StageAreaStorageManager;
 import org.openmrs.module.epts.etl.etl.processor.EtlProcessor;
 import org.openmrs.module.epts.etl.exceptions.DatabaseResourceDoesNotExists;
@@ -67,31 +66,11 @@ import org.openmrs.module.epts.etl.utilities.db.conn.OpenConnection;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
 public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
-
-	/** Creates the reader used by processors that operate on the ETL database. */
-	/*
-	 * public <T extends EtlDatabaseObject> ConnectorRecordReader<T>
-	 * createEtlDatabaseReader_( AbstractEtlSearchParams<T> searchParams,
-	 * BaseConfiguration openedFrom, ConnectorRecordWritersAggregator writers)
-	 * throws DBException { ConnectorResource resource =
-	 * getEtlDatabaseDataSource().getResolvedResource(); OpenConnection
-	 * sourceConnection = null;
-	 *
-	 * try { sourceConnection =
-	 * getRelatedEtlConf().openSourceConnectorConnection(resource, openedFrom);
-	 *
-	 * return ConnectorRecordReaderFactory.create(resource, searchParams,
-	 * sourceConnection); } catch (RuntimeException exception) {
-	 *
-	 * if (sourceConnection != null) {
-	 * sourceConnection.finalizeConnection(openedFrom); } throw exception; } }
-	 */
-
 	private String id;
 
 	private String configCode;
 
-	private EtlItemSrcConf etlItemSrcConf;
+	private DynamicSourceConfiguration etlItemSrcConf;
 
 	private EtlSourceConfiguration source;
 
@@ -180,12 +159,12 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 		this.configCode = configCode == null ? null : configCode.trim();
 	}
 
-	public EtlItemSrcConf getEtlItemSrcConf() {
+	public DynamicSourceConfiguration getEtlItemSrcConf() {
 		return this.etlItemSrcConf;
 	}
 
-	public void setEtlItemSrcConf(EtlItemSrcConf srcOfSrc) {
-		this.etlItemSrcConf = srcOfSrc;
+	public void setEtlItemSrcConf(DynamicSourceConfiguration etlItemSrcConf) {
+		this.etlItemSrcConf = etlItemSrcConf;
 	}
 
 	public EtlSourceConfiguration getSource() {
@@ -1636,7 +1615,6 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 	public List<EtlItemConfiguration> generateDynamicItems(EtlConfiguration relatedEtlConf, Connection conn)
 			throws DBException {
 
-		EtlDynamicItemSearchParams searchParams;
 		List<EtlDatabaseObject> itemsSrc;
 		List<EtlItemConfiguration> items;
 
@@ -1646,13 +1624,9 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 		}
 
 		this.setRelatedEtlConf(relatedEtlConf);
-		this.getEtlItemSrcConf().setRelatedItemConf(this);
 
-		this.getEtlItemSrcConf().fullLoad(conn);
-
-		searchParams = new EtlDynamicItemSearchParams(this.getEtlItemSrcConf());
-
-		itemsSrc = searchParams.search(null, null, null, conn, conn);
+		itemsSrc = this.getEtlItemSrcConf().loadRecords(relatedEtlConf,
+				"The etlItemSrcConf of the item [" + this.getConfigCode() + "]", relatedEtlConf);
 
 		items = new ArrayList<>(itemsSrc.size());
 
@@ -1661,6 +1635,32 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 		}
 
 		return items;
+	}
+
+	/**
+	 * Prepares this item as the reader of a dynamic source (see {@link DynamicSourceConfiguration}): only the source
+	 * resource is resolved, no destination is created or resolved.
+	 *
+	 * @return the resolved source resource
+	 */
+	public ConnectorResource prepareAsDynamicSourceReader() {
+
+		ConnectorRegistry registry;
+		ConnectorResource resource;
+
+		this.prepareSourceConfiguration();
+
+		registry = this.getRelatedEtlConf().initializeAndGetConnectorRegistry();
+		resource = this.resolveSrcResource(registry);
+
+		this.source.setResolvedResource(resource);
+		this.source.getPrimaryDataSource().setEtlSide(EtlSide.SRC);
+
+		if (this.source.getPrimaryDataSource() instanceof JdbcTablePrimaryDataSourceConfiguration) {
+			((JdbcTablePrimaryDataSourceConfiguration) this.source.getPrimaryDataSource()).setResolvedResource(resource);
+		}
+
+		return resource;
 	}
 
 	private EtlItemConfiguration cloneDynamic(EtlDatabaseObject schemaInfoSrc, EtlConfiguration relatedEtlConf,

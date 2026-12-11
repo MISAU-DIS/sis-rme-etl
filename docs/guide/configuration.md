@@ -89,7 +89,7 @@ The file is usually organized in eight sections:
   *autoIncrementHandlingType* is not set and the value is greater than zero, it defaults to
   *IGNORE_SCHEMA_DEFINITION* (used for the tables that cannot have their `AUTO_INCREMENT` changed). This setting can
   be overridden at the ETL item or destination level.
-- *dynamicSrcConf*: Expands the configuration once per record of a database table. See [Dynamic configuration](../advanced/dynamic-src-conf.md).
+- *dynamicSrcConf*: Expands the configuration once per record of a dynamic source (a table, JSON or CSV read through a connector). See [Dynamic configuration](../advanced/dynamic-src-conf.md).
 - *finalizer*: Defines additional tasks to be executed after the process has completed. See [Finalizer](../advanced/finalizer.md).
 - *startupScripts*: Lists of SQL scripts executed when the configuration starts, each bound to one database. See [Startup scripts](../advanced/startup-scripts.md).
 - *reRunable*: By default, completed processes are not re-executed. When set to true, the process can be restarted and executed again from the beginning.
@@ -117,8 +117,8 @@ The file is usually organized in eight sections:
   The default source table provides the transformation context required by the ETL engine, including access to available data sources, parameters, relationship resolution, and field mappings.
 - *connectors*, *defaultSourceConnector*, *defaultDestinationConnector*: the endpoints used by the
   sources and destinations. See [Connectors](connectors.md).
-- *srcConnInfo*, *dstConnInfo*, *mainConnInfo*: legacy JDBC connections; see
-  [Connectors](connectors.md#legacy-connections-srcconninfo-dstconninfo-mainconninfo).
+- *srcConnInfo*, *dstConnInfo*: legacy JDBC connections; see
+  [Connectors](connectors.md#legacy-connections-srcconninfo-dstconninfo).
 - *operations*: the operations of the process; see [Operations](operations.md).
 - *etlItemConfiguration*: the ETL items; see [ETL items and sources](sources.md).
 - *etlConfDir*: Directory of the configuration files, used to resolve templates and include

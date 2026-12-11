@@ -117,8 +117,8 @@ connector property `binaryLogWriting`:
 }
 ```
 
-The same field (`binaryLogWriting`) is accepted on legacy `srcConnInfo`,
-`dstConnInfo` and `mainConnInfo` objects. At runtime the policy can be changed
+The same field (`binaryLogWriting`) is accepted on the legacy `srcConnInfo` and
+`dstConnInfo` objects. At runtime the policy can be changed
 through `DBConnectionService#disableBinaryLogWriting()`,
 `enableBinaryLogWriting()` and `useServerDefaultBinaryLogWriting()`.
 
@@ -138,15 +138,16 @@ Notes:
   must stay local to that server;
 - only MySQL connections support this property.
 
-## Legacy connections (`srcConnInfo`, `dstConnInfo`, `mainConnInfo`)
+## Legacy connections (`srcConnInfo`, `dstConnInfo`)
 
 Before the `connectors` catalog, the connections were declared directly on the configuration
 root. They are still accepted:
 
 - `srcConnInfo` – the source database; also the [ETL state connection](#etl-state-connection);
-- `dstConnInfo` – the destination database;
-- `mainConnInfo` – an optional additional connection (used, for example, by the
-  [finalizer](../advanced/finalizer.md)).
+- `dstConnInfo` – the destination database.
+
+`mainConnInfo` was removed. A [dynamic source](../advanced/dynamic-src-conf.md), which was its
+main use, is now read through a connector of the catalog.
 
 ```json
 {

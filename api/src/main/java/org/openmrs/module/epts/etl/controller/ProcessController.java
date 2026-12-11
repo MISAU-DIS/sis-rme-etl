@@ -821,16 +821,6 @@ public class ProcessController extends AbstractBaseConfiguration implements Cont
 		return conn;
 	}
 
-	public OpenConnection tryToOpenMainConnection(BaseConfiguration opendFrom) throws DBException {
-		OpenConnection conn = this.getRelatedEtlConf().openMainConn(opendFrom);
-
-		if (this.getRelatedEtlConf().doNotResolveRelationship()) {
-			DBUtilities.disableForegnKeyChecks(conn);
-		}
-
-		return conn;
-	}
-
 	public OpenConnection tryToOpenDstConn(BaseConfiguration opendFrom) throws DBException {
 		OpenConnection conn = null;
 

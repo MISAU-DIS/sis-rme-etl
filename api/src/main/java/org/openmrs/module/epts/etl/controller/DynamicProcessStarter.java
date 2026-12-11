@@ -4,7 +4,6 @@ import java.util.List;
 
 import org.openmrs.module.epts.etl.conf.EtlConfiguration;
 import org.openmrs.module.epts.etl.conf.EtlItemConfiguration;
-import org.openmrs.module.epts.etl.etl.model.EtlDynamicSearchParams;
 import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
 import org.openmrs.module.epts.etl.utilities.CommonUtilities;
@@ -30,36 +29,12 @@ public class DynamicProcessStarter extends ProcessStarter implements ControllerS
 	}
 
 	private List<EtlDatabaseObject> loadAvaliableSrcObjects(EtlConfiguration etlConfig) {
-		OpenConnection conn = null;
 
 		try {
-
-			EtlItemConfiguration itemConf;
-			EtlDynamicSearchParams searchParams;
-
-			if (!etlConfig.hasMainConnInfo()) {
-				throw new ForbiddenOperationException(
-						"For dynamic etl configuration you must setup the mainConnInfo!!!");
-			}
-
-			conn = etlConfig.getMainConnInfo().openConnection(etlConfig);
-
-			itemConf = EtlItemConfiguration.fastCreate(etlConfig.getDynamicSrcConf(), false, conn);
-			itemConf.setRelatedEtlConf(etlConfig);
-
-			etlConfig.getDynamicSrcConf().setParentConf(itemConf);
-			etlConfig.getDynamicSrcConf().fullLoad(conn);
-
-			searchParams = new EtlDynamicSearchParams(etlConfig.getDynamicSrcConf());
-
-			return searchParams.search(null, null, null, conn, conn);
-		} catch (DBException e) {
+			return etlConfig.getDynamicSrcConf().loadRecords(etlConfig, "The dynamicSrcConf", etlConfig);
+		}
+		catch (DBException e) {
 			throw new RuntimeException(e);
-		} finally {
-
-			if (conn != null) {
-				conn.finalizeConnection(etlConfig);
-			}
 		}
 	}
 
