@@ -253,7 +253,7 @@ class FileConnectorRecordReaderTest {
 		resourceConfiguration.setLayout(layout);
 		resourceConfiguration.setRecordPath(recordPath);
 		return ConnectorConfigurationResolver.resolveResource(resourceConfiguration, null, EtlSide.SRC,
-				ConnectorConfigurationResolver.resolveEndpoint(endpointConfiguration, null));
+				ConnectorConfigurationResolver.resolveEndpoint(endpointConfiguration));
 	}
 
 	private ConnectorResource resource(String name) {
@@ -265,6 +265,6 @@ class FileConnectorRecordReaderTest {
 		resourceConfiguration = new ConnectorResourceConfiguration();
 		resourceConfiguration.setName(name);
 		return ConnectorConfigurationResolver.resolveResource(resourceConfiguration, null, EtlSide.SRC,
-				ConnectorConfigurationResolver.resolveEndpoint(endpointConfiguration, null));
+				ConnectorConfigurationResolver.resolveEndpoint(endpointConfiguration));
 	}
 }

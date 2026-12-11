@@ -511,7 +511,7 @@ public class OnDemandInfo extends AbstractEtlDataConfiguration {
 		}
 
 		if (endpoint == null) {
-			endpoint = etl.getInitializedConnectorRegistry().select(connectorId, defaultConnector, EtlSide.SRC, false);
+			endpoint = etl.getInitializedConnectorRegistry().select(connectorId, defaultConnector, EtlSide.SRC);
 		}
 
 		if (endpoint.getType() != ConnectorType.JDBC) {

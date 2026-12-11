@@ -83,7 +83,7 @@ public class FieldTransformingInfo {
 		return this.loadedWithDefaultValue;
 	}
 
-	public boolean isLoadedWithDstValue(DBConnectionInfo dstConnInfo) {
+	public boolean isLoadedWithDstValue(DBConnectionInfo dstConnection) {
 
 		boolean isDstDs = false;
 
@@ -96,8 +96,8 @@ public class FieldTransformingInfo {
 
 				if (conf != null) {
 
-					if (conf.hasSchema() && utilities.isStringIn(conf.getSchema(), dstConnInfo.getSchema())
-							&& DBUtilities.isSameDatabaseServer(dstConnInfo, conf.getRelatedConnInfo())) {
+					if (conf.hasSchema() && utilities.isStringIn(conf.getSchema(), dstConnection.getSchema())
+							&& DBUtilities.isSameDatabaseServer(dstConnection, conf.getRelatedConnInfo())) {
 
 						isDstDs = true;
 					}
@@ -109,8 +109,8 @@ public class FieldTransformingInfo {
 
 	}
 
-	public boolean skipRelationshipResolution(DBConnectionInfo dstConnInfo) {
-		return this.isLoadedWithDefaultValue() || this.isLoadedWithDstValue(dstConnInfo)
+	public boolean skipRelationshipResolution(DBConnectionInfo dstConnection) {
+		return this.isLoadedWithDefaultValue() || this.isLoadedWithDstValue(dstConnection)
 				|| this.srcField.relationshipResolutionStrategy().skip();
 	}
 

@@ -19,7 +19,7 @@ public class ExternalDataSourceMaterialization {
 
 	/**
 	 * The JDBC connector where the local table is created. When omitted the source
-	 * connection of the ETL (srcConnInfo / defaultSourceConnector) is used.
+	 * connection of the ETL (defaultSourceConnector) is used.
 	 */
 	private String connector;
 

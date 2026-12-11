@@ -172,12 +172,12 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 		return this.getOperationConfig().getDstType();
 	}
 
-	public DBConnectionInfo getSrcConnInfo() {
-		return this.getEtlConfiguration().getSrcConnInfo();
+	public DBConnectionInfo getDefaultSrcConnInfo() {
+		return this.getEtlConfiguration().getDefaultSrcConnInfo();
 	}
 
-	public DBConnectionInfo getDstConnInfo() {
-		return this.getEtlConfiguration().getDstConnInfo();
+	public DBConnectionInfo getDefaultDstConnInfo() {
+		return this.getEtlConfiguration().getDefaultDstConnInfo();
 	}
 
 	public EtlLogger getLogger() {

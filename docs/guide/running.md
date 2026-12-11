@@ -139,8 +139,6 @@ them are placeholders used by the SIS-RME migration and synchronization configur
 
 Templates of configuration files for common processes.
 
-> These templates and the [demos](../demo/README.md) still use the legacy `srcConf`/`dstConf` format; see [Migration from the legacy format](../migration-from-legacy.md).
-
 ### The generic etl configuration template
 
 This could be used for simple or complex etl processes. Using this template each src record will be transformed and saved to the destination database. The template for this process can be found [here](../process_templates/generic_etl.json)

@@ -161,8 +161,8 @@ public class ProcessController extends AbstractBaseConfiguration implements Cont
 	}
 
 	@JsonIgnore
-	public DBConnectionInfo getDstConnInfo() {
-		return this.getRelatedEtlConf().getDstConnInfo();
+	public DBConnectionInfo getDefaultDstConnInfo() {
+		return this.getRelatedEtlConf().getDefaultDstConnInfo();
 	}
 
 	@Override
@@ -373,7 +373,7 @@ public class ProcessController extends AbstractBaseConfiguration implements Cont
 	public OpenConnection openDefaultConn(BaseConfiguration opendFrom) {
 
 		try {
-			return this.getRelatedEtlConf().getSrcConnInfo().openConnection(opendFrom);
+			return this.getRelatedEtlConf().getDefaultSrcConnInfo().openConnection(opendFrom);
 		} catch (DBException e) {
 			throw new EtlExceptionImpl(e);
 		}
@@ -824,8 +824,8 @@ public class ProcessController extends AbstractBaseConfiguration implements Cont
 	public OpenConnection tryToOpenDstConn(BaseConfiguration opendFrom) throws DBException {
 		OpenConnection conn = null;
 
-		if (this.getRelatedEtlConf().hasDstConnInfo()) {
-			conn = this.getDstConnInfo().openConnection(opendFrom);
+		if (this.getRelatedEtlConf().hasDefaultDstConnInfo()) {
+			conn = this.getDefaultDstConnInfo().openConnection(opendFrom);
 
 			if (this.getRelatedEtlConf().doNotResolveRelationship()) {
 				DBUtilities.disableForegnKeyChecks(conn);

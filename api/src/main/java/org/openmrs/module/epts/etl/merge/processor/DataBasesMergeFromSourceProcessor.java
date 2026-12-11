@@ -50,8 +50,8 @@ public class DataBasesMergeFromSourceProcessor
 			super.logDebug(startingStrLog + ": Merging Record: [" + record + "]");
 
 			data = new MergingRecord((EtlStageRecordVO) record, super.getJdbcPrimaryDataSource(),
-					this.getRelatedOperationController().getSrcConnInfo(),
-					this.getRelatedOperationController().getDstConnInfo());
+					this.getRelatedOperationController().getDefaultSrcConnInfo(),
+					this.getRelatedOperationController().getDefaultDstConnInfo());
 
 			try {
 				data.merge(srcConn);

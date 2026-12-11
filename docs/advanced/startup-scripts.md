@@ -29,7 +29,7 @@ Startup scripts are never discovered from a directory: each configuration declar
 ```
 
 - `name` (required, unique on the configuration);
-- `connector` (required): a JDBC connector of `connectors` (or `legacy-src`/`legacy-dst`);
+- `connector` (required): a JDBC connector of `connectors`;
 - `database` (required): the database where the scripts run. Before executing anything the ETL
   checks that the connector is connected to that database, both on its URI and with
   `SELECT DATABASE()`. On mismatch the process is aborted and nothing is executed;
@@ -51,7 +51,7 @@ Startup scripts are never discovered from a directory: each configuration declar
 
 Every configuration of a chain (`childConfigFilePath`) runs its own lists, so a script can be
 declared where it is needed. Dynamic configurations do not run startup scripts.
-`ignoreAllStartupScripts` still skips all of them. The lists can also come from fragments
+`ignoreAllStartupScripts` skips all of them. The lists can also come from fragments
 (`include` with `target: "startupScripts"`, one list per file).
 
 At start the ETL logs the plan of each list (what runs and why) and lists the files of the startup
@@ -62,9 +62,8 @@ script, so a `USE` or a table qualified with another schema can still change ano
 Each execution is recorded on the database where the script ran, on the table
 `etl_startup_script_execution` (created on the schema of the connection), keyed by the declared
 path of the script, with the list, the SHA-256, the status (`SUCCESS`/`FAILED`), the error, the
-process id and the date. A failed script is executed again on the next start. The records of the
-previous versions (table `etl_executed_startup_script`) are only read: a script found there is recorded as executed
-(`registered_from_legacy_record = 1`) without running again (the legacy records are matched by
-the file name only). To force a script to run again on a
-database, delete its row from `etl_startup_script_execution` (and from the legacy table, if
-present).
+process id and the date. A failed script is executed again on the next start. The table `etl_executed_startup_script`,
+when present on that database, is also read: a script found there (matched by the file name only)
+is recorded as executed (`registered_from_legacy_record = 1`) without running again. To force a
+script to run again on a database, delete its row from `etl_startup_script_execution` (and from
+`etl_executed_startup_script`, if present).

@@ -23,6 +23,7 @@ import org.openmrs.module.epts.etl.conf.RefMapping;
 import org.openmrs.module.epts.etl.conf.SchemaMetadataLoadSource;
 import org.openmrs.module.epts.etl.conf.SchemaMetadataMode;
 import org.openmrs.module.epts.etl.conf.types.EtlSide;
+import org.openmrs.module.epts.etl.connector.conf.ConnectorEndpointConfiguration;
 import org.openmrs.module.epts.etl.databasemodelgeneration.model.DatabaseModelManifest;
 import org.openmrs.module.epts.etl.databasemodelgeneration.model.FileDatabaseModelManifestRepository;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
@@ -47,6 +48,7 @@ public class PrecompiledSchemaFullLoadTest {
 
 	private void assertFullLoadFromFilesWithoutJdbcMetadataIntrospection(SchemaMetadataMode mode) throws Exception {
 		RecordingEtlConfiguration etl = new RecordingEtlConfiguration();
+		ConnectorEndpointConfiguration connector;
 		DBConnectionInfo connectionInfo;
 		PhysicalTableKey key;
 		PhysicalColumnMetadata id;
@@ -67,11 +69,14 @@ public class PrecompiledSchemaFullLoadTest {
 		etl.setEtlRootDirectory(this.temporaryFolder.getRoot().getAbsolutePath());
 		etl.setSchemaMetadataMode(mode);
 		etl.getDataModel().setSrcPojoPackageName("source_openmrs");
-		connectionInfo = new DBConnectionInfo();
-		connectionInfo.setConnectionURI("jdbc:mysql://unused/openmrs");
-		connectionInfo.setDataBaseUserName("etl");
-		connectionInfo.setSchema("openmrs");
-		etl.setSrcConnInfo(connectionInfo);
+		connector = new ConnectorEndpointConfiguration();
+		connector.setId("source-db");
+		connector.setUri("jdbc:mysql://unused/openmrs");
+		connector.setUserName("etl");
+		connector.setProperties(java.util.Collections.singletonMap("schema", "openmrs"));
+		etl.setConnectors(java.util.Collections.singletonList(connector));
+		etl.setDefaultSourceConnector("source-db");
+		connectionInfo = etl.initializeAndGetConnectorRegistry().get("source-db").unwrap(DBConnectionInfo.class);
 
 		key = new PhysicalTableKey("source_openmrs", "mysql", "openmrs", "openmrs", "person");
 		id = new PhysicalColumnMetadata("person_id", "int", 11, 0, false, true, false);

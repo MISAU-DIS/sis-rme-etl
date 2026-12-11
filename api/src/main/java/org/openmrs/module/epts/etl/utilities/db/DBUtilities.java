@@ -162,18 +162,18 @@ public class DBUtilities {
 		}
 	}
 
-	public static boolean isSameDatabaseServer(DBConnectionInfo srcConnInfo, DBConnectionInfo dstConnInfo)
+	public static boolean isSameDatabaseServer(DBConnectionInfo connInfo, DBConnectionInfo otherConnInfo)
 			throws ForbiddenOperationException, EtlConfException {
 
-		if (srcConnInfo.isMySQLConnection() && dstConnInfo.isMySQLConnection()) {
+		if (connInfo.isMySQLConnection() && otherConnInfo.isMySQLConnection()) {
 
-			if (srcConnInfo.isInitialized() && dstConnInfo.isInitialized()) {
+			if (connInfo.isInitialized() && otherConnInfo.isInitialized()) {
 
-				if (!srcConnInfo.getDbHostPort().equals(dstConnInfo.getDbHostPort())) {
+				if (!connInfo.getDbHostPort().equals(otherConnInfo.getDbHostPort())) {
 					return false;
 				}
 
-				if (!srcConnInfo.getDbHost().equals(dstConnInfo.getDbHost())) {
+				if (!connInfo.getDbHost().equals(otherConnInfo.getDbHost())) {
 					return false;
 				}
 

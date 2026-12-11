@@ -4,13 +4,7 @@ The *finalizer* is an optional configuration element responsible for executing p
 
 A finalizer is implemented as a Java class. Currently, the only supported implementation is [SqlProcessFinalizer](../../api/src/main/java/org/openmrs/module/epts/etl/controller/SqlProcessFInalizer.java), which allows execution of SQL statements as part of the finalization step.
 
-To use this finalizer, you must provide the *sqlFinalizerQuery*, which defines the SQL command to be executed. Optionally, you can specify the database connection to be used through the *connectionToUse* parameter.
-
-Supported values for *connectionToUse* (see [legacy connections](../guide/connectors.md#legacy-connections-srcconninfo-dstconninfo)):
-- *srcConnInfo* – Uses the source database connection (default)
-- *dstConnInfo* – Uses the destination database connection
-
-If *connectionToUse* is not specified, the finalizer will default to using *srcConnInfo*.
+To use this finalizer, you must provide the *sqlFinalizerQuery*, which defines the SQL command to be executed. Optionally, you can specify the *connector* where the command runs: the id of a JDBC connector of the [connector catalog](../guide/connectors.md). When *connector* is omitted, the finalizer runs on the `defaultSourceConnector`.
 
 ```
 {
@@ -18,7 +12,7 @@ If *connectionToUse* is not specified, the finalizer will default to using *srcC
    "finalizer":{
       "finalizerFullClassName":"",
       "sqlFinalizerQuery":"",
-      "connectionToUse":""
+      "connector":""
    }
    ...
 }

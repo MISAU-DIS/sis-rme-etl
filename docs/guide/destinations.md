@@ -125,10 +125,6 @@ the resolved connector. A destination without `resource` may still perform its
 logical `fullLoad`—loading data sources, mappings and transformers—but it has
 no physical writer.
 
-`EtlItemConfiguration.destinations` replaces the former `dstConf` property (see
-[Migration from the legacy format](../migration-from-legacy.md)). The design of the destination
-model is described in [Destination architecture — T1](../design/destination-architecture-t1-contracts.md).
-
 ## Mapping
 
 A destination can be omitted when its fields can be mapped automatically from the available data

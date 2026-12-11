@@ -76,8 +76,8 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 
 	/**
 	 * JDBC view of this item's record model on the ETL database. Unlike the primary
-	 * data source, this datasource is always bound to the legacy source connector
-	 * created from {@link EtlConfiguration#getSrcConnInfo()}.
+	 * data source, this datasource is always bound to the default source connector
+	 * ({@link EtlConfiguration#getDefaultSrcConnInfo()}).
 	 */
 	@JsonIgnore
 	private transient JdbcTablePrimaryDataSourceConfiguration etlDatabaseDataSource;
@@ -338,8 +338,8 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 	}
 
 	@Override
-	public DBConnectionInfo getSrcConnInfo() {
-		return this.getRelatedEtlConf().getSrcConnInfo();
+	public DBConnectionInfo getDefaultSrcConnInfo() {
+		return this.getRelatedEtlConf().getDefaultSrcConnInfo();
 	}
 
 	public Boolean isDynamic() {
@@ -415,9 +415,10 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 
 		this.prepareSourceConfiguration();
 
-		if (this.getRelatedEtlConf() == null || this.getRelatedEtlConf().getSrcConnInfo() == null) {
-			throw new IllegalStateException("srcConnInfo is required to create the ETL database datasource for item '"
-					+ this.getConfigCode() + "'");
+		if (this.getRelatedEtlConf() == null || this.getRelatedEtlConf().getDefaultSrcConnInfo() == null) {
+			throw new IllegalStateException(
+					"A JDBC defaultSourceConnector is required to create the ETL database datasource for item '"
+							+ this.getConfigCode() + "'");
 		}
 
 		primary = this.getPrimaryDataSource();
@@ -439,7 +440,7 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 
 		jdbc.setTableName(tableName);
 		jdbc.setTableAlias(primary.getAlias());
-		jdbc.setSchema(this.getRelatedEtlConf().getSrcConnInfo().determineSchema());
+		jdbc.setSchema(this.getRelatedEtlConf().getDefaultSrcConnInfo().determineSchema());
 		jdbc.setParentConf(this);
 		jdbc.setParentSource(this.source);
 		jdbc.setFields(this.copyFields(primary.getFields()));
@@ -470,15 +471,15 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 
 	private ConnectorEndpoint resolveEtlDatabaseConnector() {
 		ConnectorRegistry registry = this.getRelatedEtlConf().getInitializedConnectorRegistry();
-		ConnectorEndpoint endpoint = registry.getEndpoints().get(ConnectorRegistry.LEGACY_SOURCE_CONNECTOR_ID);
+		ConnectorEndpoint endpoint = null;
 
-		if (endpoint == null && utilities.stringHasValue(this.getRelatedEtlConf().getDefaultSourceConnector())) {
+		if (utilities.stringHasValue(this.getRelatedEtlConf().getDefaultSourceConnector())) {
 			endpoint = registry.get(this.getRelatedEtlConf().getDefaultSourceConnector());
 		}
 
 		if (endpoint == null || endpoint.getType() != ConnectorType.JDBC) {
 			throw new EtlConfException("No JDBC connector is available for the ETL database datasource of item '"
-					+ this.getConfigCode() + "'; configure srcConnInfo or a JDBC defaultSourceConnector");
+					+ this.getConfigCode() + "'; configure a JDBC defaultSourceConnector");
 		}
 
 		return endpoint;
@@ -917,7 +918,7 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 		PrimaryDataSourceConfiguration primary;
 		ConnectorResourceConfiguration configured;
 		ConnectorEndpoint endpoint;
-		TableConfiguration legacyTable;
+		TableConfiguration relatedTable;
 
 		this.prepareSourceConfiguration();
 
@@ -932,12 +933,11 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 			configured.setProperties(primary.getResourceProperties());
 		}
 
-		endpoint = this.selectConnector(registry, this.source.getConnector(), EtlSide.SRC,
-				this.source.getConnector() == null && primary instanceof JdbcTablePrimaryDataSourceConfiguration);
+		endpoint = this.selectConnector(registry, this.source.getConnector(), EtlSide.SRC);
 
-		legacyTable = primary.retrieveRelatedTableConf();
+		relatedTable = primary.retrieveRelatedTableConf();
 
-		return ConnectorConfigurationResolver.resolveResource(configured, legacyTable, EtlSide.SRC, endpoint);
+		return ConnectorConfigurationResolver.resolveResource(configured, relatedTable, EtlSide.SRC, endpoint);
 	}
 
 	private List<ConnectorResource> resolveAdditionalSourceResources(ConnectorRegistry registry,
@@ -1015,7 +1015,7 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 		}
 
 		endpoint = utilities.stringHasValue(effective.getConnector())
-				? this.selectConnector(registry, effective.getConnector(), EtlSide.SRC, false)
+				? this.selectConnector(registry, effective.getConnector(), EtlSide.SRC)
 				: primaryResource.getEndpoint();
 
 		if (requiresJdbc && endpoint.getType() != ConnectorType.JDBC) {
@@ -1044,7 +1044,7 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 
 			connectorId = configured == null ? null : configured.getConnector();
 
-			endpoint = this.selectConnector(registry, connectorId, EtlSide.DST, configured == null);
+			endpoint = this.selectConnector(registry, connectorId, EtlSide.DST);
 
 			resolved.add(ConnectorConfigurationResolver.resolveResource(configured, null, EtlSide.DST, endpoint));
 		}
@@ -1105,13 +1105,12 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 		}
 	}
 
-	private ConnectorEndpoint selectConnector(ConnectorRegistry registry, String connectorId, EtlSide direction,
-			boolean preferLegacy) {
+	private ConnectorEndpoint selectConnector(ConnectorRegistry registry, String connectorId, EtlSide direction) {
 
 		String defaultId = direction == EtlSide.SRC ? this.getRelatedEtlConf().getDefaultSourceConnector()
 				: this.getRelatedEtlConf().getDefaultDestinationConnector();
 
-		return registry.select(connectorId, defaultId, direction, preferLegacy);
+		return registry.select(connectorId, defaultId, direction);
 	}
 
 	public Boolean hasDestinations() {
@@ -1326,11 +1325,10 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 		this.prepareSourceConfiguration();
 
 		if (!this.hasDestinations() && (utilities.stringHasValue(this.generatedDestinationConnector)
-				|| this.getRelatedEtlConf().hasDstConnInfo()
 				|| utilities.stringHasValue(this.getRelatedEtlConf().getDefaultDestinationConnector()))) {
 			ConnectorEndpoint endpoint = this.selectConnector(
 					this.getRelatedEtlConf().getInitializedConnectorRegistry(), this.generatedDestinationConnector,
-					EtlSide.DST, true);
+					EtlSide.DST);
 
 			if (endpoint.getType() == ConnectorType.JDBC) {
 				EtlDestinationConfiguration destination = new EtlDestinationConfiguration();
@@ -1638,8 +1636,9 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 	}
 
 	/**
-	 * Prepares this item as the reader of a dynamic source (see {@link DynamicSourceConfiguration}): only the source
-	 * resource is resolved, no destination is created or resolved.
+	 * Prepares this item as the reader of a dynamic source (see
+	 * {@link DynamicSourceConfiguration}): only the source resource is resolved, no
+	 * destination is created or resolved.
 	 *
 	 * @return the resolved source resource
 	 */
@@ -1657,7 +1656,8 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 		this.source.getPrimaryDataSource().setEtlSide(EtlSide.SRC);
 
 		if (this.source.getPrimaryDataSource() instanceof JdbcTablePrimaryDataSourceConfiguration) {
-			((JdbcTablePrimaryDataSourceConfiguration) this.source.getPrimaryDataSource()).setResolvedResource(resource);
+			((JdbcTablePrimaryDataSourceConfiguration) this.source.getPrimaryDataSource())
+					.setResolvedResource(resource);
 		}
 
 		return resource;

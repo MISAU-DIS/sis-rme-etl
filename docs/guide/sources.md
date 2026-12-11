@@ -110,8 +110,7 @@ Configure `name`, `alias`, `connector` and `connectorProperties` directly on `so
 
 `source.connector` identifies the endpoint and `source.name` identifies
 what is read inside that endpoint. If the connector is omitted,
-`defaultSourceConnector` is used; for a JDBC table, the legacy state connector
-may also provide the endpoint. For JDBC sources, the root resource identity is optional because
+`defaultSourceConnector` is used. For JDBC sources, the root resource identity is optional because
 the table name already provides a safe physical fallback. For non-JDBC sources,
 the root resource identity is required so that physical access remains separate from the logical data
 model.

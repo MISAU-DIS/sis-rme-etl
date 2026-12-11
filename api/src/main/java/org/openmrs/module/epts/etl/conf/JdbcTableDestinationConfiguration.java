@@ -863,7 +863,7 @@ public class JdbcTableDestinationConfiguration extends AbstractTableConfiguratio
 
 				try {
 					return createDefaultDstConf(itemConf, dstConn.getSchema(),
-							itemConf.getRelatedEtlConf().getDstConnInfo());
+							itemConf.getRelatedEtlConf().getDefaultDstConnInfo());
 				} catch (SQLException e) {
 					throw new DBException(e);
 				} finally {

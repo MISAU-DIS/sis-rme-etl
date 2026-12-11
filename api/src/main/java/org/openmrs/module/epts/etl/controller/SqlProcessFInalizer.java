@@ -5,8 +5,11 @@ import java.util.List;
 import org.openmrs.module.epts.etl.conf.EtlConfiguration;
 import org.openmrs.module.epts.etl.conf.Extension;
 import org.openmrs.module.epts.etl.conf.interfaces.BaseConfiguration;
+import org.openmrs.module.epts.etl.connector.ConnectorEndpoint;
+import org.openmrs.module.epts.etl.connector.ConnectorType;
 import org.openmrs.module.epts.etl.exceptions.EtlExceptionImpl;
 import org.openmrs.module.epts.etl.model.base.BaseDAO;
+import org.openmrs.module.epts.etl.utilities.db.conn.DBConnectionInfo;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
 import org.openmrs.module.epts.etl.utilities.db.conn.OpenConnection;
 import org.openmrs.module.epts.etl.utilities.db.SQLUtilities;
@@ -43,12 +46,8 @@ public class SqlProcessFInalizer extends AbstractProcessFinalizer implements Bas
 
 		try {
 
-			if (super.getRelatedFinalizerConf().getConnectionToUse().isDst()) {
-				conn = super.getRelatedProcessController().tryToOpenDstConn(this);
-
-				if (conn == null) {
-					throw new EtlExceptionImpl("The finalizer uses dstConnInfo but no destination connection is defined");
-				}
+			if (super.getRelatedFinalizerConf().hasConnector()) {
+				conn = this.resolveConnector().openConnection(this);
 			} else {
 				conn = super.getRelatedProcessController().openConnection(this);
 			}
@@ -67,6 +66,27 @@ public class SqlProcessFInalizer extends AbstractProcessFinalizer implements Bas
 		} finally {
 			this.finalizeConnection(conn, this);
 		}
+	}
+
+	private DBConnectionInfo resolveConnector() {
+		String connectorId;
+		ConnectorEndpoint endpoint;
+
+		connectorId = super.getRelatedFinalizerConf().getConnector();
+
+		try {
+			endpoint = super.getRelatedProcessController().getRelatedEtlConf().getInitializedConnectorRegistry()
+					.get(connectorId);
+		} catch (IllegalArgumentException e) {
+			throw new EtlExceptionImpl("The finalizer connector is invalid: " + e.getMessage());
+		}
+
+		if (endpoint.getType() != ConnectorType.JDBC) {
+			throw new EtlExceptionImpl("The finalizer connector '" + connectorId + "' is " + endpoint.getType()
+					+ ". Only JDBC connectors can run the finalizer");
+		}
+
+		return endpoint.unwrap(DBConnectionInfo.class);
 	}
 
 }

@@ -82,12 +82,11 @@ class EtlConnectorConfigurationTest {
 		SourceResourceConfiguration primaryResource;
 		EtlItemConfiguration item;
 
-		configuration.setSrcConnInfo(new DBConnectionInfo());
-		configuration
-				.setConnectors(java.util.Arrays.asList(this.jdbcConnector("source-db", "jdbc:mysql://source/openmrs"),
-						this.jdbcConnector("demographics-db", "jdbc:mysql://demographics/openmrs"),
-						this.jdbcConnector("json-db", "jdbc:mysql://json/openmrs"),
-						this.jdbcConnector("json-parent-db", "jdbc:mysql://json-parent/openmrs")));
+		this.setConnectorsWithStateConnector(configuration,
+				this.jdbcConnector("source-db", "jdbc:mysql://source/openmrs"),
+				this.jdbcConnector("demographics-db", "jdbc:mysql://demographics/openmrs"),
+				this.jdbcConnector("json-db", "jdbc:mysql://json/openmrs"),
+				this.jdbcConnector("json-parent-db", "jdbc:mysql://json-parent/openmrs"));
 
 		primary = new JdbcTablePrimaryDataSourceConfiguration();
 		primary.setTableName("patient");
@@ -178,9 +177,8 @@ class EtlConnectorConfigurationTest {
 	}
 
 	@Test
-	void shouldDeserializeConnectorCatalogWithoutRemovingLegacyJdbcConfiguration() throws Exception {
-		String json = "{" + "\"srcConnInfo\":{\"connectionURI\":\"jdbc:mysql://legacy/source\"},"
-				+ "\"dstConnInfo\":{\"connectionURI\":\"jdbc:mysql://legacy/destination\"}," + "\"connectors\":["
+	void shouldDeserializeConnectorCatalogAndResolveDefaultConnections() throws Exception {
+		String json = "{\"connectors\":["
 				+ "{\"id\":\"source-db\",\"uri\":\"jdbc:mysql://neutral/source\",\"userName\":\"reader\"},"
 				+ "{\"id\":\"destination-db\",\"type\":\"JDBC\",\"uri\":\"jdbc:mysql://neutral/destination\",\"userName\":\"writer\"}],"
 				+ "\"defaultSourceConnector\":\"source-db\"," + "\"defaultDestinationConnector\":\"destination-db\""
@@ -188,23 +186,33 @@ class EtlConnectorConfigurationTest {
 		EtlConfiguration configuration = new ObjectMapperProvider().getContext(EtlConfiguration.class).readValue(json,
 				EtlConfiguration.class);
 
-		assertEquals("jdbc:mysql://legacy/source", configuration.getSrcConnInfo().getConnectionURI());
 		this.initializeConnectors(configuration);
-		assertEquals("jdbc:mysql://legacy/source", configuration.getSrcConnInfo().getConnectionURI());
+		assertEquals("jdbc:mysql://neutral/source", configuration.getDefaultSrcConnInfo().getConnectionURI());
+		assertEquals("jdbc:mysql://neutral/destination", configuration.getDefaultDstConnInfo().getConnectionURI());
 		assertEquals("jdbc:mysql://neutral/source",
-				configuration.getInitializedConnectorRegistry().select(null, "source-db", EtlSide.SRC, false).getUri());
-		assertEquals("reader", configuration.getInitializedConnectorRegistry()
-				.select(null, "source-db", EtlSide.SRC, false).getUserName());
-		assertEquals(ConnectorType.JDBC, configuration.getInitializedConnectorRegistry()
-				.select(null, "destination-db", EtlSide.DST, false).getType());
+				configuration.getInitializedConnectorRegistry().select(null, "source-db", EtlSide.SRC).getUri());
+		assertEquals("reader",
+				configuration.getInitializedConnectorRegistry().select(null, "source-db", EtlSide.SRC).getUserName());
+		assertEquals(ConnectorType.JDBC,
+				configuration.getInitializedConnectorRegistry().select(null, "destination-db", EtlSide.DST).getType());
 		assertEquals("writer", configuration.getInitializedConnectorRegistry()
-				.select(null, "destination-db", EtlSide.DST, false).getUserName());
+				.select(null, "destination-db", EtlSide.DST).getUserName());
 	}
 
 	@Test
-	void shouldResolveItemResourcesFromLegacyConfigurationWhenNeutralResourcesAreAbsent() throws Exception {
-		DBConnectionInfo srcConnection = new DBConnectionInfo();
-		DBConnectionInfo dstConnection = new DBConnectionInfo();
+	void shouldRejectConnectionsDeclaredOutsideTheConnectorCatalog() {
+
+		for (String property : java.util.Arrays.asList("srcConnInfo", "dstConnInfo")) {
+			Exception error = org.junit.jupiter.api.Assertions.assertThrows(Exception.class,
+					() -> new ObjectMapperProvider().getContext(EtlConfiguration.class).readValue(
+							"{\"" + property + "\":{\"connectionURI\":\"jdbc:x\"}}", EtlConfiguration.class));
+
+			assertTrue(error.getMessage().contains(property), error.getMessage());
+		}
+	}
+
+	@Test
+	void shouldResolveItemResourcesFromDefaultConnectorsWhenResourcesOmitTheConnector() throws Exception {
 		EtlConfiguration configuration = new EtlConfiguration();
 		EtlItemConfiguration item;
 		JdbcTablePrimaryDataSourceConfiguration source;
@@ -212,8 +220,11 @@ class EtlConnectorConfigurationTest {
 		ConnectorResource resolvedSource;
 		ConnectorResource resolvedDestination;
 
-		configuration.setSrcConnInfo(srcConnection);
-		configuration.setDstConnInfo(dstConnection);
+		configuration
+				.setConnectors(java.util.Arrays.asList(this.jdbcConnector("source-db", "jdbc:mysql://source/openmrs"),
+						this.jdbcConnector("destination-db", "jdbc:mysql://destination/openmrs")));
+		configuration.setDefaultSourceConnector("source-db");
+		configuration.setDefaultDestinationConnector("destination-db");
 
 		item = new EtlItemConfiguration();
 		item.setRelatedEtlConf(configuration);
@@ -230,6 +241,8 @@ class EtlConnectorConfigurationTest {
 		resolvedDestination = item.getResolvedDstResources().get(0);
 
 		assertEquals("patient", resolvedSource.getName());
+		assertEquals("jdbc:mysql://source/openmrs", resolvedSource.getEndpoint().getUri());
+		assertEquals("jdbc:mysql://destination/openmrs", resolvedDestination.getEndpoint().getUri());
 		assertEquals(EtlSide.SRC, resolvedSource.getDirection());
 		assertEquals("patient_copy", resolvedDestination.getName());
 		assertEquals(EtlSide.DST, resolvedDestination.getDirection());
@@ -253,7 +266,7 @@ class EtlConnectorConfigurationTest {
 		EtlDestinationConfiguration database;
 		EtlDestinationConfiguration file;
 
-		configuration.setSrcConnInfo(new DBConnectionInfo());
+		configuration.setDefaultSourceConnector("source-db");
 		sourceConnector = this.jdbcConnector("source-db", "jdbc:mysql://source/openmrs");
 		databaseConnector = this.jdbcConnector("destination-db", "jdbc:mysql://destination/openmrs");
 		fileConnector = new ConnectorEndpointConfiguration();
@@ -295,7 +308,6 @@ class EtlConnectorConfigurationTest {
 		EtlConfiguration configuration = new EtlConfiguration();
 		ConnectorEndpointConfiguration source;
 
-		configuration.setSrcConnInfo(new DBConnectionInfo());
 		source = new ConnectorEndpointConfiguration();
 		source.setId("events");
 		source.setType(ConnectorType.MESSAGE_QUEUE);
@@ -315,7 +327,7 @@ class EtlConnectorConfigurationTest {
 		JdbcTableDestinationConfiguration destinationConfiguration;
 		EtlDestinationConfiguration destination;
 
-		configuration.setSrcConnInfo(new DBConnectionInfo());
+		configuration.setDefaultSourceConnector("source-db");
 		sourceConnector = this.jdbcConnector("source-db", "jdbc:mysql://source/openmrs");
 		archiveConnector = this.jdbcConnector("archive-db", "jdbc:mysql://archive/history");
 		configuration.setConnectors(java.util.Arrays.asList(sourceConnector, archiveConnector));
@@ -353,10 +365,9 @@ class EtlConnectorConfigurationTest {
 		JdbcTableDestinationConfiguration resolvedFirst;
 		JdbcTableDestinationConfiguration resolvedSecond;
 
-		configuration.setSrcConnInfo(new DBConnectionInfo());
 		firstConnector = this.jdbcConnector("first-db", "jdbc:mysql://first/etl");
 		secondConnector = this.jdbcConnector("second-db", "jdbc:mysql://second/etl");
-		configuration.setConnectors(java.util.Arrays.asList(firstConnector, secondConnector));
+		this.setConnectorsWithStateConnector(configuration, firstConnector, secondConnector);
 
 		item = new EtlItemConfiguration();
 		item.setRelatedEtlConf(configuration);
@@ -381,17 +392,13 @@ class EtlConnectorConfigurationTest {
 
 	@Test
 	void shouldBindJdbcPrimarySourceToItsOwnConnectorConnectionInfo() throws Exception {
-		DBConnectionInfo globalSource = new DBConnectionInfo();
 		EtlConfiguration configuration;
 		EtlItemConfiguration item;
 		JdbcTablePrimaryDataSourceConfiguration source;
 
-		globalSource.setConnectionURI("jdbc:mysql://global/openmrs");
-
 		configuration = new EtlConfiguration();
-		configuration.setSrcConnInfo(globalSource);
-		configuration.setConnectors(java.util.Collections
-				.singletonList(this.jdbcConnector("clinical-db", "jdbc:mysql://clinical/openmrs")));
+		this.setConnectorsWithStateConnector(configuration,
+				this.jdbcConnector("clinical-db", "jdbc:mysql://clinical/openmrs"));
 
 		item = new EtlItemConfiguration();
 		item.setRelatedEtlConf(configuration);
@@ -404,7 +411,7 @@ class EtlConnectorConfigurationTest {
 		this.initializeResources(item);
 
 		assertEquals("jdbc:mysql://clinical/openmrs", source.getRelatedConnInfo().getConnectionURI());
-		assertNotSame(globalSource, source.getRelatedConnInfo());
+		assertNotSame(configuration.getDefaultSrcConnInfo(), source.getRelatedConnInfo());
 		assertSame(item.getResolvedSrcResource().getEndpoint().unwrap(DBConnectionInfo.class),
 				source.getRelatedConnInfo());
 	}
@@ -451,13 +458,12 @@ class EtlConnectorConfigurationTest {
 		JdbcTableDestinationConfiguration jdbcDestination;
 		JdbcTableDestinationConfiguration fileDestination;
 
-		configuration.setSrcConnInfo(new DBConnectionInfo());
 		database = this.jdbcConnector("destination-db", "jdbc:invalid:must-not-open");
 		file = new ConnectorEndpointConfiguration();
 		file.setId("jsonl-output");
 		file.setType(ConnectorType.FILE);
 		file.setUri("data/output");
-		configuration.setConnectors(java.util.Arrays.asList(database, file));
+		this.setConnectorsWithStateConnector(configuration, database, file);
 
 		EtlItemConfiguration item = new EtlItemConfiguration();
 		item.setRelatedEtlConf(configuration);
@@ -489,7 +495,7 @@ class EtlConnectorConfigurationTest {
 	}
 
 	@Test
-	void shouldGenerateDefaultDestinationFromConnectorWithoutOpeningLegacyConnection() throws Exception {
+	void shouldGenerateDefaultDestinationFromConnectorWithoutOpeningConnection() throws Exception {
 		EtlConfiguration configuration = new EtlConfiguration();
 		ConnectorEndpointConfiguration destination;
 		EtlItemConfiguration item;
@@ -497,10 +503,9 @@ class EtlConnectorConfigurationTest {
 		Method prepare;
 		JdbcTableDestinationConfiguration generated;
 
-		configuration.setSrcConnInfo(new DBConnectionInfo());
 		destination = this.jdbcConnector("destination-db", "jdbc:invalid:must-not-open");
 		destination.setProperties(java.util.Collections.singletonMap("schema", "target_schema"));
-		configuration.setConnectors(java.util.Collections.singletonList(destination));
+		this.setConnectorsWithStateConnector(configuration, destination);
 		configuration.setDefaultDestinationConnector("destination-db");
 
 		item = new EtlItemConfiguration();
@@ -528,14 +533,14 @@ class EtlConnectorConfigurationTest {
 	}
 
 	@Test
-	void shouldPreferLegacyStateConnectorWhenSourceConnectorIsOmitted() throws Exception {
+	void shouldUseDefaultSourceConnectorWhenSourceConnectorIsOmitted() throws Exception {
 		EtlConfiguration configuration = new EtlConfiguration();
 		EtlItemConfiguration item;
 		JdbcTablePrimaryDataSourceConfiguration sourceConfiguration;
 
-		configuration.setSrcConnInfo(new DBConnectionInfo());
 		configuration.setConnectors(java.util.Arrays.asList(this.jdbcConnector("first", "jdbc:first"),
 				this.jdbcConnector("second", "jdbc:second")));
+		configuration.setDefaultSourceConnector("second");
 		item = new EtlItemConfiguration();
 		item.setRelatedEtlConf(configuration);
 		sourceConfiguration = new JdbcTablePrimaryDataSourceConfiguration();
@@ -545,7 +550,8 @@ class EtlConnectorConfigurationTest {
 		this.initializeConnectors(configuration);
 
 		this.initializeResources(item);
-		assertSame(configuration.getSrcConnInfo(),
+		assertEquals("jdbc:second", item.getResolvedSrcResource().getEndpoint().getUri());
+		assertSame(configuration.getDefaultSrcConnInfo(),
 				item.getResolvedSrcResource().getEndpoint().unwrap(DBConnectionInfo.class));
 	}
 
@@ -627,39 +633,26 @@ class EtlConnectorConfigurationTest {
 		configuration.setDefaultDestinationConnector("destination-db");
 		this.initializeConnectors(configuration);
 		assertSame(configuration.getInitializedConnectorRegistry().get("destination-db").unwrap(DBConnectionInfo.class),
-				configuration.getDstConnInfo());
+				configuration.getDefaultDstConnInfo());
 	}
 
 	@Test
-	void shouldKeepExplicitJdbcDestinationAndLeaveFileDestinationWithoutJdbcView() throws Exception {
+	void shouldLeaveFileDestinationWithoutJdbcView() throws Exception {
 		EtlConfiguration configuration = new EtlConfiguration();
 		ConnectorEndpointConfiguration file;
-		EtlConfiguration explicit;
-		DBConnectionInfo legacy;
 
-		configuration.setSrcConnInfo(new DBConnectionInfo());
 		file = new ConnectorEndpointConfiguration();
 		file.setId("output");
 		file.setType(ConnectorType.FILE);
 		file.setUri("data/output.jsonl");
-		configuration.setConnectors(java.util.Collections.singletonList(file));
+		this.setConnectorsWithStateConnector(configuration, file);
 		configuration.setDefaultDestinationConnector("output");
 		this.initializeConnectors(configuration);
-		assertNull(configuration.getDstConnInfo());
-
-		explicit = new EtlConfiguration();
-		explicit.setSrcConnInfo(new DBConnectionInfo());
-		legacy = new DBConnectionInfo();
-		explicit.setDstConnInfo(legacy);
-		explicit.setConnectors(java.util.Collections
-				.singletonList(this.jdbcConnector("destination-db", "jdbc:mysql://destination/openmrs")));
-		explicit.setDefaultDestinationConnector("destination-db");
-		this.initializeConnectors(explicit);
-		assertSame(legacy, explicit.getDstConnInfo());
+		assertNull(configuration.getDefaultDstConnInfo());
 	}
 
 	@Test
-	void shouldDeriveSrcConnInfoFromJdbcDefaultSourceConnectorWhenItIsAbsent() throws Exception {
+	void shouldDeriveDefaultSrcConnInfoFromJdbcDefaultSourceConnector() throws Exception {
 		EtlConfiguration configuration = new EtlConfiguration();
 		JdbcTablePrimaryDataSourceConfiguration primary;
 		EtlItemConfiguration item;
@@ -671,7 +664,7 @@ class EtlConnectorConfigurationTest {
 
 		this.initializeConnectors(configuration);
 
-		assertEquals("jdbc:mysql://source/openmrs", configuration.getSrcConnInfo().getConnectionURI());
+		assertEquals("jdbc:mysql://source/openmrs", configuration.getDefaultSrcConnInfo().getConnectionURI());
 
 		primary = new JdbcTablePrimaryDataSourceConfiguration();
 		primary.setTableName("patient");
@@ -687,28 +680,8 @@ class EtlConnectorConfigurationTest {
 	}
 
 	@Test
-	void shouldKeepExplicitSrcConnInfoWhenDefaultSourceConnectorIsNotJdbc() throws Exception {
+	void shouldCreateEtlDatabaseDataSourceFromDefaultSourceConnectorWithoutReplacingJsonPrimary() throws Exception {
 		EtlConfiguration configuration = new EtlConfiguration();
-		DBConnectionInfo stateConnection = new DBConnectionInfo();
-		ConnectorEndpointConfiguration source;
-
-		stateConnection.setConnectionURI("jdbc:mysql://state/etl");
-		configuration.setSrcConnInfo(stateConnection);
-		source = new ConnectorEndpointConfiguration();
-		source.setId("events");
-		source.setType(ConnectorType.MESSAGE_QUEUE);
-		configuration.setConnectors(java.util.Collections.singletonList(source));
-		configuration.setDefaultSourceConnector("events");
-
-		this.initializeConnectors(configuration);
-
-		assertSame(stateConnection, configuration.getSrcConnInfo());
-	}
-
-	@Test
-	void shouldCreateEtlDatabaseDataSourceFromSrcConnInfoWithoutReplacingJsonPrimary() throws Exception {
-		EtlConfiguration configuration = new EtlConfiguration();
-		DBConnectionInfo stateConnection = new DBConnectionInfo();
 		JsonPrimaryDataSourceConfiguration jsonPrimary;
 		PrimaryKey primaryKey;
 		SourceResourceConfiguration resource;
@@ -716,8 +689,9 @@ class EtlConnectorConfigurationTest {
 		EtlItemConfiguration item;
 		JdbcTablePrimaryDataSourceConfiguration etlDatabaseSource;
 
-		stateConnection.setConnectionURI("jdbc:mysql://state/etl_state");
-		configuration.setSrcConnInfo(stateConnection);
+		configuration.setConnectors(
+				java.util.Collections.singletonList(this.jdbcConnector("state-db", "jdbc:mysql://state/etl_state")));
+		configuration.setDefaultSourceConnector("state-db");
 		this.initializeConnectors(configuration);
 
 		jsonPrimary = new JsonPrimaryDataSourceConfiguration();
@@ -745,7 +719,7 @@ class EtlConnectorConfigurationTest {
 		assertEquals("patient_event", etlDatabaseSource.getTableName());
 		assertEquals("etl_state", etlDatabaseSource.getSchema());
 		assertEquals(ConnectorType.JDBC, etlDatabaseSource.getResolvedResource().getEndpoint().getType());
-		assertSame(stateConnection,
+		assertSame(configuration.getDefaultSrcConnInfo(),
 				etlDatabaseSource.getResolvedResource().getEndpoint().unwrap(DBConnectionInfo.class));
 		assertEquals(1, etlDatabaseSource.getFields().size());
 		assertTrue(etlDatabaseSource.hasPK());
@@ -754,15 +728,15 @@ class EtlConnectorConfigurationTest {
 	}
 
 	@Test
-	void shouldRequireSrcConnInfoWhenDefaultSourceConnectorIsAbsent() {
+	void shouldRequireDefaultSourceConnector() {
 		EtlConfiguration configuration = new EtlConfiguration();
 
 		assertTrue(configuration.validateConnectorConfigurations().stream()
-				.anyMatch(issue -> issue.contains("srcConnInfo is required")));
+				.anyMatch(issue -> issue.contains("defaultSourceConnector is required")));
 	}
 
 	@Test
-	void shouldRequireSrcConnInfoWhenDefaultSourceConnectorIsNotJdbc() {
+	void shouldRequireJdbcDefaultSourceConnector() {
 		EtlConfiguration configuration = new EtlConfiguration();
 		ConnectorEndpointConfiguration source = new ConnectorEndpointConfiguration();
 
@@ -772,13 +746,14 @@ class EtlConnectorConfigurationTest {
 		configuration.setDefaultSourceConnector("events");
 
 		assertTrue(configuration.validateConnectorConfigurations().stream()
-				.anyMatch(issue -> issue.contains("srcConnInfo is required")));
+				.anyMatch(issue -> issue.contains("must be a JDBC connector")));
 	}
 
 	@Test
 	void shouldDeserializeLogicalRecordSchemaForNonJdbcResource() throws Exception {
-		String json = "{\"srcConnInfo\":{\"connectionURI\":\"jdbc:mysql://state/etl\"},"
-				+ "\"connectors\":[{\"id\":\"jsonl-output\",\"type\":\"FILE\",\"uri\":\"data/output\"}],"
+		String json = "{\"connectors\":[{\"id\":\"state-db\",\"uri\":\"jdbc:mysql://state/etl\"},"
+				+ "{\"id\":\"jsonl-output\",\"type\":\"FILE\",\"uri\":\"data/output\"}],"
+				+ "\"defaultSourceConnector\":\"state-db\","
 				+ "\"etlItemConfiguration\":[{\"source\":{\"tableDataSource\":{\"tableName\":\"patient\"}},\"destinations\":[{"
 				+ "\"resource\":{\"connector\":\"jsonl-output\",\"name\":\"patients.jsonl\"},\"fields\":["
 				+ "{\"name\":\"uuid\",\"dataType\":\"java.lang.String\",\"allowNull\":false},"
@@ -802,11 +777,10 @@ class EtlConnectorConfigurationTest {
 		JdbcTableDestinationConfiguration destination;
 		EtlDestinationConfiguration configuredDestination;
 
-		configuration.setSrcConnInfo(new DBConnectionInfo());
 		output = new ConnectorEndpointConfiguration();
 		output.setId("jsonl-output");
 		output.setType(ConnectorType.FILE);
-		configuration.setConnectors(java.util.Collections.singletonList(output));
+		this.setConnectorsWithStateConnector(configuration, output);
 
 		item = new EtlItemConfiguration();
 		item.setRelatedEtlConf(configuration);
@@ -863,6 +837,20 @@ class EtlConnectorConfigurationTest {
 		connector.setId(id);
 		connector.setUri(uri);
 		return connector;
+	}
+
+	/**
+	 * Sets the given connectors plus a JDBC "state-db" connector, used as the
+	 * defaultSourceConnector.
+	 */
+	private void setConnectorsWithStateConnector(EtlConfiguration configuration,
+			ConnectorEndpointConfiguration... connectors) {
+		java.util.List<ConnectorEndpointConfiguration> all = new java.util.ArrayList<>();
+
+		all.add(this.jdbcConnector("state-db", "jdbc:mysql://state/etl"));
+		all.addAll(java.util.Arrays.asList(connectors));
+		configuration.setConnectors(all);
+		configuration.setDefaultSourceConnector("state-db");
 	}
 
 	private ConnectorResourceConfiguration resource(String connectorId, String name) {

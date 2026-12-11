@@ -72,8 +72,8 @@ public interface EtlObjectConfiguration extends EtlDataConfiguration {
 		return this.getRelatedEtlConf().getPOJOSourceFilesDirectory();
 	}
 
-	default DBConnectionInfo getSrcConnInfo() {
-		return this.getRelatedEtlConf().getSrcConnInfo();
+	default DBConnectionInfo getDefaultSrcConnInfo() {
+		return this.getRelatedEtlConf().getDefaultSrcConnInfo();
 	}
 
 	@JsonIgnore

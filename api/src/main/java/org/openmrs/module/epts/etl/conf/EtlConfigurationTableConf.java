@@ -64,7 +64,7 @@ public class EtlConfigurationTableConf extends AbstractTableConfiguration {
 
 	@Override
 	public DBConnectionInfo getRelatedConnInfo() {
-		return this.getSrcConnInfo();
+		return this.getDefaultSrcConnInfo();
 	}
 
 	@Override

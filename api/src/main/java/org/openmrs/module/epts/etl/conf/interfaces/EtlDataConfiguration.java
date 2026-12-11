@@ -57,8 +57,8 @@ public interface EtlDataConfiguration extends BaseConfiguration {
 
 	List<EtlFragmentInclude> getInclude();
 
-	default DBConnectionInfo getSrcConnInfo() {
-		return this.getRelatedEtlConf().getSrcConnInfo();
+	default DBConnectionInfo getDefaultSrcConnInfo() {
+		return this.getRelatedEtlConf().getDefaultSrcConnInfo();
 	}
 
 	default String getTemplateName() {

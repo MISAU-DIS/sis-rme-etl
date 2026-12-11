@@ -221,12 +221,12 @@ public class EtlInfo extends AbstractEtlDataConfiguration {
 		return this.processor;
 	}
 
-	public DBConnectionInfo getSrcConnInfo() {
-		return this.getTaskProcessor().getSrcConnInfo();
+	public DBConnectionInfo getDefaultSrcConnInfo() {
+		return this.getTaskProcessor().getDefaultSrcConnInfo();
 	}
 
-	public DBConnectionInfo getDstConnInfo() {
-		return this.getTaskProcessor().getDstConnInfo();
+	public DBConnectionInfo getDefaultDstConnInfo() {
+		return this.getTaskProcessor().getDefaultDstConnInfo();
 	}
 
 	public PrimaryDataSourceConfiguration getPrimaryDataSource() {

@@ -91,7 +91,7 @@ public final class EtlConfParamsAsDataSource extends AbstractEtlDataConfiguratio
 
 	@Override
 	public DBConnectionInfo getRelatedConnInfo() {
-		return this.getRelatedEtlConf().getSrcConnInfo();
+		return this.getRelatedEtlConf().getDefaultSrcConnInfo();
 	}
 
 	@Override

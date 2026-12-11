@@ -73,11 +73,11 @@ public class ExternalDataSourceMaterializer {
 
 		if (!utilities.stringHasValue(connectorId)) {
 
-			if (this.etlConf.getSrcConnInfo() == null) {
+			if (this.etlConf.getDefaultSrcConnInfo() == null) {
 				throw new EtlConfException(what + ": no connector defined and the ETL has no source connection");
 			}
 
-			return this.etlConf.getSrcConnInfo();
+			return this.etlConf.getDefaultSrcConnInfo();
 		}
 
 		endpoint = this.etlConf.getInitializedConnectorRegistry().get(connectorId);

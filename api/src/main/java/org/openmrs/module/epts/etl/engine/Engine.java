@@ -286,12 +286,12 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 		return this.getEtlItemConfiguration().getRelatedEtlConf();
 	}
 
-	public DBConnectionInfo getDstConnInfo() {
-		return this.getRelatedOperationController().getDstConnInfo();
+	public DBConnectionInfo getDefaultDstConnInfo() {
+		return this.getRelatedOperationController().getDefaultDstConnInfo();
 	}
 
-	public DBConnectionInfo getSrcConnInfo() {
-		return this.getRelatedOperationController().getSrcConnInfo();
+	public DBConnectionInfo getDefaultSrcConnInfo() {
+		return this.getRelatedOperationController().getDefaultSrcConnInfo();
 	}
 
 	public int getMaxSupportedProcessors() {

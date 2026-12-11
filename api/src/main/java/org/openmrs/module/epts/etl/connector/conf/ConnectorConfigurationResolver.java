@@ -14,7 +14,9 @@ import org.openmrs.module.epts.etl.utilities.CommonUtilities;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBConnectionInfo;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBConnectionIsolationLevel;
 
-/** Resolves new configuration while retaining the legacy JDBC fallback. */
+/**
+ * Resolves the connector catalog configuration into endpoints and resources.
+ */
 public final class ConnectorConfigurationResolver {
 
 	private static final CommonUtilities UTILITIES = CommonUtilities.getInstance();
@@ -37,18 +39,12 @@ public final class ConnectorConfigurationResolver {
 		return endpoint;
 	}
 
-	public static ConnectorEndpoint resolveEndpoint(ConnectorEndpointConfiguration configured,
-			DBConnectionInfo legacyJdbc) {
+	public static ConnectorEndpoint resolveEndpoint(ConnectorEndpointConfiguration configured) {
 
 		DBConnectionInfo jdbc;
 
 		if (configured == null) {
-
-			if (legacyJdbc == null) {
-				return null;
-			}
-
-			return new JdbcConnectorEndpoint(legacyJdbc);
+			return null;
 		}
 
 		if (configured.getType() != ConnectorType.JDBC) {
@@ -56,12 +52,6 @@ public final class ConnectorConfigurationResolver {
 		}
 
 		jdbc = new DBConnectionInfo();
-
-		if (legacyJdbc != null) {
-			jdbc.copyFromOther(legacyJdbc);
-			jdbc.setIsolationLevel(legacyJdbc.getIsolationLevel());
-			jdbc.setDefaultAutoCommit(legacyJdbc.getDefaultAutoCommit());
-		}
 
 		if (UTILITIES.stringHasValue(configured.getUri())) {
 			jdbc.setConnectionURI(configured.getUri());
@@ -171,17 +161,17 @@ public final class ConnectorConfigurationResolver {
 		throw new IllegalArgumentException("Invalid binaryLogWriting value '" + text + "'. Use true, false or DEFAULT");
 	}
 
-	public static ConnectorResource resolveResource(ConnectorResourceConfiguration configured,
-			TableConfiguration legacyTable, EtlSide direction, ConnectorEndpoint endpoint) {
+	public static ConnectorResource resolveResource(ConnectorResourceConfiguration configured, TableConfiguration table,
+			EtlSide direction, ConnectorEndpoint endpoint) {
 
-		if (configured == null && legacyTable == null) {
+		if (configured == null && table == null) {
 			return null;
 		}
 
 		if (configured == null) {
 			DBConnectionInfo jdbc = endpoint.unwrap(DBConnectionInfo.class);
 
-			return new JdbcTableResource(legacyTable, direction, jdbc);
+			return new JdbcTableResource(table, direction, jdbc);
 		}
 
 		if (endpoint == null) {
@@ -192,17 +182,17 @@ public final class ConnectorConfigurationResolver {
 			throw new IllegalArgumentException("Connector resource name cannot be empty");
 		}
 
-		if (legacyTable != null && endpoint.getType() == ConnectorType.JDBC) {
+		if (table != null && endpoint.getType() == ConnectorType.JDBC) {
 
-			if (!configured.getName().equals(legacyTable.getTableName())) {
+			if (!configured.getName().equals(table.getTableName())) {
 				throw new IllegalArgumentException("Configured JDBC resource name '" + configured.getName()
-						+ "' differs from legacy tableName '" + legacyTable.getTableName() + "'");
+						+ "' differs from tableName '" + table.getTableName() + "'");
 			}
 
 			if (UTILITIES.stringHasValue(configured.getAlias())) {
-				legacyTable.setTableAlias(configured.getAlias());
+				table.setTableAlias(configured.getAlias());
 			}
-			return new JdbcTableResource(legacyTable, direction, endpoint);
+			return new JdbcTableResource(table, direction, endpoint);
 		}
 
 		return new ConfiguredConnectorResource(configured, direction, endpoint);

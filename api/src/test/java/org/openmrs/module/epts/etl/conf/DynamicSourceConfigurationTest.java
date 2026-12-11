@@ -29,8 +29,7 @@ class DynamicSourceConfigurationTest {
 				StandardCharsets.UTF_8);
 
 		configuration = this.read(this.dynamicConfiguration("\"connector\":\"sites\","
-				+ "\"resource\":{\"name\":\"sites.csv\"},"
-				+ "\"csvDataSource\":{\"name\":\"sites\",\"hasHeader\":true,"
+				+ "\"resource\":{\"name\":\"sites.csv\"}," + "\"csvDataSource\":{\"name\":\"sites\",\"hasHeader\":true,"
 				+ "\"fields\":[{\"name\":\"site_code\"},{\"name\":\"db_name\"}]}"));
 
 		records = configuration.getDynamicSrcConf().loadRecords(configuration, "The dynamicSrcConf", configuration);
@@ -51,8 +50,8 @@ class DynamicSourceConfigurationTest {
 
 		configuration = this.read(this.dynamicConfiguration("\"tableDataSource\":{\"tableName\":\"src_database\"}"));
 
-		error = assertThrows(Exception.class, () -> configuration.getDynamicSrcConf()
-				.loadRecords(configuration, "The dynamicSrcConf", configuration));
+		error = assertThrows(Exception.class, () -> configuration.getDynamicSrcConf().loadRecords(configuration,
+				"The dynamicSrcConf", configuration));
 
 		assertTrue(error.getMessage().contains("must name the connector"), error.getMessage());
 	}
@@ -77,10 +76,10 @@ class DynamicSourceConfigurationTest {
 	}
 
 	private String dynamicConfiguration(String dynamicSource) {
-		return "{\"srcConnInfo\":{\"connectionURI\":\"jdbc:mysql://localhost/@db_name\"},"
-				+ "\"connectors\":[{\"id\":\"sites\",\"type\":\"FILE\",\"uri\":\""
-				+ this.directory.toString().replace("\\", "\\\\") + "\"}]," + "\"dynamicSrcConf\":{" + dynamicSource
-				+ "}," + "\"etlItemConfiguration\":[]}";
+		return "{\"connectors\":[{\"id\":\"state-db\",\"uri\":\"jdbc:mysql://localhost/@db_name\"},"
+				+ "{\"id\":\"sites\",\"type\":\"FILE\",\"uri\":\"" + this.directory.toString().replace("\\", "\\\\")
+				+ "\"}]," + "\"defaultSourceConnector\":\"state-db\"," + "\"dynamicSrcConf\":{" + dynamicSource + "},"
+				+ "\"etlItemConfiguration\":[]}";
 	}
 
 	private EtlConfiguration read(String json) throws Exception {

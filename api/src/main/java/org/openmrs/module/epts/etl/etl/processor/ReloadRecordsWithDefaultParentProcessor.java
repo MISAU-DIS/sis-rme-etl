@@ -59,12 +59,12 @@ public class ReloadRecordsWithDefaultParentProcessor extends EtlProcessor {
 		return (EtlDatabaseObjectSearchParams) super.getSearchParams();
 	}
 
-	public DBConnectionInfo getDstConnInfo() {
-		return this.getRelatedOperationController().getDstConnInfo();
+	public DBConnectionInfo getDefaultDstConnInfo() {
+		return this.getRelatedOperationController().getDefaultDstConnInfo();
 	}
 
-	public DBConnectionInfo getSrcConnInfo() {
-		return this.getRelatedOperationController().getSrcConnInfo();
+	public DBConnectionInfo getDefaultSrcConnInfo() {
+		return this.getRelatedOperationController().getDefaultSrcConnInfo();
 	}
 
 	@Override

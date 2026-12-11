@@ -84,6 +84,6 @@ class FileConnectorRecordWriterTest {
 		resourceConfiguration = new ConnectorResourceConfiguration();
 		resourceConfiguration.setName(name);
 		return ConnectorConfigurationResolver.resolveResource(resourceConfiguration, null, EtlSide.DST,
-				ConnectorConfigurationResolver.resolveEndpoint(endpointConfiguration, null));
+				ConnectorConfigurationResolver.resolveEndpoint(endpointConfiguration));
 	}
 }

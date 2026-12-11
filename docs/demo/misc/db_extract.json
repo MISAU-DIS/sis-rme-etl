@@ -2,29 +2,41 @@
 	"originAppLocationCode": "${location_name}",
 	"etlRootDirectory": "${etl_root_dir}",
 	"syncStageSchema": "${src_db}_stage_area",
-	"srcConnInfo": {
-		"dataBaseUserName": "${srcUserName}",
-		"dataBaseUserPassword": "${srcUserPassword}",
-		"connectionURI": "${srcConnectionURI}",
-		"driveClassName": "${driveClassName}",
-		"isolationLevel": "${connectionIsolationLevel}",
-		"defaultAutoCommit": "${autoCommit}",
-		"maxActiveConnections": "${maxActiveConnections}",
-		"maxIdleConnections": "${maxIdleConnections}",
-		"minIdleConnections": "${maxIdleConnections}"
-	},
-	"dstConnInfo": {
-		"dataBaseUserName": "${dstUserName}",
-		"dataBaseUserPassword": "${dstUserPassword}",
-		"connectionURI": "${dstConnectionURI}",
-		"driveClassName": "${driveClassName}",
-		"databaseSchemaPath": "art_6mmd_2026_data_model.sql",
-		"isolationLevel": "${connectionIsolationLevel}",
-		"defaultAutoCommit": "${autoCommit}",
-		"maxActiveConnections": "${maxActiveConnections}",
-		"maxIdleConnections": "${maxIdleConnections}",
-		"minIdleConnections": "${maxIdleConnections}"
-	},
+	"connectors": [
+		{
+			"id": "src-db",
+			"type": "JDBC",
+			"uri": "${srcConnectionURI}",
+			"userName": "${srcUserName}",
+			"password": "${srcUserPassword}",
+			"properties": {
+				"driverClassName": "${driveClassName}",
+				"isolationLevel": "${connectionIsolationLevel}",
+				"defaultAutoCommit": "${autoCommit}",
+				"maxActiveConnections": "${maxActiveConnections}",
+				"maxIdleConnections": "${maxIdleConnections}",
+				"minIdleConnections": "${maxIdleConnections}"
+			}
+		},
+		{
+			"id": "dst-db",
+			"type": "JDBC",
+			"uri": "${dstConnectionURI}",
+			"userName": "${dstUserName}",
+			"password": "${dstUserPassword}",
+			"properties": {
+				"driverClassName": "${driveClassName}",
+				"databaseSchemaPath": "art_6mmd_2026_data_model.sql",
+				"isolationLevel": "${connectionIsolationLevel}",
+				"defaultAutoCommit": "${autoCommit}",
+				"maxActiveConnections": "${maxActiveConnections}",
+				"maxIdleConnections": "${maxIdleConnections}",
+				"minIdleConnections": "${maxIdleConnections}"
+			}
+		}
+	],
+	"defaultSourceConnector": "src-db",
+	"defaultDestinationConnector": "dst-db",
 	"params": {
 		"anexesOffices": "10002,10003"
 	},
@@ -122,4 +134,4 @@
 			]
 		}
 	]
-}
+}

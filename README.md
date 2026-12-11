@@ -123,7 +123,7 @@ The editable source of the diagram is [how-the-process-is-performed.svg](docs/ho
 | Document | Content |
 |---|---|
 | [Configuration](docs/guide/configuration.md) | Structure of the configuration file, root properties, placeholders, default field values, include fragments, validation at startup |
-| [Connectors](docs/guide/connectors.md) | Connector catalog, JDBC settings and connection pool, binary log, ETL state connection, legacy connections |
+| [Connectors](docs/guide/connectors.md) | Connector catalog, JDBC settings and connection pool, binary log, ETL state connection |
 | [Operations](docs/guide/operations.md) | Operation types and properties, item selection, parallel processing |
 | [ETL items and sources](docs/guide/sources.md) | ETL items and child items; JDBC, JSON and CSV sources; parents, unique keys, auxiliary tables; expansion and additional data sources; `@param` parameters |
 | [Destinations](docs/guide/destinations.md) | Destination model, JDBC and file destinations, mappings, primary keys, conflicts, updating identified records |
@@ -143,10 +143,3 @@ The editable source of the diagram is [how-the-process-is-performed.svg](docs/ho
 | [Operation tuning](docs/advanced/operation-tuning.md) | Resuming finished items, counting with extra data sources, quick status check, intro mode, OpenMRS index processor |
 | [Dynamic configuration](docs/advanced/dynamic-src-conf.md) | Expanding one configuration per record of a table (`dynamicSrcConf`) |
 | [Finalizer](docs/advanced/finalizer.md) | Tasks executed after the process completes |
-
-### Other
-
-- [Migration from the legacy format](docs/migration-from-legacy.md) – `srcConf`/`dstConf` and the
-  other renamed elements.
-- [Design notes](docs/design/) – architecture decisions of the connector, resource and destination
-  models.

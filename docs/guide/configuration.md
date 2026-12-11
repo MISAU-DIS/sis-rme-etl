@@ -116,9 +116,9 @@ The file is usually organized in eight sections:
   This property is primarily used by on-demand mechanisms such as *PARENT_ON_DEMAND_TRANSFORMER* and *DEFAULT_PARENT_ON_DEMAND_TRANSFORMER*. When an on-demand record must be created and no corresponding source record exists in the source database, the ETL engine uses the table specified in *defaultSourceTable* as the source configuration for the generated record.
   The default source table provides the transformation context required by the ETL engine, including access to available data sources, parameters, relationship resolution, and field mappings.
 - *connectors*, *defaultSourceConnector*, *defaultDestinationConnector*: the endpoints used by the
-  sources and destinations. See [Connectors](connectors.md).
-- *srcConnInfo*, *dstConnInfo*: legacy JDBC connections; see
-  [Connectors](connectors.md#legacy-connections-srcconninfo-dstconninfo).
+  sources and destinations. The *defaultSourceConnector* is required and must be a JDBC connector,
+  because it also holds the [ETL state](connectors.md#etl-state-connection). See
+  [Connectors](connectors.md).
 - *operations*: the operations of the process; see [Operations](operations.md).
 - *etlItemConfiguration*: the ETL items; see [ETL items and sources](sources.md).
 - *etlConfDir*: Directory of the configuration files, used to resolve templates and include
@@ -155,9 +155,6 @@ The ETL elements that define their own behavior include:
 For example, with `"defaultExceptionBehavior": "ABORT_PROCESS"` and a source with
 `"missingRequiredObjectBehavior": "MARK_RECORD_AS_FAILED"`, a missing required object marks the record as failed
 and the process continues, while any other error still aborts the process.
-
-The value `USE_EXCEPTION_BEHAVIOR` was removed: letting the element decide is now the normal rule. A
-configuration that still uses it is rejected when loaded; use `ABORT_PROCESS` to keep the previous result.
 
 ## Placeholders (`${...}`)
 

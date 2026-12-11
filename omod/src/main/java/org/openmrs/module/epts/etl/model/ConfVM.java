@@ -8,6 +8,8 @@ import org.openmrs.module.epts.etl.conf.AbstractTableConfiguration;
 import org.openmrs.module.epts.etl.conf.EtlConfiguration;
 import org.openmrs.module.epts.etl.conf.EtlOperationConfig;
 import org.openmrs.module.epts.etl.conf.types.EtlOperationType;
+import org.openmrs.module.epts.etl.connector.ConnectorType;
+import org.openmrs.module.epts.etl.connector.conf.ConnectorEndpointConfiguration;
 import org.openmrs.module.epts.etl.controller.ProcessController;
 import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
 import org.openmrs.module.epts.etl.utilities.ClassPathUtilities;
@@ -20,6 +22,8 @@ public class ConfVM {
 	private static final String INSTALATION_TAB = "1";
 
 	private static final String OPERATIONS_TAB = "2";
+
+	private static final String OPENMRS_CONNECTOR_ID = "openmrs";
 
 	private static ConfVM sourceConfVM;
 
@@ -142,6 +146,7 @@ public class ConfVM {
 					: ConfigData.generateDefaultDestinationConfig();
 			Properties properties;
 			File openMrsRuntimePropertyFile;
+			ConnectorEndpointConfiguration openMrsConnector;
 
 			reloadedSyncConfiguration = EtlConfiguration.loadFromJSON(json, new File(""));
 
@@ -156,11 +161,15 @@ public class ConfVM {
 
 			properties.load(FileUtilities.createStreamFromFile(openMrsRuntimePropertyFile));
 
-			reloadedSyncConfiguration.getSrcConnInfo().setConnectionURI(properties.getProperty("connection.url"));
-			reloadedSyncConfiguration.getSrcConnInfo()
-					.setDataBaseUserName(properties.getProperty("connection.username"));
-			reloadedSyncConfiguration.getSrcConnInfo()
-					.setDataBaseUserPassword(properties.getProperty("connection.password"));
+			openMrsConnector = new ConnectorEndpointConfiguration();
+			openMrsConnector.setId(ConfVM.OPENMRS_CONNECTOR_ID);
+			openMrsConnector.setType(ConnectorType.JDBC);
+			openMrsConnector.setUri(properties.getProperty("connection.url"));
+			openMrsConnector.setUserName(properties.getProperty("connection.username"));
+			openMrsConnector.setPassword(properties.getProperty("connection.password"));
+
+			reloadedSyncConfiguration.setConnectors(java.util.Collections.singletonList(openMrsConnector));
+			reloadedSyncConfiguration.setDefaultSourceConnector(ConfVM.OPENMRS_CONNECTOR_ID);
 		}
 
 		reloadedSyncConfiguration.setRelatedController(this.etlConfiguration.getRelatedController() == null

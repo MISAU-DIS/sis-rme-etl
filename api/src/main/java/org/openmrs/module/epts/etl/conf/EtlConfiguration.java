@@ -30,7 +30,6 @@ import org.openmrs.module.epts.etl.conf.startup.StartupScriptsConfiguration;
 import org.openmrs.module.epts.etl.conf.startup.StartupScriptsExecutor;
 import org.openmrs.module.epts.etl.conf.types.ActionOnEtlIssue;
 import org.openmrs.module.epts.etl.conf.types.AutoIncrementHandlingType;
-import org.openmrs.module.epts.etl.conf.types.EtlDBConnectionType;
 import org.openmrs.module.epts.etl.conf.types.EtlOperationType;
 import org.openmrs.module.epts.etl.conf.types.EtlSide;
 import org.openmrs.module.epts.etl.conf.types.RelationshipResolutionStrategy;
@@ -98,8 +97,9 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 	private DynamicSourceConfiguration dynamicSrcConf;
 
 	/**
-	 * The configuration JSON, with the ${...} placeholders already resolved, kept by a dynamic configuration to
-	 * generate one configuration per record of its dynamic source.
+	 * The configuration JSON, with the ${...} placeholders already resolved, kept
+	 * by a dynamic configuration to generate one configuration per record of its
+	 * dynamic source.
 	 */
 	@JsonIgnore
 	private transient String dynamicTemplateJson;
@@ -108,10 +108,6 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 
 	private EtlItemConfiguration testingEtlItemConfiguration;
 
-	private DBConnectionInfo srcConnInfo;
-
-	private DBConnectionInfo dstConnInfo;
-
 	private List<ConnectorEndpointConfiguration> connectors;
 
 	private String defaultSourceConnector;
@@ -119,6 +115,18 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 	private String defaultDestinationConnector;
 
 	private transient ConnectorRegistry connectorRegistry;
+
+	/**
+	 * The JDBC connection of the {@link #defaultSourceConnector}. It holds the ETL
+	 * state tables.
+	 */
+	private transient DBConnectionInfo defaultSrcConnInfo;
+
+	/**
+	 * The JDBC connection of the {@link #defaultDestinationConnector}, when that
+	 * connector is JDBC.
+	 */
+	private transient DBConnectionInfo defaultDstConnInfo;
 
 	private transient boolean databaseModelRegenerationMode;
 
@@ -401,32 +409,13 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		this.testingEtlItemConfiguration = testingEtlItemConfiguration;
 	}
 
-	@Override
-	public DBConnectionInfo getSrcConnInfo() {
-		return this.srcConnInfo;
-	}
-
-	public void setSrcConnInfo(DBConnectionInfo srcConnInfo) {
-		this.srcConnInfo = srcConnInfo;
-		this.connectorRegistry = null;
-	}
-
-	public DBConnectionInfo getDstConnInfo() {
-		return this.dstConnInfo;
-	}
-
-	public void setDstConnInfo(DBConnectionInfo dstConnInfo) {
-		this.dstConnInfo = dstConnInfo;
-		this.connectorRegistry = null;
-	}
-
 	public List<ConnectorEndpointConfiguration> getConnectors() {
 		return this.connectors;
 	}
 
 	public void setConnectors(List<ConnectorEndpointConfiguration> connectors) {
 		this.connectors = connectors;
-		this.connectorRegistry = null;
+		this.resetConnectorRegistry();
 	}
 
 	public String getDefaultSourceConnector() {
@@ -435,7 +424,7 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 
 	public void setDefaultSourceConnector(String defaultSourceConnector) {
 		this.defaultSourceConnector = defaultSourceConnector;
-		this.connectorRegistry = null;
+		this.resetConnectorRegistry();
 	}
 
 	public String getDefaultDestinationConnector() {
@@ -444,6 +433,18 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 
 	public void setDefaultDestinationConnector(String defaultDestinationConnector) {
 		this.defaultDestinationConnector = defaultDestinationConnector;
+		this.resetConnectorRegistry();
+	}
+
+	@Override
+	@JsonIgnore
+	public DBConnectionInfo getDefaultSrcConnInfo() {
+		return this.defaultSrcConnInfo;
+	}
+
+	@JsonIgnore
+	public DBConnectionInfo getDefaultDstConnInfo() {
+		return this.defaultDstConnInfo;
 	}
 
 	@JsonIgnore
@@ -1022,7 +1023,7 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		if (utilities.stringHasValue(this.getDataModel().getSrcSchema())) {
 			return this.getDataModel().getSrcSchema();
 		}
-		return this.hasSrcConnInfo() ? this.getSrcConnInfo().getSchema() : null;
+		return this.hasDefaultSrcConnInfo() ? this.getDefaultSrcConnInfo().getSchema() : null;
 	}
 
 	public String getDstSchema() {
@@ -1030,7 +1031,7 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		if (utilities.stringHasValue(this.getDataModel().getDstSchema())) {
 			return this.getDataModel().getDstSchema();
 		}
-		return this.hasDstConnInfo() ? this.getDstConnInfo().getSchema() : null;
+		return this.hasDefaultDstConnInfo() ? this.getDefaultDstConnInfo().getSchema() : null;
 	}
 
 	public boolean shouldOverrideExistingDataModelElement() {
@@ -1210,11 +1211,11 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 			return null;
 		}
 
-		if (connInfo == this.getDstConnInfo() || connInfo.isDstConn()) {
+		if (connInfo == this.getDefaultDstConnInfo() || connInfo.isDstConn()) {
 			return this.getDstSchema();
 		}
 
-		if (connInfo == this.getSrcConnInfo() || connInfo.isSrcConn()) {
+		if (connInfo == this.getDefaultSrcConnInfo() || connInfo.isSrcConn()) {
 			return this.getSrcSchema();
 		}
 		return utilities.stringHasValue(connInfo.getSchema()) ? connInfo.getSchema() : this.getSrcSchema();
@@ -1227,53 +1228,62 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 	private synchronized void initializeConnectorRegistry() {
 
 		if (this.connectorRegistry == null) {
-			this.connectorRegistry = new ConnectorRegistry(this.connectors, this.srcConnInfo, this.dstConnInfo);
+			ConnectorRegistry registry = new ConnectorRegistry(this.connectors);
 
-			if (this.srcConnInfo == null) {
-				this.srcConnInfo = this.resolveRequiredSrcConnInfo(this.connectorRegistry);
-			}
+			this.defaultSrcConnInfo = this.resolveDefaultSrcConnInfo(registry);
 
-			// Startup scripts, schema restoration and specialised processors still
-			// use the JDBC destination view even when endpoints are configured only
-			// through the connector catalog. FILE destinations have no such view.
-			if (this.dstConnInfo == null && utilities.stringHasValue(this.defaultDestinationConnector)) {
-				ConnectorEndpoint destination = this.connectorRegistry.select(this.defaultDestinationConnector, null,
-						EtlSide.DST, false);
+			// Startup scripts, schema restoration and specialised processors use the
+			// JDBC view of the default destination connector. FILE destinations have
+			// no such view.
+			if (utilities.stringHasValue(this.defaultDestinationConnector)) {
+				ConnectorEndpoint destination = registry.select(this.defaultDestinationConnector, null, EtlSide.DST);
 
 				if (destination.getType() == ConnectorType.JDBC) {
-					this.dstConnInfo = destination.unwrap(DBConnectionInfo.class);
+					this.defaultDstConnInfo = destination.unwrap(DBConnectionInfo.class);
 				}
 			}
+
+			this.connectorRegistry = registry;
 		}
 	}
 
-	private DBConnectionInfo resolveRequiredSrcConnInfo(ConnectorRegistry registry) {
+	private synchronized void resetConnectorRegistry() {
+		this.connectorRegistry = null;
+		this.defaultSrcConnInfo = null;
+		this.defaultDstConnInfo = null;
+	}
+
+	/**
+	 * Resolves the JDBC connection of the {@link #defaultSourceConnector}. That
+	 * connection holds the ETL state tables, so the default source connector is
+	 * required and must be JDBC.
+	 *
+	 * @param registry the connector registry
+	 * @return the JDBC connection of the default source connector
+	 */
+	private DBConnectionInfo resolveDefaultSrcConnInfo(ConnectorRegistry registry) {
 
 		ConnectorEndpoint endpoint;
 
-		if (this.srcConnInfo != null) {
-			return this.srcConnInfo;
-		}
-
 		if (!utilities.stringHasValue(this.defaultSourceConnector)) {
-			throw new IllegalArgumentException("srcConnInfo is required when defaultSourceConnector is not configured");
+			throw new IllegalArgumentException("defaultSourceConnector is required");
 		}
 
 		endpoint = registry.get(this.defaultSourceConnector);
 
 		if (endpoint.getType() != ConnectorType.JDBC) {
-			throw new IllegalArgumentException("srcConnInfo is required when defaultSourceConnector '"
-					+ this.defaultSourceConnector + "' is not JDBC");
+			throw new IllegalArgumentException(
+					"defaultSourceConnector '" + this.defaultSourceConnector + "' must be a JDBC connector");
 		}
 
-		registry.select(this.defaultSourceConnector, null, EtlSide.SRC, false);
-		return endpoint.unwrap(DBConnectionInfo.class);
+		return registry.select(this.defaultSourceConnector, null, EtlSide.SRC).unwrap(DBConnectionInfo.class);
 	}
 
 	@JsonIgnore
 	/**
-	 * Initializes the connector registry when needed and returns it. Used to read dynamic sources, which are read
-	 * before the configuration that declares them is initialized.
+	 * Initializes the connector registry when needed and returns it. Used to read
+	 * dynamic sources, which are read before the configuration that declares them
+	 * is initialized.
 	 *
 	 * @return the connector registry
 	 */
@@ -1388,12 +1398,12 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 
 				this.recordWithDefaultParentsInfoTabConf.setParentConf(this);
 
-				if (this.hasSrcConnInfo()) {
-					this.getSrcConnInfo().init(this);
+				if (this.hasDefaultSrcConnInfo()) {
+					this.getDefaultSrcConnInfo().init(this);
 				}
 
-				if (this.hasDstConnInfo()) {
-					this.getDstConnInfo().init(this);
+				if (this.hasDefaultDstConnInfo()) {
+					this.getDefaultDstConnInfo().init(this);
 				}
 
 				if (this.getAutoIncrementHandlingType() == null) {
@@ -1593,14 +1603,14 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 			this.debug("RELATEDRECURSIVE TABLE GENERATED");
 		}
 
-		if (this.hasDstConnInfo()) {
+		if (this.hasDefaultDstConnInfo()) {
 
 			// Try to openConnection to determine if db schama exists
 			boolean dstDbExists = false;
 			OpenConnection dstConn = null;
 
 			try {
-				dstConn = this.getDstConnInfo().openConnection(this);
+				dstConn = this.getDefaultDstConnInfo().openConnection(this);
 
 				dstDbExists = true;
 			} catch (DBException e) {
@@ -1624,7 +1634,7 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 			}
 
 			if (!dstDbExists) {
-				this.getDstConnInfo().restoreDump(this);
+				this.getDefaultDstConnInfo().restoreDump(this);
 			}
 		}
 
@@ -1877,8 +1887,8 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 			}
 		}
 
-		if (!this.hasSrcConnInfo()) {
-			errorMsg += ++errNum + ". No Src conn were configured!";
+		if (!this.hasDefaultSrcConnInfo()) {
+			errorMsg += ++errNum + ". No JDBC defaultSourceConnector was configured!";
 		}
 
 		connIssue = this.validateTransationConf();
@@ -1911,14 +1921,14 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 						+ ". dataModel.classPath must contain the dependencies required to compile POJOs during the DATABASE_MODEL_GENERATION operation.";
 			}
 
-			if (this.hasSrcConnInfo() && !utilities.stringHasValue(this.getSrcPojoPackageName())) {
+			if (this.hasDefaultSrcConnInfo() && !utilities.stringHasValue(this.getSrcPojoPackageName())) {
 				errorMsg += ++errNum
-						+ ". dataModel.srcPojoPackageName must be set when srcConnInfo is configured for the DATABASE_MODEL_GENERATION operation.";
+						+ ". dataModel.srcPojoPackageName must be set for the DATABASE_MODEL_GENERATION operation.";
 			}
 
-			if (this.hasDstConnInfo() && !utilities.stringHasValue(this.getDstPojoPackageName())) {
+			if (this.hasDefaultDstConnInfo() && !utilities.stringHasValue(this.getDstPojoPackageName())) {
 				errorMsg += ++errNum
-						+ ". dataModel.dstPojoPackageName must be set when dstConnInfo is configured for the DATABASE_MODEL_GENERATION operation.";
+						+ ". dataModel.dstPojoPackageName must be set when defaultDestinationConnector is JDBC for the DATABASE_MODEL_GENERATION operation.";
 			}
 
 		}
@@ -1938,7 +1948,7 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		ConnectorRegistry registry;
 
 		try {
-			registry = new ConnectorRegistry(this.connectors, this.srcConnInfo, this.dstConnInfo);
+			registry = new ConnectorRegistry(this.connectors);
 		} catch (RuntimeException e) {
 			issues.add("Invalid connectors: " + e.getMessage());
 			return issues;
@@ -1947,7 +1957,7 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		this.validateDefaultConnector(registry, this.defaultSourceConnector, EtlSide.SRC, issues);
 
 		try {
-			this.resolveRequiredSrcConnInfo(registry);
+			this.resolveDefaultSrcConnInfo(registry);
 		} catch (RuntimeException e) {
 			issues.add("Invalid source state connection: " + e.getMessage());
 		}
@@ -1983,7 +1993,7 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		}
 
 		try {
-			registry.select(connectorId, null, direction, false);
+			registry.select(connectorId, null, direction);
 		} catch (RuntimeException e) {
 			issues.add(
 					"Invalid " + (direction == EtlSide.SRC ? "defaultSourceConnector" : "defaultDestinationConnector")
@@ -2078,13 +2088,13 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 
 		this.initConnInfo();
 
-		issues = this.validateTransationConf(this.getSrcConnInfo());
+		issues = this.validateTransationConf(this.getDefaultSrcConnInfo());
 
 		if (utilities.stringHasValue(issues)) {
 			return issues;
 		}
 
-		issues = this.validateTransationConf(this.getDstConnInfo());
+		issues = this.validateTransationConf(this.getDefaultDstConnInfo());
 
 		if (utilities.stringHasValue(issues)) {
 			return issues;
@@ -2105,8 +2115,8 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 				}
 
 				if (operationsWithShareConn != null) {
-					return connInfo.getConnType()
-							+ ": autoCommit=true is forbiden when use SharedConnectionPerThread. Affected Operations: "
+					return "The default " + connInfo.getConnType()
+							+ " connector: autoCommit=true is forbiden when use SharedConnectionPerThread. Affected Operations: "
 							+ operationsWithShareConn;
 				}
 			}
@@ -2132,19 +2142,19 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 
 	private void initConnInfo() {
 
-		if (this.hasSrcConnInfo()) {
-			this.getSrcConnInfo().setConnType(EtlDBConnectionType.srcConnInfo);
+		if (this.hasDefaultSrcConnInfo()) {
+			this.getDefaultSrcConnInfo().setConnType(EtlSide.SRC);
 
 			if (utilities.stringHasValue(this.getDataModel().getSrcSchema())) {
-				this.getSrcConnInfo().setSchema(this.getDataModel().getSrcSchema());
+				this.getDefaultSrcConnInfo().setSchema(this.getDataModel().getSrcSchema());
 			}
 		}
 
-		if (this.hasDstConnInfo()) {
-			this.getDstConnInfo().setConnType(EtlDBConnectionType.dstConnInfo);
+		if (this.hasDefaultDstConnInfo()) {
+			this.getDefaultDstConnInfo().setConnType(EtlSide.DST);
 
 			if (utilities.stringHasValue(this.getDataModel().getDstSchema())) {
-				this.getDstConnInfo().setSchema(this.getDataModel().getDstSchema());
+				this.getDefaultDstConnInfo().setSchema(this.getDataModel().getDstSchema());
 			}
 		}
 	}
@@ -2318,22 +2328,22 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		return pojoPackageDir;
 	}
 
-	public boolean hasSrcConnInfo() {
-		return this.getSrcConnInfo() != null;
+	public boolean hasDefaultSrcConnInfo() {
+		return this.getDefaultSrcConnInfo() != null;
 	}
 
-	public boolean hasDstConnInfo() {
-		return this.getDstConnInfo() != null;
+	public boolean hasDefaultDstConnInfo() {
+		return this.getDefaultDstConnInfo() != null;
 	}
 
 	public void finalizeAllApps() {
 
-		if (this.hasSrcConnInfo()) {
-			this.getSrcConnInfo().finalize();
+		if (this.hasDefaultSrcConnInfo()) {
+			this.getDefaultSrcConnInfo().finalize();
 		}
 
-		if (this.hasDstConnInfo()) {
-			this.getDstConnInfo().finalize();
+		if (this.hasDefaultDstConnInfo()) {
+			this.getDefaultDstConnInfo().finalize();
 		}
 	}
 
@@ -2458,7 +2468,7 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 	}
 
 	public TableConfiguration findTableInSrc_(TableConfiguration tableConf, Connection srcConn) throws DBException {
-		String srcSchema = this.getSrcConnInfo().determineSchema();
+		String srcSchema = this.getDefaultSrcConnInfo().determineSchema();
 		TableConfiguration fullLoadedTable;
 
 		if (!DBUtilities.isTableExists(srcSchema, tableConf.getTableName(), srcConn)) {
@@ -2579,8 +2589,8 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 	public OpenConnection openDstConn(BaseConfiguration opendFrom) throws DBException, ForbiddenOperationException {
 		OpenConnection dstConn = null;
 
-		if (this.hasDstConnInfo()) {
-			dstConn = this.getDstConnInfo().openConnection(opendFrom);
+		if (this.hasDefaultDstConnInfo()) {
+			dstConn = this.getDefaultDstConnInfo().openConnection(opendFrom);
 
 			if (this.doNotResolveRelationship()) {
 				DBUtilities.disableForegnKeyChecks(dstConn);
@@ -2598,7 +2608,7 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 
 		this.initializeConnectorRegistry();
 
-		conn = this.getSrcConnInfo().openConnection(opendFrom);
+		conn = this.getDefaultSrcConnInfo().openConnection(opendFrom);
 
 		if (this.doNotResolveRelationship()) {
 			DBUtilities.disableForegnKeyChecks(conn);
@@ -2655,8 +2665,9 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 	}
 
 	/**
-	 * Generates the configuration related to one record of the dynamic source. The configuration JSON is parsed again
-	 * with every {@code @field} placeholder replaced by the value of the field of the record, so every property
+	 * Generates the configuration related to one record of the dynamic source. The
+	 * configuration JSON is parsed again with every {@code @field} placeholder
+	 * replaced by the value of the field of the record, so every property
 	 * (connectors, items, operations, ...) can depend on the record.
 	 *
 	 * @param schemaInfoSrc a record of the dynamic source
@@ -2692,8 +2703,7 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 			clonedEtlConf.setRelatedConfFile(this.getRelatedConfFile());
 			clonedEtlConf.setModuleRootDirectory(this.getModuleRootDirectory());
 			clonedEtlConf.init(null);
-		}
-		catch (IOException | DBException e) {
+		} catch (IOException | DBException e) {
 			throw new EtlExceptionImpl(e);
 		}
 
@@ -2771,7 +2781,7 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 	private void createStageSchema(Connection conn) throws DBException {
 
 		if (DBUtilities.isMySQLDB(conn)) {
-			DBUtilities.createDb(this.getSrcConnInfo(), this.getSyncStageSchema());
+			DBUtilities.createDb(this.getDefaultSrcConnInfo(), this.getSyncStageSchema());
 		} else {
 			BaseDAO.executeBatch(conn, "CREATE SCHEMA " + this.getSyncStageSchema());
 		}
@@ -3143,10 +3153,10 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		}
 	}
 
-
 	/**
-	 * Replaces, in every text value of the node, the {@code @field} placeholders whose field exists in the record.
-	 * Placeholders of fields that the record does not have are left untouched.
+	 * Replaces, in every text value of the node, the {@code @field} placeholders
+	 * whose field exists in the record. Placeholders of fields that the record does
+	 * not have are left untouched.
 	 */
 	private static void replaceDynamicPlaceholders(JsonNode node, EtlDatabaseObject record) {
 
@@ -3161,7 +3171,8 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 				field = fields.next();
 
 				if (field.getValue().isTextual()) {
-					field.setValue(new TextNode(EtlConfiguration.replaceDynamicPlaceholders(field.getValue().asText(), record)));
+					field.setValue(new TextNode(
+							EtlConfiguration.replaceDynamicPlaceholders(field.getValue().asText(), record)));
 				} else {
 					EtlConfiguration.replaceDynamicPlaceholders(field.getValue(), record);
 				}
@@ -3172,7 +3183,8 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 			for (int i = 0; i < array.size(); i++) {
 
 				if (array.get(i).isTextual()) {
-					array.set(i, new TextNode(EtlConfiguration.replaceDynamicPlaceholders(array.get(i).asText(), record)));
+					array.set(i,
+							new TextNode(EtlConfiguration.replaceDynamicPlaceholders(array.get(i).asText(), record)));
 				} else {
 					EtlConfiguration.replaceDynamicPlaceholders(array.get(i), record);
 				}
@@ -3208,8 +3220,7 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 
 		try {
 			return record.getFieldValue(fieldName);
-		}
-		catch (RuntimeException e) {
+		} catch (RuntimeException e) {
 			return null;
 		}
 	}

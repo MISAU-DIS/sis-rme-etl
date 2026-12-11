@@ -54,13 +54,13 @@ public class EtlProcessor extends TaskProcessor<EtlDatabaseObject> {
 		return super.getSearchParams();
 	}
 
-	public DBConnectionInfo getDstConnInfo() {
-		return this.getRelatedOperationController().getDstConnInfo();
+	public DBConnectionInfo getDefaultDstConnInfo() {
+		return this.getRelatedOperationController().getDefaultDstConnInfo();
 	}
 
 	@Override
-	public DBConnectionInfo getSrcConnInfo() {
-		return this.getRelatedOperationController().getSrcConnInfo();
+	public DBConnectionInfo getDefaultSrcConnInfo() {
+		return this.getRelatedOperationController().getDefaultSrcConnInfo();
 	}
 
 	@Override

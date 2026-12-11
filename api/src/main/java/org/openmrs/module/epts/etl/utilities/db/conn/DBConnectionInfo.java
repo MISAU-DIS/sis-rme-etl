@@ -8,7 +8,7 @@ import org.openmrs.module.epts.etl.conf.AbstractEtlDataConfiguration;
 import org.openmrs.module.epts.etl.conf.EtlConfiguration;
 import org.openmrs.module.epts.etl.conf.interfaces.BaseConfiguration;
 import org.openmrs.module.epts.etl.conf.interfaces.EtlDataConfiguration;
-import org.openmrs.module.epts.etl.conf.types.EtlDBConnectionType;
+import org.openmrs.module.epts.etl.conf.types.EtlSide;
 import org.openmrs.module.epts.etl.exceptions.EtlExceptionImpl;
 import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
@@ -53,7 +53,7 @@ public class DBConnectionInfo extends AbstractEtlDataConfiguration {
 
 	private Boolean defaultAutoCommit;
 
-	private EtlDBConnectionType connType;
+	private EtlSide connType;
 
 	/**
 	 * Whether the changes made through this connection must be written to the MySQL
@@ -194,11 +194,11 @@ public class DBConnectionInfo extends AbstractEtlDataConfiguration {
 		this.defaultAutoCommit = defaultAutoCommit;
 	}
 
-	public EtlDBConnectionType getConnType() {
+	public EtlSide getConnType() {
 		return this.connType;
 	}
 
-	public void setConnType(EtlDBConnectionType connType) {
+	public void setConnType(EtlSide connType) {
 		this.connType = connType;
 	}
 

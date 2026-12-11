@@ -3,18 +3,30 @@
 	"syncStageSchema": "",
 	"etlRootDirectory": "",
 	"doNotTransformsPrimaryKeys": true,
-	"srcConnInfo": {
-		"dataBaseUserName": "",
-		"dataBaseUserPassword": "",
-		"connectionURI": "",
-		"driveClassName": ""
-	},
-	"dstConnInfo": {
-		"dataBaseUserName": "",
-		"dataBaseUserPassword": "",
-		"connectionURI": "",
-		"driveClassName": ""
-	},
+	"connectors": [
+		{
+			"id": "src-db",
+			"type": "JDBC",
+			"uri": "",
+			"userName": "",
+			"password": "",
+			"properties": {
+				"driverClassName": ""
+			}
+		},
+		{
+			"id": "dst-db",
+			"type": "JDBC",
+			"uri": "",
+			"userName": "",
+			"password": "",
+			"properties": {
+				"driverClassName": ""
+			}
+		}
+	],
+	"defaultSourceConnector": "src-db",
+	"defaultDestinationConnector": "dst-db",
 	"operations": [
 		{
 			"operationType": "ETL",
@@ -30,4 +42,4 @@
 			}
 		}
 	]
-}
+}

@@ -83,16 +83,14 @@ One connection pool is shared by every configuration that uses the same connecti
 
 ## ETL state connection
 
-The runtime currently persists its own processing state through a JDBC source
-connection. This connection is independent from the connector that reads the
-business records:
+The ETL keeps its own processing state (progress, skipped records, errors, generated keys) in the
+database of the `defaultSourceConnector`. That connector is therefore required and must be a JDBC
+connector. It is independent from the connector that reads the business records of each item, so
+an item can read JSON or CSV while the ETL state remains in that database.
 
-1. an explicit `srcConnInfo` supplies the state connection;
-2. otherwise, a JDBC `defaultSourceConnector` supplies it;
-3. if neither is available, or the default connector is not JDBC,
-   `srcConnInfo` is required.
-
-An item can therefore read JSON or CSV while ETL state remains in a database.
+When the `defaultDestinationConnector` is a JDBC connector, it is the destination database of the
+configuration: if that database does not exist when the process starts, it is created with the
+`databaseSchemaPath` script of the connector.
 
 ## Binary log writing (MySQL)
 
@@ -117,9 +115,7 @@ connector property `binaryLogWriting`:
 }
 ```
 
-The same field (`binaryLogWriting`) is accepted on the legacy `srcConnInfo` and
-`dstConnInfo` objects. At runtime the policy can be changed
-through `DBConnectionService#disableBinaryLogWriting()`,
+At runtime the policy can be changed through `DBConnectionService#disableBinaryLogWriting()`,
 `enableBinaryLogWriting()` and `useServerDefaultBinaryLogWriting()`.
 
 Notes:
@@ -137,47 +133,3 @@ Notes:
   tools (CDC, Debezium, point-in-time recovery). Use `false` only for data that
   must stay local to that server;
 - only MySQL connections support this property.
-
-## Legacy connections (`srcConnInfo`, `dstConnInfo`)
-
-Before the `connectors` catalog, the connections were declared directly on the configuration
-root. They are still accepted:
-
-- `srcConnInfo` – the source database; also the [ETL state connection](#etl-state-connection);
-- `dstConnInfo` – the destination database.
-
-`mainConnInfo` was removed. A [dynamic source](../advanced/dynamic-src-conf.md), which was its
-main use, is now read through a connector of the catalog.
-
-```json
-{
-  "srcConnInfo": {
-    "dataBaseUserName": "root",
-    "dataBaseUserPassword": "${srcPassword}",
-    "connectionURI": "jdbc:mysql://localhost:3306/openmrs",
-    "driveClassName": "com.mysql.cj.jdbc.Driver",
-    "maxActiveConnections": 50,
-    "maxIdleConnections": 30,
-    "minIdleConnections": 10,
-    "isolationLevel": "TRANSACTION_READ_COMMITTED",
-    "defaultAutoCommit": false,
-    "binaryLogWriting": "${binaryLogWriting}"
-  }
-}
-```
-
-Each of these elements accepts:
-
-- `dataBaseUserName` / `dataBaseUserPassword` – the database credentials;
-- `connectionURI` – the JDBC URL;
-- `driveClassName` – the fully qualified JDBC driver class;
-- `databaseSchemaPath`, `maxActiveConnections`, `maxIdleConnections`, `minIdleConnections`,
-  `isolationLevel`, `defaultAutoCommit` and `binaryLogWriting`, with the same meaning as the
-  [JDBC connector properties](#jdbc-connectors).
-
-`srcConnInfo` and `dstConnInfo` are exposed in the connector registry under the reserved ids
-`legacy-src` and `legacy-dst`, so they can be referenced wherever a connector id is expected.
-These ids cannot be used by the connectors of the `connectors` catalog.
-
-New configurations should prefer the `connectors` catalog; keep `srcConnInfo` when a JDBC state
-connection is needed and the default source connector is not JDBC.

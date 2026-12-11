@@ -18,10 +18,14 @@ public class EtlConfigurationDataModelTest {
 				+ "\"dstSchema\":\"openmrs_destination\"," + "\"overrideExistingDataModelElement\":true,"
 				+ "\"javaFormatterConfigurationFile\":\"conf/eclipse-formatter.xml\","
 				+ "\"srcPojoDirectory\":\"project/src/main/java\","
-				+ "\"binPojoDirectory\":\"project/target/classes\"}," + "\"srcConnInfo\":{},\"dstConnInfo\":{}}";
+				+ "\"binPojoDirectory\":\"project/target/classes\"},"
+				+ "\"connectors\":[{\"id\":\"source-db\",\"uri\":\"jdbc:mysql://source/openmrs\"},"
+				+ "{\"id\":\"destination-db\",\"uri\":\"jdbc:mysql://destination/openmrs\"}],"
+				+ "\"defaultSourceConnector\":\"source-db\",\"defaultDestinationConnector\":\"destination-db\"}";
 		EtlConfiguration configuration = new ObjectMapperProvider().getContext(EtlConfiguration.class).readValue(json,
 				EtlConfiguration.class);
 
+		configuration.initializeAndGetConnectorRegistry();
 		configuration.getDataModel().init(configuration);
 
 		assertEquals(DatabaseObjectInstantiationMode.PRECOMPILED_POJO,
@@ -31,8 +35,8 @@ public class EtlConfigurationDataModelTest {
 		assertEquals("destination_openmrs", configuration.getPojoPackage(EtlSide.DST));
 		assertEquals("openmrs-2.6-source", configuration.getDataModelId(EtlSide.SRC));
 		assertEquals("openmrs-2.6-destination", configuration.getDataModelId(EtlSide.DST));
-		assertEquals("openmrs_source", configuration.getSchema(configuration.getSrcConnInfo()));
-		assertEquals("openmrs_destination", configuration.getSchema(configuration.getDstConnInfo()));
+		assertEquals("openmrs_source", configuration.getSchema(configuration.getDefaultSrcConnInfo()));
+		assertEquals("openmrs_destination", configuration.getSchema(configuration.getDefaultDstConnInfo()));
 		assertTrue(configuration.shouldOverrideExistingDataModelElement());
 		assertEquals("conf/eclipse-formatter.xml", configuration.getDataModel().getJavaFormatterConfigurationFile());
 		assertEquals("project/src/main/java", configuration.getDataModel().getSrcPojoDirectory());

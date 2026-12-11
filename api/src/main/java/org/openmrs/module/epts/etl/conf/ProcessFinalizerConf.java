@@ -1,6 +1,5 @@
 package org.openmrs.module.epts.etl.conf;
 
-import org.openmrs.module.epts.etl.conf.types.EtlDBConnectionType;
 import org.openmrs.module.epts.etl.controller.ProcessFinalizer;
 import org.openmrs.module.epts.etl.controller.SqlProcessFInalizer;
 import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
@@ -17,11 +16,11 @@ public class ProcessFinalizerConf {
 
 	private Class<? extends ProcessFinalizer> finalizerClazz;
 
-	private EtlDBConnectionType connectionToUse;
-
-	public ProcessFinalizerConf() {
-		this.connectionToUse = EtlDBConnectionType.srcConnInfo;
-	}
+	/**
+	 * The JDBC connector, from the connector catalog, where the finalizer runs.
+	 * When omitted the defaultSourceConnector is used.
+	 */
+	private String connector;
 
 	public String getFinalizerFullClassName() {
 		return this.finalizerFullClassName;
@@ -47,16 +46,20 @@ public class ProcessFinalizerConf {
 		this.finalizerClazz = finalizerClazz;
 	}
 
-	public EtlDBConnectionType getConnectionToUse() {
-		return this.connectionToUse;
+	public String getConnector() {
+		return this.connector;
 	}
 
-	public void setConnectionToUse(EtlDBConnectionType connectionToUse) {
-		this.connectionToUse = connectionToUse;
+	public void setConnector(String connector) {
+		this.connector = connector;
 	}
 
 	public boolean hasSqlFinalizerQuery() {
 		return CommonUtilities.getInstance().stringHasValue(this.getSqlFinalizerQuery());
+	}
+
+	public boolean hasConnector() {
+		return CommonUtilities.getInstance().stringHasValue(this.getConnector());
 	}
 
 	public boolean hasFinalizerFullClassName() {

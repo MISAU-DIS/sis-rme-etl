@@ -79,9 +79,9 @@ Rules:
   `extraConditionForExtract` and `auxExtractTable` (see
   [JDBC table source](../guide/sources.md#jdbc-table-source)).
 - Extra data sources (`extra*DataSource`) are not supported on a dynamic source.
-- The old format, with `tableName`, `extraConditionForExtract` or `auxExtractTable` directly on
-  `dynamicSrcConf`, is rejected when the configuration is loaded.
-- `mainConnInfo` no longer exists: the connector of the dynamic source replaces it.
+- `tableName`, `extraConditionForExtract` and `auxExtractTable` belong to the primary data source
+  (`tableDataSource`); declared directly on `dynamicSrcConf` they are rejected when the
+  configuration is loaded.
 
 ## Placeholders (`@field`)
 
