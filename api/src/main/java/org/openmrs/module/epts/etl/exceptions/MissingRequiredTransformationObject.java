@@ -6,6 +6,7 @@ import org.openmrs.module.epts.etl.model.base.EtlObject;
 
 public class MissingRequiredTransformationObject extends EtlTransformationException {
 
+	private static final long serialVersionUID = -5753971111579580220L;
 	private EtlAdditionalDataSource ds;
 
 	public MissingRequiredTransformationObject(EtlObject etlSrcObject, EtlAdditionalDataSource ds,
@@ -17,9 +18,7 @@ public class MissingRequiredTransformationObject extends EtlTransformationExcept
 	}
 
 	public EtlAdditionalDataSource getDs() {
-		return ds;
+		return this.ds;
 	}
-
-	private static final long serialVersionUID = -5753971111579580220L;
 
 }

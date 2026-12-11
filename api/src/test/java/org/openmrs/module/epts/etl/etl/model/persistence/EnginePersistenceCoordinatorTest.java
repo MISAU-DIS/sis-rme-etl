@@ -32,6 +32,7 @@ public class EnginePersistenceCoordinatorTest {
 	public void shouldRestoreDrainedRequestsWhenPersistenceFails() {
 		Object owner = new Object();
 		EnginePersistenceCoordinator coordinator = new EnginePersistenceCoordinator();
+
 		coordinator.register(owner, new TestRequest(PersistenceType.DEFAULT_PARENT, 2, true));
 
 		try {
@@ -58,22 +59,22 @@ public class EnginePersistenceCoordinatorTest {
 
 		@Override
 		public PersistenceType getType() {
-			return type;
+			return this.type;
 		}
 
 		@Override
 		public int size() {
-			return size;
+			return this.size;
 		}
 
 		@Override
 		public void persist(ConnectorRecordReadersAggregator readers, ConnectorRecordWritersAggregator writers)
 				throws DBException {
 
-			if (fail) {
+			if (this.fail) {
 				throw new DBException("Expected test failure", null);
 			}
-			persisted = true;
+			this.persisted = true;
 		}
 	}
 }

@@ -15,10 +15,8 @@ public enum DateAndTimeFormat {
 	DATE_TIME_FORMAT("dd-MM-yyyy HH:mm:ss"),
 	ORACLE_MINUTE_FORMAT("MI"),
 	ORACLE_HOUR_FORMAT("HH24");
-	
-	
-	// @formatter:onn
-	
+	// @formatter:on
+
 	private final String format;
 
 	DateAndTimeFormat(String format) {
@@ -26,7 +24,7 @@ public enum DateAndTimeFormat {
 	}
 
 	public String getFormat() {
-		return format;
+		return this.format;
 	}
 
 	public static DateAndTimeFormat resolve(String value) {

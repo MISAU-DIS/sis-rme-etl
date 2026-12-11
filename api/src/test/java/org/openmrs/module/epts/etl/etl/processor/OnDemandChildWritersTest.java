@@ -14,27 +14,36 @@ import org.openmrs.module.epts.etl.connector.jdbc.*;
 import org.openmrs.module.epts.etl.utilities.db.conn.*;
 
 class OnDemandChildWritersTest {
-	@Test void registersEveryNestedDestinationOnTheBorrowedConnection() {
+	@Test
+	void registersEveryNestedDestinationOnTheBorrowedConnection() {
 		ConnectorEndpoint endpoint = new JdbcConnectorEndpoint(new DBConnectionInfo());
-		EtlDestinationConfiguration encounter = destination("encounter", endpoint);
-		EtlDestinationConfiguration provider = destination("encounter_provider", endpoint);
-		EtlDestinationConfiguration obs = destination("obs", endpoint);
+		EtlDestinationConfiguration encounter = this.destination("encounter", endpoint);
+		EtlDestinationConfiguration provider = this.destination("encounter_provider", endpoint);
+		EtlDestinationConfiguration obs = this.destination("obs", endpoint);
 		EtlItemConfiguration root = new EtlItemConfiguration();
+		EtlChildItemConfiguration child;
+		EtlChildItemConfiguration nested;
+		List<EtlDestinationConfiguration> destinations;
+		OpenConnection connection;
+		ConnectorRecordWriter<?> current;
+		ConnectorRecordWritersAggregator writers;
+
 		root.setDestinations(Collections.singletonList(encounter));
-		EtlChildItemConfiguration child = new EtlChildItemConfiguration();
+		child = new EtlChildItemConfiguration();
 		child.setDestinations(Collections.singletonList(provider));
-		EtlChildItemConfiguration nested = new EtlChildItemConfiguration();
+		nested = new EtlChildItemConfiguration();
 		nested.setDestinations(Collections.singletonList(obs));
 		root.setChildItemConf(Collections.singletonList(child));
 		child.setChildItemConf(Collections.singletonList(nested));
-		List<EtlDestinationConfiguration> destinations = new ArrayList<>();
+		destinations = new ArrayList<>();
 		EtlLoadHelper.collectOnDemandDestinations(root, destinations,
 				Collections.newSetFromMap(new IdentityHashMap<>()));
 		assertEquals(3, destinations.size());
-		OpenConnection connection = OpenConnectionTestFactory.create(new GenericTableConfiguration("owner"));
-		ConnectorRecordWriter<?> current = ConnectorRecordWriterFactory.create(encounter.getResolvedResource(),
+		connection = OpenConnectionTestFactory.create(new GenericTableConfiguration("owner"));
+		current = ConnectorRecordWriterFactory.create(encounter.getResolvedResource(),
 				encounter.requireJdbcTableDestination(), connection);
-		ConnectorRecordWritersAggregator writers = EtlLoadHelper.createOnDemandWriters(destinations, current);
+		writers = EtlLoadHelper.createOnDemandWriters(destinations, current);
+
 		for (EtlDestinationConfiguration destination : destinations) {
 			assertSame(connection, writers.get(destination).unwrap(Connection.class));
 			assertSame(destination.getResolvedResource(), writers.get(destination).getResource());
@@ -42,13 +51,17 @@ class OnDemandChildWritersTest {
 		assertEquals(3, writers.getAll().size());
 	}
 
-	@Test void doesNotBorrowConnectionForChildOnAnotherEndpoint() {
-		EtlDestinationConfiguration root = destination("encounter", new JdbcConnectorEndpoint(new DBConnectionInfo()));
-		EtlDestinationConfiguration child = destination("encounter_provider", new JdbcConnectorEndpoint(new DBConnectionInfo()));
+	@Test
+	void doesNotBorrowConnectionForChildOnAnotherEndpoint() {
+		EtlDestinationConfiguration root = this.destination("encounter",
+				new JdbcConnectorEndpoint(new DBConnectionInfo()));
+		EtlDestinationConfiguration child = this.destination("encounter_provider",
+				new JdbcConnectorEndpoint(new DBConnectionInfo()));
 		OpenConnection connection = OpenConnectionTestFactory.create(new GenericTableConfiguration("owner"));
 		ConnectorRecordWriter<?> current = ConnectorRecordWriterFactory.create(root.getResolvedResource(),
 				root.requireJdbcTableDestination(), connection);
 		List<EtlDestinationConfiguration> destinations = Arrays.asList(root, child);
+
 		assertFalse(EtlLoadHelper.canReuseOnDemandWriter(destinations, current));
 		assertThrows(IllegalArgumentException.class, () -> EtlLoadHelper.createOnDemandWriters(destinations, current));
 	}
@@ -56,6 +69,7 @@ class OnDemandChildWritersTest {
 	private EtlDestinationConfiguration destination(String name, ConnectorEndpoint endpoint) {
 		EtlDestinationConfiguration destination = new EtlDestinationConfiguration();
 		JdbcTableDestinationConfiguration table = new JdbcTableDestinationConfiguration(name);
+
 		destination.setTableDataDestination(table);
 		destination.setResolvedResource(new JdbcTableResource(table, EtlSide.DST, endpoint));
 		return destination;

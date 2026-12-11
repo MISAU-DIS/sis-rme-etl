@@ -10,7 +10,9 @@ import org.openmrs.module.epts.etl.engine.record_intervals_manager.IntervalExtre
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
 
-/** Temporary JDBC bridge for EtlProcessor subclasses awaiting phase-5 migration. */
+/**
+ * Temporary JDBC bridge for EtlProcessor subclasses awaiting phase-5 migration.
+ */
 public abstract class JdbcEtlProcessor extends EtlProcessor {
 
 	protected JdbcEtlProcessor(Engine<EtlDatabaseObject> monitor, IntervalExtremeRecord limits,
@@ -21,7 +23,8 @@ public abstract class JdbcEtlProcessor extends EtlProcessor {
 	@Override
 	public void transformAndLoad(List<EtlDatabaseObject> records, ConnectorRecordReadersAggregator readers,
 			ConnectorRecordWritersAggregator writers) throws DBException {
-		transformAndLoad(records, readers.getPrimary().unwrap(Connection.class), writers.unwrapShared(Connection.class));
+		this.transformAndLoad(records, readers.getPrimary().unwrap(Connection.class),
+				writers.unwrapShared(Connection.class));
 	}
 
 	public abstract void transformAndLoad(List<EtlDatabaseObject> records, Connection srcConn, Connection dstConn)

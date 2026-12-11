@@ -71,8 +71,11 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 	private Boolean metadata;
 
 	protected Boolean fullLoaded;
+
 	private transient boolean fullLoadLogSuppressed;
+
 	private transient boolean physicalMetadataLoadedFromStaticData;
+
 	private transient SchemaMetadataLoadSource schemaMetadataLoadSource = SchemaMetadataLoadSource.NOT_LOADED;
 
 	private Boolean removeForbidden;
@@ -126,77 +129,6 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 	private Boolean allRelatedTablesFullLoaded;
 
 	private String schema;
-
-	public ConnectorResourceConfiguration getResource() {
-		return resource;
-	}
-
-	public void setResource(ConnectorResourceConfiguration resource) {
-		this.resource = resource;
-	}
-
-	@JsonIgnore
-	public ConnectorResource getResolvedResource() {
-		return resolvedResource;
-	}
-
-	@JsonIgnore
-	public void setResolvedResource(ConnectorResource resolvedResource) {
-		this.resolvedResource = resolvedResource;
-	}
-
-	public RecordSchemaConfiguration getRecordSchema() {
-		return recordSchema;
-	}
-
-	public void setRecordSchema(RecordSchemaConfiguration recordSchema) {
-		this.recordSchema = recordSchema;
-	}
-
-	@JsonIgnore
-	public boolean usesNonJdbcResource() {
-		return resolvedResource != null && resolvedResource.getEndpoint().getType() != ConnectorType.JDBC;
-	}
-
-	protected void loadConfiguredRecordSchema() throws DBException {
-
-		if (recordSchema == null) {
-			throw new EtlConfException("recordSchema is required for non-JDBC resource " + getResourceDescription());
-		}
-
-		this.tryToGenerateTableAlias(getRelatedEtlConf());
-		this.setFields(recordSchema.resolveFields(getResourceDescription()));
-		this.setFieldsLoaded(true);
-		this.setTableNameInfoLoaded(true);
-		this.setPrimaryKeyInfoLoaded(true);
-		this.setUniqueKeyInfoLoaded(true);
-		this.setParentsLoaded(true);
-		this.setEtlRecordClass(org.openmrs.module.epts.etl.model.pojo.generic.GenericDatabaseObject.class);
-		this.setAutoIncrementId(false);
-		this.setIncludePrimaryKeyOnInsert(true);
-		this.schemaMetadataLoadSource = SchemaMetadataLoadSource.CONFIGURED_RECORD_SCHEMA;
-	}
-
-	private String getResourceDescription() {
-
-		if (resolvedResource == null) {
-			return String.valueOf(this);
-		}
-		return resolvedResource.getEndpoint().getType() + " resource '" + resolvedResource.getName() + "'";
-	}
-
-	@Override
-	public void clone(TableConfiguration toCloneFrom, EtlDataConfiguration parent, EtlDatabaseObject schemaInfoSrc,
-			Connection conn) throws DBException {
-		TableConfiguration.super.clone(toCloneFrom, parent, schemaInfoSrc, conn);
-
-		if (toCloneFrom instanceof AbstractTableConfiguration) {
-			AbstractTableConfiguration source = (AbstractTableConfiguration) toCloneFrom;
-			ConnectorResourceConfiguration sourceResource = source.getResource();
-			this.setResource(sourceResource == null ? null : sourceResource.copy());
-			this.setRecordSchema(source.getRecordSchema() == null ? null : source.getRecordSchema().copy());
-		}
-	}
 
 	private Boolean usingManualDefinedAlias;
 
@@ -259,17 +191,474 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 		this.tableName = tableName;
 	}
 
-	public ActionOnEtlIssue getInconsistencyBehavior() {
-		return inconsistencyBehavior;
+	public String getTableName() {
+		return this.tableName;
 	}
 
-	public void setInconsistencyBehavior(ActionOnEtlIssue inconsistencyBehavior) {
-		this.inconsistencyBehavior = inconsistencyBehavior;
+	public void setTableName(String tableName) {
+		this.tableName = tableName;
+	}
+
+	public ConnectorResourceConfiguration getResource() {
+		return this.resource;
+	}
+
+	public void setResource(ConnectorResourceConfiguration resource) {
+		this.resource = resource;
+	}
+
+	@JsonIgnore
+	public ConnectorResource getResolvedResource() {
+		return this.resolvedResource;
+	}
+
+	@JsonIgnore
+	public void setResolvedResource(ConnectorResource resolvedResource) {
+		this.resolvedResource = resolvedResource;
+	}
+
+	public RecordSchemaConfiguration getRecordSchema() {
+		return this.recordSchema;
+	}
+
+	public void setRecordSchema(RecordSchemaConfiguration recordSchema) {
+		this.recordSchema = recordSchema;
 	}
 
 	@Override
-	public ActionOnEtlIssue inconsistencyBehavior() {
-		return this.inconsistencyBehavior;
+	public List<String> getIgnorableFields() {
+		return this.ignorableFields;
+	}
+
+	@Override
+	public void setIgnorableFields(List<String> ignorableFields) {
+		this.ignorableFields = ignorableFields;
+	}
+
+	public String getTableAlias() {
+		return this.tableAlias;
+	}
+
+	public void setTableAlias(String tableAlias) {
+
+		if (this.hasAlias() && !this.hasDynamicAlias() && !tableAlias.equals(this.getTableAlias())) {
+			throw new ForbiddenOperationException("This table has already an alias and change is forbidden!");
+		}
+
+		this.tableAlias = tableAlias;
+	}
+
+	public List<ParentTable> getParents() {
+		return this.parents;
+	}
+
+	public void setParents(List<ParentTable> parents) {
+		this.parents = parents;
+	}
+
+	@SuppressWarnings("unchecked")
+	@Override
+	public List<ParentTable> getParentRefInfo() {
+		return (List<ParentTable>) this.parentRefInfo;
+	}
+
+	public void setParentRefInfo(List<? extends ParentTable> parentRefInfo) {
+		this.parentRefInfo = parentRefInfo;
+	}
+
+	@Override
+	public List<ChildTable> getChildRefInfo() {
+
+		if (!this.mustLoadChildrenInfo) {
+			throw new ForbiddenOperationException(
+					"The table configuration is set to not load Children. Please change configuration if you what to access Children ifo.");
+		}
+
+		return this.childRefInfo;
+	}
+
+	public void setChildRefInfo(List<ChildTable> childRefInfo) {
+		this.childRefInfo = childRefInfo;
+	}
+
+	public Class<? extends EtlDatabaseObject> getEtlRecordClass() {
+		return this.etlRecordClass;
+	}
+
+	public void setEtlRecordClass(Class<? extends EtlDatabaseObject> syncRecordClass) {
+		this.etlRecordClass = syncRecordClass;
+	}
+
+	@Override
+	public EtlDataConfiguration getParentConf() {
+		return this.parentConf;
+	}
+
+	public void setParentConf(EtlDataConfiguration parentConf) {
+		this.parentConf = (EtlDataConfiguration) parentConf;
+	}
+
+	@Override
+	public PrimaryKey getPrimaryKey() {
+
+		OpenConnection conn = null;
+
+		if (this.isPrimaryKeyInfoLoaded()) {
+			return this.primaryKey;
+		}
+
+		try {
+			conn = this.openConnection(this);
+
+			this.tryToManualLoadConfiguredPk(conn);
+
+			this.loadPrimaryKeyInfo(conn);
+
+			return this.primaryKey;
+		} catch (DBException e) {
+			throw new RuntimeException(e);
+		} finally {
+			this.finalizeConnection(conn, this);
+		}
+	}
+
+	public void setPrimaryKey(PrimaryKey primaryKey) {
+		this.primaryKey = primaryKey;
+
+		if (this.hasPK()) {
+			this.getPrimaryKey().setTabConf(this);
+		}
+	}
+
+	public String getSharePkWith() {
+		return this.sharePkWith;
+	}
+
+	public void setSharePkWith(String sharePkWith) {
+		this.sharePkWith = sharePkWith;
+	}
+
+	@Override
+	public Boolean isMetadata() {
+		return isTrue(this.metadata);
+	}
+
+	public void setMetadata(Boolean metadata) {
+		this.metadata = metadata;
+	}
+
+	@JsonIgnore
+	public Boolean isFullLoaded() {
+		return isTrue(this.fullLoaded);
+	}
+
+	public void setFullLoaded(Boolean fullLoaded) {
+		this.fullLoaded = fullLoaded;
+	}
+
+	@Override
+	@JsonIgnore
+	public boolean isFullLoadLogSuppressed() {
+		return this.fullLoadLogSuppressed;
+	}
+
+	@Override
+	@JsonIgnore
+	public SchemaMetadataLoadSource getSchemaMetadataLoadSource() {
+		return this.schemaMetadataLoadSource;
+	}
+
+	public Boolean isRemoveForbidden() {
+		return this.removeForbidden;
+	}
+
+	public void setRemoveForbidden(Boolean removeForbidden) {
+		this.removeForbidden = removeForbidden;
+	}
+
+	public List<String> getObservationDateFields() {
+		return this.observationDateFields;
+	}
+
+	public void setObservationDateFields(List<String> observationDateFields) {
+		this.observationDateFields = observationDateFields;
+	}
+
+	public List<UniqueKeyInfo> getUniqueKeys() {
+		return this.uniqueKeys;
+	}
+
+	public void setUniqueKeys(List<UniqueKeyInfo> uniqueKeys) {
+		this.uniqueKeys = uniqueKeys;
+	}
+
+	public String getManualMapPrimaryKeyOnField() {
+		return this.manualMapPrimaryKeyOnField;
+	}
+
+	public void setManualMapPrimaryKeyOnField(String manualMapPrimaryKeyOnField) {
+		this.manualMapPrimaryKeyOnField = manualMapPrimaryKeyOnField;
+	}
+
+	public List<Field> getFields() {
+		return this.fields;
+	}
+
+	public void setFields(List<Field> fields) {
+		this.fields = fields;
+	}
+
+	@JsonIgnore
+	public PhysicalTableConfiguration getPhysicalTableConfiguration() {
+		return this.physicalTableConfiguration;
+	}
+
+	public PreparedQuery getDefaultPreparedQuery() {
+		return this.defaultPreparedQuery;
+	}
+
+	public void setDefaultPreparedQuery(PreparedQuery defaultPreparedQuery) {
+		this.defaultPreparedQuery = defaultPreparedQuery;
+	}
+
+	public List<List<Field>> getWinningRecordFieldsInfo() {
+		return this.winningRecordFieldsInfo;
+	}
+
+	public void setWinningRecordFieldsInfo(List<List<Field>> winningRecordFieldsInfo) {
+		this.winningRecordFieldsInfo = winningRecordFieldsInfo;
+	}
+
+	public Boolean isAutoIncrementId() {
+		return isTrue(this.autoIncrementId);
+	}
+
+	public void setAutoIncrementId(Boolean autoIncrementId) {
+		this.autoIncrementId = autoIncrementId;
+	}
+
+	public Boolean isDisabled() {
+		return isTrue(this.disabled);
+	}
+
+	public void setDisabled(Boolean disabled) {
+		this.disabled = disabled;
+	}
+
+	public Boolean isMustLoadChildrenInfo() {
+		return isTrue(this.mustLoadChildrenInfo);
+	}
+
+	public void setMustLoadChildrenInfo(Boolean mustLoadChildrenInfo) {
+		this.mustLoadChildrenInfo = mustLoadChildrenInfo;
+	}
+
+	@Override
+	public String getExtraConditionForExtract() {
+		return this.extraConditionForExtract;
+	}
+
+	@Override
+	public void setExtraConditionForExtract(String extraConditionForExtract) {
+		this.extraConditionForExtract = extraConditionForExtract;
+	}
+
+	public String getInsertSQLWithObjectId() {
+		return this.insertSQLWithObjectId;
+	}
+
+	public void setInsertSQLWithObjectId(String insertSQLWithObjectId) {
+		this.insertSQLWithObjectId = insertSQLWithObjectId;
+	}
+
+	public String getInsertSQLWithoutObjectId() {
+		return this.insertSQLWithoutObjectId;
+	}
+
+	public void setInsertSQLWithoutObjectId(String insertSQLWithoutObjectId) {
+		this.insertSQLWithoutObjectId = insertSQLWithoutObjectId;
+	}
+
+	public String getUpdateSql() {
+		return this.updateSql;
+	}
+
+	@Override
+	public void setUpdateSql(String updateSQL) {
+		this.updateSql = updateSQL;
+	}
+
+	@Override
+	public DatabaseObjectLoaderHelper getLoadHealper() {
+		return this.loadHealper;
+	}
+
+	public Boolean isAllRelatedTablesFullLoaded() {
+		return isTrue(this.allRelatedTablesFullLoaded);
+	}
+
+	public void setAllRelatedTablesFullLoaded(Boolean allRelatedTablesFullLoaded) {
+		this.allRelatedTablesFullLoaded = allRelatedTablesFullLoaded;
+	}
+
+	@Override
+	public String getSchema() {
+		return this.schema;
+	}
+
+	@Override
+	public void setSchema(String schema) {
+		this.schema = schema;
+	}
+
+	@Override
+	public Boolean isUsingManualDefinedAlias() {
+		return isTrue(this.usingManualDefinedAlias);
+	}
+
+	public void setUsingManualDefinedAlias(Boolean usingManualDefinedAlias) {
+		this.usingManualDefinedAlias = usingManualDefinedAlias;
+	}
+
+	@Override
+	public String getInsertSQLQuestionMarksWithObjectId() {
+		return this.insertSQLQuestionMarksWithObjectId;
+	}
+
+	@Override
+	public void setInsertSQLQuestionMarksWithObjectId(String insertSQLQuestionMarksWithObjectId) {
+		this.insertSQLQuestionMarksWithObjectId = insertSQLQuestionMarksWithObjectId;
+	}
+
+	@Override
+	public String getInsertSQLQuestionMarksWithoutObjectId() {
+		return this.insertSQLQuestionMarksWithoutObjectId;
+	}
+
+	@Override
+	public void setInsertSQLQuestionMarksWithoutObjectId(String insertSQLQuestionMarksWithoutObjectId) {
+		this.insertSQLQuestionMarksWithoutObjectId = insertSQLQuestionMarksWithoutObjectId;
+	}
+
+	public Boolean isIncludePrimaryKeyOnInsert() {
+		return isTrue(this.includePrimaryKeyOnInsert);
+	}
+
+	@Override
+	public void setIncludePrimaryKeyOnInsert(Boolean includePrimaryKeyOnInsert) {
+		this.includePrimaryKeyOnInsert = includePrimaryKeyOnInsert;
+	}
+
+	@Override
+	public Boolean isUniqueKeyInfoLoaded() {
+		return isTrue(this.uniqueKeyInfoLoaded);
+	}
+
+	@Override
+	public void setUniqueKeyInfoLoaded(Boolean uniqueKeyInfoLoaded) {
+		this.uniqueKeyInfoLoaded = uniqueKeyInfoLoaded;
+	}
+
+	@Override
+	public Boolean isPrimaryKeyInfoLoaded() {
+		return isTrue(this.primaryKeyInfoLoaded);
+	}
+
+	@Override
+	public void setPrimaryKeyInfoLoaded(Boolean primaryKeyInfoLoaded) {
+		this.primaryKeyInfoLoaded = primaryKeyInfoLoaded;
+	}
+
+	@Override
+	public Boolean isFieldsLoaded() {
+		return isTrue(this.fieldsLoaded);
+	}
+
+	@Override
+	public void setFieldsLoaded(Boolean fieldsLoaded) {
+		this.fieldsLoaded = fieldsLoaded;
+	}
+
+	@Override
+	public Boolean isTableNameInfoLoaded() {
+		return isTrue(this.tableNameInfoLoaded);
+	}
+
+	@Override
+	public void setTableNameInfoLoaded(Boolean tableNameInfoLoaded) {
+		this.tableNameInfoLoaded = tableNameInfoLoaded;
+	}
+
+	@Override
+	public Boolean isParentsLoaded() {
+		return isTrue(this.parentsLoaded);
+	}
+
+	@Override
+	public void setParentsLoaded(Boolean parentsLoaded) {
+		this.parentsLoaded = parentsLoaded;
+	}
+
+	public ConflictResolutionType getOnConflict() {
+		return this.onConflict;
+	}
+
+	public void setOnConflict(ConflictResolutionType onConflict) {
+		this.onConflict = onConflict;
+	}
+
+	public Boolean isUseMysqlInsertIgnore() {
+		return isTrue(this.useMysqlInsertIgnore);
+	}
+
+	public void setUseMysqlInsertIgnore(Boolean useMysqlInsertIgnore) {
+		this.useMysqlInsertIgnore = useMysqlInsertIgnore;
+	}
+
+	public Boolean isIgnoreMissingParameters() {
+		return isTrue(this.ignoreMissingParameters);
+	}
+
+	public void setIgnoreMissingParameters(Boolean ignoreMissingParameters) {
+		this.ignoreMissingParameters = ignoreMissingParameters;
+	}
+
+	@Override
+	public AutoIncrementHandlingType getAutoIncrementHandlingType() {
+		return this.autoIncrementHandlingType;
+	}
+
+	@Override
+	public void setAutoIncrementHandlingType(AutoIncrementHandlingType autoIncrementHandlingType) {
+		this.autoIncrementHandlingType = autoIncrementHandlingType;
+	}
+
+	@Override
+	public Integer getPrimaryKeyInitialIncrementValue() {
+		return this.primaryKeyInitialIncrementValue;
+	}
+
+	@Override
+	public void setPrimaryKeyInitialIncrementValue(Integer primaryKeyInitialIncrementValue) {
+		this.primaryKeyInitialIncrementValue = primaryKeyInitialIncrementValue;
+	}
+
+	@Override
+	public EtlQueryOrderingInfo getQueryOrderingInfo() {
+		return this.queryOrderingInfo;
+	}
+
+	@Override
+	public void setQueryOrderingInfo(EtlQueryOrderingInfo orderingInfo) {
+		this.queryOrderingInfo = orderingInfo;
+	}
+
+	public List<String> getPatchFields() {
+		return this.patchFields;
+	}
+
+	public void setPatchFields(List<String> patchFields) {
+		this.patchFields = patchFields;
 	}
 
 	@Override
@@ -281,8 +670,69 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 		this.excludedFieldsFromObjectDesc = excludedFieldsFromObjectDesc;
 	}
 
-	public List<String> getPatchFields() {
-		return patchFields;
+	public ActionOnEtlIssue getInconsistencyBehavior() {
+		return this.inconsistencyBehavior;
+	}
+
+	public void setInconsistencyBehavior(ActionOnEtlIssue inconsistencyBehavior) {
+		this.inconsistencyBehavior = inconsistencyBehavior;
+	}
+
+	@Override
+	public String getAlias() {
+		return this.getTableAlias();
+	}
+
+	@JsonIgnore
+	public boolean usesNonJdbcResource() {
+		return this.resolvedResource != null && this.resolvedResource.getEndpoint().getType() != ConnectorType.JDBC;
+	}
+
+	protected void loadConfiguredRecordSchema() throws DBException {
+
+		if (this.recordSchema == null) {
+			throw new EtlConfException(
+					"recordSchema is required for non-JDBC resource " + this.getResourceDescription());
+		}
+
+		this.tryToGenerateTableAlias(this.getRelatedEtlConf());
+		this.setFields(this.recordSchema.resolveFields(this.getResourceDescription()));
+		this.setFieldsLoaded(true);
+		this.setTableNameInfoLoaded(true);
+		this.setPrimaryKeyInfoLoaded(true);
+		this.setUniqueKeyInfoLoaded(true);
+		this.setParentsLoaded(true);
+		this.setEtlRecordClass(org.openmrs.module.epts.etl.model.pojo.generic.GenericDatabaseObject.class);
+		this.setAutoIncrementId(false);
+		this.setIncludePrimaryKeyOnInsert(true);
+		this.schemaMetadataLoadSource = SchemaMetadataLoadSource.CONFIGURED_RECORD_SCHEMA;
+	}
+
+	private String getResourceDescription() {
+
+		if (this.resolvedResource == null) {
+			return String.valueOf(this);
+		}
+		return this.resolvedResource.getEndpoint().getType() + " resource '" + this.resolvedResource.getName() + "'";
+	}
+
+	@Override
+	public void clone(TableConfiguration toCloneFrom, EtlDataConfiguration parent, EtlDatabaseObject schemaInfoSrc,
+			Connection conn) throws DBException {
+		TableConfiguration.super.clone(toCloneFrom, parent, schemaInfoSrc, conn);
+
+		if (toCloneFrom instanceof AbstractTableConfiguration) {
+			AbstractTableConfiguration source = (AbstractTableConfiguration) toCloneFrom;
+			ConnectorResourceConfiguration sourceResource = source.getResource();
+
+			this.setResource(sourceResource == null ? null : sourceResource.copy());
+			this.setRecordSchema(source.getRecordSchema() == null ? null : source.getRecordSchema().copy());
+		}
+	}
+
+	@Override
+	public ActionOnEtlIssue inconsistencyBehavior() {
+		return this.inconsistencyBehavior;
 	}
 
 	public List<String> requirePatchFields() {
@@ -296,32 +746,23 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 		return patchFields;
 	}
 
-	public void setPatchFields(List<String> patchFields) {
-		this.patchFields = patchFields;
-	}
-
-	@Override
-	public EtlQueryOrderingInfo getQueryOrderingInfo() {
-		return this.queryOrderingInfo;
-	}
-
-	@Override
-	public void setQueryOrderingInfo(EtlQueryOrderingInfo orderingInfo) {
-		this.queryOrderingInfo = orderingInfo;
-	}
-
 	@Override
 	public void tryToLoadSchemaInfo(EtlDatabaseObject schemaInfoSrc, Connection conn)
 			throws DBException, ForbiddenOperationException, DatabaseResourceDoesNotExists {
 
+		Boolean exists;
+
 		TableConfiguration.super.tryToLoadSchemaInfo(schemaInfoSrc, conn);
 
-		if (this.isTableNameInfoLoaded())
+		if (this.isTableNameInfoLoaded()) {
 			return;
+		}
 
-		if (usesPrecompiledSchemaMetadata()) {
-			if (this.getSchema() == null)
+		if (this.usesPrecompiledSchemaMetadata()) {
+
+			if (this.getSchema() == null) {
 				this.setSchema(this.getRelatedConnInfo().determineSchema());
+			}
 			this.setTableNameInfoLoaded(true);
 			return;
 		}
@@ -330,10 +771,11 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 			this.setSchema(DBUtilities.determineSchemaName(conn));
 		}
 
-		Boolean exists = DBUtilities.isTableExists(this.getSchema(), this.getTableName(), conn);
+		exists = DBUtilities.isTableExists(this.getSchema(), this.getTableName(), conn);
 
-		if (!exists)
+		if (!exists) {
 			throw new DatabaseResourceDoesNotExists(this.generateFullTableName(conn));
+		}
 
 		this.setTableNameInfoLoaded(true);
 	}
@@ -341,14 +783,20 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 	@Override
 	public void fullLoad(Connection conn) throws DBException {
 
+		boolean alreadyLoaded;
+
 		if (this.usesNonJdbcResource()) {
-			if (this.isFullLoaded())
+
+			if (this.isFullLoaded()) {
 				return;
+			}
 
 			synchronized (this) {
-				if (this.isFullLoaded())
+
+				if (this.isFullLoaded()) {
 					return;
-				loadConfiguredRecordSchema();
+				}
+				this.loadConfiguredRecordSchema();
 				this.loadOwnElements(null, conn);
 				this.setEtlRecordClass(org.openmrs.module.epts.etl.model.pojo.generic.GenericDatabaseObject.class);
 				this.setFullLoaded(true);
@@ -356,7 +804,7 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 			return;
 		}
 
-		boolean alreadyLoaded = this.isFullLoaded();
+		alreadyLoaded = this.isFullLoaded();
 
 		if (!alreadyLoaded) {
 			this.schemaMetadataLoadSource = SchemaMetadataLoadSource.NOT_LOADED;
@@ -370,12 +818,12 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 
 			this.attachPhysicalTableConfiguration(conn);
 
-			this.fullLoadLogSuppressed = physicalMetadataLoadedFromStaticData;
+			this.fullLoadLogSuppressed = this.physicalMetadataLoadedFromStaticData;
 
 			TableConfiguration.super.fullLoad(conn);
 
 			if (this.isFullLoaded()) {
-				this.schemaMetadataLoadSource = physicalMetadataLoadedFromStaticData
+				this.schemaMetadataLoadSource = this.physicalMetadataLoadedFromStaticData
 						? SchemaMetadataLoadSource.STATIC_DATA
 						: SchemaMetadataLoadSource.JDBC;
 			}
@@ -383,21 +831,9 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 			this.fullLoadLogSuppressed = false;
 		}
 
-		if (physicalMetadataLoadedFromStaticData && !alreadyLoaded && this.isFullLoaded()) {
+		if (this.physicalMetadataLoadedFromStaticData && !alreadyLoaded && this.isFullLoaded()) {
 			this.getRelatedEtlConf().debug("Full load done using existing static data for table {}", this);
 		}
-	}
-
-	@Override
-	@JsonIgnore
-	public boolean isFullLoadLogSuppressed() {
-		return fullLoadLogSuppressed;
-	}
-
-	@Override
-	@JsonIgnore
-	public SchemaMetadataLoadSource getSchemaMetadataLoadSource() {
-		return schemaMetadataLoadSource;
 	}
 
 	@Override
@@ -406,10 +842,10 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 
 		TableConfiguration.super.init(relatedParent, etlSchemaObject, srcConn, dstConn);
 
-		if (hasParents()) {
+		if (this.hasParents()) {
 
 			for (ParentTable p : this.getParents()) {
-				p.setEtlSide(requireEtlSide());
+				p.setEtlSide(this.requireEtlSide());
 				p.setResolvedResource(this.getResolvedResource());
 				p.setParentConf(this.getParentConf());
 			}
@@ -418,8 +854,10 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 	}
 
 	private void attachPhysicalTableConfiguration(Connection conn) throws DBException {
-		if (this.physicalTableConfiguration != null)
+
+		if (this.physicalTableConfiguration != null) {
 			return;
+		}
 
 		try {
 			PhysicalTableMetadata metadata = this.resolvePhysicalTableMetadata(conn);
@@ -444,31 +882,35 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 	private PhysicalTableMetadata resolvePhysicalTableMetadata(Connection conn)
 			throws java.io.IOException, SQLException {
 
+		SchemaMetadataMode mode;
+
 		if (this.getRelatedEtlConf().isDatabaseModelRegenerationMode()) {
 			this.physicalMetadataLoadedFromStaticData = false;
 			return null;
 		}
 
-		SchemaMetadataMode mode = this.getRelatedEtlConf().getSchemaMetadataMode();
+		mode = this.getRelatedEtlConf().getSchemaMetadataMode();
 
 		if (mode != null && mode.usesFilesFirst()) {
 			FilePhysicalTableMetadataRepository files = new FilePhysicalTableMetadataRepository(
 					this.getRelatedEtlConf().getSchemaMetadataDirectory());
-			String dataModelId = resolveDataModelId();
+			String dataModelId = this.resolveDataModelId();
 			java.util.Optional<PhysicalTableMetadata> stored = utilities.stringHasValue(dataModelId)
 					? files.find(dataModelId, this.getTableName())
-					: files.find(resolvePojoPackage(), this.getSchema(), this.getTableName());
+					: files.find(this.resolvePojoPackage(), this.getSchema(), this.getTableName());
 
 			if (stored.isPresent()) {
 
 				try {
-					validateManifestAssociation(stored.get());
+					this.validateManifestAssociation(stored.get());
 					this.physicalMetadataLoadedFromStaticData = true;
 					return stored.get();
 				} catch (java.io.IOException exception) {
 					this.physicalMetadataLoadedFromStaticData = false;
-					if (!mode.allowsJdbcFallback())
+
+					if (!mode.allowsJdbcFallback()) {
 						throw exception;
+					}
 					this.logWarn("Ignoring incompatible precompiled metadata for {}.{}: {}", this.getSchema(),
 							this.getTableName(), exception.getMessage());
 				}
@@ -477,6 +919,7 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 			if (!mode.allowsJdbcFallback()) {
 				String modelDescription = utilities.stringHasValue(dataModelId) ? "data model " + dataModelId
 						: "schema " + this.getSchema();
+
 				throw new java.io.IOException("Precompiled schema metadata not found for " + modelDescription + "."
 						+ this.getTableName() + " under " + this.getRelatedEtlConf().getSchemaMetadataDirectory()
 						+ ". Run DATABASE_MODEL_GENERATION to create it.");
@@ -492,21 +935,25 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 		java.io.File manifestFile = new java.io.File(metadataDirectory, "manifest.json").getAbsoluteFile();
 		DatabaseModelManifest manifest = new FileDatabaseModelManifestRepository(metadataDirectory).read();
 		String expectedKey = metadata.getKey().toString();
-		String expectedClass = this.generateFullClassName(requireEtlSide());
+		String expectedClass = this.generateFullClassName(this.requireEtlSide());
 		String expectedFingerprint = PhysicalTableMetadataFingerprint.sha256(metadata);
 		DatabaseModelManifest.Entry matchingClass = null;
 		List<String> classesForKey = new ArrayList<>();
 
 		for (DatabaseModelManifest.Entry entry : manifest.getEntries()) {
-			if (!expectedKey.equals(entry.getMetadataKey()))
+
+			if (!expectedKey.equals(entry.getMetadataKey())) {
 				continue;
+			}
 
 			classesForKey.add(entry.getGeneratedClassName());
 
 			if (expectedClass.equals(entry.getGeneratedClassName())) {
 				matchingClass = entry;
-				if (expectedFingerprint.equals(entry.getMetadataFingerprint()))
+
+				if (expectedFingerprint.equals(entry.getMetadataFingerprint())) {
 					return;
+				}
 			}
 		}
 
@@ -531,12 +978,7 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 	}
 
 	private boolean usesResolvedStaticSchemaMetadata() {
-		return physicalMetadataLoadedFromStaticData;
-	}
-
-	@JsonIgnore
-	public PhysicalTableConfiguration getPhysicalTableConfiguration() {
-		return physicalTableConfiguration;
+		return this.physicalMetadataLoadedFromStaticData;
 	}
 
 	@Override
@@ -549,16 +991,18 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 
 		synchronized (this.physicalTableConfiguration) {
 
+			List<Field> physicalFields;
+
 			if (this.physicalTableConfiguration.hasFields()) {
-				this.fields = filterIgnorableFields(this.physicalTableConfiguration.copyFields());
+				this.fields = this.filterIgnorableFields(this.physicalTableConfiguration.copyFields());
 				this.setFieldsLoaded(true);
 				return;
 			}
 
-			this.logDebug("Loading physical fields for table " + getFullTableDescription());
-			List<Field> physicalFields = DBUtilities.getTableFields(this.getTableName(), this.getSchema(), conn);
+			this.logDebug("Loading physical fields for table " + this.getFullTableDescription());
+			physicalFields = DBUtilities.getTableFields(this.getTableName(), this.getSchema(), conn);
 			this.physicalTableConfiguration.initializeFields(physicalFields);
-			this.fields = filterIgnorableFields(this.physicalTableConfiguration.copyFields());
+			this.fields = this.filterIgnorableFields(this.physicalTableConfiguration.copyFields());
 			this.setFieldsLoaded(true);
 		}
 	}
@@ -577,8 +1021,10 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 
 	@Override
 	public void loadPrimaryKeyInfo(Connection conn) throws DBException {
-		if (this.isPrimaryKeyInfoLoaded())
+
+		if (this.isPrimaryKeyInfoLoaded()) {
 			return;
+		}
 
 		// Explicit/manual PK configuration is contextual and must not populate the
 		// physical cache for other usages of the same table.
@@ -607,10 +1053,12 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 
 	@Override
 	public void loadUniqueKeys(Connection conn) {
-		if (this.isUniqueKeyInfoLoaded())
-			return;
 
-		if (usesResolvedStaticSchemaMetadata()) {
+		if (this.isUniqueKeyInfoLoaded()) {
+			return;
+		}
+
+		if (this.usesResolvedStaticSchemaMetadata()) {
 			this.uniqueKeys = this.physicalTableConfiguration.copyUniqueKeys(this);
 
 			if (this.uniqueKeys != null && utilities.listHasElement(this.ignorableFields)) {
@@ -653,36 +1101,43 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 	@Override
 	public void loadParents(Connection conn) throws DBException {
 
-		if (!usesResolvedStaticSchemaMetadata()) {
+		List<ParentTable> resolved;
+
+		if (!this.usesResolvedStaticSchemaMetadata()) {
 			TableConfiguration.super.loadParents(conn);
 
-			this.physicalTableConfiguration.initializeImportedForeignKeys(toPhysicalImportedForeignKeys());
+			this.physicalTableConfiguration.initializeImportedForeignKeys(this.toPhysicalImportedForeignKeys());
 
 			return;
 		}
 
-		if (this.isParentsLoaded())
+		if (this.isParentsLoaded()) {
 			return;
+		}
 
-		List<ParentTable> resolved = new ArrayList<>();
+		resolved = new ArrayList<>();
 
 		for (PhysicalForeignKeyMetadata foreignKey : this.physicalTableConfiguration.getImportedForeignKeys()) {
 
 			ParentTableImpl parent = ParentTableImpl.init(foreignKey.getReferencedTable(), foreignKey.getName(), this);
+			List<RefMapping> mappings;
 
-			parent.setEtlSide(requireEtlSide());
+			parent.setEtlSide(this.requireEtlSide());
 			parent.setResolvedResource(this.getResolvedResource());
 			parent.setSchema(
-					resolveReferencedSchema(foreignKey.getReferencedSchema(), foreignKey.getReferencedCatalog()));
+					this.resolveReferencedSchema(foreignKey.getReferencedSchema(), foreignKey.getReferencedCatalog()));
 			parent.setParentConf(this.getParentConf());
-			List<RefMapping> mappings = new ArrayList<>();
+			mappings = new ArrayList<>();
 
 			for (PhysicalForeignKeyMetadata.PhysicalForeignKeyMapping physicalMapping : foreignKey.getMappings()) {
-				if (utilities.containsAll(this.getIgnorableFields(), physicalMapping.getChildColumn()))
+				RefMapping mapping;
+				Field childField;
+
+				if (utilities.containsAll(this.getIgnorableFields(), physicalMapping.getChildColumn())) {
 					continue;
-				RefMapping mapping = RefMapping.fastCreate(physicalMapping.getChildColumn(),
-						physicalMapping.getParentColumn());
-				Field childField = this.getField(physicalMapping.getChildColumn());
+				}
+				mapping = RefMapping.fastCreate(physicalMapping.getChildColumn(), physicalMapping.getParentColumn());
+				childField = this.getField(physicalMapping.getChildColumn());
 
 				if (childField != null) {
 					mapping.getChildField().setDataType(childField.getDataType());
@@ -695,9 +1150,9 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 			parent.setRefMapping(mappings);
 
 			if (!mappings.isEmpty()) {
-				applyConfiguredParentContext(parent);
+				this.applyConfiguredParentContext(parent);
 				resolved.add(parent);
-				markSharedPrimaryKey(parent);
+				this.markSharedPrimaryKey(parent);
 			}
 		}
 
@@ -709,25 +1164,31 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 	@Override
 	public void loadChildren(Connection conn) throws SQLException {
 
-		if (!usesResolvedStaticSchemaMetadata()) {
+		List<ChildTable> children;
+
+		if (!this.usesResolvedStaticSchemaMetadata()) {
 			TableConfiguration.super.loadChildren(conn);
 
 			if (this.isMustLoadChildrenInfo()) {
-				this.physicalTableConfiguration.initializeExportedForeignKeys(toPhysicalExportedForeignKeys());
+				this.physicalTableConfiguration.initializeExportedForeignKeys(this.toPhysicalExportedForeignKeys());
 			}
 			return;
 		}
-		if (!this.isMustLoadChildrenInfo())
+
+		if (!this.isMustLoadChildrenInfo()) {
 			return;
-		List<ChildTable> children = new ArrayList<>();
+		}
+		children = new ArrayList<>();
 
 		for (PhysicalExportedForeignKeyMetadata foreignKey : this.physicalTableConfiguration.getExportedForeignKeys()) {
 			ChildTable child = ChildTable.init(foreignKey.getChildTable(), foreignKey.getName(), this);
-			child.setEtlSide(requireEtlSide());
+			List<RefMapping> mappings;
+
+			child.setEtlSide(this.requireEtlSide());
 			child.setResolvedResource(this.getResolvedResource());
-			child.setSchema(resolveReferencedSchema(foreignKey.getChildSchema(), foreignKey.getChildCatalog()));
+			child.setSchema(this.resolveReferencedSchema(foreignKey.getChildSchema(), foreignKey.getChildCatalog()));
 			child.setParentConf(this.getParentConf());
-			List<RefMapping> mappings = new ArrayList<>();
+			mappings = new ArrayList<>();
 
 			for (PhysicalForeignKeyMetadata.PhysicalForeignKeyMapping physicalMapping : foreignKey.getMappings()) {
 				RefMapping mapping = RefMapping.fastCreate(physicalMapping.getChildColumn(),
@@ -749,19 +1210,25 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 
 	private List<PhysicalForeignKeyMetadata> toPhysicalImportedForeignKeys() {
 		List<PhysicalForeignKeyMetadata> foreignKeys = new ArrayList<>();
-		if (!this.hasParentRefInfo())
+
+		if (!this.hasParentRefInfo()) {
 			return foreignKeys;
+		}
 
 		for (ParentTable parent : this.getParentRefInfo()) {
-			if (Boolean.TRUE.equals(parent.isManualyConfigured()) || !parent.hasMapping())
+			List<PhysicalForeignKeyMetadata.PhysicalForeignKeyMapping> mappings;
+			String portableSchema;
+
+			if (Boolean.TRUE.equals(parent.isManualyConfigured()) || !parent.hasMapping()) {
 				continue;
-			List<PhysicalForeignKeyMetadata.PhysicalForeignKeyMapping> mappings = new ArrayList<>();
+			}
+			mappings = new ArrayList<>();
 
 			for (RefMapping mapping : parent.getRefMapping()) {
 				mappings.add(new PhysicalForeignKeyMetadata.PhysicalForeignKeyMapping(mapping.getChildFieldName(),
 						mapping.getParentFieldName()));
 			}
-			String portableSchema = toPortableReferencedSchema(parent.getSchema());
+			portableSchema = this.toPortableReferencedSchema(parent.getSchema());
 			foreignKeys.add(new PhysicalForeignKeyMetadata(parent.getRefCode(), portableSchema, portableSchema,
 					parent.getTableName(), mappings));
 		}
@@ -770,19 +1237,25 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 
 	private List<PhysicalExportedForeignKeyMetadata> toPhysicalExportedForeignKeys() {
 		List<PhysicalExportedForeignKeyMetadata> foreignKeys = new ArrayList<>();
-		if (!this.hasChildRefInfo())
+
+		if (!this.hasChildRefInfo()) {
 			return foreignKeys;
+		}
 
 		for (ChildTable child : this.getChildRefInfo()) {
-			if (Boolean.TRUE.equals(child.isManualyConfigured()) || !child.hasMapping())
+			List<PhysicalForeignKeyMetadata.PhysicalForeignKeyMapping> mappings;
+			String portableSchema;
+
+			if (Boolean.TRUE.equals(child.isManualyConfigured()) || !child.hasMapping()) {
 				continue;
-			List<PhysicalForeignKeyMetadata.PhysicalForeignKeyMapping> mappings = new ArrayList<>();
+			}
+			mappings = new ArrayList<>();
 
 			for (RefMapping mapping : child.getRefMapping()) {
 				mappings.add(new PhysicalForeignKeyMetadata.PhysicalForeignKeyMapping(mapping.getChildFieldName(),
 						mapping.getParentFieldName()));
 			}
-			String portableSchema = toPortableReferencedSchema(child.getSchema());
+			portableSchema = this.toPortableReferencedSchema(child.getSchema());
 			foreignKeys.add(new PhysicalExportedForeignKeyMetadata(child.getRefCode(), portableSchema, portableSchema,
 					child.getTableName(), mappings));
 		}
@@ -796,25 +1269,31 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 	 * explicit schema.
 	 */
 	private String toPortableReferencedSchema(String referencedSchema) {
-		String dataModelId = resolveDataModelId();
-		if (utilities.stringHasValue(dataModelId) && sameSchema(referencedSchema, this.getSchema()))
+		String dataModelId = this.resolveDataModelId();
+
+		if (utilities.stringHasValue(dataModelId) && this.sameSchema(referencedSchema, this.getSchema())) {
 			return "";
+		}
 		return referencedSchema;
 	}
 
 	private String resolveDataModelId() {
-		return this.getRelatedEtlConf().getDataModelId(requireEtlSide());
+		return this.getRelatedEtlConf().getDataModelId(this.requireEtlSide());
 	}
 
 	private String resolvePojoPackage() {
-		return this.getRelatedEtlConf().getPojoPackage(requireEtlSide());
+		return this.getRelatedEtlConf().getPojoPackage(this.requireEtlSide());
 	}
 
 	private String resolveReferencedSchema(String schema, String catalog) {
-		if (utilities.stringHasValue(schema))
+
+		if (utilities.stringHasValue(schema)) {
 			return schema;
-		if (utilities.stringHasValue(catalog))
+		}
+
+		if (utilities.stringHasValue(catalog)) {
 			return catalog;
+		}
 		return this.getSchema();
 	}
 
@@ -839,18 +1318,22 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 					"Cannot synchronize a table that is not full-loaded: " + this.getFullTableDescription());
 		}
 		this.physicalTableConfiguration.synchronizeFromLoadedTable(this.getFields(), this.getPrimaryKey(),
-				this.getUniqueKeys(), toPhysicalImportedForeignKeys(), toPhysicalExportedForeignKeys());
+				this.getUniqueKeys(), this.toPhysicalImportedForeignKeys(), this.toPhysicalExportedForeignKeys());
 	}
 
 	private void applyConfiguredParentContext(ParentTableImpl discovered) {
-		if (!utilities.listHasElement(this.getParents()))
+
+		if (!utilities.listHasElement(this.getParents())) {
 			return;
+		}
 
 		for (ParentTable configured : this.getParents()) {
 			boolean sameReference = utilities.stringHasValue(configured.getRefCode())
 					&& configured.getRefCode().equals(discovered.getRefCode());
-			if (!sameReference && !configured.getTableName().equals(discovered.getTableName()))
+
+			if (!sameReference && !configured.getTableName().equals(discovered.getTableName())) {
 				continue;
+			}
 			discovered.setConditionalFields(configured.getConditionalFields());
 			discovered.setDefaultValueDueInconsistency(configured.getDefaultValueDueInconsistency());
 			discovered.setSetNullDueInconsistency(configured.isSetNullDueInconsistency());
@@ -876,8 +1359,10 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 	}
 
 	private void addManualOnlyParents(List<ParentTable> resolved) {
-		if (!utilities.listHasElement(this.getParents()))
+
+		if (!utilities.listHasElement(this.getParents())) {
 			return;
+		}
 
 		for (ParentTable configured : this.getParents()) {
 			boolean alreadyResolved = false;
@@ -897,7 +1382,7 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 			if (!alreadyResolved && configured.hasMapping()) {
 				configured.setChildTableConf(this);
 				configured.setParentConf(this.getParentConf());
-				configured.setEtlSide(requireEtlSide());
+				configured.setEtlSide(this.requireEtlSide());
 				configured.setResolvedResource(this.getResolvedResource());
 				configured.setManualyConfigured(true);
 				resolved.add(configured);
@@ -906,10 +1391,14 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 	}
 
 	private void markSharedPrimaryKey(ParentTableImpl parent) {
-		if (this.getPrimaryKey() == null || parent.getRefMapping() == null)
+		List<String> primaryKeyFields;
+		List<String> childFields;
+
+		if (this.getPrimaryKey() == null || parent.getRefMapping() == null) {
 			return;
-		List<String> primaryKeyFields = this.getPrimaryKey().generateListFromFieldsNames();
-		List<String> childFields = new ArrayList<>();
+		}
+		primaryKeyFields = this.getPrimaryKey().generateListFromFieldsNames();
+		childFields = new ArrayList<>();
 		for (RefMapping mapping : parent.getRefMapping())
 			childFields.add(mapping.getChildFieldName());
 
@@ -920,11 +1409,16 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 
 	@Override
 	public Boolean useAutoIncrementId(Connection conn) throws DBException {
-		if (!usesResolvedStaticSchemaMetadata())
+		Field primaryKeyField;
+
+		if (!this.usesResolvedStaticSchemaMetadata()) {
 			return TableConfiguration.super.useAutoIncrementId(conn);
-		if (this.getPrimaryKey() == null || this.getPrimaryKey().isCompositeKey())
+		}
+
+		if (this.getPrimaryKey() == null || this.getPrimaryKey().isCompositeKey()) {
 			return false;
-		Field primaryKeyField = this.getField(this.getPrimaryKey().retrieveSimpleKeyColumnName());
+		}
+		primaryKeyField = this.getField(this.getPrimaryKey().retrieveSimpleKeyColumnName());
 		return primaryKeyField != null && Boolean.TRUE.equals(primaryKeyField.isAutoIncrement());
 	}
 
@@ -958,175 +1452,23 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 		}
 
 		try {
-			this.setEtlRecordClass(this.generateEtlRecordClass(requireEtlSide()));
+			this.setEtlRecordClass(this.generateEtlRecordClass(this.requireEtlSide()));
 		} catch (PojoNotFoundException e) {
 		}
 	}
 
-	@Override
-	public AutoIncrementHandlingType getAutoIncrementHandlingType() {
-		return autoIncrementHandlingType;
-	}
-
-	@Override
-	public Integer getPrimaryKeyInitialIncrementValue() {
-		return primaryKeyInitialIncrementValue;
-	}
-
-	@Override
-	public void setPrimaryKeyInitialIncrementValue(Integer primaryKeyInitialIncrementValue) {
-		this.primaryKeyInitialIncrementValue = primaryKeyInitialIncrementValue;
-	}
-
-	@Override
-	public void setAutoIncrementHandlingType(AutoIncrementHandlingType autoIncrementHandlingType) {
-		this.autoIncrementHandlingType = autoIncrementHandlingType;
-	}
-
-	public Boolean isIgnoreMissingParameters() {
-		return isTrue(ignoreMissingParameters);
-	}
-
 	public Boolean ignoreMissingParameters() {
-		return isTrue(ignoreMissingParameters);
-	}
-
-	public void setIgnoreMissingParameters(Boolean ignoreMissingParameters) {
-		this.ignoreMissingParameters = ignoreMissingParameters;
-	}
-
-	public String getManualMapPrimaryKeyOnField() {
-		return manualMapPrimaryKeyOnField;
-	}
-
-	public void setManualMapPrimaryKeyOnField(String manualMapPrimaryKeyOnField) {
-		this.manualMapPrimaryKeyOnField = manualMapPrimaryKeyOnField;
-	}
-
-	public Boolean isUseMysqlInsertIgnore() {
-		return isTrue(useMysqlInsertIgnore);
+		return isTrue(this.ignoreMissingParameters);
 	}
 
 	@Override
 	public Boolean useMysqlInsertIgnore() {
-		return isUseMysqlInsertIgnore();
-	}
-
-	public void setUseMysqlInsertIgnore(Boolean useMysqlInsertIgnore) {
-		this.useMysqlInsertIgnore = useMysqlInsertIgnore;
-	}
-
-	@Override
-	public Boolean isParentsLoaded() {
-		return isTrue(parentsLoaded);
-	}
-
-	@Override
-	public void setParentsLoaded(Boolean parentsLoaded) {
-		this.parentsLoaded = parentsLoaded;
-	}
-
-	@Override
-	public Boolean isFieldsLoaded() {
-		return isTrue(fieldsLoaded);
-	}
-
-	@Override
-	public void setFieldsLoaded(Boolean fieldsLoaded) {
-		this.fieldsLoaded = fieldsLoaded;
-	}
-
-	@Override
-	public Boolean isTableNameInfoLoaded() {
-		return isTrue(tableNameInfoLoaded);
-	}
-
-	@Override
-	public void setTableNameInfoLoaded(Boolean tableNameInfoLoaded) {
-		this.tableNameInfoLoaded = tableNameInfoLoaded;
-	}
-
-	@Override
-	public Boolean isPrimaryKeyInfoLoaded() {
-		return isTrue(primaryKeyInfoLoaded);
-	}
-
-	@Override
-	public void setPrimaryKeyInfoLoaded(Boolean primaryKeyInfoLoaded) {
-		this.primaryKeyInfoLoaded = primaryKeyInfoLoaded;
-	}
-
-	@Override
-	public Boolean isUniqueKeyInfoLoaded() {
-		return isTrue(uniqueKeyInfoLoaded);
-	}
-
-	@Override
-	public void setUniqueKeyInfoLoaded(Boolean uniqueKeyInfoLoaded) {
-		this.uniqueKeyInfoLoaded = uniqueKeyInfoLoaded;
+		return this.isUseMysqlInsertIgnore();
 	}
 
 	@Override
 	public Boolean includePrimaryKeyOnInsert() {
-		return isTrue(includePrimaryKeyOnInsert);
-	}
-
-	@Override
-	public void setIncludePrimaryKeyOnInsert(Boolean includePrimaryKeyOnInsert) {
-		this.includePrimaryKeyOnInsert = includePrimaryKeyOnInsert;
-	}
-
-	public Boolean isIncludePrimaryKeyOnInsert() {
-		return isTrue(includePrimaryKeyOnInsert);
-	}
-
-	@Override
-	public String getInsertSQLQuestionMarksWithObjectId() {
-		return insertSQLQuestionMarksWithObjectId;
-	}
-
-	@Override
-	public void setInsertSQLQuestionMarksWithObjectId(String insertSQLQuestionMarksWithObjectId) {
-		this.insertSQLQuestionMarksWithObjectId = insertSQLQuestionMarksWithObjectId;
-	}
-
-	@Override
-	public String getInsertSQLQuestionMarksWithoutObjectId() {
-		return insertSQLQuestionMarksWithoutObjectId;
-	}
-
-	@Override
-	public void setInsertSQLQuestionMarksWithoutObjectId(String insertSQLQuestionMarksWithoutObjectId) {
-		this.insertSQLQuestionMarksWithoutObjectId = insertSQLQuestionMarksWithoutObjectId;
-	}
-
-	public void setUsingManualDefinedAlias(Boolean usingManualDefinedAlias) {
-		this.usingManualDefinedAlias = usingManualDefinedAlias;
-	}
-
-	@Override
-	public Boolean isUsingManualDefinedAlias() {
-		return isTrue(this.usingManualDefinedAlias);
-	}
-
-	@Override
-	public String getSchema() {
-		return schema;
-	}
-
-	@Override
-	public void setSchema(String schema) {
-		this.schema = schema;
-	}
-
-	@Override
-	public List<String> getIgnorableFields() {
-		return ignorableFields;
-	}
-
-	@Override
-	public void setIgnorableFields(List<String> ignorableFields) {
-		this.ignorableFields = ignorableFields;
+		return isTrue(this.includePrimaryKeyOnInsert);
 	}
 
 	@Override
@@ -1134,7 +1476,7 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 
 		if (this.primaryKey != null) {
 
-			if (!isPrimaryKeyInfoLoaded()) {
+			if (!this.isPrimaryKeyInfoLoaded()) {
 				this.primaryKey.setManualConfigured(true);
 
 				try {
@@ -1146,18 +1488,19 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 				this.setPrimaryKeyInfoLoaded(true);
 				this.primaryKey.setKeyName("pk");
 
-				if (!isFieldsLoaded()) {
-					loadFields(conn);
+				if (!this.isFieldsLoaded()) {
+					this.loadFields(conn);
 				}
 
 				for (Field key : this.primaryKey.getFields()) {
-					Field field = getField(key.getName());
+					Field field = this.getField(key.getName());
 
 					if (field != null) {
 						key.setDataType(field.getDataType());
 					} else {
-						throw new ForbiddenOperationException("The field '" + key.getName()
-								+ "' defined as part of primaryKey cannot found on table " + getFullTableName() + "'");
+						throw new ForbiddenOperationException(
+								"The field '" + key.getName() + "' defined as part of primaryKey cannot found on table "
+										+ this.getFullTableName() + "'");
 					}
 				}
 			}
@@ -1169,272 +1512,18 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 	private void tryToManualLoadConfiguredPk(Connection conn) throws DBException {
 
 		try {
-			loadManualConfiguredPk(conn);
+			this.loadManualConfiguredPk(conn);
 		} catch (ForbiddenOperationException e) {
 		}
 	}
 
 	@Override
-	public PrimaryKey getPrimaryKey() {
-
-		if (isPrimaryKeyInfoLoaded()) {
-			return primaryKey;
-		}
-
-		OpenConnection conn = null;
-
-		try {
-			conn = this.openConnection(this);
-
-			tryToManualLoadConfiguredPk(conn);
-
-			loadPrimaryKeyInfo(conn);
-
-			return this.primaryKey;
-		} catch (DBException e) {
-			throw new RuntimeException(e);
-		} finally {
-			finalizeConnection(conn, this);
-		}
-	}
-
-	public ConflictResolutionType getOnConflict() {
-		return onConflict;
-	}
-
-	public void setOnConflict(ConflictResolutionType onConflict) {
-		this.onConflict = onConflict;
-	}
-
-	@Override
 	public ConflictResolutionType onConflict() {
-		return getOnConflict();
-	}
-
-	public void setPrimaryKey(PrimaryKey primaryKey) {
-		this.primaryKey = primaryKey;
-
-		if (hasPK()) {
-			this.getPrimaryKey().setTabConf(this);
-		}
-	}
-
-	public Boolean isAllRelatedTablesFullLoaded() {
-		return isTrue(allRelatedTablesFullLoaded);
-	}
-
-	public void setAllRelatedTablesFullLoaded(Boolean allRelatedTablesFullLoaded) {
-		this.allRelatedTablesFullLoaded = allRelatedTablesFullLoaded;
-	}
-
-	public Class<? extends EtlDatabaseObject> getEtlRecordClass() {
-		return this.etlRecordClass;
-	}
-
-	public void setFullLoaded(Boolean fullLoaded) {
-		this.fullLoaded = fullLoaded;
-	}
-
-	public void setInsertSQLWithObjectId(String insertSQLWithObjectId) {
-		this.insertSQLWithObjectId = insertSQLWithObjectId;
-	}
-
-	public void setInsertSQLWithoutObjectId(String insertSQLWithoutObjectId) {
-		this.insertSQLWithoutObjectId = insertSQLWithoutObjectId;
-	}
-
-	@Override
-	public void setUpdateSql(String updateSQL) {
-		this.updateSql = updateSQL;
-	}
-
-	public String getTableAlias() {
-		return tableAlias;
-	}
-
-	@Override
-	public String getAlias() {
-		return getTableAlias();
-	}
-
-	public void setTableAlias(String tableAlias) {
-
-		if (hasAlias() && !hasDynamicAlias() && !tableAlias.equals(this.getTableAlias())) {
-			throw new ForbiddenOperationException("This table has already an alias and change is forbidden!");
-		}
-
-		this.tableAlias = tableAlias;
-	}
-
-	@Override
-	public DatabaseObjectLoaderHelper getLoadHealper() {
-		return this.loadHealper;
-	}
-
-	public String getInsertSQLWithObjectId() {
-		return insertSQLWithObjectId;
-	}
-
-	public String getInsertSQLWithoutObjectId() {
-		return insertSQLWithoutObjectId;
-	}
-
-	public String getUpdateSql() {
-		return updateSql;
-	}
-
-	@Override
-	public String getExtraConditionForExtract() {
-		return extraConditionForExtract;
-	}
-
-	@Override
-	public void setExtraConditionForExtract(String extraConditionForExtract) {
-		this.extraConditionForExtract = extraConditionForExtract;
-	}
-
-	public Boolean isMustLoadChildrenInfo() {
-		return isTrue(mustLoadChildrenInfo);
-	}
-
-	public void setMustLoadChildrenInfo(Boolean mustLoadChildrenInfo) {
-		this.mustLoadChildrenInfo = mustLoadChildrenInfo;
-	}
-
-	public Boolean isAutoIncrementId() {
-		return isTrue(autoIncrementId);
-	}
-
-	public void setAutoIncrementId(Boolean autoIncrementId) {
-		this.autoIncrementId = autoIncrementId;
-	}
-
-	public List<List<Field>> getWinningRecordFieldsInfo() {
-		return winningRecordFieldsInfo;
-	}
-
-	public void setWinningRecordFieldsInfo(List<List<Field>> winningRecordFieldsInfo) {
-		this.winningRecordFieldsInfo = winningRecordFieldsInfo;
+		return this.getOnConflict();
 	}
 
 	public Boolean hasWinningRecordsInfo() {
 		return this.winningRecordFieldsInfo != null;
-	}
-
-	@SuppressWarnings("unchecked")
-	@Override
-	public List<ParentTable> getParentRefInfo() {
-		return (List<ParentTable>) parentRefInfo;
-	}
-
-	public void setParentRefInfo(List<? extends ParentTable> parentRefInfo) {
-		this.parentRefInfo = parentRefInfo;
-	}
-
-	public void setChildRefInfo(List<ChildTable> childRefInfo) {
-		this.childRefInfo = childRefInfo;
-	}
-
-	public List<Field> getFields() {
-		return fields;
-	}
-
-	public void setFields(List<Field> fields) {
-		this.fields = fields;
-	}
-
-	public List<UniqueKeyInfo> getUniqueKeys() {
-		return uniqueKeys;
-	}
-
-	public void setUniqueKeys(List<UniqueKeyInfo> uniqueKeys) {
-		this.uniqueKeys = uniqueKeys;
-	}
-
-	public List<String> getObservationDateFields() {
-		return observationDateFields;
-	}
-
-	public void setObservationDateFields(List<String> observationDateFields) {
-		this.observationDateFields = observationDateFields;
-	}
-
-	public Boolean isRemoveForbidden() {
-		return removeForbidden;
-	}
-
-	public void setRemoveForbidden(Boolean removeForbidden) {
-		this.removeForbidden = removeForbidden;
-	}
-
-	@Override
-	public List<ChildTable> getChildRefInfo() {
-
-		if (!this.mustLoadChildrenInfo) {
-			throw new ForbiddenOperationException(
-					"The table configuration is set to not load Children. Please change configuration if you what to access Children ifo.");
-		}
-
-		return this.childRefInfo;
-	}
-
-	public List<ParentTable> getParents() {
-		return parents;
-	}
-
-	public void setParents(List<ParentTable> parents) {
-		this.parents = parents;
-	}
-
-	public String getSharePkWith() {
-		return sharePkWith;
-	}
-
-	public void setSharePkWith(String sharePkWith) {
-		this.sharePkWith = sharePkWith;
-	}
-
-	@Override
-	public EtlDataConfiguration getParentConf() {
-		return parentConf;
-	}
-
-	public void setParentConf(EtlDataConfiguration parentConf) {
-		this.parentConf = (EtlDataConfiguration) parentConf;
-	}
-
-	public String getTableName() {
-		return tableName;
-	}
-
-	public void setTableName(String tableName) {
-		this.tableName = tableName;
-	}
-
-	public void setEtlRecordClass(Class<? extends EtlDatabaseObject> syncRecordClass) {
-		this.etlRecordClass = syncRecordClass;
-	}
-
-	@Override
-	public Boolean isMetadata() {
-		return isTrue(metadata);
-	}
-
-	public void setMetadata(Boolean metadata) {
-		this.metadata = metadata;
-	}
-
-	@JsonIgnore
-	public Boolean isFullLoaded() {
-		return isTrue(fullLoaded);
-	}
-
-	public Boolean isDisabled() {
-		return isTrue(disabled);
-	}
-
-	public void setDisabled(Boolean disabled) {
-		this.disabled = disabled;
 	}
 
 	@Override
@@ -1445,9 +1534,9 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 	@Override
 	@JsonIgnore
 	public String toString() {
-		String toString = "Table [" + getFullTableDescription();
+		String toString = "Table [" + this.getFullTableDescription();
 
-		toString += hasPK() ? ", pk: " + this.primaryKey : "";
+		toString += this.hasPK() ? ", pk: " + this.primaryKey : "";
 
 		toString += ", schemaMetadataLoadSource: " + this.schemaMetadataLoadSource;
 
@@ -1458,57 +1547,56 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 
 	@Override
 	public boolean equals(Object obj) {
-		if (obj == null)
-			return false;
-		if (!(obj instanceof AbstractTableConfiguration))
-			return false;
 
-		return getFullTableName().equalsIgnoreCase(((AbstractTableConfiguration) obj).getFullTableName());
+		if (obj == null) {
+			return false;
+		}
+
+		if (!(obj instanceof AbstractTableConfiguration)) {
+			return false;
+		}
+
+		return this.getFullTableName().equalsIgnoreCase(((AbstractTableConfiguration) obj).getFullTableName());
 	}
 
 	@Override
 	public int compareTo(AbstractTableConfiguration o) {
-		if (this.equals(o))
+
+		if (this.equals(o)) {
 			return 0;
+		}
 
 		return this.tableName.compareTo(o.getTableName());
 	}
 
 	public void tryToReplacePlaceholders(EtlDatabaseObject schemaInfoSrc) {
-		this.setIgnorableFields(utilities.tryToReplacePlaceholdersAll(getIgnorableFields(), schemaInfoSrc));
-		setTableAlias(utilities.tryToReplacePlaceholders(getTableAlias(), schemaInfoSrc));
+		this.setIgnorableFields(utilities.tryToReplacePlaceholdersAll(this.getIgnorableFields(), schemaInfoSrc));
+		this.setTableAlias(utilities.tryToReplacePlaceholders(this.getTableAlias(), schemaInfoSrc));
 
-		if (hasParents()) {
+		if (this.hasParents()) {
 
 			for (ParentTable p : this.getParents()) {
 				p.tryToReplacePlaceholders(schemaInfoSrc);
 			}
 		}
 
-		if (hasPK()) {
+		if (this.hasPK()) {
 			this.getPrimaryKey().tryToReplacePlaceholders(schemaInfoSrc);
 		}
 
-		setSharePkWith(utilities.tryToReplacePlaceholders(this.getSharePkWith(), schemaInfoSrc));
+		this.setSharePkWith(utilities.tryToReplacePlaceholders(this.getSharePkWith(), schemaInfoSrc));
 
 		this.setObservationDateFields(
 				utilities.tryToReplacePlaceholders(this.getObservationDateFields(), schemaInfoSrc));
 
-		if (hasUniqueKeys()) {
+		if (this.hasUniqueKeys()) {
 			UniqueKeyInfo.tryToReplacePlaceholders(this.getUniqueKeys(), schemaInfoSrc);
 		}
 
-		setExtraConditionForExtract(utilities.tryToReplacePlaceholders(getExtraConditionForExtract(), schemaInfoSrc));
+		this.setExtraConditionForExtract(
+				utilities.tryToReplacePlaceholders(this.getExtraConditionForExtract(), schemaInfoSrc));
 
-		tryToReplacePlaceholdersOnOwnElements(schemaInfoSrc);
-	}
-
-	public PreparedQuery getDefaultPreparedQuery() {
-		return defaultPreparedQuery;
-	}
-
-	public void setDefaultPreparedQuery(PreparedQuery defaultPreparedQuery) {
-		this.defaultPreparedQuery = defaultPreparedQuery;
+		this.tryToReplacePlaceholdersOnOwnElements(schemaInfoSrc);
 	}
 
 	@Override

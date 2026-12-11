@@ -42,6 +42,10 @@ public class ProcessController extends AbstractBaseConfiguration implements Cont
 
 	private static final EtlLogger LOG = EtlLogger.getLogger(ProcessController.class);
 
+	private static final Object LOCK = new Object();
+
+	private static CommonUtilities utilities = CommonUtilities.getInstance();
+
 	private EtlConfiguration relatedEtlConf;
 
 	private EtlOperationStatus operationStatus;
@@ -52,13 +56,11 @@ public class ProcessController extends AbstractBaseConfiguration implements Cont
 
 	private ProcessProgressInfo progressInfo;
 
-	private static CommonUtilities utilities = CommonUtilities.getInstance();
-
 	private boolean progressInfoLoaded;
 
 	/**
-	 * True when quickStatusCheck found, on the process status file, that this process
-	 * was already finished. In this case no operation controller is built.
+	 * True when quickStatusCheck found, on the process status file, that this
+	 * process was already finished. In this case no operation controller is built.
 	 */
 	private boolean finishedOnQuickStatusCheck;
 
@@ -72,8 +74,6 @@ public class ProcessController extends AbstractBaseConfiguration implements Cont
 
 	private EtlDatabaseObject schemaInfoSrc;
 
-	private static final Object LOCK = new Object();
-
 	private boolean stopRequested;
 
 	public ProcessController() {
@@ -85,15 +85,12 @@ public class ProcessController extends AbstractBaseConfiguration implements Cont
 
 		this.starter = starter;
 
-		init(configuration);
+		this.init(configuration);
 	}
 
-	public boolean isStopRequested() {
-		return stopRequested;
-	}
-
-	public void setStopRequested(boolean stopRequested) {
-		this.stopRequested = stopRequested;
+	@Override
+	public EtlConfiguration getRelatedEtlConf() {
+		return this.relatedEtlConf;
 	}
 
 	@Override
@@ -106,23 +103,102 @@ public class ProcessController extends AbstractBaseConfiguration implements Cont
 		this.operationStatus = status;
 	}
 
-	public void setSchemaInfoSrc(EtlDatabaseObject schemaInfoSrc) {
-		this.schemaInfoSrc = schemaInfoSrc;
+	@JsonIgnore
+	public String getControllerId() {
+		return this.controllerId;
+	}
+
+	public ProcessProgressInfo getProgressInfo() {
+		return this.progressInfo;
+	}
+
+	public boolean isProgressInfoLoaded() {
+		return this.progressInfoLoaded;
+	}
+
+	@JsonIgnore
+	public boolean isFinishedOnQuickStatusCheck() {
+		return this.finishedOnQuickStatusCheck;
+	}
+
+	public boolean isFinalized() {
+		return this.finalized;
+	}
+
+	public void setFinalized(boolean finalized) {
+		this.finalized = finalized;
+	}
+
+	public ProcessInfo getProcessInfo() {
+		return this.processInfo;
 	}
 
 	@JsonIgnore
 	public EtlDatabaseObject getSchemaInfoSrc() {
-		return schemaInfoSrc;
+		return this.schemaInfoSrc;
+	}
+
+	public void setSchemaInfoSrc(EtlDatabaseObject schemaInfoSrc) {
+		this.schemaInfoSrc = schemaInfoSrc;
+	}
+
+	public boolean isStopRequested() {
+		return this.stopRequested;
+	}
+
+	public void setStopRequested(boolean stopRequested) {
+		this.stopRequested = stopRequested;
 	}
 
 	@JsonIgnore
 	public List<OperationController<? extends EtlDatabaseObject>> getOperationsControllers() {
-		return runningOperationControllers;
+		return this.runningOperationControllers;
 	}
 
 	public void setOperationsControllers(
 			List<OperationController<? extends EtlDatabaseObject>> operationsControllers_) {
 		this.runningOperationControllers = operationsControllers_;
+	}
+
+	@JsonIgnore
+	public DBConnectionInfo getDstConnInfo() {
+		return this.getRelatedEtlConf().getDstConnInfo();
+	}
+
+	@Override
+	@JsonIgnore
+	public TimeController getTotalTimer() {
+		return null;
+	}
+
+	@Override
+	public TimeController getPauseTimer() {
+		return null;
+	}
+
+	@Override
+	public TimeController getProcessingTimer() {
+		return null;
+	}
+
+	@Override
+	public boolean isDisabled() {
+		return this.getRelatedEtlConf().isDisabled();
+	}
+
+	@Override
+	public boolean isFinished() {
+		return this.operationStatus.finished();
+	}
+
+	@Override
+	public int getWaitTimeToCheckStatus() {
+		return this.getRelatedEtlConf().getWaitTimeToCheckStatus();
+	}
+
+	@Override
+	public String getOperationId() {
+		return this.getControllerId();
 	}
 
 	public OperationController<? extends EtlDatabaseObject> findOperationControllerByIdentifier(String identifier) {
@@ -132,8 +208,8 @@ public class ProcessController extends AbstractBaseConfiguration implements Cont
 		}
 
 		for (OperationController<? extends EtlDatabaseObject> controller : this.runningOperationControllers) {
-			OperationController<? extends EtlDatabaseObject> matchedController = findOperationControllerByIdentifier(
-					controller, identifier.trim());
+			OperationController<? extends EtlDatabaseObject> matchedController = this
+					.findOperationControllerByIdentifier(controller, identifier.trim());
 
 			if (matchedController != null) {
 				return matchedController;
@@ -146,25 +222,19 @@ public class ProcessController extends AbstractBaseConfiguration implements Cont
 	private OperationController<? extends EtlDatabaseObject> findOperationControllerByIdentifier(
 			OperationController<? extends EtlDatabaseObject> controller, String identifier) {
 
+		String controllerIdentifier;
+
 		if (controller == null) {
 			return null;
 		}
 
-		String controllerIdentifier = controller.getOperationIdentifier();
+		controllerIdentifier = controller.getOperationIdentifier();
 
 		if (controllerIdentifier != null && controllerIdentifier.equalsIgnoreCase(identifier)) {
 			return controller;
 		}
 
-		return findOperationControllerByIdentifier(controller.getChild(), identifier);
-	}
-
-	public ProcessProgressInfo getProgressInfo() {
-		return progressInfo;
-	}
-
-	public ProcessInfo getProcessInfo() {
-		return processInfo;
+		return this.findOperationControllerByIdentifier(controller.getChild(), identifier);
 	}
 
 	public OperationProgressInfo initOperationProgressMeter(
@@ -175,16 +245,18 @@ public class ProcessController extends AbstractBaseConfiguration implements Cont
 	public void init(File syncCongigurationFile) throws DBException {
 
 		try {
-			init(EtlConfiguration.loadFromFile(syncCongigurationFile));
+			this.init(EtlConfiguration.loadFromFile(syncCongigurationFile));
 		} catch (IOException e) {
 			throw new RuntimeException(e);
 		}
 	}
 
 	public void init(EtlConfiguration configuration) throws DBException {
+		OpenConnection conn;
+
 		this.relatedEtlConf = configuration;
 		this.relatedEtlConf.setRelatedController(this);
-		this.processInfo = new ProcessInfo(getRelatedEtlConf());
+		this.processInfo = new ProcessInfo(this.getRelatedEtlConf());
 
 		this.controllerId = configuration.generateProcessId();
 
@@ -192,16 +264,16 @@ public class ProcessController extends AbstractBaseConfiguration implements Cont
 
 		this.setOperationsControllers(new ArrayList<>());
 
-		if (isAlreadyFinishedOnQuickStatusCheck()) {
+		if (this.isAlreadyFinishedOnQuickStatusCheck()) {
 			this.finishedOnQuickStatusCheck = true;
 
-			logWarn("THE PROCESS " + getControllerId().toUpperCase()
+			this.logWarn("THE PROCESS " + this.getControllerId().toUpperCase()
 					+ " IS FINISHED ACCORDING TO ITS STATUS FILE (quickStatusCheck). SKIPPING ITS OPERATIONS...");
 
 			return;
 		}
 
-		OpenConnection conn = openConnection(this);
+		conn = this.openConnection(this);
 
 		try {
 
@@ -229,28 +301,21 @@ public class ProcessController extends AbstractBaseConfiguration implements Cont
 		}
 	}
 
-	public void setFinalized(boolean finalized) {
-		this.finalized = finalized;
-	}
-
-	public boolean isFinalized() {
-		return finalized;
-	}
-
 	public void handleFinalization() {
-		setFinalized(true);
+		this.setFinalized(true);
 
-		getRelatedEtlConf().finalizeAllApps();
+		this.getRelatedEtlConf().finalizeAllApps();
 	}
 
 	@Override
 	public void handleControllerFinalization(Controller c) {
+		OperationController<? extends EtlDatabaseObject> nextOperation;
+
 		c.killSelfCreatedThreads();
 
-		OperationController<? extends EtlDatabaseObject> nextOperation = ((OperationController<? extends EtlDatabaseObject>) c)
-				.getChild();
+		nextOperation = ((OperationController<? extends EtlDatabaseObject>) c).getChild();
 
-		logDebug("TRY TO INIT NEXT OPERATION");
+		this.logDebug("TRY TO INIT NEXT OPERATION");
 
 		while (nextOperation != null && nextOperation.getOperationConfig().isDisabled()) {
 			nextOperation = nextOperation.getChild();
@@ -258,41 +323,43 @@ public class ProcessController extends AbstractBaseConfiguration implements Cont
 
 		if (nextOperation != null) {
 
-			if (!stopRequested()) {
-				logDebug("STARTING NEXT OPERATION " + nextOperation.getControllerId());
+			if (!this.stopRequested()) {
+				ExecutorService executor;
+
+				this.logDebug("STARTING NEXT OPERATION " + nextOperation.getControllerId());
 
 				this.replaceParentOperation(nextOperation);
 
-				ExecutorService executor = ThreadPoolService.getInstance()
-						.createNewThreadPoolExecutor(nextOperation.getControllerId());
+				executor = ThreadPoolService.getInstance().createNewThreadPoolExecutor(nextOperation.getControllerId());
 				executor.execute(nextOperation);
 
 			} else {
-				logWarn("THE OPERATION [" + nextOperation.getControllerId().toUpperCase() + "]"
+				this.logWarn("THE OPERATION [" + nextOperation.getControllerId().toUpperCase() + "]"
 						+ "NESTED COULD NOT BE INITIALIZED BECAUSE THERE WAS A STOP REQUEST!!!");
 			}
 		} else {
-			logWarn("THERE IS NO MORE OPERATION TO EXECUTE... FINALIZING PROCESS... " + this.getControllerId());
+			this.logWarn("THERE IS NO MORE OPERATION TO EXECUTE... FINALIZING PROCESS... " + this.getControllerId());
 
 			this.changeStatusToFinished();
 		}
 
-		getRelatedEtlConf().finalizeAllApps();
+		this.getRelatedEtlConf().finalizeAllApps();
 	}
 
 	private synchronized void replaceParentOperation(OperationController<? extends EtlDatabaseObject> operation) {
 		OperationController<? extends EtlDatabaseObject> parent = operation.getParentController();
+		int i;
 
 		if (parent == null) {
 			throw new EtlConfException("No parent is defined for operation " + operation);
 		}
 
-		int i = utilities.getPosOfElementOnList(runningOperationControllers, parent);
+		i = utilities.getPosOfElementOnList(this.runningOperationControllers, parent);
 
 		while (i < 0 && parent.getParentController() != null) {
 			parent = parent.getParentController();
-			
-			i = utilities.getPosOfElementOnList(runningOperationControllers, parent);
+
+			i = utilities.getPosOfElementOnList(this.runningOperationControllers, parent);
 		}
 
 		if (i < 0) {
@@ -306,45 +373,19 @@ public class ProcessController extends AbstractBaseConfiguration implements Cont
 	public OpenConnection openDefaultConn(BaseConfiguration opendFrom) {
 
 		try {
-			return getRelatedEtlConf().getSrcConnInfo().openConnection(opendFrom);
+			return this.getRelatedEtlConf().getSrcConnInfo().openConnection(opendFrom);
 		} catch (DBException e) {
 			throw new EtlExceptionImpl(e);
 		}
 	}
 
-	@JsonIgnore
-	public DBConnectionInfo getDstConnInfo() {
-		return getRelatedEtlConf().getDstConnInfo();
-	}
-
-	@Override
-	@JsonIgnore
-	public TimeController getTotalTimer() {
-		return null;
-	}
-
-	@Override
-	public TimeController getPauseTimer() {
-		return null;
-	}
-
-	@Override
-	public TimeController getProcessingTimer() {
-		return null;
-	}
-
 	@Override
 	public boolean stopRequested() {
-		return this.isStopRequested() || generateStopRequestFile().exists();
-	}
-
-	@Override
-	public boolean isDisabled() {
-		return this.getRelatedEtlConf().isDisabled();
+		return this.isStopRequested() || this.generateStopRequestFile().exists();
 	}
 
 	public File generateStopRequestFile() {
-		return new File(getRelatedEtlConf().getEtlRootDirectory() + "/process_status/stop_requested.info");
+		return new File(this.getRelatedEtlConf().getEtlRootDirectory() + "/process_status/stop_requested.info");
 	}
 
 	@Override
@@ -354,7 +395,7 @@ public class ProcessController extends AbstractBaseConfiguration implements Cont
 			return true;
 		}
 
-		if (!stopRequested() || !utilities.listHasElement(this.getOperationsControllers())) {
+		if (!this.stopRequested() || !utilities.listHasElement(this.getOperationsControllers())) {
 			return false;
 		}
 
@@ -369,37 +410,32 @@ public class ProcessController extends AbstractBaseConfiguration implements Cont
 	}
 
 	@Override
-	public boolean isFinished() {
-		return this.operationStatus.finished();
-	}
-
-	@Override
 	public void requestStop() {
 
-		if (isStopping()) {
-			logWarn("Stop Already requested!!!");
+		if (this.isStopping()) {
+			this.logWarn("Stop Already requested!!!");
 			return;
 		}
 
-		logWarn("Requesting Stop");
+		this.logWarn("Requesting Stop");
 
 		synchronized (LOCK) {
 
-			if (isStopping()) {
+			if (this.isStopping()) {
 				return;
 			}
 
-			changeStatusToStopping();
+			this.changeStatusToStopping();
 
-			setStopRequested(true);
+			this.setStopRequested(true);
 
-			if (isNotInitialized()) {
-				logWarn("Process not initialized, the stopping now!");
+			if (this.isNotInitialized()) {
+				this.logWarn("Process not initialized, the stopping now!");
 
-				changeStatusToStopped();
+				this.changeStatusToStopped();
 			} else if (utilities.listHasElement(this.getOperationsControllers())) {
 
-				logWarn("Requesting stop of Operation Controllers...");
+				this.logWarn("Requesting stop of Operation Controllers...");
 
 				for (OperationController<? extends EtlDatabaseObject> controller : this.getOperationsControllers()) {
 
@@ -408,36 +444,40 @@ public class ProcessController extends AbstractBaseConfiguration implements Cont
 					}
 				}
 
-				logWarn("Stop was propagated. Waiting asynchronously for the Engines to commit and flush pending work.");
+				this.logWarn(
+						"Stop was propagated. Waiting asynchronously for the Engines to commit and flush pending work.");
 			}
 		}
 	}
 
 	@Override
 	public void run() {
-		tryToRemoveOldStopRequested();
+		boolean wasPreviouslyFinished;
 
-		if (stopRequested()) {
-			logWarn("THE PROCESS COULD NOT BE INITIALIZED DUE STOP REQUESTED!!!!");
+		this.tryToRemoveOldStopRequested();
 
-			changeStatusToStopped();
+		if (this.stopRequested()) {
+			this.logWarn("THE PROCESS COULD NOT BE INITIALIZED DUE STOP REQUESTED!!!!");
+
+			this.changeStatusToStopped();
 
 			return;
 		}
 
 		if (this.finishedOnQuickStatusCheck) {
-			logWarn("THE PROCESS " + getControllerId().toUpperCase() + " WAS ALREADY FINISHED!!! (quickStatusCheck)");
+			this.logWarn("THE PROCESS " + this.getControllerId().toUpperCase()
+					+ " WAS ALREADY FINISHED!!! (quickStatusCheck)");
 
-			onFinish();
+			this.onFinish();
 
 			return;
 		}
 
-		boolean wasPreviouslyFinished = processIsAlreadyFinished();
+		wasPreviouslyFinished = this.processIsAlreadyFinished();
 
-		if (wasPreviouslyFinished && (!canBeReRun() || !reRunConditionsAreSatisfied())) {
-			logWarn("THE PROCESS " + getControllerId().toUpperCase() + " WAS ALREADY FINISHED!!!");
-			onFinish();
+		if (wasPreviouslyFinished && (!this.canBeReRun() || !this.reRunConditionsAreSatisfied())) {
+			this.logWarn("THE PROCESS " + this.getControllerId().toUpperCase() + " WAS ALREADY FINISHED!!!");
+			this.onFinish();
 		} else {
 
 			OpenConnection conn = null;
@@ -447,12 +487,12 @@ public class ProcessController extends AbstractBaseConfiguration implements Cont
 			try {
 
 				if (wasPreviouslyFinished) {
-					performePreReRunActions();
+					this.performePreReRunActions();
 				}
 
-				conn = openDefaultConn(this);
+				conn = this.openDefaultConn(this);
 
-				running = initOperationsControllers(conn);
+				running = this.initOperationsControllers(conn);
 				conn.markAsSuccessifullyTerminated();
 			} catch (DBException e) {
 				throw new RuntimeException(e);
@@ -467,9 +507,10 @@ public class ProcessController extends AbstractBaseConfiguration implements Cont
 				this.changeStatusToRunning();
 
 				while (running) {
-					TimeCountDown.sleep(getWaitTimeToCheckStatus());
+					TimeCountDown.sleep(this.getWaitTimeToCheckStatus());
 
-					LOG.warn(("The process " + getControllerId() + " is still running...").toUpperCase(), 60 * 5, true);
+					LOG.warn(("The process " + this.getControllerId() + " is still running...").toUpperCase(), 60 * 5,
+							true);
 
 					if (this.isFinished()) {
 						this.markAsFinished();
@@ -480,12 +521,12 @@ public class ProcessController extends AbstractBaseConfiguration implements Cont
 						running = false;
 
 						this.onStop();
-					} else if (stopRequested() && !isStopping()) {
-						requestStop();
+					} else if (this.stopRequested() && !this.isStopping()) {
+						this.requestStop();
 					}
 				}
 			} else {
-				warn("The process or its operations are disabled or already finalized!".toUpperCase());
+				super.warn("The process or its operations are disabled or already finalized!".toUpperCase());
 
 				this.markAsFinished();
 				this.onFinish();
@@ -495,11 +536,13 @@ public class ProcessController extends AbstractBaseConfiguration implements Cont
 	}
 
 	private void performePreReRunActions() throws DBException {
+		OpenConnection conn;
+
 		FileUtilities.removeFile(this.getProcessInfo().generateProcessStatusFile());
 
 		FileUtilities.removeFile(this.getProcessInfo().generateProcessStatusFolder());
 
-		OpenConnection conn = openConnection(this);
+		conn = this.openConnection(this);
 
 		try {
 			this.progressInfo = new ProcessProgressInfo(this);
@@ -526,27 +569,31 @@ public class ProcessController extends AbstractBaseConfiguration implements Cont
 	 * @return true if the re-run conditions are satisfied
 	 */
 	public boolean reRunConditionsAreSatisfied() {
-		if (!canBeReRun())
-			return false;
+		ProcessInfo processInfoOnDB;
 
-		ProcessInfo processInfoOnDB = this.processInfo.tryToLoadFromFile();
+		if (!this.canBeReRun()) {
+			return false;
+		}
+
+		processInfoOnDB = this.processInfo.tryToLoadFromFile();
 
 		return !this.processInfo.equals(processInfoOnDB);
 	}
 
 	private boolean canBeReRun() {
-		return getRelatedEtlConf().reRunable();
+		return this.getRelatedEtlConf().reRunable();
 	}
 
 	/**
 	 * quickStatusCheck at process level: the process is finished if its status file
 	 * has a finish time, which is only written when all its etl items finished.
 	 * Processes with operations set to restart in the end or to resume finished
-	 * items on new records never get a finish time. A re-runable process whose re-run
-	 * conditions are satisfied is not considered finished.
+	 * items on new records never get a finish time. A re-runable process whose
+	 * re-run conditions are satisfied is not considered finished.
 	 */
 	private boolean isAlreadyFinishedOnQuickStatusCheck() {
-		if (!getRelatedEtlConf().quickStatusCheck() || getRelatedEtlConf().hasTestingItem()) {
+
+		if (!this.getRelatedEtlConf().quickStatusCheck() || this.getRelatedEtlConf().hasTestingItem()) {
 			return false;
 		}
 
@@ -557,29 +604,25 @@ public class ProcessController extends AbstractBaseConfiguration implements Cont
 				return false;
 			}
 
-			if (saved.isFinishedInIntroMode() && !getRelatedEtlConf().introMode()) {
+			if (saved.isFinishedInIntroMode() && !this.getRelatedEtlConf().introMode()) {
 				// Finished in intro mode: records may remain, so its items must be checked
 				return false;
 			}
 
-			return !canBeReRun() || this.processInfo.equals(saved);
+			return !this.canBeReRun() || this.processInfo.equals(saved);
 		} catch (Exception e) {
-			logWarn("Could not read the process status file. The process status will be checked on its items");
+			this.logWarn("Could not read the process status file. The process status will be checked on its items");
 
 			return false;
 		}
 	}
 
-	@JsonIgnore
-	public boolean isFinishedOnQuickStatusCheck() {
-		return finishedOnQuickStatusCheck;
-	}
-
 	private void tryToRemoveOldStopRequested() {
-		File file = generateStopRequestFile();
+		File file = this.generateStopRequestFile();
 
-		if (file.exists())
+		if (file.exists()) {
 			file.delete();
+		}
 	}
 
 	public boolean initOperationsControllers(Connection conn) throws DBException {
@@ -601,6 +644,7 @@ public class ProcessController extends AbstractBaseConfiguration implements Cont
 		if (!controller.getOperationConfig().isDisabled() && !controller.operationIsAlreadyFinished()) {
 			ExecutorService executor = ThreadPoolService.getInstance()
 					.createNewThreadPoolExecutor(controller.getControllerId());
+
 			executor.execute(controller);
 
 			return true;
@@ -613,7 +657,7 @@ public class ProcessController extends AbstractBaseConfiguration implements Cont
 
 	@Override
 	public void onStart() {
-		logInfo("STARTING PROCESS");
+		this.logInfo("STARTING PROCESS");
 	}
 
 	@Override
@@ -622,9 +666,9 @@ public class ProcessController extends AbstractBaseConfiguration implements Cont
 
 	@Override
 	public void onStop() {
-		logWarn("THE PROCESS " + getControllerId().toUpperCase() + " WAS STOPPED!!!");
+		this.logWarn("THE PROCESS " + this.getControllerId().toUpperCase() + " WAS STOPPED!!!");
 
-		FileUtilities.removeFile(generateStopRequestFile().getAbsolutePath());
+		FileUtilities.removeFile(this.generateStopRequestFile().getAbsolutePath());
 
 		this.starter.handleControllerFinalization(this);
 	}
@@ -632,13 +676,13 @@ public class ProcessController extends AbstractBaseConfiguration implements Cont
 	@SuppressWarnings("rawtypes")
 	@Override
 	public void onFinish() {
-		markAsFinished();
+		this.markAsFinished();
 
-		if (getRelatedEtlConf().hasFinalizer()) {
+		if (this.getRelatedEtlConf().hasFinalizer()) {
 			Class[] parameterTypes = { ProcessController.class };
 
 			try {
-				Constructor<? extends ProcessFinalizer> a = getRelatedEtlConf().getFinalizer().getFinalizerClazz()
+				Constructor<? extends ProcessFinalizer> a = this.getRelatedEtlConf().getFinalizer().getFinalizerClazz()
 						.getConstructor(parameterTypes);
 
 				ProcessFinalizer finalizer = a.newInstance(this);
@@ -649,13 +693,15 @@ public class ProcessController extends AbstractBaseConfiguration implements Cont
 			}
 		}
 
-		starter.handleControllerFinalization(this);
+		this.starter.handleControllerFinalization(this);
 	}
 
 	@Override
 	public void killSelfCreatedThreads() {
-		if (selfTreadKilled)
+
+		if (this.selfTreadKilled) {
 			return;
+		}
 
 		if (this.getOperationsControllers() != null) {
 
@@ -668,34 +714,37 @@ public class ProcessController extends AbstractBaseConfiguration implements Cont
 			}
 		}
 
-		selfTreadKilled = true;
+		this.selfTreadKilled = true;
 	}
 
 	@Override
 	public void markAsFinished() {
-		logDebug("FINISHING PROCESS...");
+		this.logDebug("FINISHING PROCESS...");
 
 		if (!this.finishedOnQuickStatusCheck && utilities.listHasElement(this.getOperationsControllers())
-				&& processIsAlreadyFinished()) {
-			// All the etl items are finished (not only disabled, stopped or set to restart):
-			// the finish time marks the status file for quickStatusCheck. A process finished
-			// in intro mode is marked as such: it is only skipped while the intro mode is on
+				&& this.processIsAlreadyFinished()) {
+			// All the etl items are finished (not only disabled, stopped or set to
+			// restart):
+			// the finish time marks the status file for quickStatusCheck. A process
+			// finished
+			// in intro mode is marked as such: it is only skipped while the intro mode is
+			// on
 			this.processInfo.setFinishTime(utilities.formatDateToDDMMYYYY_HHMISS(utilities.getCurrentDate()));
-			this.processInfo.setIntroMode(getRelatedEtlConf().introMode() ? Boolean.TRUE : null);
+			this.processInfo.setIntroMode(this.getRelatedEtlConf().introMode() ? Boolean.TRUE : null);
 
 			this.processInfo.save();
 		} else if (!this.processInfo.generateProcessStatusFile().exists()) {
-			logDebug("FINISHING PROCESS... WRITING PROCESS STATUS ON FILE ["
+			this.logDebug("FINISHING PROCESS... WRITING PROCESS STATUS ON FILE ["
 					+ this.processInfo.generateProcessStatusFile().getAbsolutePath() + "]");
 
 			this.processInfo.save();
 
-			logDebug("FILE WROTE");
+			this.logDebug("FILE WROTE");
 		}
 
-		changeStatusToFinished();
+		this.changeStatusToFinished();
 
-		logInfo("THE PROCESS IS FINISHED...");
+		this.logInfo("THE PROCESS IS FINISHED...");
 	}
 
 	@Override
@@ -716,21 +765,6 @@ public class ProcessController extends AbstractBaseConfiguration implements Cont
 
 		return true;
 
-	}
-
-	@Override
-	public int getWaitTimeToCheckStatus() {
-		return this.getRelatedEtlConf().getWaitTimeToCheckStatus();
-	}
-
-	@JsonIgnore
-	public String getControllerId() {
-		return this.controllerId;
-	}
-
-	@Override
-	public String getOperationId() {
-		return this.getControllerId();
 	}
 
 	public void logDebug(String msg) {
@@ -777,8 +811,65 @@ public class ProcessController extends AbstractBaseConfiguration implements Cont
 		LOG.err(msg, e, arguments);
 	}
 
-	public boolean isProgressInfoLoaded() {
-		return progressInfoLoaded;
+	public OpenConnection openConnection(BaseConfiguration opendFrom) throws DBException {
+		OpenConnection conn = this.openDefaultConn(opendFrom);
+
+		if (this.getRelatedEtlConf().doNotResolveRelationship()) {
+			DBUtilities.disableForegnKeyChecks(conn);
+		}
+
+		return conn;
+	}
+
+	public OpenConnection tryToOpenMainConnection(BaseConfiguration opendFrom) throws DBException {
+		OpenConnection conn = this.getRelatedEtlConf().openMainConn(opendFrom);
+
+		if (this.getRelatedEtlConf().doNotResolveRelationship()) {
+			DBUtilities.disableForegnKeyChecks(conn);
+		}
+
+		return conn;
+	}
+
+	public OpenConnection tryToOpenDstConn(BaseConfiguration opendFrom) throws DBException {
+		OpenConnection conn = null;
+
+		if (this.getRelatedEtlConf().hasDstConnInfo()) {
+			conn = this.getDstConnInfo().openConnection(opendFrom);
+
+			if (this.getRelatedEtlConf().doNotResolveRelationship()) {
+				DBUtilities.disableForegnKeyChecks(conn);
+			}
+		}
+
+		return conn;
+	}
+
+	@Override
+	public void logErr(String msg, Throwable throwable) {
+		LOG.err(msg, throwable);
+	}
+
+	@Override
+	public boolean equals(Object obj) {
+
+		if (this == obj) {
+			return true;
+		}
+
+		if (obj instanceof ProcessController) {
+			ProcessController controller = (ProcessController) obj;
+
+			return this.getControllerId().equals(controller.getControllerId());
+		} else {
+			return false;
+		}
+
+	}
+
+	@Override
+	public int hashCode() {
+		return this.getControllerId() != null ? this.getControllerId().hashCode() : 0;
 	}
 
 	public static <T extends EtlDatabaseObject> ProcessController retrieveRunningThread(
@@ -799,70 +890,6 @@ public class ProcessController extends AbstractBaseConfiguration implements Cont
 		// runningThread.getState()
 
 		return null;
-	}
-
-	public OpenConnection openConnection(BaseConfiguration opendFrom) throws DBException {
-		OpenConnection conn = openDefaultConn(opendFrom);
-
-		if (getRelatedEtlConf().doNotResolveRelationship()) {
-			DBUtilities.disableForegnKeyChecks(conn);
-		}
-
-		return conn;
-	}
-
-	public OpenConnection tryToOpenMainConnection(BaseConfiguration opendFrom) throws DBException {
-		OpenConnection conn = getRelatedEtlConf().openMainConn(opendFrom);
-
-		if (getRelatedEtlConf().doNotResolveRelationship()) {
-			DBUtilities.disableForegnKeyChecks(conn);
-		}
-
-		return conn;
-	}
-
-	public OpenConnection tryToOpenDstConn(BaseConfiguration opendFrom) throws DBException {
-		OpenConnection conn = null;
-
-		if (getRelatedEtlConf().hasDstConnInfo()) {
-			conn = getDstConnInfo().openConnection(opendFrom);
-
-			if (getRelatedEtlConf().doNotResolveRelationship()) {
-				DBUtilities.disableForegnKeyChecks(conn);
-			}
-		}
-
-		return conn;
-	}
-
-	@Override
-	public EtlConfiguration getRelatedEtlConf() {
-		return this.relatedEtlConf;
-	}
-
-	@Override
-	public void logErr(String msg, Throwable throwable) {
-		LOG.err(msg, throwable);
-	}
-
-	@Override
-	public boolean equals(Object obj) {
-		if (this == obj)
-			return true;
-
-		if (obj instanceof ProcessController) {
-			ProcessController controller = (ProcessController) obj;
-
-			return this.getControllerId().equals(controller.getControllerId());
-		} else {
-			return false;
-		}
-
-	}
-
-	@Override
-	public int hashCode() {
-		return this.getControllerId() != null ? this.getControllerId().hashCode() : 0;
 	}
 
 }

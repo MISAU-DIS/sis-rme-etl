@@ -26,16 +26,18 @@ public class DatabaseModelGenerationArtifactCleanupTest {
 
 	@Test
 	public void shouldUseLiveSchemaWithoutRemovingExistingArtifactsDuringOverrideGeneration() throws Exception {
-		EtlConfiguration configuration = configuration(true);
-		Path metadata = createFile(configuration.getSchemaMetadataDirectory().toPath().resolve("model/patient.json"));
-		Path sourcePojo = createPojo(configuration.getPOJOSourceFilesDirectory(), "openmrs_2_6.sesp",
+		EtlConfiguration configuration = this.configuration(true);
+		Path metadata = this
+				.createFile(configuration.getSchemaMetadataDirectory().toPath().resolve("model/patient.json"));
+		Path sourcePojo = this.createPojo(configuration.getPOJOSourceFilesDirectory(), "openmrs_2_6.sesp",
 				"PatientVO.java");
-		Path compiledPojo = createPojo(configuration.getPOJOCompiledFilesDirectory(), "openmrs_2_6.sisrme",
+		Path compiledPojo = this.createPojo(configuration.getPOJOCompiledFilesDirectory(), "openmrs_2_6.sisrme",
 				"PatientVO.class");
-		Path unrelatedSource = createPojo(configuration.getPOJOSourceFilesDirectory(), "custom.keep",
+		Path unrelatedSource = this.createPojo(configuration.getPOJOSourceFilesDirectory(), "custom.keep",
 				"KeepVO.java");
-		configuration.getPhysicalTableConfigurationRegistry().getOrCreate(
-				new PhysicalTableIdentity("jdbc:test", "user", "", "openmrs", "patient"));
+
+		configuration.getPhysicalTableConfigurationRegistry()
+				.getOrCreate(new PhysicalTableIdentity("jdbc:test", "user", "", "openmrs", "patient"));
 
 		DatabaseModelGenerationProcessor.prepareForRegeneration(configuration);
 
@@ -49,9 +51,10 @@ public class DatabaseModelGenerationArtifactCleanupTest {
 
 	@Test
 	public void shouldPreserveNormalMetadataLoadingWhenOverrideIsDisabled() throws Exception {
-		EtlConfiguration configuration = configuration(false);
-		Path metadata = createFile(configuration.getSchemaMetadataDirectory().toPath().resolve("model/patient.json"));
-		Path sourcePojo = createPojo(configuration.getPOJOSourceFilesDirectory(), "openmrs_2_6.sesp",
+		EtlConfiguration configuration = this.configuration(false);
+		Path metadata = this
+				.createFile(configuration.getSchemaMetadataDirectory().toPath().resolve("model/patient.json"));
+		Path sourcePojo = this.createPojo(configuration.getPOJOSourceFilesDirectory(), "openmrs_2_6.sesp",
 				"PatientVO.java");
 
 		DatabaseModelGenerationProcessor.prepareForRegeneration(configuration);
@@ -63,7 +66,9 @@ public class DatabaseModelGenerationArtifactCleanupTest {
 
 	private EtlConfiguration configuration(boolean override) throws Exception {
 		EtlConfiguration configuration = new EtlConfiguration();
-		File root = Files.createTempDirectory(temporaryFolder, "data-model-").toFile();
+		File root = Files.createTempDirectory(this.temporaryFolder, "data-model-").toFile();
+		EtlOperationConfig operation;
+
 		configuration.setEtlRootDirectory(root.getAbsolutePath());
 		configuration.getDataModel().setOverrideExistingDataModelElement(override);
 		configuration.getDataModel().setSrcPojoPackageName("openmrs_2_6.sesp");
@@ -72,14 +77,15 @@ public class DatabaseModelGenerationArtifactCleanupTest {
 		configuration.getDataModel().setBinPojoDirectory(new File(root, "java-bin").getAbsolutePath());
 		configuration.getDataModel().init(configuration);
 
-		EtlOperationConfig operation = new EtlOperationConfig();
+		operation = new EtlOperationConfig();
 		operation.setOperationType(EtlOperationType.DATABASE_MODEL_GENERATION);
 		configuration.setOperations(Collections.singletonList(operation));
 		return configuration;
 	}
 
 	private Path createPojo(File root, String packageName, String fileName) throws Exception {
-		return createFile(root.toPath().resolve(POJO_ROOT).resolve(packageName.replace('.', '/')).resolve(fileName));
+		return this
+				.createFile(root.toPath().resolve(POJO_ROOT).resolve(packageName.replace('.', '/')).resolve(fileName));
 	}
 
 	private Path createFile(Path path) throws Exception {

@@ -51,119 +51,6 @@ import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
 public abstract class TaskProcessor<T extends EtlDatabaseObject> extends AbstractEtlDataConfiguration
 		implements MonitoredOperation {
 
-	private static final EtlLogger LOG = EtlLogger.getLogger(TaskProcessor.class);
-
-	public static CommonUtilities utilities = CommonUtilities.getInstance();
-
-	protected Engine<T> monitor;
-
-	private String processorId;
-
-	protected IntervalExtremeRecord limits;
-
-	protected boolean runningInConcurrency;
-
-	protected EtlOperationResultHeader<T> taskResultInfo;
-
-	protected EtlOperationStatus operationStatus;
-
-	public TaskProcessor(Engine<T> monitr, IntervalExtremeRecord limits, boolean runningInConcurrency) {
-		this.monitor = monitr;
-		this.limits = limits;
-		this.runningInConcurrency = runningInConcurrency;
-		this.taskResultInfo = new EtlOperationResultHeader<>(limits);
-		this.operationStatus = EtlOperationStatus.NOT_INITIALIZED;
-	}
-
-	@Override
-	public EtlConfiguration getRelatedEtlConf() {
-		return monitor.getRelatedEtlConf();
-	}
-
-	@Override
-	public String getOperationId() {
-		return getProcessorId();
-	}
-
-	@Override
-	public EtlOperationStatus getOperationStatus() {
-		return operationStatus;
-	}
-
-	@Override
-	public void setOperationStatus(EtlOperationStatus operationStatus) {
-		this.operationStatus = operationStatus;
-	}
-
-	public EtlOperationResultHeader<T> getTaskResultInfo() {
-		return taskResultInfo;
-	}
-
-	public void setTaskResultInfo(EtlOperationResultHeader<T> taskResultInfo) {
-		this.taskResultInfo = taskResultInfo;
-	}
-
-	public void resetForTransactionRetry() {
-		this.taskResultInfo = new EtlOperationResultHeader<>(limits);
-		this.operationStatus = EtlOperationStatus.NOT_INITIALIZED;
-	}
-
-	public boolean isRunningInConcurrency() {
-		return runningInConcurrency;
-	}
-
-	public void setRunningInConcurrency(boolean runningInConcurrency) {
-		this.runningInConcurrency = runningInConcurrency;
-	}
-
-	public IntervalExtremeRecord getLimits() {
-		return limits;
-	}
-
-	public Engine<T> getEngine() {
-		return monitor;
-	}
-
-	public String getProcessorId() {
-		return processorId;
-	}
-
-	public void setProcessorId(String processorId) {
-		this.processorId = processorId;
-	}
-
-	public OperationController<T> getRelatedOperationController() {
-		return this.monitor.getController();
-	}
-
-	public EtlOperationConfig getRelatedEtlOperationConfig() {
-		return getRelatedOperationController().getOperationConfig();
-	}
-
-	public EtlConfiguration getRelatedEtlConfiguration() {
-		return getRelatedOperationController().getEtlConfiguration();
-	}
-
-	public EtlItemConfiguration getEtlItemConfiguration() {
-		return monitor.getEtlItemConfiguration();
-	}
-
-	public String getMainSrcTableName() {
-		return getPrimaryDataSource().getObjectName();
-	}
-
-	public JdbcTablePrimaryDataSourceConfiguration getJdbcPrimaryDataSource() {
-		return monitor.getJdbcPrimaryDataSource();
-	}
-
-	public PrimaryDataSourceConfiguration getPrimaryDataSource() {
-		return monitor.getPrimaryDataSource();
-	}
-
-	public AbstractEtlSearchParams<T> getSearchParams() {
-		return getEngine().getSearchParams();
-	}
-
 	/*
 	 * public ConnectorRecordWritersAggregator createRecordWriters() throws
 	 * DBException { return
@@ -193,9 +80,173 @@ public abstract class TaskProcessor<T extends EtlDatabaseObject> extends Abstrac
 	 * ); } return recordReaders.get(dataSource); }
 	 */
 
+	private static final EtlLogger LOG = EtlLogger.getLogger(TaskProcessor.class);
+
+	public static CommonUtilities utilities = CommonUtilities.getInstance();
+
+	protected Engine<T> monitor;
+
+	private String processorId;
+
+	protected IntervalExtremeRecord limits;
+
+	protected boolean runningInConcurrency;
+
+	protected EtlOperationResultHeader<T> taskResultInfo;
+
+	protected EtlOperationStatus operationStatus;
+
+	public TaskProcessor(Engine<T> monitr, IntervalExtremeRecord limits, boolean runningInConcurrency) {
+		this.monitor = monitr;
+		this.limits = limits;
+		this.runningInConcurrency = runningInConcurrency;
+		this.taskResultInfo = new EtlOperationResultHeader<>(limits);
+		this.operationStatus = EtlOperationStatus.NOT_INITIALIZED;
+	}
+
+	public String getProcessorId() {
+		return this.processorId;
+	}
+
+	public void setProcessorId(String processorId) {
+		this.processorId = processorId;
+	}
+
+	public IntervalExtremeRecord getLimits() {
+		return this.limits;
+	}
+
+	public boolean isRunningInConcurrency() {
+		return this.runningInConcurrency;
+	}
+
+	public void setRunningInConcurrency(boolean runningInConcurrency) {
+		this.runningInConcurrency = runningInConcurrency;
+	}
+
+	public EtlOperationResultHeader<T> getTaskResultInfo() {
+		return this.taskResultInfo;
+	}
+
+	public void setTaskResultInfo(EtlOperationResultHeader<T> taskResultInfo) {
+		this.taskResultInfo = taskResultInfo;
+	}
+
+	@Override
+	public EtlOperationStatus getOperationStatus() {
+		return this.operationStatus;
+	}
+
+	@Override
+	public void setOperationStatus(EtlOperationStatus operationStatus) {
+		this.operationStatus = operationStatus;
+	}
+
+	@Override
+	public EtlConfiguration getRelatedEtlConf() {
+		return this.monitor.getRelatedEtlConf();
+	}
+
+	@Override
+	public String getOperationId() {
+		return this.getProcessorId();
+	}
+
+	public Engine<T> getEngine() {
+		return this.monitor;
+	}
+
+	public OperationController<T> getRelatedOperationController() {
+		return this.monitor.getController();
+	}
+
+	public EtlOperationConfig getRelatedEtlOperationConfig() {
+		return this.getRelatedOperationController().getOperationConfig();
+	}
+
+	public EtlConfiguration getRelatedEtlConfiguration() {
+		return this.getRelatedOperationController().getEtlConfiguration();
+	}
+
+	public EtlItemConfiguration getEtlItemConfiguration() {
+		return this.monitor.getEtlItemConfiguration();
+	}
+
+	public String getMainSrcTableName() {
+		return this.getPrimaryDataSource().getObjectName();
+	}
+
+	public JdbcTablePrimaryDataSourceConfiguration getJdbcPrimaryDataSource() {
+		return this.monitor.getJdbcPrimaryDataSource();
+	}
+
+	public PrimaryDataSourceConfiguration getPrimaryDataSource() {
+		return this.monitor.getPrimaryDataSource();
+	}
+
+	public AbstractEtlSearchParams<T> getSearchParams() {
+		return this.getEngine().getSearchParams();
+	}
+
+	public EtlActionType getActionType() {
+		return this.getRelatedEtlOperationConfig().getActionType();
+	}
+
+	public boolean isDbDst() {
+		return this.getRelatedEtlOperationConfig().isDbDst();
+	}
+
+	public boolean isJsonDst() {
+		return this.getRelatedEtlOperationConfig().isJsonDst();
+	}
+
+	public boolean isDumpDst() {
+		return this.getRelatedEtlOperationConfig().isDumpDst();
+	}
+
+	public boolean isCsvDst() {
+		return this.getRelatedEtlOperationConfig().isCsvDst();
+	}
+
+	public boolean isFileDst() {
+		return this.getRelatedEtlOperationConfig().isFileDst();
+	}
+
+	@Override
+	public EtlDataConfiguration getParentConf() {
+		return null;
+	}
+
+	@Override
+	public TimeController getTotalTimer() {
+		throw new ForbiddenOperationException("Unimplemented method!");
+	}
+
+	@Override
+	public TimeController getPauseTimer() {
+		throw new ForbiddenOperationException("Unimplemented method!");
+	}
+
+	@Override
+	public TimeController getProcessingTimer() {
+		throw new ForbiddenOperationException("Unimplemented method!");
+	}
+
+	@Override
+	public int getWaitTimeToCheckStatus() {
+		throw new ForbiddenOperationException("Unimplemented method!");
+	}
+
+	public void resetForTransactionRetry() {
+		this.taskResultInfo = new EtlOperationResultHeader<>(this.limits);
+		this.operationStatus = EtlOperationStatus.NOT_INITIALIZED;
+	}
+
 	public void extractTransformAndLoad(boolean useMultiThreadSearch, ConnectorRecordReadersAggregator readers,
 			ConnectorRecordWritersAggregator writers) throws DBException {
 		ConnectorRecordReader<T> reader = readers.getPrimary();
+		String threads;
+		List<T> records = null;
 
 		if (this.getRelatedEtlOperationConfig().isDisableMultithreadingSearch()
 				|| this.getRelatedEtlOperationConfig().getParallelProcessingStrategy().isRangePartitioning()
@@ -203,30 +254,30 @@ public abstract class TaskProcessor<T extends EtlDatabaseObject> extends Abstrac
 			useMultiThreadSearch = false;
 		}
 
-		String threads = useMultiThreadSearch ? " USING " + utilities.getAvailableProcessors() + " THREADS"
+		threads = useMultiThreadSearch ? " USING " + utilities.getAvailableProcessors() + " THREADS"
 				: " USING SINGLE THREAD";
 
-		if (getLimits() != null) {
-			logWarn("SERCHING NEXT RECORDS FOR LIMITS " + getLimits() + threads);
+		if (this.getLimits() != null) {
+			this.logWarn("SERCHING NEXT RECORDS FOR LIMITS " + this.getLimits() + threads);
 		} else {
-			logInfo("SERCHING NEXT RECORDS " + threads);
+			this.logInfo("SERCHING NEXT RECORDS " + threads);
 		}
-		List<T> records = null;
 
 		if (this instanceof DatabasePreparationProcessor || this instanceof DatabaseModelGenerationProcessor) {
-			records = this.getSearchParams().search(getLimits(), null, null, reader.unwrap(Connection.class), null);
+			records = this.getSearchParams().search(this.getLimits(), null, null, reader.unwrap(Connection.class),
+					null);
 		} else {
 			records = reader.read(new ConnectorReadRequest<>(this.getLimits(), null, null, useMultiThreadSearch));
 		}
 
-		logDebug("SERCH NEXT MIGRATION RECORDS FOR ETL '" + this.getEtlItemConfiguration().getConfigCode()
-				+ "' ON SOURCE '" + getPrimaryDataSource().getObjectName() + "' FINISHED. FOUND: '"
+		this.logDebug("SERCH NEXT MIGRATION RECORDS FOR ETL '" + this.getEtlItemConfiguration().getConfigCode()
+				+ "' ON SOURCE '" + this.getPrimaryDataSource().getObjectName() + "' FINISHED. FOUND: '"
 				+ utilities.arraySize(records) + "' RECORDS.");
 
 		if (utilities.listHasElement(records)) {
-			transformAndLoadExtractedRecords(records, readers, writers);
+			this.transformAndLoadExtractedRecords(records, readers, writers);
 		} else {
-			logDebug("NO SRC RECORD FOUND FOR ETL!");
+			this.logDebug("NO SRC RECORD FOUND FOR ETL!");
 		}
 
 	}
@@ -238,19 +289,19 @@ public abstract class TaskProcessor<T extends EtlDatabaseObject> extends Abstrac
 	public void transformAndLoadExtractedRecords(List<T> records, ConnectorRecordReadersAggregator readers,
 			ConnectorRecordWritersAggregator writers) throws DBException {
 
-		prepareExtractedRecords(records, writers);
+		this.prepareExtractedRecords(records, writers);
 
-		logWarn("PERFORMING " + getRelatedOperationController().getOperationType().name().toLowerCase() + " OF '"
-				+ records.size() + "' RECORDS OF SOURCE '" + this.getPrimaryDataSource().getAlias() + "'");
+		this.logWarn("PERFORMING " + this.getRelatedOperationController().getOperationType().name().toLowerCase()
+				+ " OF '" + records.size() + "' RECORDS OF SOURCE '" + this.getPrimaryDataSource().getAlias() + "'");
 
-		if (getActionType().isDelete()) {
-			performeDelete(records, writers);
+		if (this.getActionType().isDelete()) {
+			this.performeDelete(records, writers);
 		} else {
-			transformAndLoad(records, readers, writers);
+			this.transformAndLoad(records, readers, writers);
 		}
 
-		logWarn("TASK {} ON {} RECORDS OF TABLE {} DONE ",
-				getRelatedOperationController().getOperationType().name().toLowerCase(), " OF '" + records.size(),
+		this.logWarn("TASK {} ON {} RECORDS OF TABLE {} DONE ",
+				this.getRelatedOperationController().getOperationType().name().toLowerCase(), " OF '" + records.size(),
 				this.getPrimaryDataSource().getAlias());
 
 	}
@@ -260,9 +311,9 @@ public abstract class TaskProcessor<T extends EtlDatabaseObject> extends Abstrac
 	public void transformExtractedRecords(List<T> records, ConnectorRecordReadersAggregator readers,
 			ConnectorRecordWritersAggregator writers) throws DBException {
 
-		prepareExtractedRecords(records, writers);
+		this.prepareExtractedRecords(records, writers);
 
-		transform((List<EtlDatabaseObject>) (List<?>) records, readers, writers);
+		this.transform((List<EtlDatabaseObject>) (List<?>) records, readers, writers);
 	}
 
 	/** Loads records previously transformed by one or more processors. */
@@ -270,9 +321,9 @@ public abstract class TaskProcessor<T extends EtlDatabaseObject> extends Abstrac
 	public void loadTransformedRecords(List<T> records, ConnectorRecordReadersAggregator readers,
 			ConnectorRecordWritersAggregator writers) throws DBException {
 
-		getTaskResultInfo().setProcessedRecords((List<EtlDatabaseObject>) (List<?>) records);
+		this.getTaskResultInfo().setProcessedRecords((List<EtlDatabaseObject>) (List<?>) records);
 
-		load((List<EtlDatabaseObject>) (List<?>) records, readers, writers);
+		this.load((List<EtlDatabaseObject>) (List<?>) records, readers, writers);
 	}
 
 	public void load(List<EtlDatabaseObject> etlObjects, ConnectorRecordReadersAggregator readers,
@@ -297,18 +348,18 @@ public abstract class TaskProcessor<T extends EtlDatabaseObject> extends Abstrac
 			return;
 		}
 
-		beforeSync(records);
+		this.beforeSync(records);
 
-		getTaskResultInfo().addProcessedRecords(records);
+		this.getTaskResultInfo().addProcessedRecords(records);
 	}
 
 	private void performeDelete(List<T> records, ConnectorRecordWritersAggregator writers) throws DBException {
-		logDebug("Starting the deletion of " + records.size() + " " + getJdbcPrimaryDataSource().getTableName()
-				+ " on db...");
+		this.logDebug("Starting the deletion of " + records.size() + " "
+				+ this.getJdbcPrimaryDataSource().getTableName() + " on db...");
 
 		this.loadAndAddResult(TaskProcessorConnectorSupport.delete(this, records, writers));
 
-		logDebug(records.size() + " " + getJdbcPrimaryDataSource().getTableName() + "  deleted on db!");
+		this.logDebug(records.size() + " " + this.getJdbcPrimaryDataSource().getTableName() + "  deleted on db!");
 
 	}
 
@@ -319,17 +370,14 @@ public abstract class TaskProcessor<T extends EtlDatabaseObject> extends Abstrac
 		}
 	}
 
-	public EtlActionType getActionType() {
-		return getRelatedEtlOperationConfig().getActionType();
-	}
-
 	public EtlDstType determineDstType(JdbcTableDestinationConfiguration dstConf) {
 		ConnectorResource resource = dstConf.getResolvedResource();
+		ConnectorType connectorType;
 
 		if (resource == null) {
 			throw new IllegalStateException("Destination resource has not been initialized for " + dstConf);
 		}
-		ConnectorType connectorType = resource.getEndpoint().getType();
+		connectorType = resource.getEndpoint().getType();
 
 		if (connectorType == ConnectorType.FILE) {
 			return EtlDstType.json;
@@ -340,11 +388,11 @@ public abstract class TaskProcessor<T extends EtlDatabaseObject> extends Abstrac
 					"Connector type '" + connectorType + "' does not use the legacy EtlDstType classification");
 		}
 
-		if (!getEtlItemConfiguration().usesLegacyDestinationResource(dstConf)) {
+		if (!this.getEtlItemConfiguration().usesLegacyDestinationResource(dstConf)) {
 			return EtlDstType.db;
 		}
 
-		return determineLegacyDstType(dstConf);
+		return this.determineLegacyDstType(dstConf);
 	}
 
 	private EtlDstType determineLegacyDstType(JdbcTableDestinationConfiguration dstConf) {
@@ -355,16 +403,18 @@ public abstract class TaskProcessor<T extends EtlDatabaseObject> extends Abstrac
 		}
 
 		if (dstType == null) {
-			dstType = getEngine().getGlobalDstType();
+			dstType = this.getEngine().getGlobalDstType();
 		}
 
 		return dstType;
 	}
 
 	private void beforeSync(List<T> records) {
-		TableConfiguration primaryTable = getPrimaryDataSource().retrieveRelatedTableConf();
-		if (primaryTable == null)
+		TableConfiguration primaryTable = this.getPrimaryDataSource().retrieveRelatedTableConf();
+
+		if (primaryTable == null) {
 			return;
+		}
 
 		for (EtlObject rec : records) {
 
@@ -376,7 +426,7 @@ public abstract class TaskProcessor<T extends EtlDatabaseObject> extends Abstrac
 
 	@Override
 	public String toString() {
-		return getProcessorId() + " Limits [" + getSearchParams().getThreadRecordIntervalsManager() + "]";
+		return this.getProcessorId() + " Limits [" + this.getSearchParams().getThreadRecordIntervalsManager() + "]";
 	}
 
 	public void logError(String msg, Exception e) {
@@ -429,64 +479,26 @@ public abstract class TaskProcessor<T extends EtlDatabaseObject> extends Abstrac
 	}
 
 	public boolean writeOperationHistory() {
-		return getRelatedEtlOperationConfig().writeOperationHistory();
-	}
-
-	public boolean isDbDst() {
-		return getRelatedEtlOperationConfig().isDbDst();
-	}
-
-	public boolean isJsonDst() {
-		return getRelatedEtlOperationConfig().isJsonDst();
-	}
-
-	public boolean isDumpDst() {
-		return getRelatedEtlOperationConfig().isDumpDst();
-	}
-
-	public boolean isCsvDst() {
-		return getRelatedEtlOperationConfig().isCsvDst();
-	}
-
-	public boolean isFileDst() {
-		return getRelatedEtlOperationConfig().isFileDst();
+		return this.getRelatedEtlOperationConfig().writeOperationHistory();
 	}
 
 	@SuppressWarnings("unchecked")
 	@Override
 	public boolean equals(Object obj) {
 
+		TaskProcessor<T> e;
+
 		if (obj == null || !(obj instanceof TaskProcessor)) {
 			return false;
 		}
 
-		TaskProcessor<T> e = (TaskProcessor<T>) obj;
+		e = (TaskProcessor<T>) obj;
 
 		return this.getProcessorId().equals(e.getProcessorId());
 	}
 
 	@Override
-	public EtlDataConfiguration getParentConf() {
-		return null;
-	}
-
-	@Override
 	public void tryToReplacePlaceholders(EtlDatabaseObject schemaInfoSrc) {
-	}
-
-	@Override
-	public TimeController getTotalTimer() {
-		throw new ForbiddenOperationException("Unimplemented method!");
-	}
-
-	@Override
-	public TimeController getPauseTimer() {
-		throw new ForbiddenOperationException("Unimplemented method!");
-	}
-
-	@Override
-	public TimeController getProcessingTimer() {
-		throw new ForbiddenOperationException("Unimplemented method!");
 	}
 
 	@Override
@@ -496,11 +508,6 @@ public abstract class TaskProcessor<T extends EtlDatabaseObject> extends Abstrac
 
 	@Override
 	public boolean stopRequested() {
-		throw new ForbiddenOperationException("Unimplemented method!");
-	}
-
-	@Override
-	public int getWaitTimeToCheckStatus() {
 		throw new ForbiddenOperationException("Unimplemented method!");
 	}
 

@@ -23,40 +23,42 @@ public class SqlConditionElement {
 		this.value = value;
 	}
 
+	public FieldsMapping getMappig() {
+		return this.mappig;
+	}
+
 	public String getField() {
-		return field;
+		return this.field;
 	}
 
 	public String getOperator() {
-		return operator;
+		return this.operator;
 	}
 
 	public String getValue() {
-		return value;
+		return this.value;
 	}
 
 	@Override
 	public String toString() {
-		return field + " " + operator + " " + value;
+		return this.field + " " + this.operator + " " + this.value;
 	}
 
 	public void fullLoad(EtlTransformTarget transformTarget, Connection conn)
 			throws FieldAvaliableInMultipleDataSources, DBException {
-		this.mappig = FieldsMapping.fastCreate(transformTarget, value, field, conn);
-	}
-
-	public FieldsMapping getMappig() {
-		return mappig;
+		this.mappig = FieldsMapping.fastCreate(transformTarget, this.value, this.field, conn);
 	}
 
 	public String parseToQuestionMarked() {
-		return field + " " + operator + (this.value != null ? " ?" : "");
+		return this.field + " " + this.operator + (this.value != null ? " ?" : "");
 	}
 
 	@Override
 	public boolean equals(Object obj) {
-		if (!(obj instanceof SqlConditionElement))
+
+		if (!(obj instanceof SqlConditionElement)) {
 			return false;
+		}
 
 		return this.field.equals(((SqlConditionElement) obj).getField());
 	}

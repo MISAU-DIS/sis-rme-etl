@@ -12,7 +12,7 @@ public class JsonPrimaryDataSourceConfiguration extends AbstractRecordPrimaryDat
 
 	@Override
 	public List<Field> getFields() {
-		return fields;
+		return this.fields;
 	}
 
 	@Override

@@ -23,13 +23,6 @@ public class EtlConfigurationSrcConf extends JdbcTablePrimaryDataSourceConfigura
 	}
 
 	@Override
-	public void loadOwnElements(EtlDatabaseObject schemaInfo, Connection conn) throws DBException {
-		this.tryToLoadAuxExtraJoinTable(schemaInfo, conn);
-
-		this.setFullLoaded(true);
-	}
-
-	@Override
 	public DBConnectionInfo getRelatedConnInfo() {
 		return (this.getParentConf()).getRelatedEtlConf().getMainConnInfo();
 	}
@@ -42,12 +35,19 @@ public class EtlConfigurationSrcConf extends JdbcTablePrimaryDataSourceConfigura
 	@Override
 	@SuppressWarnings("unchecked")
 	public void setJoiningTable(List<? extends JoinableEntity> joiningTable) {
-		setAuxExtractTable((List<AuxExtractTable>) joiningTable);
+		super.setAuxExtractTable((List<AuxExtractTable>) joiningTable);
 	}
 
 	@Override
 	public Boolean isJoinable() {
 		return false_();
+	}
+
+	@Override
+	public void loadOwnElements(EtlDatabaseObject schemaInfo, Connection conn) throws DBException {
+		this.tryToLoadAuxExtraJoinTable(schemaInfo, conn);
+
+		this.setFullLoaded(true);
 	}
 
 	@Override

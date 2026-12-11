@@ -58,28 +58,29 @@ public final class FileConnectorRecordReader<T extends EtlDatabaseObject> extend
 		this.supportingConnection = supportingConnection;
 		this.path = FileConnectorPathResolver.resolve(resource);
 		this.resourceConfiguration = unwrapSourceResource(resource);
-		this.jsonRecordParser = createJsonRecordParser(sourceConfiguration);
+		this.jsonRecordParser = this.createJsonRecordParser(sourceConfiguration);
 		this.csvRecordParser = sourceConfiguration instanceof CsvPrimaryDataSourceConfiguration
 				? new CsvRecordParser((CsvPrimaryDataSourceConfiguration) sourceConfiguration)
 				: null;
 	}
 
+	@Override
+	public ConnectorResource getResource() {
+		return this.resource;
+	}
+
 	private JsonRecordParser createJsonRecordParser(PrimaryDataSourceConfiguration configuration) {
+
+		List<JsonRecordDataSourceConfiguration> extras;
 
 		if (!(configuration instanceof JsonPrimaryDataSourceConfiguration)) {
 			return null;
 		}
 
-		List<JsonRecordDataSourceConfiguration> extras = configuration.getParentSource() == null
-				? java.util.Collections.emptyList()
+		extras = configuration.getParentSource() == null ? java.util.Collections.emptyList()
 				: configuration.getParentSource().getExtraJsonRecordDataSource();
 
-		return new JsonRecordParser((JsonPrimaryDataSourceConfiguration) configuration, extras, mapper);
-	}
-
-	@Override
-	public ConnectorResource getResource() {
-		return resource;
+		return new JsonRecordParser((JsonPrimaryDataSourceConfiguration) configuration, extras, this.mapper);
 	}
 
 	@Override
@@ -89,12 +90,12 @@ public final class FileConnectorRecordReader<T extends EtlDatabaseObject> extend
 			throw new IllegalArgumentException("request cannot be null");
 		}
 
-		if (csvRecordParser != null) {
-			return readCsv(request);
+		if (this.csvRecordParser != null) {
+			return this.readCsv(request);
 		}
 
-		if (resourceConfiguration.jsonLayout() != JsonRecordLayout.JSON_LINES) {
-			return readJsonDocument(request);
+		if (this.resourceConfiguration.jsonLayout() != JsonRecordLayout.JSON_LINES) {
+			return this.readJsonDocument(request);
 		} else {
 			IntervalExtremeRecord interval = request.getInterval();
 
@@ -103,11 +104,13 @@ public final class FileConnectorRecordReader<T extends EtlDatabaseObject> extend
 
 			List<T> records = new ArrayList<>();
 
-			try (BufferedReader input = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
+			try (BufferedReader input = Files.newBufferedReader(this.path, StandardCharsets.UTF_8)) {
 				String line;
 				long lineNumber = 0;
 
 				while ((line = input.readLine()) != null) {
+					JsonNode recordNode;
+
 					lineNumber++;
 
 					if (lineNumber < firstLine) {
@@ -119,15 +122,15 @@ public final class FileConnectorRecordReader<T extends EtlDatabaseObject> extend
 					}
 
 					if (line.trim().isEmpty()) {
-						throw new EtlConfException("Empty JSON record at line " + lineNumber + " of " + path);
+						throw new EtlConfException("Empty JSON record at line " + lineNumber + " of " + this.path);
 					}
-					JsonNode recordNode = JsonRecordParser.select(mapper.readTree(line),
-							resourceConfiguration.normalizedRecordPath());
-					records.add(parse(recordNode, "line " + lineNumber));
+					recordNode = JsonRecordParser.select(this.mapper.readTree(line),
+							this.resourceConfiguration.normalizedRecordPath());
+					records.add(this.parse(recordNode, "line " + lineNumber));
 				}
 				return records;
 			} catch (IOException e) {
-				throw new FileConnectorReadException("Unable to read source resource " + path, e);
+				throw new FileConnectorReadException("Unable to read source resource " + this.path, e);
 			}
 		}
 	}
@@ -136,7 +139,7 @@ public final class FileConnectorRecordReader<T extends EtlDatabaseObject> extend
 	private List<T> readCsv(ConnectorReadRequest<T> request) {
 
 		try {
-			List<EtlDatabaseObject> parsed = csvRecordParser.parse(path);
+			List<EtlDatabaseObject> parsed = this.csvRecordParser.parse(this.path);
 			IntervalExtremeRecord interval = request.getInterval();
 			long first = interval == null ? 1 : Math.max(1, interval.getMinRecordId());
 			long last = interval == null ? Long.MAX_VALUE : interval.getMaxRecordId();
@@ -151,58 +154,84 @@ public final class FileConnectorRecordReader<T extends EtlDatabaseObject> extend
 			}
 			return records;
 		} catch (IOException e) {
-			throw new FileConnectorReadException("Unable to read source resource " + path, e);
+			throw new FileConnectorReadException("Unable to read source resource " + this.path, e);
 		}
 	}
 
 	private List<T> readJsonDocument(ConnectorReadRequest<T> request) {
 
 		try {
-			JsonNode root = mapper.readTree(Files.readString(path, StandardCharsets.UTF_8));
-			JsonNode selected = JsonRecordParser.select(root, resourceConfiguration.normalizedRecordPath());
+			JsonNode root = this.mapper.readTree(Files.readString(this.path, StandardCharsets.UTF_8));
+			JsonNode selected = JsonRecordParser.select(root, this.resourceConfiguration.normalizedRecordPath());
 			List<JsonNode> recordNodes = new ArrayList<>();
+			IntervalExtremeRecord interval;
+			long first;
+			long last;
+			List<T> records;
 
-			if (resourceConfiguration.jsonLayout() == JsonRecordLayout.ARRAY && selected != null
+			if (this.resourceConfiguration.jsonLayout() == JsonRecordLayout.ARRAY && selected != null
 					&& selected.isArray()) {
 				selected.forEach(recordNodes::add);
-			} else if (resourceConfiguration.jsonLayout() == JsonRecordLayout.OBJECT && selected != null
+			} else if (this.resourceConfiguration.jsonLayout() == JsonRecordLayout.OBJECT && selected != null
 					&& selected.isObject()) {
 				recordNodes.add(selected);
 			} else {
-				throw new EtlConfException("JSON layout " + resourceConfiguration.jsonLayout()
+				throw new EtlConfException("JSON layout " + this.resourceConfiguration.jsonLayout()
 						+ " is incompatible with the node at recordPath '"
-						+ resourceConfiguration.normalizedRecordPath() + "' in " + path);
+						+ this.resourceConfiguration.normalizedRecordPath() + "' in " + this.path);
 			}
 
-			IntervalExtremeRecord interval = request.getInterval();
+			interval = request.getInterval();
 
-			long first = interval == null ? 1 : Math.max(1, interval.getMinRecordId());
-			long last = interval == null ? Long.MAX_VALUE : interval.getMaxRecordId();
+			first = interval == null ? 1 : Math.max(1, interval.getMinRecordId());
+			last = interval == null ? Long.MAX_VALUE : interval.getMaxRecordId();
 
-			List<T> records = new ArrayList<>();
+			records = new ArrayList<>();
 
 			for (int index = 0; index < recordNodes.size(); index++) {
 				long recordNumber = index + 1L;
 
 				if (recordNumber >= first && recordNumber <= last) {
-					records.add(parse(recordNodes.get(index), "record " + recordNumber));
+					records.add(this.parse(recordNodes.get(index), "record " + recordNumber));
 				}
 			}
 
 			return records;
 		} catch (IOException e) {
-			throw new FileConnectorReadException("Unable to read source resource " + path, e);
+			throw new FileConnectorReadException("Unable to read source resource " + this.path, e);
 		}
 	}
 
 	@SuppressWarnings("unchecked")
 	private T parse(JsonNode document, String recordDescription) {
 
-		if (jsonRecordParser == null) {
+		if (this.jsonRecordParser == null) {
 			throw new EtlConfException("FILE JSON reading requires source.jsonDataSource");
 		}
 
-		return (T) jsonRecordParser.parse(document, recordDescription + " of " + path);
+		return (T) this.jsonRecordParser.parse(document, recordDescription + " of " + this.path);
+	}
+
+	@Override
+	public <N> N unwrap(Class<N> nativeType) {
+
+		if (nativeType != null && nativeType.isInstance(this.path)) {
+			return nativeType.cast(this.path);
+		}
+
+		if (nativeType != null && nativeType.isInstance(this.supportingConnection)) {
+			return nativeType.cast(this.supportingConnection);
+		}
+		throw new IllegalArgumentException(
+				"FILE reader cannot be unwrapped as " + (nativeType == null ? "null" : nativeType.getName()));
+	}
+
+	@Override
+	public void markAsSuccessifullyTerminected() {
+	}
+
+	@Override
+	public void finalizeCapability(BaseConfiguration openedFrom) {
 	}
 
 	public static long countRecords(ConnectorResource resource) {
@@ -211,6 +240,7 @@ public final class FileConnectorRecordReader<T extends EtlDatabaseObject> extend
 
 	public static long countRecords(ConnectorResource resource, PrimaryDataSourceConfiguration sourceConfiguration) {
 		Path path = FileConnectorPathResolver.resolve(resource);
+		SourceResourceConfiguration sourceResource;
 
 		if (sourceConfiguration instanceof CsvPrimaryDataSourceConfiguration) {
 
@@ -220,7 +250,7 @@ public final class FileConnectorRecordReader<T extends EtlDatabaseObject> extend
 				throw new FileConnectorReadException("Unable to count source records in " + path, e);
 			}
 		}
-		SourceResourceConfiguration sourceResource = unwrapSourceResource(resource);
+		sourceResource = unwrapSourceResource(resource);
 
 		if (sourceResource.jsonLayout() != JsonRecordLayout.JSON_LINES) {
 
@@ -256,30 +286,9 @@ public final class FileConnectorRecordReader<T extends EtlDatabaseObject> extend
 			return resource.unwrap(SourceResourceConfiguration.class);
 		} catch (IllegalArgumentException e) {
 			SourceResourceConfiguration defaults = new SourceResourceConfiguration();
+
 			defaults.setName(resource.getName());
 			return defaults;
 		}
-	}
-
-	@Override
-	public <N> N unwrap(Class<N> nativeType) {
-
-		if (nativeType != null && nativeType.isInstance(path)) {
-			return nativeType.cast(path);
-		}
-
-		if (nativeType != null && nativeType.isInstance(supportingConnection)) {
-			return nativeType.cast(supportingConnection);
-		}
-		throw new IllegalArgumentException(
-				"FILE reader cannot be unwrapped as " + (nativeType == null ? "null" : nativeType.getName()));
-	}
-
-	@Override
-	public void markAsSuccessifullyTerminected() {
-	}
-
-	@Override
-	public void finalizeCapability(BaseConfiguration openedFrom) {
 	}
 }

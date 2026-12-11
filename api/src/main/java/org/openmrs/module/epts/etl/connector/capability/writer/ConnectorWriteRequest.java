@@ -13,6 +13,7 @@ public final class ConnectorWriteRequest<T extends EtlDatabaseObject> {
 	private final List<T> records;
 
 	public ConnectorWriteRequest(ConnectorWriteMode mode, List<T> records) {
+
 		if (mode == null) {
 			throw new IllegalArgumentException("mode cannot be null");
 		}
@@ -23,10 +24,10 @@ public final class ConnectorWriteRequest<T extends EtlDatabaseObject> {
 	}
 
 	public ConnectorWriteMode getMode() {
-		return mode;
+		return this.mode;
 	}
 
 	public List<T> getRecords() {
-		return records;
+		return this.records;
 	}
 }

@@ -49,12 +49,17 @@ public class TimeCountDown extends ScheduledOperation {
 		this.initializer = initializer;
 	}
 
+	public long getIntervalForMessage() {
+		return this.intervalForMessage;
+	}
+
 	/**
 	 * Change the interval for displaying the message in seconds
 	 * 
 	 * @param intervalForMessage
 	 */
 	public void setIntervalForMessage(long intervalForMessage) {
+
 		if (this.intervalForMessage > this.totalTimeToCount) {
 			throw new ForbiddenOperationException("O intervalo para mensagens nao pode ser superior que o tempo total");
 		}
@@ -62,14 +67,18 @@ public class TimeCountDown extends ScheduledOperation {
 		this.intervalForMessage = intervalForMessage;
 	}
 
-	public long getIntervalForMessage() {
-		return intervalForMessage;
+	/**
+	 * @return
+	 */
+	private String getThreadNamingPattern() {
+		return this.initializer != null ? this.initializer.getThreadNamingPattern() : "TimeCountDown[%d]";
 	}
 
 	/**
 	 * @return o valor do atributo {@link #remainTime}
 	 */
 	public long getRemainTime(String format) {
+
 		if (format == DateAndTimeUtilities.SECOND_FORMAT) {
 			return this.remainTime / 1000;
 		}
@@ -91,12 +100,16 @@ public class TimeCountDown extends ScheduledOperation {
 
 	@Override
 	public void run() {
-		if (this.intervalForMessage == 0)
+
+		if (this.intervalForMessage == 0) {
 			this.intervalForMessage = 10;
+		}
 
 		while (this.remainTime > 0) {
+
 			try {
 				Thread.sleep(this.intervalForMessage * 1000);
+
 				if (this.message != null && !this.message.isEmpty()) {
 					LOG.info(this.message + "[Remain" + this.remainTime / 1000 + "s] ");
 				}
@@ -107,11 +120,12 @@ public class TimeCountDown extends ScheduledOperation {
 			}
 		}
 
-		inExecution = false;
-		timer = null;
+		super.inExecution = false;
+		this.timer = null;
 
-		if (initializer != null)
-			initializer.onFinish();
+		if (this.initializer != null) {
+			this.initializer.onFinish();
+		}
 
 		LOG.info("Wait finihed " + this.message);
 	}
@@ -120,14 +134,13 @@ public class TimeCountDown extends ScheduledOperation {
 		this.inExecution = true;
 		this.remainTime = this.totalTimeToCount * 1000;
 
-		ThreadPoolService.getInstance().createNewThreadPoolExecutor(getThreadNamingPattern()).execute(this);
+		ThreadPoolService.getInstance().createNewThreadPoolExecutor(this.getThreadNamingPattern()).execute(this);
 	}
 
-	/**
-	 * @return
-	 */
-	private String getThreadNamingPattern() {
-		return this.initializer != null ? this.initializer.getThreadNamingPattern() : "TimeCountDown[%d]";
+	@Override
+	public void destruct() {
+		super.inExecution = false;
+		this.aborted = true;
 	}
 
 	/**
@@ -163,16 +176,11 @@ public class TimeCountDown extends ScheduledOperation {
 	 * @param timeInSeconds
 	 */
 	public static void sleep(int timeInSeconds) {
+
 		try {
 			Thread.sleep(1000 * timeInSeconds);
 		} catch (InterruptedException e) {
 			return;
 		}
-	}
-
-	@Override
-	public void destruct() {
-		inExecution = false;
-		this.aborted = true;
 	}
 }

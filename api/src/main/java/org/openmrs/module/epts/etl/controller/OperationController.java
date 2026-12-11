@@ -82,6 +82,8 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 	private List<EtlItemConfiguration> finalizedItems;
 
 	public OperationController(ProcessController processController, EtlOperationConfig operationConfig) {
+		OpenConnection conn = null;
+
 		this.processController = processController;
 		this.operationConfig = operationConfig;
 
@@ -89,10 +91,8 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 
 		this.controllerId = operationConfig.generateOperationId();
 
-		OpenConnection conn = null;
-
 		try {
-			conn = openSrcConnection(this);
+			conn = this.openSrcConnection(this);
 
 			this.progressInfo = this.processController.initOperationProgressMeter(this, conn);
 
@@ -100,19 +100,42 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 		} catch (DBException e) {
 			throw new RuntimeException(e);
 		} finally {
-			finalizeConnection(conn, this);
+			this.finalizeConnection(conn, this);
 		}
 
 	}
 
-	@Override
-	public EtlConfiguration getRelatedEtlConf() {
-		return processController.getRelatedEtlConf();
+	public ProcessController getProcessController() {
+		return this.processController;
+	}
+
+	public List<Engine<T>> getEnginesActivititieMonitor() {
+		return this.enginesActivititieMonitor;
+	}
+
+	public Engine<T> getCurrentActivititieMonitor() {
+		return this.currentActivititieMonitor;
+	}
+
+	public OperationController<? extends EtlDatabaseObject> getChild() {
+		return this.child;
+	}
+
+	public void setChild(OperationController<? extends EtlDatabaseObject> child) {
+		this.child = child;
+
+		if (this.child != null) {
+			this.child.setParent(this);
+		}
+	}
+
+	public String getControllerId() {
+		return this.controllerId;
 	}
 
 	@Override
 	public EtlOperationStatus getOperationStatus() {
-		return operationStatus;
+		return this.operationStatus;
 	}
 
 	@Override
@@ -120,24 +143,108 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 		this.operationStatus = status;
 	}
 
+	public EtlOperationConfig getOperationConfig() {
+		return this.operationConfig;
+	}
+
+	public void setParent(OperationController<? extends EtlDatabaseObject> parent) {
+		this.parent = parent;
+	}
+
+	public OperationProgressInfo getProgressInfo() {
+		return this.progressInfo;
+	}
+
 	private List<EtlItemConfiguration> getFinalizedItems() {
-		return finalizedItems;
+		return this.finalizedItems;
 	}
 
 	private void setFinalizedItems(List<EtlItemConfiguration> finalizedItems) {
 		this.finalizedItems = finalizedItems;
 	}
 
+	@Override
+	public EtlConfiguration getRelatedEtlConf() {
+		return this.processController.getRelatedEtlConf();
+	}
+
 	public EtlDstType getDstType() {
-		return getOperationConfig().getDstType();
+		return this.getOperationConfig().getDstType();
 	}
 
 	public DBConnectionInfo getSrcConnInfo() {
-		return getEtlConfiguration().getSrcConnInfo();
+		return this.getEtlConfiguration().getSrcConnInfo();
 	}
 
 	public DBConnectionInfo getDstConnInfo() {
-		return getEtlConfiguration().getDstConnInfo();
+		return this.getEtlConfiguration().getDstConnInfo();
+	}
+
+	public EtlLogger getLogger() {
+		return LOG;
+	}
+
+	public OperationController<? extends EtlDatabaseObject> getParentController() {
+		return this.parent;
+	}
+
+	public String getOperationIdentifier() {
+		return this.operationConfig.getIdentifier();
+	}
+
+	public boolean isParallelModeProcessing() {
+		return this.getOperationConfig().isParallelModeProcessing();
+	}
+
+	@Override
+	public String getOperationId() {
+		return this.getOperationId();
+	}
+
+	@Override
+	public TimeController getTotalTimer() {
+		return null;
+	}
+
+	@Override
+	public TimeController getPauseTimer() {
+		return null;
+	}
+
+	@Override
+	public TimeController getProcessingTimer() {
+		return null;
+	}
+
+	public EtlConfiguration getEtlConfiguration() {
+		return this.getProcessController().getRelatedEtlConf();
+	}
+
+	public List<EtlItemConfiguration> getEtlItemConfiguration() {
+		return this.getEtlConfiguration().resolveEtlItems(this.getOperationConfig());
+	}
+
+	@Override
+	public int getWaitTimeToCheckStatus() {
+		return this.getEtlConfiguration().getWaitTimeToCheckStatus();
+	}
+
+	@JsonIgnore
+	public EtlOperationType getOperationType() {
+		return this.operationConfig.getOperationType();
+	}
+
+	public boolean isResumable() {
+		return !this.getOperationConfig().isDoNotSaveOperationProgress();
+	}
+
+	public int getQtyRecordsPerProcessing() {
+		return this.getOperationConfig().getProcessingBatch();
+	}
+
+	@Override
+	public boolean isDisabled() {
+		return this.getOperationConfig().isDisabled();
 	}
 
 	public void resetProgressInfo(Connection conn) throws DBException {
@@ -149,18 +256,6 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 		this.progressInfo = this.processController.initOperationProgressMeter(this, conn);
 	}
 
-	public OperationProgressInfo getProgressInfo() {
-		return progressInfo;
-	}
-
-	public EtlLogger getLogger() {
-		return LOG;
-	}
-
-	public OperationController<? extends EtlDatabaseObject> getParentController() {
-		return parent;
-	}
-
 	public boolean hasParent() {
 		return this.parent != null;
 	}
@@ -170,52 +265,20 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 	}
 
 	public boolean hasNestedController() {
-		return hasChild() || hasParent();
-	}
-
-	public void setParent(OperationController<? extends EtlDatabaseObject> parent) {
-		this.parent = parent;
-	}
-
-	public EtlOperationConfig getOperationConfig() {
-		return operationConfig;
-	}
-
-	public String getOperationIdentifier() {
-		return this.operationConfig.getIdentifier();
-	}
-
-	public OperationController<? extends EtlDatabaseObject> getChild() {
-		return child;
-	}
-
-	public void setChild(OperationController<? extends EtlDatabaseObject> child) {
-		this.child = child;
-
-		if (this.child != null) {
-			this.child.setParent(this);
-		}
-	}
-
-	public ProcessController getProcessController() {
-		return processController;
-	}
-
-	public boolean isParallelModeProcessing() {
-		return this.getOperationConfig().isParallelModeProcessing();
+		return this.hasChild() || this.hasParent();
 	}
 
 	void basicInitAllConfElements() throws DBException {
 
-		if (getEtlConfiguration().hasEtlItemsConf() || getEtlConfiguration().hasTestingItem()) {
+		if (this.getEtlConfiguration().hasEtlItemsConf() || this.getEtlConfiguration().hasTestingItem()) {
 
-			OpenConnection srcConn = openSrcConnection(this);
+			OpenConnection srcConn = this.openSrcConnection(this);
 
 			try {
 
-				if (getEtlConfiguration().hasEtlItemsConf()) {
+				if (this.getEtlConfiguration().hasEtlItemsConf()) {
 
-					for (EtlItemConfiguration config : getEtlItemConfiguration()) {
+					for (EtlItemConfiguration config : this.getEtlItemConfiguration()) {
 
 						try (DestinationConnectorConnections connections = config.createDestinationConnections(this)) {
 							config.doMinimalTableInitialization(srcConn, connections);
@@ -223,58 +286,64 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 					}
 				}
 
-				if (getEtlConfiguration().hasTestingItem()) {
-					EtlItemConfiguration testingItem = getEtlConfiguration().getTestingEtlItemConfiguration();
+				if (this.getEtlConfiguration().hasTestingItem()) {
+					EtlItemConfiguration testingItem = this.getEtlConfiguration().getTestingEtlItemConfiguration();
 
 					try (DestinationConnectorConnections connections = testingItem.createDestinationConnections(this)) {
 						testingItem.doMinimalTableInitialization(srcConn, connections);
 					}
 				}
 			} finally {
-				finalizeConnection(srcConn, this);
+				this.finalizeConnection(srcConn, this);
 			}
 		}
 	}
 
 	protected synchronized void runInSequencialMode() throws DBException {
-		this.changeStatusToRunning();
-
 		List<EtlItemConfiguration> allSync = null;
 
-		if (this.getEtlConfiguration().hasTestingItem()) {
-			allSync = utilities().parseToList(this.getEtlConfiguration().getTestingEtlItemConfiguration());
+		this.changeStatusToRunning();
 
-			logInfo("Working on testing item");
+		if (this.getEtlConfiguration().hasTestingItem()) {
+			allSync = this.utilities().parseToList(this.getEtlConfiguration().getTestingEtlItemConfiguration());
+
+			this.logInfo("Working on testing item");
 		} else {
-			allSync = getEtlItemConfiguration();
+			allSync = this.getEtlItemConfiguration();
 		}
 
 		this.enginesActivititieMonitor = new ArrayList<Engine<T>>();
 
-		logTrace("Running the Process in Sequencial mode!");
+		this.logTrace("Running the Process in Sequencial mode!");
 
 		for (EtlItemConfiguration config : allSync) {
 
 			if (config.isDisabled()) {
-				logDebug(("The operation '" + getOperationType().name().toLowerCase() + "' On Etl Confinguration '"
-						+ config.getConfigCode() + "' is disabled! Skipping...").toUpperCase());
+				this.logDebug(
+						("The operation '" + this.getOperationType().name().toLowerCase() + "' On Etl Confinguration '"
+								+ config.getConfigCode() + "' is disabled! Skipping...").toUpperCase());
 
 				continue;
-			} else if (operationTableIsAlreadyFinished(config)) {
-				logDebug(("The operation '" + getOperationType().name().toLowerCase() + "' On Etl Confinguration '"
-						+ config.getConfigCode() + "' was already finished!").toUpperCase());
-			} else if (stopRequested()) {
-				logWarn("ABORTING THE ENGINE PROCESS DUE STOP REQUESTED!");
+			} else if (this.operationTableIsAlreadyFinished(config)) {
+				this.logDebug(
+						("The operation '" + this.getOperationType().name().toLowerCase() + "' On Etl Confinguration '"
+								+ config.getConfigCode() + "' was already finished!").toUpperCase());
+			} else if (this.stopRequested()) {
+				this.logWarn("ABORTING THE ENGINE PROCESS DUE STOP REQUESTED!");
 				break;
 			} else {
 
-				logInfo(("Starting operation '" + getOperationType().name().toLowerCase() + "' On Etl Confinguration '"
-						+ config.getConfigCode() + "'").toUpperCase());
+				TableOperationProgressInfo progressInfo = null;
+				Engine<T> engine;
+				OpenConnection conn;
+
+				this.logInfo(("Starting operation '" + this.getOperationType().name().toLowerCase()
+						+ "' On Etl Confinguration '" + config.getConfigCode() + "'").toUpperCase());
 
 				if (!config.isFullLoaded()) {
 
 					try {
-						logDebug("Performing the full load of etl item configuration");
+						this.logDebug("Performing the full load of etl item configuration");
 
 						config.fullLoad(this.getOperationConfig());
 					} catch (DBException e) {
@@ -284,8 +353,6 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 					}
 				}
 
-				TableOperationProgressInfo progressInfo = null;
-
 				try {
 					progressInfo = this.progressInfo.retrieveProgressInfo(config);
 
@@ -294,7 +361,7 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 					}
 
 				} catch (NullPointerException e) {
-					logErr("Error on thread " + this.getControllerId()
+					this.logErr("Error on thread " + this.getControllerId()
 							+ ": Progress meter not found for Etl Confinguration [" + config.getConfigCode() + "].", e);
 
 					e.printStackTrace();
@@ -302,32 +369,32 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 					throw e;
 				}
 
-				Engine<T> engine = Engine.init(this, config, progressInfo);
+				engine = Engine.init(this, config, progressInfo);
 
-				logTrace("Opening connection for saving Progress Info");
+				this.logTrace("Opening connection for saving Progress Info");
 
-				OpenConnection conn = openDefaultConn(this);
+				conn = this.openDefaultConn(this);
 
 				try {
 
-					if (isResumable()) {
-						logTrace("Saving Progress Info....");
+					if (this.isResumable()) {
+						this.logTrace("Saving Progress Info....");
 
-						if (progressInfo != null && !mustSkipSavingFinishedProgressInfo(progressInfo)) {
+						if (progressInfo != null && !this.mustSkipSavingFinishedProgressInfo(progressInfo)) {
 							progressInfo.save(conn);
 						}
 
-						logTrace("Progress Info Saved!");
+						this.logTrace("Progress Info Saved!");
 
 					} else {
-						logTrace("Skiping the saving as the operation  is not resumable");
+						this.logTrace("Skiping the saving as the operation  is not resumable");
 					}
 					conn.markAsSuccessifullyTerminated();
 				} catch (DBException e) {
 					e.printStackTrace();
 					throw new RuntimeException(e);
 				} finally {
-					finalizeConnection(conn, this);
+					this.finalizeConnection(conn, this);
 				}
 
 				this.enginesActivititieMonitor.add(engine);
@@ -339,59 +406,63 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 					new EtlExceptionImpl("Error occured on etl " + engine.getEngineId(), e);
 				}
 
-				if (stopRequested() && engine.isStopped()) {
-					logInfo(("The operation '" + getOperationType().name().toLowerCase() + "' On Etl Configuration '"
-							+ config.getConfigCode() + "' is stopped successifuly!").toUpperCase());
+				if (this.stopRequested() && engine.isStopped()) {
+					this.logInfo(("The operation '" + this.getOperationType().name().toLowerCase()
+							+ "' On Etl Configuration '" + config.getConfigCode() + "' is stopped successifuly!")
+							.toUpperCase());
 					break;
 				} else {
-					logInfo(("The operation '" + getOperationType().name().toLowerCase() + "' On Etl Configuration '"
-							+ config.getConfigCode() + "' is finished!").toUpperCase());
+					this.logInfo(("The operation '" + this.getOperationType().name().toLowerCase()
+							+ "' On Etl Configuration '" + config.getConfigCode() + "' is finished!").toUpperCase());
 
-					if (getOperationConfig().isRunOnce()) {
+					if (this.getOperationConfig().isRunOnce()) {
 						break;
 					}
 				}
 			}
 		}
 
-		if (!stopRequested()) {
-			markAsFinished();
+		if (!this.stopRequested()) {
+			this.markAsFinished();
 		} else {
-			changeStatusToStopped();
+			this.changeStatusToStopped();
 		}
-	}
-
-	public Engine<T> getCurrentActivititieMonitor() {
-		return currentActivititieMonitor;
 	}
 
 	protected synchronized void runInParallelMode() throws DBException {
 
+		List<EtlItemConfiguration> avaliableItems;
+
 		this.enginesActivititieMonitor = new ArrayList<>();
 
-		logInfo("Starting operations in parallel");
+		this.logInfo("Starting operations in parallel");
 
-		List<EtlItemConfiguration> avaliableItems = this.determineAvaliableItems();
+		avaliableItems = this.determineAvaliableItems();
 
 		this.getOperationConfig().recalculateThreads(avaliableItems);
 
 		for (EtlItemConfiguration config : avaliableItems) {
 
-			if (operationTableIsAlreadyFinished(config)) {
-				logDebug(("The operation '" + getOperationType().name().toLowerCase() + "' On Etl Configuration '"
-						+ config.getConfigCode() + "' was already finished!").toUpperCase());
-			} else if (stopRequested()) {
-				logWarn("ABORTING THE ENGINE INITIALIZER DUE STOP REQUESTED!");
+			if (this.operationTableIsAlreadyFinished(config)) {
+				this.logDebug(
+						("The operation '" + this.getOperationType().name().toLowerCase() + "' On Etl Configuration '"
+								+ config.getConfigCode() + "' was already finished!").toUpperCase());
+			} else if (this.stopRequested()) {
+				this.logWarn("ABORTING THE ENGINE INITIALIZER DUE STOP REQUESTED!");
 
 				break;
 			} else {
-				logInfo("INITIALIZING '" + getOperationType().name().toLowerCase() + "' ENGINE FOR ETL CONFIGURATION '"
-						+ config.getConfigCode().toUpperCase() + "'");
+				TableOperationProgressInfo progressInfo = null;
+				Engine<T> engine;
+				OpenConnection conn;
+
+				this.logInfo("INITIALIZING '" + this.getOperationType().name().toLowerCase()
+						+ "' ENGINE FOR ETL CONFIGURATION '" + config.getConfigCode().toUpperCase() + "'");
 
 				if (!config.isFullLoaded()) {
 
 					try {
-						logDebug("Performing the full load of etl item configuration");
+						this.logDebug("Performing the full load of etl item configuration");
 
 						config.fullLoad(this.getOperationConfig());
 					} catch (DBException e) {
@@ -399,12 +470,10 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 					}
 				}
 
-				TableOperationProgressInfo progressInfo = null;
-
 				try {
 					progressInfo = this.progressInfo.retrieveProgressInfo(config);
 				} catch (NullPointerException e) {
-					logErr("Error on thread " + this.getControllerId()
+					this.logErr("Error on thread " + this.getControllerId()
 							+ ": Progress meter not found for Etl Confinguration [" + config.getConfigCode() + "].", e);
 
 					e.printStackTrace();
@@ -416,20 +485,20 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 					progressInfo = this.progressInfo.retrieveProgressInfo(config);
 				}
 
-				Engine<T> engine = Engine.init(this, config, progressInfo);
+				engine = Engine.init(this, config, progressInfo);
 
-				OpenConnection conn = openDefaultConn(this);
+				conn = this.openDefaultConn(this);
 
 				try {
 
-					if (isResumable()) {
-						logTrace("Saving Progress Info....");
+					if (this.isResumable()) {
+						this.logTrace("Saving Progress Info....");
 
-						if (!mustSkipSavingFinishedProgressInfo(progressInfo)) {
+						if (!this.mustSkipSavingFinishedProgressInfo(progressInfo)) {
 							progressInfo.save(conn);
 						}
 
-						logTrace("Progress Info Saved!");
+						this.logTrace("Progress Info Saved!");
 
 					}
 					conn.markAsSuccessifullyTerminated();
@@ -439,30 +508,31 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 					conn.finalizeConnection(this);
 				}
 
-				startAndAddToEnginesActivititieMonitor(engine);
+				this.startAndAddToEnginesActivititieMonitor(engine);
 			}
 		}
 
-		changeStatusToRunning();
+		this.changeStatusToRunning();
 	}
 
 	private List<EtlItemConfiguration> determineAvaliableItems() {
 		List<EtlItemConfiguration> avaliableItems = new ArrayList<>();
 
 		if (this.getEtlConfiguration().hasTestingItem()) {
-			avaliableItems = utilities().parseToList(this.getEtlConfiguration().getTestingEtlItemConfiguration());
+			avaliableItems = this.utilities().parseToList(this.getEtlConfiguration().getTestingEtlItemConfiguration());
 
-			logInfo("Working on testing item");
+			this.logInfo("Working on testing item");
 		} else {
-			List<EtlItemConfiguration> allSync = getEtlItemConfiguration();
+			List<EtlItemConfiguration> allSync = this.getEtlItemConfiguration();
 
-			logDebug("Determine finalized operations...");
+			this.logDebug("Determine finalized operations...");
 
 			for (EtlItemConfiguration config : allSync) {
 
-				if (operationTableIsAlreadyFinished(config)) {
-					logDebug(("The operation '" + getOperationType().name().toLowerCase() + "' On Etl Configuration '"
-							+ config.getConfigCode() + "' was already finished!").toUpperCase());
+				if (this.operationTableIsAlreadyFinished(config)) {
+					this.logDebug(("The operation '" + this.getOperationType().name().toLowerCase()
+							+ "' On Etl Configuration '" + config.getConfigCode() + "' was already finished!")
+							.toUpperCase());
 
 					this.addItemToFinalized(config);
 				} else {
@@ -479,12 +549,12 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 			TableOperationProgressInfo tableOpPm = this.retrieveProgressInfo(etlConfig);
 
 			if (tableOpPm == null) {
-				logWarn("No Table Operation Info found for [" + etlConfig.getConfigCode() + "]");
+				this.logWarn("No Table Operation Info found for [" + etlConfig.getConfigCode() + "]");
 			} else {
 				EtlProgressMeter sPm = tableOpPm.getProgressMeter();
 
 				if (sPm == null) {
-					logWarn("The progress meter for etl configuration is not exists [" + etlConfig.getConfigCode()
+					this.logWarn("The progress meter for etl configuration is not exists [" + etlConfig.getConfigCode()
 							+ "]");
 				} else {
 					// With resumeFinishedOnNewRecords the item is handed to the Engine, which
@@ -503,27 +573,27 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 
 		if (this.getEtlConfiguration().hasEtlItemsConf()) {
 
-			for (EtlItemConfiguration config : getEtlItemConfiguration()) {
+			for (EtlItemConfiguration config : this.getEtlItemConfiguration()) {
 
-				if (!operationTableIsAlreadyFinished(config)) {
+				if (!this.operationTableIsAlreadyFinished(config)) {
 					return false;
 				}
 			}
 		}
 
-		if (hasChild()) {
+		if (this.hasChild()) {
 
 			if (!this.getChild().operationIsAlreadyFinished()) {
 				return false;
 			}
 		}
 
-		return !getEtlConfiguration().hasTestingItem();
+		return !this.getEtlConfiguration().hasTestingItem();
 	}
 
 	public boolean childOperationsAreAlreadyFinished() {
 
-		if (hasChild()) {
+		if (this.hasChild()) {
 
 			if (!this.getChild().operationIsAlreadyFinished()) {
 				return false;
@@ -532,19 +602,6 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 
 		return true;
 
-	}
-
-	public String getControllerId() {
-		return controllerId;
-	}
-
-	@Override
-	public String getOperationId() {
-		return this.getOperationId();
-	}
-
-	public List<Engine<T>> getEnginesActivititieMonitor() {
-		return enginesActivititieMonitor;
 	}
 
 	@JsonIgnore
@@ -570,12 +627,15 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 
 		try {
 
+			boolean running = true;
+
 			this.logDebug("Starting Processs...");
 
 			this.onStart();
 
 			if (this.stopRequested()) {
-				this.logWarn("THE OPERATION " + getControllerId() + " COULD NOT BE INITIALIZED DUE STOP REQUESTED!!!!");
+				this.logWarn(
+						"THE OPERATION " + this.getControllerId() + " COULD NOT BE INITIALIZED DUE STOP REQUESTED!!!!");
 
 				this.changeStatusToStopped();
 
@@ -583,7 +643,7 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 					this.getChild().requestStop();
 				}
 			} else if (this.operationIsAlreadyFinished()) {
-				logWarn("THE OPERATION " + getControllerId() + " WAS ALREADY FINISHED!");
+				this.logWarn("THE OPERATION " + this.getControllerId() + " WAS ALREADY FINISHED!");
 
 				this.changeStatusToFinished();
 			} else {
@@ -596,10 +656,8 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 				}
 			}
 
-			boolean running = true;
-
 			while (running) {
-				TimeCountDown.sleep(getWaitTimeToCheckStatus());
+				TimeCountDown.sleep(this.getWaitTimeToCheckStatus());
 
 				if (this.isFinished()) {
 					this.markAsFinished();
@@ -633,7 +691,7 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 
 						msg += "----------------------------------------";
 
-						logWarn(msg, 60, false);
+						this.logWarn(msg, 60, false);
 					}
 				}
 
@@ -643,22 +701,7 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 			this.requestStopDueError(null, e);
 		}
 
-		warn("RUN IS FINISHED FOR OPERATION {}", this);
-	}
-
-	@Override
-	public TimeController getTotalTimer() {
-		return null;
-	}
-
-	@Override
-	public TimeController getPauseTimer() {
-		return null;
-	}
-
-	@Override
-	public TimeController getProcessingTimer() {
-		return null;
+		super.warn("RUN IS FINISHED FOR OPERATION {}", this);
 	}
 
 	@Override
@@ -668,10 +711,12 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 
 	@Override
 	public boolean isStopped() {
-		if (isNotInitialized())
-			return false;
 
-		if (isParallelModeProcessing() && this.getEnginesActivititieMonitor() != null) {
+		if (this.isNotInitialized()) {
+			return false;
+		}
+
+		if (this.isParallelModeProcessing() && this.getEnginesActivititieMonitor() != null) {
 
 			for (Engine<T> monitor : this.getEnginesActivititieMonitor()) {
 
@@ -689,11 +734,11 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 	@Override
 	public boolean isFinished() {
 
-		if (isNotInitialized()) {
+		if (this.isNotInitialized()) {
 			return false;
 		}
 
-		if (isParallelModeProcessing() && this.getEnginesActivititieMonitor() != null) {
+		if (this.isParallelModeProcessing() && this.getEnginesActivititieMonitor() != null) {
 
 			for (Engine<T> monitor : this.getEnginesActivititieMonitor()) {
 
@@ -709,25 +754,29 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 	}
 
 	public synchronized void markTableOperationAsFinished(EtlItemConfiguration conf) throws DBException {
-		markTableOperationAsFinished(conf, false);
+		this.markTableOperationAsFinished(conf, false);
 	}
 
 	/**
 	 * @param finishedByIntroMode true for an item finished by the intro mode: its
-	 *            finished snapshot is marked as such, so quickStatusCheck only trusts it
-	 *            while the intro mode is on
+	 *                            finished snapshot is marked as such, so
+	 *                            quickStatusCheck only trusts it while the intro
+	 *                            mode is on
 	 */
 	public synchronized void markTableOperationAsFinished(EtlItemConfiguration conf, boolean finishedByIntroMode)
 			throws DBException {
 
-		logDebug("FINISHING OPERATION ON TABLE " + conf.getConfigCode().toUpperCase());
+		TableOperationProgressInfo progressInfo;
 
-		TableOperationProgressInfo progressInfo = this.retrieveProgressInfo(conf);
+		this.logDebug("FINISHING OPERATION ON TABLE " + conf.getConfigCode().toUpperCase());
+
+		progressInfo = this.retrieveProgressInfo(conf);
 
 		progressInfo.getProgressMeter().changeStatusToFinished();
 
-		if (isResumable()) {
-			OpenConnection conn = openDefaultConn(this);
+		if (this.isResumable()) {
+			OpenConnection conn = this.openDefaultConn(this);
+			FinishedProgressSnapshot snapshot;
 
 			try {
 				progressInfo.save(conn);
@@ -740,7 +789,7 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 
 			// Written only after the database is updated: the file never says finished
 			// when the database does not
-			FinishedProgressSnapshot snapshot = FinishedProgressSnapshot.fromProgressMeter(progressInfo.getProgressMeter());
+			snapshot = FinishedProgressSnapshot.fromProgressMeter(progressInfo.getProgressMeter());
 
 			snapshot.setIntroMode(finishedByIntroMode);
 
@@ -748,33 +797,26 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 		}
 	}
 
-	public EtlConfiguration getEtlConfiguration() {
-		return this.getProcessController().getRelatedEtlConf();
-	}
-
-	public List<EtlItemConfiguration> getEtlItemConfiguration() {
-		return getEtlConfiguration().resolveEtlItems(getOperationConfig());
-	}
-
 	public File generateTableProcessStatusFile_(AbstractTableConfiguration conf) {
 		String operationId = this.getControllerId() + "_" + conf.getTableName();
 
-		String fileName = generateOperationStatusFolder() + FileUtilities.getPathSeparator() + operationId;
+		String fileName = this.generateOperationStatusFolder() + FileUtilities.getPathSeparator() + operationId;
 
 		return new File(fileName);
 	}
 
 	public File generateOperationStatusFile() {
-		return new File(generateOperationStatusFolder() + FileUtilities.getPathSeparator() + getControllerId());
+		return new File(
+				this.generateOperationStatusFolder() + FileUtilities.getPathSeparator() + this.getControllerId());
 	}
 
 	public String generateOperationStatusFolder() {
-		String rootFolder = getProcessController().getProcessInfo().generateProcessStatusFolder();
+		String rootFolder = this.getProcessController().getProcessInfo().generateProcessStatusFolder();
 
 		String subFolder = "";
 
-		subFolder = getOperationType().name().toLowerCase() + FileUtilities.getPathSeparator()
-				+ getEtlConfiguration().getOriginAppLocationCode();
+		subFolder = this.getOperationType().name().toLowerCase() + FileUtilities.getPathSeparator()
+				+ this.getEtlConfiguration().getOriginAppLocationCode();
 
 		subFolder += FileUtilities.getPathSeparator() + this.getEtlConfiguration().getConfigFileName();
 
@@ -782,22 +824,24 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 	}
 
 	public void markAsFinished() {
-		logDebug("FINISHING OPERATION " + getControllerId());
+		this.logDebug("FINISHING OPERATION " + this.getControllerId());
 
-		logDebug("WRITING OPERATION STATUS ON FILE [" + generateOperationStatusFile().getAbsolutePath() + "]");
+		this.logDebug(
+				"WRITING OPERATION STATUS ON FILE [" + this.generateOperationStatusFile().getAbsolutePath() + "]");
 
-		if (!this.progressInfo.isFinished())
+		if (!this.progressInfo.isFinished()) {
 			this.progressInfo.changeStatusToFinished();
+		}
 
-		changeStatusToFinished();
+		this.changeStatusToFinished();
 
-		logInfo("OPERATION FINISHED!");
+		this.logInfo("OPERATION FINISHED!");
 	}
 
 	@Override
 	public void onStart() {
 
-		if (!generateOperationStatusFile().exists()) {
+		if (!this.generateOperationStatusFile().exists()) {
 
 			if (this.progressInfo.getStartTime() == null) {
 				this.progressInfo.setStartTime(DateAndTimeUtilities.getCurrentDate());
@@ -810,7 +854,7 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 			this.progressInfo.setStartTime(DateAndTimeUtilities.getCurrentDate());
 		}
 
-		changeStatusToRunning();
+		this.changeStatusToRunning();
 	}
 
 	@Override
@@ -820,12 +864,13 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 	@Override
 	public void onStop() {
 
-		if (lastException == null) {
-			logWarn("THE PROCESS " + getControllerId().toUpperCase() + " WAS STOPPED!!!");
+		if (this.lastException == null) {
+			this.logWarn("THE PROCESS " + this.getControllerId().toUpperCase() + " WAS STOPPED!!!");
 		} else {
-			logErr("THE PROCESS " + getControllerId().toUpperCase() + " WAS STOPPED DUE ERROR!!!", lastException);
+			this.logErr("THE PROCESS " + this.getControllerId().toUpperCase() + " WAS STOPPED DUE ERROR!!!",
+					this.lastException);
 
-			lastException.printStackTrace();
+			this.lastException.printStackTrace();
 		}
 
 		this.processController.handleControllerFinalization(this);
@@ -833,15 +878,17 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 
 	@Override
 	public void onFinish() {
-		logDebug("FINISHING OPERATION " + getControllerId());
+		this.logDebug("FINISHING OPERATION " + this.getControllerId());
 
 		this.processController.handleControllerFinalization(this);
 	}
 
 	@Override
 	public void killSelfCreatedThreads() {
-		if (selfTreadKilled)
+
+		if (this.selfTreadKilled) {
 			return;
+		}
 
 		if (this.enginesActivititieMonitor != null) {
 
@@ -850,21 +897,11 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 			}
 		}
 
-		selfTreadKilled = true;
-	}
-
-	@Override
-	public int getWaitTimeToCheckStatus() {
-		return this.getEtlConfiguration().getWaitTimeToCheckStatus();
+		this.selfTreadKilled = true;
 	}
 
 	public boolean mustRestartInTheEnd() {
 		return this.getOperationConfig().mustRestartInTheEnd();
-	}
-
-	@JsonIgnore
-	public EtlOperationType getOperationType() {
-		return this.operationConfig.getOperationType();
 	}
 
 	public abstract TaskProcessor<T> initRelatedTaskProcessor(Engine<T> monitor, IntervalExtremeRecord limits,
@@ -878,12 +915,14 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 	}
 
 	public void requestStopDueError(Engine<T> monitor, Exception e) {
-		if (e == null)
+
+		if (e == null) {
 			throw new EtlExceptionImpl("The exception error is empty");
+		}
 
-		logErr("Requesting stop due error", e);
+		this.logErr("Requesting stop due error", e);
 
-		getProcessController().requestStop();
+		this.getProcessController().requestStop();
 	}
 
 	@Override
@@ -893,10 +932,10 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 			return false;
 		}
 
-		child = this.getChild();
+		this.child = this.getChild();
 
-		if (child != null) {
-			return child.isNotInitialized();
+		if (this.child != null) {
+			return this.child.isNotInitialized();
 		}
 
 		return true;
@@ -905,21 +944,23 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 	@Override
 	public void requestStop() {
 
-		if (stopRequested()) {
+		if (this.stopRequested()) {
 			return;
 		}
 
 		synchronized (LOCK) {
 
-			if (stopRequested()) {
+			boolean atLeastOneEngineIsRunning = false;
+
+			if (this.stopRequested()) {
 				return;
 			}
 
-			logTrace("Requesting stop of the operation...");
+			this.logTrace("Requesting stop of the operation...");
 
 			if (this.isNotInitialized()) {
-				logDebug("The operation was not initialized! Stopping now!");
-				changeStatusToStopped();
+				this.logDebug("The operation was not initialized! Stopping now!");
+				this.changeStatusToStopped();
 				return;
 			}
 
@@ -932,13 +973,11 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 				}
 			}
 
-			if (getChild() != null) {
-				logWarn("Requesting child to stop...");
+			if (this.getChild() != null) {
+				this.logWarn("Requesting child to stop...");
 
-				getChild().requestStop();
+				this.getChild().requestStop();
 			}
-
-			boolean atLeastOneEngineIsRunning = false;
 
 			if (this.getEnginesActivititieMonitor() != null) {
 
@@ -951,20 +990,22 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 			}
 
 			if (!atLeastOneEngineIsRunning) {
-				logDebug("No engine is running! Stopping now as requested!");
+				this.logDebug("No engine is running! Stopping now as requested!");
 
-				changeStatusToStopped();
+				this.changeStatusToStopped();
 			}
 		}
 	}
 
 	public TableOperationProgressInfo retrieveProgressInfo(EtlItemConfiguration config) {
 
-		if (progressInfo != null && utilities().listHasElement(progressInfo.getItemsProgressInfo())) {
+		if (this.progressInfo != null && this.utilities().listHasElement(this.progressInfo.getItemsProgressInfo())) {
 
-			for (TableOperationProgressInfo item : progressInfo.getItemsProgressInfo()) {
-				if (item.getEtlConfiguration().equals(config))
+			for (TableOperationProgressInfo item : this.progressInfo.getItemsProgressInfo()) {
+
+				if (item.getEtlConfiguration().equals(config)) {
 					return item;
+				}
 			}
 		}
 
@@ -973,15 +1014,15 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 
 	@JsonIgnore
 	public OpenConnection openDefaultConn(BaseConfiguration opendFrom) {
-		return getProcessController().openDefaultConn(opendFrom);
+		return this.getProcessController().openDefaultConn(opendFrom);
 	}
 
 	public OpenConnection openSrcConnection(BaseConfiguration opendFrom) throws DBException {
-		return getProcessController().openConnection(opendFrom);
+		return this.getProcessController().openConnection(opendFrom);
 	}
 
 	public OpenConnection tryToOpenDstConn(BaseConfiguration opendFrom) throws DBException {
-		return getProcessController().tryToOpenDstConn(opendFrom);
+		return this.getProcessController().tryToOpenDstConn(opendFrom);
 	}
 
 	public void logWarn(String msg) {
@@ -1034,16 +1075,12 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 		this.processController.logDebug(msg, arguments);
 	}
 
-	public boolean isResumable() {
-		return !getOperationConfig().isDoNotSaveOperationProgress();
-	}
-
 	/**
 	 * @return true if the finished status of the etl items must be read from their
 	 *         files under the "threads" folder instead of the database
 	 */
 	public boolean quickStatusCheck() {
-		return isResumable() && getOperationConfig().quickStatusCheck();
+		return this.isResumable() && this.getOperationConfig().quickStatusCheck();
 	}
 
 	/**
@@ -1052,7 +1089,7 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 	 * saving would query the database.
 	 */
 	private boolean mustSkipSavingFinishedProgressInfo(TableOperationProgressInfo progressInfo) {
-		return quickStatusCheck() && progressInfo.getProgressMeter() != null
+		return this.quickStatusCheck() && progressInfo.getProgressMeter() != null
 				&& progressInfo.getProgressMeter().isFinished();
 	}
 
@@ -1063,14 +1100,10 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 	 */
 	public boolean resumeFinishedOnNewRecords(EtlItemConfiguration item) {
 		return FinishedOperationResumeDecision.isEnabled(item != null ? item.getResumeFinishedOnNewRecords() : null,
-				getOperationConfig().resumeFinishedOnNewRecords(), isResumable(), mustRestartInTheEnd());
+				this.getOperationConfig().resumeFinishedOnNewRecords(), this.isResumable(), this.mustRestartInTheEnd());
 	}
 
 	public abstract boolean canBeRunInMultipleEngines();
-
-	public int getQtyRecordsPerProcessing() {
-		return this.getOperationConfig().getProcessingBatch();
-	}
 
 	public abstract void afterEtl(List<T> objs, ConnectorRecordReadersAggregator readers,
 			ConnectorRecordWritersAggregator writers) throws DBException;
@@ -1084,16 +1117,11 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 
 	private synchronized void addItemToFinalized(EtlItemConfiguration item) {
 
-		if (getFinalizedItems() == null) {
+		if (this.getFinalizedItems() == null) {
 			this.setFinalizedItems(new ArrayList<>());
 		}
 
-		getFinalizedItems().add(item);
+		this.getFinalizedItems().add(item);
 
-	}
-
-	@Override
-	public boolean isDisabled() {
-		return this.getOperationConfig().isDisabled();
 	}
 }

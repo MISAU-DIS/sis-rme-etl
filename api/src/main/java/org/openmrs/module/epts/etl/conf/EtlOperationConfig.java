@@ -44,9 +44,9 @@ public class EtlOperationConfig extends AbstractEtlDataConfiguration {
 
 	private static final int DEFAULT_BATCH_PROCESSING = 1000;
 
-	private Boolean doNotProcessSkippedRecords;
-
 	public static CommonUtilities utilities = CommonUtilities.getInstance();
+
+	private Boolean doNotProcessSkippedRecords;
 
 	private EtlOperationType operationType;
 
@@ -118,9 +118,9 @@ public class EtlOperationConfig extends AbstractEtlDataConfiguration {
 	private EtlTotalRecordsCountStrategy totalCountStrategy;
 
 	/**
-	 * Defines whether the extra data sources (and the destinations applyCondition) are considered when
-	 * the total of records is calculated. See {@link ExtraDataSourcesCountMode}. Can be overridden per
-	 * etl item.
+	 * Defines whether the extra data sources (and the destinations applyCondition)
+	 * are considered when the total of records is calculated. See
+	 * {@link ExtraDataSourcesCountMode}. Can be overridden per etl item.
 	 */
 	private ExtraDataSourcesCountMode extraDataSourcesCountMode;
 
@@ -133,7 +133,8 @@ public class EtlOperationConfig extends AbstractEtlDataConfiguration {
 	 * each start: if the source has records beyond the saved maxRecordId, the item
 	 * is reopened and only the new records ([savedMaxRecordId + 1, newMaxRecordId])
 	 * are processed. Updates on already processed records and old records that only
-	 * now satisfy the item filters are NOT detected. Can be overridden per etl item.
+	 * now satisfy the item filters are NOT detected. Can be overridden per etl
+	 * item.
 	 */
 	private Boolean resumeFinishedOnNewRecords;
 
@@ -153,68 +154,274 @@ public class EtlOperationConfig extends AbstractEtlDataConfiguration {
 
 	}
 
+	public Boolean getDoNotProcessSkippedRecords() {
+		return this.doNotProcessSkippedRecords;
+	}
+
+	public void setDoNotProcessSkippedRecords(Boolean doNotProcessSkippedRecords) {
+		this.doNotProcessSkippedRecords = doNotProcessSkippedRecords;
+	}
+
+	public EtlOperationType getOperationType() {
+		return this.operationType;
+	}
+
+	public void setOperationType(EtlOperationType operationType) {
+
+		if (operationType != null && !operationType.isSupportedOperation()) {
+			throw new ForbiddenOperationException("Operation '" + operationType + "' nor supported!");
+		}
+
+		this.operationType = operationType;
+	}
+
 	public String getIdentifier() {
-		return identifier;
+		return this.identifier;
 	}
 
 	public void setIdentifier(String identifier) {
 		this.identifier = utilities.stringHasValue(identifier) ? identifier.trim() : null;
 	}
 
+	public int getProcessingBatch() {
+		return this.processingBatch;
+	}
+
+	public void setProcessingBatch(int processingBatch) {
+		this.processingBatch = processingBatch;
+	}
+
+	public int getMaxSupportedProcessors() {
+		return this.maxSupportedProcessors;
+	}
+
+	public void setMaxSupportedProcessors(int maxSupportedEngines) {
+		this.maxSupportedProcessors = maxSupportedEngines;
+	}
+
+	public EtlOperationConfig getChild() {
+		return this.child;
+	}
+
+	public void setChild(EtlOperationConfig child) {
+		this.child = child;
+
+		if (this.child != null) {
+			this.child.setParent(this);
+		}
+	}
+
+	public void setParent(EtlOperationConfig parent) {
+		this.parent = parent;
+	}
+
+	public boolean isDisabled() {
+		return this.disabled;
+	}
+
+	public void setDisabled(boolean disabled) {
+		this.disabled = disabled;
+	}
+
+	public EtlProcessingModeType getProcessingMode() {
+		return this.processingMode;
+	}
+
+	public void setProcessingMode(EtlProcessingModeType processingMode) {
+		this.processingMode = processingMode;
+	}
+
+	public List<String> getSourceFolders() {
+		return this.sourceFolders;
+	}
+
+	public void setSourceFolders(List<String> sourceFolders) {
+		this.sourceFolders = sourceFolders;
+	}
+
 	public List<String> getEtlItemConfigCodeWhiteList() {
-		return etlItemConfigCodeWhiteList;
+		return this.etlItemConfigCodeWhiteList;
 	}
 
 	public void setEtlItemConfigCodeWhiteList(List<String> etlItemConfigCodeWhiteList) {
-		this.etlItemConfigCodeWhiteList = normalizeConfigCodes(etlItemConfigCodeWhiteList);
+		this.etlItemConfigCodeWhiteList = this.normalizeConfigCodes(etlItemConfigCodeWhiteList);
 	}
 
 	public List<String> getEtlItemConfigCodeBlackList() {
-		return etlItemConfigCodeBlackList;
+		return this.etlItemConfigCodeBlackList;
 	}
 
 	public void setEtlItemConfigCodeBlackList(List<String> etlItemConfigCodeBlackList) {
-		this.etlItemConfigCodeBlackList = normalizeConfigCodes(etlItemConfigCodeBlackList);
-	}
-
-	private List<String> normalizeConfigCodes(List<String> configCodes) {
-		if (configCodes == null) return null;
-
-		List<String> normalized = new ArrayList<>(configCodes.size());
-		for (String configCode : configCodes) {
-			normalized.add(configCode == null ? null : configCode.trim());
-		}
-		return normalized;
+		this.etlItemConfigCodeBlackList = this.normalizeConfigCodes(etlItemConfigCodeBlackList);
 	}
 
 	@JsonIgnore
-	public List<String> resolveEtlItemConfigCodeWhiteList() {
-		if (utilities.listHasElement(this.etlItemConfigCodeWhiteList)) {
-			return this.etlItemConfigCodeWhiteList;
-		}
-
-		return this.hasParent() ? this.getParentConf().resolveEtlItemConfigCodeWhiteList() : new ArrayList<>();
+	public List<OperationController<? extends EtlDatabaseObject>> getRelatedControllers() {
+		return this.relatedControllers;
 	}
 
-	@JsonIgnore
-	public List<String> resolveEtlItemConfigCodeBlackList() {
-		if (utilities.listHasElement(this.etlItemConfigCodeBlackList)) {
-			return this.etlItemConfigCodeBlackList;
-		}
-
-		return this.hasParent() ? this.getParentConf().resolveEtlItemConfigCodeBlackList() : new ArrayList<>();
+	public String getProcessorFullClassName() {
+		return this.processorFullClassName;
 	}
 
-	public Boolean finishAfterOneExecution() {
-		return isTrue(this.getFinishAfterOneExecution());
+	public void setProcessorFullClassName(String processorFullClassName) {
+		this.processorFullClassName = processorFullClassName;
 	}
 
-	public Boolean getFinishAfterOneExecution() {
-		return finishAfterOneExecution;
+	public Class<TaskProcessor<? extends EtlDatabaseObject>> getProcessorClazz() {
+		return this.processorClazz;
 	}
 
-	public void setFinishAfterOneExecution(Boolean finishAfterOneExecution) {
-		this.finishAfterOneExecution = finishAfterOneExecution;
+	public boolean isSkipFinalDataVerification() {
+		return this.skipFinalDataVerification;
+	}
+
+	public void setSkipFinalDataVerification(boolean skipFinalDataVerification) {
+		this.skipFinalDataVerification = skipFinalDataVerification;
+	}
+
+	public boolean isDoNotWriteOperationHistory() {
+		return this.doNotWriteOperationHistory;
+	}
+
+	public void setDoNotWriteOperationHistory(boolean doNotWriteOperationHistory) {
+		this.doNotWriteOperationHistory = doNotWriteOperationHistory;
+	}
+
+	public boolean isUseSharedConnectionPerThread() {
+		return this.useSharedConnectionPerThread;
+	}
+
+	public void setUseSharedConnectionPerThread(boolean useSharedConnectionPerThread) {
+		this.useSharedConnectionPerThread = useSharedConnectionPerThread;
+	}
+
+	public EtlActionType getActionType() {
+		return this.actionType;
+	}
+
+	public void setActionType(EtlActionType actionType) {
+		this.actionType = actionType;
+	}
+
+	public EtlActionType getAfterEtlActionType() {
+		return this.afterEtlActionType;
+	}
+
+	public void setAfterEtlActionType(EtlActionType afterEtlActionType) {
+		this.afterEtlActionType = afterEtlActionType;
+	}
+
+	public boolean isDisableMultithreadingSearch() {
+		return this.disableMultithreadingSearch;
+	}
+
+	public void setDisableMultithreadingSearch(boolean disableMultithreadingSearch) {
+		this.disableMultithreadingSearch = disableMultithreadingSearch;
+	}
+
+	public boolean isRunOnce() {
+		return this.runOnce;
+	}
+
+	public void setRunOnce(boolean runOnce) {
+		this.runOnce = runOnce;
+	}
+
+	public boolean isDoNotSaveOperationProgress() {
+		return this.doNotSaveOperationProgress;
+	}
+
+	public void setDoNotSaveOperationProgress(boolean doNotSaveOperationProgress) {
+		this.doNotSaveOperationProgress = doNotSaveOperationProgress;
+	}
+
+	public EtlDstType getDstType() {
+		return this.dstType;
+	}
+
+	public void setDstType(EtlDstType dstType) {
+		this.dstType = dstType;
+	}
+
+	public boolean isUseMysqlInsertIgnore() {
+		return this.useMysqlInsertIgnore;
+	}
+
+	public void setUseMysqlInsertIgnore(boolean useMysqlInsertIgnore) {
+		this.useMysqlInsertIgnore = useMysqlInsertIgnore;
+	}
+
+	public int getFisicalCpuMultiplier() {
+		return this.fisicalCpuMultiplier;
+	}
+
+	public void setFisicalCpuMultiplier(int fisicalCpuMultiplier) {
+		this.fisicalCpuMultiplier = fisicalCpuMultiplier;
+	}
+
+	public ParallelProcessingStrategyType getParallelProcessingStrategy() {
+		return this.parallelProcessingStrategy;
+	}
+
+	public void setParallelProcessingStrategy(ParallelProcessingStrategyType parallelProcessingStrategy) {
+		this.parallelProcessingStrategy = parallelProcessingStrategy;
+	}
+
+	public boolean isFinishOnNoRemainRecordsToProcess() {
+		return this.finishOnNoRemainRecordsToProcess;
+	}
+
+	public void setFinishOnNoRemainRecordsToProcess(boolean finishOnNoRemainRecordsToProcess) {
+		this.finishOnNoRemainRecordsToProcess = finishOnNoRemainRecordsToProcess;
+	}
+
+	public EtlTotalRecordsCountStrategy getTotalCountStrategy() {
+		return this.totalCountStrategy;
+	}
+
+	public void setTotalCountStrategy(EtlTotalRecordsCountStrategy totalCountStrategy) {
+		this.totalCountStrategy = totalCountStrategy;
+	}
+
+	public ExtraDataSourcesCountMode getExtraDataSourcesCountMode() {
+		return this.extraDataSourcesCountMode;
+	}
+
+	public void setExtraDataSourcesCountMode(ExtraDataSourcesCountMode extraDataSourcesCountMode) {
+		this.extraDataSourcesCountMode = extraDataSourcesCountMode;
+	}
+
+	public Integer getTotalAvaliableRecordsToProcess() {
+		return this.totalAvaliableRecordsToProcess;
+	}
+
+	public void setTotalAvaliableRecordsToProcess(Integer totalAvaliableRecordsToProcess) {
+		this.totalAvaliableRecordsToProcess = totalAvaliableRecordsToProcess;
+	}
+
+	public Boolean getMustRestartInTheEnd() {
+		return this.mustRestartInTheEnd;
+	}
+
+	public void setMustRestartInTheEnd(Boolean mustRestartInTheEnd) {
+		this.mustRestartInTheEnd = mustRestartInTheEnd;
+	}
+
+	public Boolean getResumeFinishedOnNewRecords() {
+		return this.resumeFinishedOnNewRecords;
+	}
+
+	public void setResumeFinishedOnNewRecords(Boolean resumeFinishedOnNewRecords) {
+		this.resumeFinishedOnNewRecords = resumeFinishedOnNewRecords;
+	}
+
+	public Boolean getQuickStatusCheck() {
+		return this.quickStatusCheck;
+	}
+
+	public void setQuickStatusCheck(Boolean quickStatusCheck) {
+		this.quickStatusCheck = quickStatusCheck;
 	}
 
 	@Override
@@ -226,324 +433,46 @@ public class EtlOperationConfig extends AbstractEtlDataConfiguration {
 		this.relatedEtlConf = relatedEtlConf;
 	}
 
-	public void changeRelatedEtlConf(EtlConfiguration relatedEtlConf) {
-		this.setRelatedEtlConf(relatedEtlConf);
-
-		if (this.hasChild()) {
-			this.getChild().changeRelatedEtlConf(relatedEtlConf);
-		}
+	public Boolean getFinishAfterOneExecution() {
+		return this.finishAfterOneExecution;
 	}
 
-	public Boolean getDoNotProcessSkippedRecords() {
-		return doNotProcessSkippedRecords;
-	}
-
-	public void setDoNotProcessSkippedRecords(Boolean doNotProcessSkippedRecords) {
-		this.doNotProcessSkippedRecords = doNotProcessSkippedRecords;
-	}
-
-	public Boolean getMustRestartInTheEnd() {
-		return mustRestartInTheEnd;
-	}
-
-	public void setMustRestartInTheEnd(Boolean mustRestartInTheEnd) {
-		this.mustRestartInTheEnd = mustRestartInTheEnd;
-	}
-
-	public Boolean getResumeFinishedOnNewRecords() {
-		return resumeFinishedOnNewRecords;
-	}
-
-	public void setResumeFinishedOnNewRecords(Boolean resumeFinishedOnNewRecords) {
-		this.resumeFinishedOnNewRecords = resumeFinishedOnNewRecords;
-	}
-
-	public boolean resumeFinishedOnNewRecords() {
-		return isTrue(this.resumeFinishedOnNewRecords);
-	}
-
-	public Boolean getQuickStatusCheck() {
-		return quickStatusCheck;
-	}
-
-	public void setQuickStatusCheck(Boolean quickStatusCheck) {
-		this.quickStatusCheck = quickStatusCheck;
-	}
-
-	public boolean quickStatusCheck() {
-		return isTrue(this.quickStatusCheck);
-	}
-
-	public String generateOperationId() {
-		return getOperationType().name().toLowerCase() + "_using_" + this.getRelatedEtlConf().generateProcessId();
-	}
-
-	public Integer getTotalAvaliableRecordsToProcess() {
-		return totalAvaliableRecordsToProcess;
-	}
-
-	public void setTotalAvaliableRecordsToProcess(Integer totalAvaliableRecordsToProcess) {
-		this.totalAvaliableRecordsToProcess = totalAvaliableRecordsToProcess;
-	}
-
-	public EtlTotalRecordsCountStrategy getTotalCountStrategy() {
-		return totalCountStrategy;
-	}
-
-	public void setTotalCountStrategy(EtlTotalRecordsCountStrategy totalCountStrategy) {
-		this.totalCountStrategy = totalCountStrategy;
-	}
-
-	public EtlTotalRecordsCountStrategy totalCountStrategy() {
-		return this.getTotalCountStrategy();
-	}
-
-	public ExtraDataSourcesCountMode getExtraDataSourcesCountMode() {
-		return extraDataSourcesCountMode;
-	}
-
-	public void setExtraDataSourcesCountMode(ExtraDataSourcesCountMode extraDataSourcesCountMode) {
-		this.extraDataSourcesCountMode = extraDataSourcesCountMode;
-	}
-
-	public boolean isFinishOnNoRemainRecordsToProcess() {
-		return finishOnNoRemainRecordsToProcess;
-	}
-
-	public void setFinishOnNoRemainRecordsToProcess(boolean finishOnNoRemainRecordsToProcess) {
-		this.finishOnNoRemainRecordsToProcess = finishOnNoRemainRecordsToProcess;
-	}
-
-	public boolean finishOnNoRemainRecordsToProcess() {
-		return isFinishOnNoRemainRecordsToProcess();
-	}
-
-	public ParallelProcessingStrategyType getParallelProcessingStrategy() {
-		return parallelProcessingStrategy;
-	}
-
-	public void setParallelProcessingStrategy(ParallelProcessingStrategyType parallelProcessingStrategy) {
-		this.parallelProcessingStrategy = parallelProcessingStrategy;
-	}
-
-	public int getFisicalCpuMultiplier() {
-		return fisicalCpuMultiplier;
-	}
-
-	public void setFisicalCpuMultiplier(int fisicalCpuMultiplier) {
-		this.fisicalCpuMultiplier = fisicalCpuMultiplier;
-	}
-
-	public boolean isUseMysqlInsertIgnore() {
-		return useMysqlInsertIgnore;
-	}
-
-	public boolean useseMysqlInsertIgnore() {
-		return isUseMysqlInsertIgnore();
-	}
-
-	public void setUseMysqlInsertIgnore(boolean useMysqlInsertIgnore) {
-		this.useMysqlInsertIgnore = useMysqlInsertIgnore;
-	}
-
-	public boolean isDisableMultithreadingSearch() {
-		return disableMultithreadingSearch;
-	}
-
-	public void setDisableMultithreadingSearch(boolean disableMultithreadingSearch) {
-		this.disableMultithreadingSearch = disableMultithreadingSearch;
-	}
-
-	public EtlActionType getActionType() {
-		return actionType;
-	}
-
-	public void setActionType(EtlActionType actionType) {
-		this.actionType = actionType;
-	}
-
-	public EtlActionType getAfterEtlActionType() {
-		return afterEtlActionType;
-	}
-
-	public void setAfterEtlActionType(EtlActionType afterEtlActionType) {
-		this.afterEtlActionType = afterEtlActionType;
-	}
-
-	public EtlDstType getDstType() {
-		return dstType;
-	}
-
-	public void setDstType(EtlDstType dstType) {
-		this.dstType = dstType;
+	public void setFinishAfterOneExecution(Boolean finishAfterOneExecution) {
+		this.finishAfterOneExecution = finishAfterOneExecution;
 	}
 
 	public boolean isConsoleDst() {
-		return getDstType().isConsole();
+		return this.getDstType().isConsole();
 	}
 
 	public boolean isDbDst() {
-		return getDstType().isDb();
+		return this.getDstType().isDb();
 	}
 
 	public boolean isJsonDst() {
-		return getDstType().isJson();
+		return this.getDstType().isJson();
 	}
 
 	public boolean isDumpDst() {
-		return getDstType().isDump();
+		return this.getDstType().isDump();
 	}
 
 	public boolean isCsvDst() {
-		return getDstType().isCsv();
+		return this.getDstType().isCsv();
 	}
 
 	public boolean isFileDst() {
-		return getDstType().isFile();
-	}
-
-	public boolean isUseSharedConnectionPerThread() {
-		return useSharedConnectionPerThread;
-	}
-
-	public void setUseSharedConnectionPerThread(boolean useSharedConnectionPerThread) {
-		this.useSharedConnectionPerThread = useSharedConnectionPerThread;
-	}
-
-	public boolean isDoNotSaveOperationProgress() {
-		return doNotSaveOperationProgress;
-	}
-
-	public void setDoNotSaveOperationProgress(boolean doNotSaveOperationProgress) {
-		this.doNotSaveOperationProgress = doNotSaveOperationProgress;
-	}
-
-	public boolean doNotWriteOperationHistory() {
-		return doNotWriteOperationHistory;
-	}
-
-	public boolean writeOperationHistory() {
-		return !doNotWriteOperationHistory() && this.getDstType().isDb();
-	}
-
-	public boolean isDoNotWriteOperationHistory() {
-		return doNotWriteOperationHistory;
-	}
-
-	public void setDoNotWriteOperationHistory(boolean doNotWriteOperationHistory) {
-		this.doNotWriteOperationHistory = doNotWriteOperationHistory;
-	}
-
-	public boolean skipFinalDataVerification() {
-		return skipFinalDataVerification;
-	}
-
-	public void setSkipFinalDataVerification(boolean skipFinalDataVerification) {
-		this.skipFinalDataVerification = skipFinalDataVerification;
-	}
-
-	public boolean isSkipFinalDataVerification() {
-		return skipFinalDataVerification;
-	}
-
-	public boolean isRunOnce() {
-		return runOnce;
-	}
-
-	public void setRunOnce(boolean runOnce) {
-		this.runOnce = runOnce;
-	}
-
-	public String getProcessorFullClassName() {
-		return processorFullClassName;
-	}
-
-	public Class<TaskProcessor<? extends EtlDatabaseObject>> getProcessorClazz() {
-		return processorClazz;
-	}
-
-	public void setProcessorFullClassName(String processorFullClassName) {
-		this.processorFullClassName = processorFullClassName;
+		return this.getDstType().isFile();
 	}
 
 	@JsonIgnore
 	public boolean isSourceFoldersRequired() {
-		return isLoadOperation();
+		return this.isLoadOperation();
 	}
 
 	@JsonIgnore
 	public String getDesignation() {
 		return this.getRelatedEtlConf().getConfigFileName() + "_" + this.getOperationType();
-	}
-
-	public List<String> getSourceFolders() {
-		return sourceFolders;
-	}
-
-	public void setSourceFoldersAsString(String foldersStr) {
-		this.sourceFolders = new ArrayList<String>();
-
-		String[] folders = utilities.stringHasValue(foldersStr) ? foldersStr.split(",") : null;
-
-		if (folders != null) {
-			for (String f : folders) {
-				this.sourceFolders.add(f);
-			}
-		}
-	}
-
-	@JsonIgnore
-	public List<OperationController<? extends EtlDatabaseObject>> getRelatedControllers() {
-		return relatedControllers;
-	}
-
-	public OperationController<? extends EtlDatabaseObject> getRelatedController(String appOriginCode) {
-		if (relatedControllers == null)
-			return null;
-
-		if (appOriginCode == null) {
-			OperationController<? extends EtlDatabaseObject> activeController = this.relatedControllers.get(0);
-
-			return activeController;
-		}
-
-		for (OperationController<? extends EtlDatabaseObject> controller : this.relatedControllers) {
-
-			if (controller instanceof SiteOperationController
-					&& ((SiteOperationController<? extends EtlDatabaseObject>) controller).getAppOriginLocationCode()
-							.equalsIgnoreCase(appOriginCode)) {
-				return controller;
-			}
-		}
-
-		return null;
-	}
-
-	@JsonIgnore
-	public String getSourceFoldersAsString() {
-		String sourceFoldersAsString = "";
-
-		if (utilities.listHasElement(this.getSourceFolders())) {
-			for (int i = 0; i < this.getSourceFolders().size() - 1; i++) {
-				sourceFoldersAsString += this.getSourceFolders().get(i) + ",";
-			}
-
-			sourceFoldersAsString += this.getSourceFolders().get(this.getSourceFolders().size() - 1);
-		}
-
-		return sourceFoldersAsString;
-	}
-
-	public void setSourceFolders(List<String> sourceFolders) {
-		this.sourceFolders = sourceFolders;
-	}
-
-	public EtlProcessingModeType getProcessingMode() {
-		return processingMode;
-	}
-
-	public void setProcessingMode(EtlProcessingModeType processingMode) {
-		this.processingMode = processingMode;
 	}
 
 	@JsonIgnore
@@ -558,67 +487,7 @@ public class EtlOperationConfig extends AbstractEtlDataConfiguration {
 
 	@JsonIgnore
 	public EtlOperationConfig getParentConf() {
-		return parent;
-	}
-
-	public void setParent(EtlOperationConfig parent) {
-		this.parent = parent;
-	}
-
-	public EtlOperationConfig getChild() {
-		return child;
-	}
-
-	public void setChild(EtlOperationConfig child) {
-		this.child = child;
-
-		if (this.child != null) {
-			this.child.setParent(this);
-		}
-	}
-
-	public void setDisabled(boolean disabled) {
-		this.disabled = disabled;
-	}
-
-	public boolean isDisabled() {
-		return disabled;
-	}
-
-	public EtlOperationType getOperationType() {
-		return operationType;
-	}
-
-	public void setOperationType(EtlOperationType operationType) {
-		if (operationType != null && !operationType.isSupportedOperation())
-			throw new ForbiddenOperationException("Operation '" + operationType + "' nor supported!");
-
-		this.operationType = operationType;
-	}
-
-	public int getProcessingBatch() {
-		return processingBatch;
-	}
-
-	public void setProcessingBatch(int processingBatch) {
-		this.processingBatch = processingBatch;
-	}
-
-	public int getMaxSupportedProcessors() {
-		return maxSupportedProcessors;
-	}
-
-	public void setMaxSupportedProcessors(int maxSupportedEngines) {
-		this.maxSupportedProcessors = maxSupportedEngines;
-	}
-
-	public static <T extends EtlDatabaseObject> EtlOperationConfig fastCreate(EtlOperationType operationType,
-			EtlConfiguration relatedEtlConfig) {
-		EtlOperationConfig op = new EtlOperationConfig();
-		op.setOperationType(operationType);
-		op.setRelatedEtlConf(relatedEtlConfig);
-
-		return op;
+		return this.parent;
 	}
 
 	@JsonIgnore
@@ -653,7 +522,7 @@ public class EtlOperationConfig extends AbstractEtlDataConfiguration {
 
 	@JsonIgnore
 	public boolean isPojoGeneration() {
-		return isDatabaseModelGeneration();
+		return this.isDatabaseModelGeneration();
 	}
 
 	public boolean isDatabaseModelGeneration() {
@@ -727,15 +596,162 @@ public class EtlOperationConfig extends AbstractEtlDataConfiguration {
 		return this.operationType.isGenericOperation();
 	}
 
+	@JsonIgnore
+	public boolean isSupportedOperation() {
+		return utilities.existOnArray(getSupportedOperations(), this.operationType);
+	}
+
+	private List<String> normalizeConfigCodes(List<String> configCodes) {
+		List<String> normalized;
+
+		if (configCodes == null) {
+			return null;
+		}
+
+		normalized = new ArrayList<>(configCodes.size());
+
+		for (String configCode : configCodes) {
+			normalized.add(configCode == null ? null : configCode.trim());
+		}
+		return normalized;
+	}
+
+	@JsonIgnore
+	public List<String> resolveEtlItemConfigCodeWhiteList() {
+
+		if (utilities.listHasElement(this.etlItemConfigCodeWhiteList)) {
+			return this.etlItemConfigCodeWhiteList;
+		}
+
+		return this.hasParent() ? this.getParentConf().resolveEtlItemConfigCodeWhiteList() : new ArrayList<>();
+	}
+
+	@JsonIgnore
+	public List<String> resolveEtlItemConfigCodeBlackList() {
+
+		if (utilities.listHasElement(this.etlItemConfigCodeBlackList)) {
+			return this.etlItemConfigCodeBlackList;
+		}
+
+		return this.hasParent() ? this.getParentConf().resolveEtlItemConfigCodeBlackList() : new ArrayList<>();
+	}
+
+	public Boolean finishAfterOneExecution() {
+		return isTrue(this.getFinishAfterOneExecution());
+	}
+
+	public void changeRelatedEtlConf(EtlConfiguration relatedEtlConf) {
+		this.setRelatedEtlConf(relatedEtlConf);
+
+		if (this.hasChild()) {
+			this.getChild().changeRelatedEtlConf(relatedEtlConf);
+		}
+	}
+
+	public boolean resumeFinishedOnNewRecords() {
+		return isTrue(this.resumeFinishedOnNewRecords);
+	}
+
+	public boolean quickStatusCheck() {
+		return isTrue(this.quickStatusCheck);
+	}
+
+	public String generateOperationId() {
+		return this.getOperationType().name().toLowerCase() + "_using_" + this.getRelatedEtlConf().generateProcessId();
+	}
+
+	public EtlTotalRecordsCountStrategy totalCountStrategy() {
+		return this.getTotalCountStrategy();
+	}
+
+	public boolean finishOnNoRemainRecordsToProcess() {
+		return this.isFinishOnNoRemainRecordsToProcess();
+	}
+
+	public boolean useseMysqlInsertIgnore() {
+		return this.isUseMysqlInsertIgnore();
+	}
+
+	public boolean doNotWriteOperationHistory() {
+		return this.doNotWriteOperationHistory;
+	}
+
+	public boolean writeOperationHistory() {
+		return !this.doNotWriteOperationHistory() && this.getDstType().isDb();
+	}
+
+	public boolean skipFinalDataVerification() {
+		return this.skipFinalDataVerification;
+	}
+
+	public void setSourceFoldersAsString(String foldersStr) {
+		String[] folders;
+
+		this.sourceFolders = new ArrayList<String>();
+
+		folders = utilities.stringHasValue(foldersStr) ? foldersStr.split(",") : null;
+
+		if (folders != null) {
+
+			for (String f : folders) {
+				this.sourceFolders.add(f);
+			}
+		}
+	}
+
+	public OperationController<? extends EtlDatabaseObject> getRelatedController(String appOriginCode) {
+
+		if (this.relatedControllers == null) {
+			return null;
+		}
+
+		if (appOriginCode == null) {
+			OperationController<? extends EtlDatabaseObject> activeController = this.relatedControllers.get(0);
+
+			return activeController;
+		}
+
+		for (OperationController<? extends EtlDatabaseObject> controller : this.relatedControllers) {
+
+			if (controller instanceof SiteOperationController
+					&& ((SiteOperationController<? extends EtlDatabaseObject>) controller).getAppOriginLocationCode()
+							.equalsIgnoreCase(appOriginCode)) {
+				return controller;
+			}
+		}
+
+		return null;
+	}
+
+	@JsonIgnore
+	public String getSourceFoldersAsString() {
+		String sourceFoldersAsString = "";
+
+		if (utilities.listHasElement(this.getSourceFolders())) {
+
+			for (int i = 0; i < this.getSourceFolders().size() - 1; i++) {
+				sourceFoldersAsString += this.getSourceFolders().get(i) + ",";
+			}
+
+			sourceFoldersAsString += this.getSourceFolders().get(this.getSourceFolders().size() - 1);
+		}
+
+		return sourceFoldersAsString;
+	}
+
 	@Override
 	public boolean equals(Object obj) {
-		if (obj == null)
-			return false;
+		EtlOperationConfig otherObj;
 
-		if (!(obj instanceof EtlOperationConfig))
+		if (obj == null) {
 			return false;
+		}
 
-		EtlOperationConfig otherObj = (EtlOperationConfig) obj;
+		if (!(obj instanceof EtlOperationConfig)) {
+			return false;
+		}
+
+		otherObj = (EtlOperationConfig) obj;
 
 		return this.operationType.equals(otherObj.operationType);
 	}
@@ -744,21 +760,23 @@ public class EtlOperationConfig extends AbstractEtlDataConfiguration {
 			String appOriginCode_, Connection conn) {
 		this.relatedControllers = new ArrayList<>();
 
-		if (getSourceFolders() == null) {
-			this.relatedControllers.add(generateSingle(parent, appOriginCode_, conn));
+		if (this.getSourceFolders() == null) {
+			this.relatedControllers.add(this.generateSingle(parent, appOriginCode_, conn));
 		} else {
-			for (String appOriginCode : getSourceFolders()) {
-				this.relatedControllers.add(generateSingle(parent, appOriginCode, conn));
+
+			for (String appOriginCode : this.getSourceFolders()) {
+				this.relatedControllers.add(this.generateSingle(parent, appOriginCode, conn));
 			}
 		}
 
 		if (this.getChild() != null) {
+
 			for (OperationController<? extends EtlDatabaseObject> controller : this.relatedControllers) {
 				List<OperationController<? extends EtlDatabaseObject>> childControllers = this.getChild()
 						.generateRelatedController(controller.getProcessController(),
-								resolveChildAppOriginCode(controller, appOriginCode_), conn);
+								this.resolveChildAppOriginCode(controller, appOriginCode_), conn);
 
-				controller.setChild(selectRelatedChildController(controller, childControllers));
+				controller.setChild(this.selectRelatedChildController(controller, childControllers));
 			}
 		}
 
@@ -792,7 +810,9 @@ public class EtlOperationConfig extends AbstractEtlDataConfiguration {
 					.getAppOriginLocationCode();
 
 			if (appOriginCode != null) {
+
 				for (OperationController<? extends EtlDatabaseObject> childController : childControllers) {
+
 					if (childController instanceof SiteOperationController) {
 						String childAppOriginCode = ((SiteOperationController<? extends EtlDatabaseObject>) childController)
 								.getAppOriginLocationCode();
@@ -811,54 +831,57 @@ public class EtlOperationConfig extends AbstractEtlDataConfiguration {
 	private OperationController<? extends EtlDatabaseObject> generateSingle(ProcessController parent,
 			String appOriginCode, Connection conn) {
 
-		if (isDetectMissingRecords()) {
+		if (this.isDetectMissingRecords()) {
 			return new DetectMissingRecordsController(parent, this, appOriginCode);
-		} else if (isEtl()) {
+		} else if (this.isEtl()) {
 			return new EtlController(parent, this, appOriginCode);
-		} else if (isDatabaseModelGeneration()) {
+		} else if (this.isDatabaseModelGeneration()) {
 			return new DatabaseModelGenerationController(parent, this);
-		} else if (isExportOperation()) {
+		} else if (this.isExportOperation()) {
 			return new DBExportController(parent, this);
-		} else if (isTransportOperation()) {
+		} else if (this.isTransportOperation()) {
 			return new TransportController(parent, this);
-		} else if (isInconsistenceSolver()) {
+		} else if (this.isInconsistenceSolver()) {
 			return new InconsistenceSolverController(parent, this);
-		} else if (isLoadOperation()) {
+		} else if (this.isLoadOperation()) {
 			return new DataLoadController(parent, this, appOriginCode);
-		} else if (isDataBaseMergeFromJSONOperation()) {
+		} else if (this.isDataBaseMergeFromJSONOperation()) {
 			return new DatabaseMergeFromJSONController(parent, this);
-		} else if (isConsolidationOperation()) {
+		} else if (this.isConsolidationOperation()) {
 			return new DatabaseIntegrityConsolidationController(parent, this);
-		} else if (isChangedRecordsDetector()) {
+		} else if (this.isChangedRecordsDetector()) {
 			return new ChangedRecordsDetectorController(parent, this);
-		} else if (isNewRecordsDetector()) {
+		} else if (this.isNewRecordsDetector()) {
 			return new ChangedRecordsDetectorController(parent, this);
-		} else if (isDBQuickLoad()) {
+		} else if (this.isDBQuickLoad()) {
 			return new DBQuickLoadController(parent, this, appOriginCode);
-		} else if (isDBQuickExport()) {
+		} else if (this.isDBQuickExport()) {
 			return new DBQuickExportController(parent, this);
-		} else if (isMissingRecordsDetector() || isOutdateRecordsDetector() || isPhantomRecordsDetector()) {
+		} else if (this.isMissingRecordsDetector() || this.isOutdateRecordsDetector()
+				|| this.isPhantomRecordsDetector()) {
 			return new CentralAndRemoteDataReconciliationController(parent, this);
-		} else if (isResolveConflictsInStageArea()) {
+		} else if (this.isResolveConflictsInStageArea()) {
 			return new ResolveConflictsInStageAreaController(parent, this);
-		} else if (isDBMergeFromSourceDB()) {
+		} else if (this.isDBMergeFromSourceDB()) {
 			return new DataBaseMergeFromSourceDBController(parent, this);
-		} else if (isResolveProblem()) {
+		} else if (this.isResolveProblem()) {
 			return new GenericOperationController(parent, this);
-		} else if (isDetectGapes()) {
+		} else if (this.isDetectGapes()) {
 			return new DetectGapesController(parent, this);
-		} else if (isDatabasePreparation()) {
+		} else if (this.isDatabasePreparation()) {
 			return new DatabasePreparationController(parent, this);
-		} else
+		} else {
 			throw new ForbiddenOperationException("Operationtype [" + this.operationType + "]not supported!");
+		}
 	}
 
 	public void validate() {
 		String errorMsg = "";
 		int errNum = 0;
 
-		if (!this.isSupportedOperation())
+		if (!this.isSupportedOperation()) {
 			errorMsg += ++errNum + ". This operation [" + this.getOperationType() + "] Cannot be configured in ETL\n";
+		}
 
 		if (this.getTotalCountStrategy().isUseProvided() && this.getTotalAvaliableRecordsToProcess() == null) {
 			errorMsg += ++errNum
@@ -881,7 +904,7 @@ public class EtlOperationConfig extends AbstractEtlDataConfiguration {
 		}
 
 		try {
-			tryToLoadEngine();
+			this.tryToLoadEngine();
 
 		} catch (ForbiddenOperationException e) {
 			errorMsg += ++errNum + "." + e.getLocalizedMessage() + "\n";
@@ -903,28 +926,18 @@ public class EtlOperationConfig extends AbstractEtlDataConfiguration {
 		return false;
 	}
 
-	public static List<EtlOperationType> getSupportedOperations() {
-		EtlOperationType[] supported = { EtlOperationType.ETL, EtlOperationType.DB_EXTRACT,
-				EtlOperationType.DB_PREPARATION, EtlOperationType.DATABASE_MODEL_GENERATION };
-
-		return utilities.parseArrayToList(supported);
-	}
-
-	@JsonIgnore
-	public boolean isSupportedOperation() {
-		return utilities.existOnArray(getSupportedOperations(), this.operationType);
-	}
-
 	@Override
 	@JsonIgnore
 	public String toString() {
-		return (getRelatedEtlConf().getConfigFileName() + "_" + this.operationType).toLowerCase();
+		return (this.getRelatedEtlConf().getConfigFileName() + "_" + this.operationType).toLowerCase();
 	}
 
 	@SuppressWarnings("unchecked")
 	public synchronized void tryToLoadEngine() throws ForbiddenOperationException {
+
 		try {
-			if (processorClazz == null) {
+
+			if (this.processorClazz == null) {
 
 				if (utilities.stringHasValue(this.getProcessorFullClassName())) {
 
@@ -939,7 +952,7 @@ public class EtlOperationConfig extends AbstractEtlDataConfiguration {
 						throw new ForbiddenOperationException(
 								"The processor class [" + this.getProcessorFullClassName() + "] cannot be found");
 					}
-				} else if (requireEngine()) {
+				} else if (this.requireEngine()) {
 					throw new ForbiddenOperationException(
 							"You should specifY the processor full class [processorFullClassName] on this type of operation "
 									+ this.getOperationType());
@@ -951,30 +964,27 @@ public class EtlOperationConfig extends AbstractEtlDataConfiguration {
 		}
 	}
 
-	public static EtlOperationConfig createDefaultOperation(EtlConfiguration relatedConfig) {
-		return fastCreate(EtlOperationType.ETL, relatedConfig);
-	}
-
 	public void recalculateThreads(List<EtlItemConfiguration> avaliableItems) {
-		getRelatedEtlConf().info("Determining optimal threads...");
+		this.getRelatedEtlConf().info("Determining optimal threads...");
 
 		if (this.getParallelProcessingStrategy().isMultiThreaded()) {
 
-			List<EtlItemConfiguration> allSync = getRelatedEtlConf().resolveEtlItems(this);
+			List<EtlItemConfiguration> allSync = this.getRelatedEtlConf().resolveEtlItems(this);
 
 			double items = avaliableItems.size();
 
 			double processors = utilities.getAvailableProcessors();
+			double treadPerItem;
+			String msg = "\n------------------------------------\n";
 
 			processors = processors * this.getFisicalCpuMultiplier();
 
-			double treadPerItem = utilities.aprox(processors / items);
+			treadPerItem = utilities.aprox(processors / items);
 
 			if (treadPerItem == 0) {
 				treadPerItem = 1;
 			}
 
-			String msg = "\n------------------------------------\n";
 			msg += "All Configured Items            : " + allSync.size() + "\n";
 			msg += "Avaliable fisical Processors    : " + utilities.getAvailableProcessors() + "\n";
 
@@ -991,7 +1001,7 @@ public class EtlOperationConfig extends AbstractEtlDataConfiguration {
 
 			this.setMaxSupportedProcessors((int) treadPerItem);
 		} else {
-			setMaxSupportedProcessors(1);
+			this.setMaxSupportedProcessors(1);
 		}
 	}
 
@@ -1008,13 +1018,14 @@ public class EtlOperationConfig extends AbstractEtlDataConfiguration {
 	}
 
 	public boolean moveProcessedRecordsToStageArea() {
+
 		if (this.getAfterEtlActionType() != null && (this.getAfterEtlActionType().moveToStageArea()
 				|| this.getAfterEtlActionType().moveToStageAreaOnSuccess()
 				|| this.getAfterEtlActionType().moveToStageAreaOnNoError())) {
 			return true;
 		}
 
-		if (hasChild()) {
+		if (this.hasChild()) {
 			return this.getChild().moveProcessedRecordsToStageArea();
 		}
 
@@ -1027,8 +1038,9 @@ public class EtlOperationConfig extends AbstractEtlDataConfiguration {
 
 	public void init(EtlConfiguration etlConf) {
 
-		if (isInitialized())
+		if (super.isInitialized()) {
 			return;
+		}
 
 		this.setRelatedEtlConf(etlConf);
 
@@ -1097,6 +1109,7 @@ public class EtlOperationConfig extends AbstractEtlDataConfiguration {
 		}
 
 		if (this.getParallelProcessingStrategy().isMultiThreaded()) {
+
 			if (this.getProcessingBatch() < this.getMaxSupportedProcessors()) {
 				throw new EtlConfException("The user defined processingBatch (" + this.getProcessingBatch()
 						+ ") must be higher or equals to maxSupportedProcessors (" + this.getMaxSupportedProcessors()
@@ -1104,7 +1117,7 @@ public class EtlOperationConfig extends AbstractEtlDataConfiguration {
 			}
 		}
 
-		if (hasChild()) {
+		if (this.hasChild()) {
 			this.getChild().setParent(this);
 			this.getChild().init(this.getRelatedEtlConf());
 		}
@@ -1113,8 +1126,10 @@ public class EtlOperationConfig extends AbstractEtlDataConfiguration {
 	}
 
 	public boolean containsChild(EtlOperationType operation) {
-		if (!hasChild())
+
+		if (!this.hasChild()) {
 			return false;
+		}
 
 		if (this.getChild().getOperationType() == operation) {
 			return true;
@@ -1133,5 +1148,26 @@ public class EtlOperationConfig extends AbstractEtlDataConfiguration {
 
 	public boolean doNotProcessSkippedRecords() {
 		return isTrue(this.doNotProcessSkippedRecords);
+	}
+
+	public static <T extends EtlDatabaseObject> EtlOperationConfig fastCreate(EtlOperationType operationType,
+			EtlConfiguration relatedEtlConfig) {
+		EtlOperationConfig op = new EtlOperationConfig();
+
+		op.setOperationType(operationType);
+		op.setRelatedEtlConf(relatedEtlConfig);
+
+		return op;
+	}
+
+	public static List<EtlOperationType> getSupportedOperations() {
+		EtlOperationType[] supported = { EtlOperationType.ETL, EtlOperationType.DB_EXTRACT,
+				EtlOperationType.DB_PREPARATION, EtlOperationType.DATABASE_MODEL_GENERATION };
+
+		return utilities.parseArrayToList(supported);
+	}
+
+	public static EtlOperationConfig createDefaultOperation(EtlConfiguration relatedConfig) {
+		return fastCreate(EtlOperationType.ETL, relatedConfig);
 	}
 }

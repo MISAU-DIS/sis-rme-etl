@@ -12,7 +12,7 @@ public class EngineStopLifecycleTest {
 
 	@Test
 	public void stopMustNotBecomeTerminalBeforeActiveExecutionCompletes() {
-		Engine<EtlDatabaseObject> engine = newEngine();
+		Engine<EtlDatabaseObject> engine = this.newEngine();
 
 		engine.beginExecutionLifecycle();
 		engine.setOperationStatus(EtlOperationStatus.RUNNING);
@@ -22,7 +22,8 @@ public class EngineStopLifecycleTest {
 		assertTrue(engine.isStopping());
 		assertFalse("STOPPED would allow the controller to interrupt the final flush", engine.isStopped());
 
-		// The processing strategy returns only after workers, commit and auxiliary flush.
+		// The processing strategy returns only after workers, commit and auxiliary
+		// flush.
 		engine.completeExecutionLifecycle();
 
 		assertTrue(engine.isStopped());
@@ -30,7 +31,8 @@ public class EngineStopLifecycleTest {
 
 	@Test
 	public void inactiveEngineMayStopImmediately() {
-		Engine<EtlDatabaseObject> engine = newEngine();
+		Engine<EtlDatabaseObject> engine = this.newEngine();
+
 		engine.setOperationStatus(EtlOperationStatus.RUNNING);
 
 		engine.requestStop();
@@ -47,12 +49,12 @@ public class EngineStopLifecycleTest {
 		}) {
 			@Override
 			public void changeStatusToStopping() {
-				setOperationStatus(EtlOperationStatus.STOPPING);
+				super.setOperationStatus(EtlOperationStatus.STOPPING);
 			}
 
 			@Override
 			public void changeStatusToStopped() {
-				setOperationStatus(EtlOperationStatus.STOPPED);
+				super.setOperationStatus(EtlOperationStatus.STOPPED);
 			}
 		};
 	}

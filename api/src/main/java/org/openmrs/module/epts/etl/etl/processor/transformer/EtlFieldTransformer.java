@@ -27,11 +27,6 @@ public interface EtlFieldTransformer extends EtlDataConfiguration {
 
 	static final Pattern PARAM_PATTERN = Pattern.compile("@(\\w+)");
 
-	FieldTransformingInfo transform(EtlProcessor processor, EtlDatabaseObject srcObject,
-			EtlDatabaseObject transformedRecord, List<EtlDatabaseObject> additionalSrcObjects, TransformableField field,
-			ConnectorRecordReader<?> reader, ConnectorRecordWriter<?> writer)
-			throws DBException, EtlTransformationException;
-
 	ActionOnEtlIssue getOnNullTransformedValue();
 
 	void setOnNullTransformedValue(ActionOnEtlIssue onNullTransformedvalue);
@@ -39,6 +34,23 @@ public interface EtlFieldTransformer extends EtlDataConfiguration {
 	String getInputExpression();
 
 	FieldsMapping getInput();
+
+	Connection getOverrideConnection();
+
+	void setOverrideConnection(Connection overrideConnection);
+
+	default boolean isNullValueTransformer() {
+		return this instanceof NullValueTransformer;
+	}
+
+	default boolean isDefaultFieldTransformer() {
+		return this instanceof DefaultFieldTransformer;
+	}
+
+	FieldTransformingInfo transform(EtlProcessor processor, EtlDatabaseObject srcObject,
+			EtlDatabaseObject transformedRecord, List<EtlDatabaseObject> additionalSrcObjects, TransformableField field,
+			ConnectorRecordReader<?> reader, ConnectorRecordWriter<?> writer)
+			throws DBException, EtlTransformationException;
 
 	default void performFieldTransformation(EtlProcessor processor, EtlDatabaseObject srcObject,
 			EtlDatabaseObject transformedRecord, List<EtlDatabaseObject> additionalSrcObjects, FieldsMapping field,
@@ -97,8 +109,35 @@ public interface EtlFieldTransformer extends EtlDataConfiguration {
 
 	}
 
+	default boolean hasOverrideConnection() {
+		return this.getOverrideConnection() != null;
+	}
+
+	default FieldTransformerType determineTransformerType() {
+
+		Class<?> clazz = this.getClass();
+
+		for (FieldTransformerType type : FieldTransformerType.values()) {
+
+			if (type.getClassName() != null && type.getClassName().equals(clazz.getCanonicalName())) {
+				return type;
+			}
+		}
+
+		return FieldTransformerType.CUSTOM_TRANSFORMER;
+	}
+
+	default void init() throws DBException {
+
+	}
+
+	default boolean hasInput() {
+		return this.getInput() != null || utilities.stringHasValue(this.getInputExpression());
+	}
+
 	public static Object tryToLoadDefaultValue(TransformableField transformableField,
 			List<EtlDatabaseObject> srcObjects) {
+
 		if (transformableField.getDefaultValue() != null) {
 			return EtlFieldTransformer.tryToReplaceParametersOnSrcValue(
 					transformableField.getTransformationTargetObject().getRelatedEtlConf(), srcObjects,
@@ -112,10 +151,16 @@ public interface EtlFieldTransformer extends EtlDataConfiguration {
 	public static Object tryToReplaceParametersOnSrcValue(EtlConfiguration etlConf,
 			final List<EtlDatabaseObject> srcObjects, final Object srcValue) throws EtlTransformationException {
 
-		if (!(srcValue instanceof String) || srcValue == null || srcValue.toString().isBlank())
-			return srcValue;
+		String srcValueAsString;
+		String expression;
+		Matcher matcher;
+		StringBuffer buffer;
 
-		String srcValueAsString = srcValue.toString();
+		if (!(srcValue instanceof String) || srcValue == null || srcValue.toString().isBlank()) {
+			return srcValue;
+		}
+
+		srcValueAsString = srcValue.toString();
 
 		if (!srcValueAsString.contains("@")) {
 			return srcValueAsString;
@@ -127,11 +172,11 @@ public interface EtlFieldTransformer extends EtlDataConfiguration {
 					ActionOnEtlIssue.ABORT_PROCESS);
 		}
 
-		String expression = srcValueAsString;
+		expression = srcValueAsString;
 
-		Matcher matcher = PARAM_PATTERN.matcher(expression);
+		matcher = PARAM_PATTERN.matcher(expression);
 
-		StringBuffer buffer = new StringBuffer();
+		buffer = new StringBuffer();
 
 		while (matcher.find()) {
 
@@ -147,6 +192,7 @@ public interface EtlFieldTransformer extends EtlDataConfiguration {
 			} else
 
 			if (utilities.listHasElement(srcObjects)) {
+
 				for (EtlDatabaseObject srcObject : srcObjects) {
 
 					try {
@@ -168,6 +214,7 @@ public interface EtlFieldTransformer extends EtlDataConfiguration {
 			if (srcValueAsString.equals("@" + paramName)) {
 				return paramValue;
 			}
+
 			if (paramValue == null) {
 				paramValue = "null";
 			}
@@ -188,43 +235,6 @@ public interface EtlFieldTransformer extends EtlDataConfiguration {
 		matcher.appendTail(buffer);
 
 		return buffer.toString();
-	}
-
-	Connection getOverrideConnection();
-
-	void setOverrideConnection(Connection overrideConnection);
-
-	default boolean hasOverrideConnection() {
-		return this.getOverrideConnection() != null;
-	}
-
-	default FieldTransformerType determineTransformerType() {
-
-		Class<?> clazz = this.getClass();
-
-		for (FieldTransformerType type : FieldTransformerType.values()) {
-			if (type.getClassName() != null && type.getClassName().equals(clazz.getCanonicalName())) {
-				return type;
-			}
-		}
-
-		return FieldTransformerType.CUSTOM_TRANSFORMER;
-	}
-
-	default void init() throws DBException {
-
-	}
-
-	default boolean isNullValueTransformer() {
-		return this instanceof NullValueTransformer;
-	}
-
-	default boolean isDefaultFieldTransformer() {
-		return this instanceof DefaultFieldTransformer;
-	}
-
-	default boolean hasInput() {
-		return this.getInput() != null || utilities.stringHasValue(this.getInputExpression());
 	}
 
 }

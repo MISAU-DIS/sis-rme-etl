@@ -34,16 +34,7 @@ public class DatabaseModelGenerationRecord implements EtlDatabaseObject {
 	}
 
 	public EtlObjectConfiguration getTableConfiguration() {
-		return tableConfiguration;
-	}
-
-	@Override
-	public void load(ResultSet rs) throws SQLException {
-	}
-
-	@Override
-	public String generateTableName() {
-		return null;
+		return this.tableConfiguration;
 	}
 
 	@Override
@@ -53,20 +44,6 @@ public class DatabaseModelGenerationRecord implements EtlDatabaseObject {
 
 	@Override
 	public void setExcluded(boolean excluded) {
-	}
-
-	@Override
-	public void refreshLastSyncDateOnOrigin(TableConfiguration tableConfiguration, String recordOriginLocationCode,
-			Connection conn) {
-		// TODO Auto-generated method stub
-
-	}
-
-	@Override
-	public void refreshLastSyncDateOnDestination(TableConfiguration tableConfiguration, String recordOriginLocationCode,
-			Connection conn) {
-		// TODO Auto-generated method stub
-
 	}
 
 	@Override
@@ -89,13 +66,6 @@ public class DatabaseModelGenerationRecord implements EtlDatabaseObject {
 
 	@Override
 	public void setUniqueKeysInfo(List<EtlDatabaseObjectUniqueKeyInfo> uniqueKeysInfo) {
-		// TODO Auto-generated method stub
-
-	}
-
-	@Override
-	public void loadDestParentInfo(TableConfiguration tableInfo, String recordOriginLocationCode, Connection conn)
-			throws ParentNotYetMigratedException, DBException {
 		// TODO Auto-generated method stub
 
 	}
@@ -137,13 +107,7 @@ public class DatabaseModelGenerationRecord implements EtlDatabaseObject {
 	}
 
 	@Override
-	public String generateInsertValuesWithoutObjectId() {
-		// TODO Auto-generated method stub
-		return null;
-	}
-
-	@Override
-	public String generateInsertValuesWithObjectId() {
+	public String getInsertSQLQuestionMarksWithObjectId() {
 		// TODO Auto-generated method stub
 		return null;
 	}
@@ -155,31 +119,13 @@ public class DatabaseModelGenerationRecord implements EtlDatabaseObject {
 	}
 
 	@Override
-	public String getInsertSQLQuestionMarksWithObjectId() {
-		// TODO Auto-generated method stub
-		return null;
-	}
-
-	@Override
-	public void setInsertSQLQuestionMarksWithoutObjectId(String insertQuestionMarks) {
-		// TODO Auto-generated method stub
-
-	}
-
-	@Override
 	public String getInsertSQLQuestionMarksWithoutObjectId() {
 		// TODO Auto-generated method stub
 		return null;
 	}
 
 	@Override
-	public void save(TableConfiguration syncTableInfo, Connection conn) throws DBException {
-		// TODO Auto-generated method stub
-
-	}
-
-	@Override
-	public void update(TableConfiguration syncTableInfo, Connection conn) throws DBException {
+	public void setInsertSQLQuestionMarksWithoutObjectId(String insertQuestionMarks) {
 		// TODO Auto-generated method stub
 
 	}
@@ -192,6 +138,184 @@ public class DatabaseModelGenerationRecord implements EtlDatabaseObject {
 
 	@Override
 	public void setUuid(String uuid) {
+		// TODO Auto-generated method stub
+
+	}
+
+	@Override
+	public EtlDatabaseObject getSharedPkObj() {
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+	@Override
+	public void setSharedPkObj(EtlDatabaseObject sharedPkObj) {
+		// TODO Auto-generated method stub
+
+	}
+
+	@Override
+	public EtlStageRecordVO getRelatedSyncInfo() {
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+	@Override
+	public void setRelatedSyncInfo(EtlStageRecordVO relatedSyncInfo) {
+		// TODO Auto-generated method stub
+
+	}
+
+	@Override
+	public void setParentToNull(ParentTableImpl refInfo) {
+		// TODO Auto-generated method stub
+
+	}
+
+	@Override
+	public Date getDateChanged() {
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+	@Override
+	public Date getDateVoided() {
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+	@Override
+	public Date getDateCreated() {
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+	@Override
+	public List<Field> getFields() {
+		return null;
+	}
+
+	@Override
+	public List<EtlDatabaseObject> getDestinationObjects() {
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+	@Override
+	public void setDestinationObjects(List<EtlDatabaseObject> destinationObjects) {
+		// TODO Auto-generated method stub
+
+	}
+
+	@Override
+	public List<EtlDatabaseObject> getAuxLoadObject() {
+		return null;
+	}
+
+	@Override
+	public void setAuxLoadObject(List<EtlDatabaseObject> auxLoadObjects) {
+		// TODO Auto-generated method stub
+
+	}
+
+	@Override
+	public EtlInfo getEtlInfo() {
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+	@Override
+	public void setEtlInfo(EtlInfo info) {
+		// TODO Auto-generated method stub
+
+	}
+
+	@Override
+	public EtlStageObjectInfo getEtlStageObjectInfo() {
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+	@Override
+	public void setEtlStageObjectInfo(EtlStageObjectInfo etlStageObjectInfo) {
+		// TODO Auto-generated method stub
+
+	}
+
+	@Override
+	public List<EtlDatabaseObject> getChildObjects() {
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+	@Override
+	public void setChildObjects(List<EtlDatabaseObject> childObjs) {
+		// TODO Auto-generated method stub
+
+	}
+
+	@Override
+	public boolean isLoadedFromDb() {
+		// TODO Auto-generated method stub
+		return false;
+	}
+
+	@Override
+	public void setLoadedFromDb(boolean loadedFromDb) {
+		// TODO Auto-generated method stub
+
+	}
+
+	@Override
+	public void load(ResultSet rs) throws SQLException {
+	}
+
+	@Override
+	public String generateTableName() {
+		return null;
+	}
+
+	@Override
+	public void refreshLastSyncDateOnOrigin(TableConfiguration tableConfiguration, String recordOriginLocationCode,
+			Connection conn) {
+		// TODO Auto-generated method stub
+
+	}
+
+	@Override
+	public void refreshLastSyncDateOnDestination(TableConfiguration tableConfiguration, String recordOriginLocationCode,
+			Connection conn) {
+		// TODO Auto-generated method stub
+
+	}
+
+	@Override
+	public void loadDestParentInfo(TableConfiguration tableInfo, String recordOriginLocationCode, Connection conn)
+			throws ParentNotYetMigratedException, DBException {
+		// TODO Auto-generated method stub
+
+	}
+
+	@Override
+	public String generateInsertValuesWithoutObjectId() {
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+	@Override
+	public String generateInsertValuesWithObjectId() {
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+	@Override
+	public void save(TableConfiguration syncTableInfo, Connection conn) throws DBException {
+		// TODO Auto-generated method stub
+
+	}
+
+	@Override
+	public void update(TableConfiguration syncTableInfo, Connection conn) throws DBException {
 		// TODO Auto-generated method stub
 
 	}
@@ -217,12 +341,6 @@ public class DatabaseModelGenerationRecord implements EtlDatabaseObject {
 	public void loadObjectIdData(TableConfiguration tabConf) {
 		// TODO Auto-generated method stub
 
-	}
-
-	@Override
-	public EtlDatabaseObject getSharedPkObj() {
-		// TODO Auto-generated method stub
-		return null;
 	}
 
 	@Override
@@ -252,18 +370,6 @@ public class DatabaseModelGenerationRecord implements EtlDatabaseObject {
 			throws ParentNotYetMigratedException, DBException {
 		// TODO Auto-generated method stub
 		return null;
-	}
-
-	@Override
-	public EtlStageRecordVO getRelatedSyncInfo() {
-		// TODO Auto-generated method stub
-		return null;
-	}
-
-	@Override
-	public void setRelatedSyncInfo(EtlStageRecordVO relatedSyncInfo) {
-		// TODO Auto-generated method stub
-
 	}
 
 	@Override
@@ -299,12 +405,6 @@ public class DatabaseModelGenerationRecord implements EtlDatabaseObject {
 	}
 
 	@Override
-	public void setParentToNull(ParentTableImpl refInfo) {
-		// TODO Auto-generated method stub
-
-	}
-
-	@Override
 	public void changeObjectId(TableConfiguration abstractTableConfiguration, Connection conn) throws DBException {
 		// TODO Auto-generated method stub
 
@@ -315,24 +415,6 @@ public class DatabaseModelGenerationRecord implements EtlDatabaseObject {
 			Connection conn) throws DBException {
 		// TODO Auto-generated method stub
 
-	}
-
-	@Override
-	public Date getDateChanged() {
-		// TODO Auto-generated method stub
-		return null;
-	}
-
-	@Override
-	public Date getDateVoided() {
-		// TODO Auto-generated method stub
-		return null;
-	}
-
-	@Override
-	public Date getDateCreated() {
-		// TODO Auto-generated method stub
-		return null;
 	}
 
 	@Override
@@ -370,28 +452,6 @@ public class DatabaseModelGenerationRecord implements EtlDatabaseObject {
 	}
 
 	@Override
-	public List<Field> getFields() {
-		return null;
-	}
-
-	@Override
-	public List<EtlDatabaseObject> getDestinationObjects() {
-		// TODO Auto-generated method stub
-		return null;
-	}
-
-	@Override
-	public void setDestinationObjects(List<EtlDatabaseObject> destinationObjects) {
-		// TODO Auto-generated method stub
-
-	}
-
-	@Override
-	public List<EtlDatabaseObject> getAuxLoadObject() {
-		return null;
-	}
-
-	@Override
 	public void save(TableConfiguration syncTableInfo, ConflictResolutionType onConflict, Connection conn)
 			throws DBException {
 		// TODO Auto-generated method stub
@@ -399,55 +459,7 @@ public class DatabaseModelGenerationRecord implements EtlDatabaseObject {
 	}
 
 	@Override
-	public void setSharedPkObj(EtlDatabaseObject sharedPkObj) {
-		// TODO Auto-generated method stub
-
-	}
-
-	@Override
-	public EtlInfo getEtlInfo() {
-		// TODO Auto-generated method stub
-		return null;
-	}
-
-	@Override
-	public void setEtlInfo(EtlInfo info) {
-		// TODO Auto-generated method stub
-
-	}
-
-	@Override
 	public void tryToReplaceFieldValueWithKeyValue(Key k) {
-		// TODO Auto-generated method stub
-
-	}
-
-	@Override
-	public void setAuxLoadObject(List<EtlDatabaseObject> auxLoadObjects) {
-		// TODO Auto-generated method stub
-
-	}
-
-	@Override
-	public void setEtlStageObjectInfo(EtlStageObjectInfo etlStageObjectInfo) {
-		// TODO Auto-generated method stub
-
-	}
-
-	@Override
-	public EtlStageObjectInfo getEtlStageObjectInfo() {
-		// TODO Auto-generated method stub
-		return null;
-	}
-
-	@Override
-	public List<EtlDatabaseObject> getChildObjects() {
-		// TODO Auto-generated method stub
-		return null;
-	}
-
-	@Override
-	public void setChildObjects(List<EtlDatabaseObject> childObjs) {
 		// TODO Auto-generated method stub
 
 	}
@@ -462,17 +474,5 @@ public class DatabaseModelGenerationRecord implements EtlDatabaseObject {
 	public void markAsNotCollactable() {
 		// TODO Auto-generated method stub
 
-	}
-
-	@Override
-	public void setLoadedFromDb(boolean loadedFromDb) {
-		// TODO Auto-generated method stub
-
-	}
-
-	@Override
-	public boolean isLoadedFromDb() {
-		// TODO Auto-generated method stub
-		return false;
 	}
 }

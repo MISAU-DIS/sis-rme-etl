@@ -40,21 +40,25 @@ public final class ConnectorRecordReadersAggregator implements ConnectorRecordCa
 		this.readers = Collections.unmodifiableMap(new IdentityHashMap<>(readers));
 		this.resourcesByConfiguration = Collections.unmodifiableMap(new IdentityHashMap<>(resourcesByConfiguration));
 		this.etlSrcConn = etlSrcConn;
-		loadAggregatorToAvaliableCapabilities();
+		this.loadAggregatorToAvaliableCapabilities();
+	}
+
+	public Connection getEtlSrcConn() {
+		return this.etlSrcConn;
 	}
 
 	@SuppressWarnings("unchecked")
 	public <T extends EtlDatabaseObject> ConnectorRecordReader<T> getPrimary() {
 
-		if (primaryReader == null) {
+		if (this.primaryReader == null) {
 			throw new IllegalStateException("No primary reader was registered");
 		}
-		return (ConnectorRecordReader<T>) primaryReader;
+		return (ConnectorRecordReader<T>) this.primaryReader;
 	}
 
 	@SuppressWarnings("unchecked")
 	public <T extends EtlDatabaseObject> ConnectorRecordReader<T> get(ConnectorResource resource) {
-		ConnectorRecordReader<?> reader = readers.get(resource);
+		ConnectorRecordReader<?> reader = this.readers.get(resource);
 
 		if (reader == null) {
 			throw new IllegalArgumentException("No reader registered for source resource " + resource);
@@ -65,11 +69,11 @@ public final class ConnectorRecordReadersAggregator implements ConnectorRecordCa
 
 	@Override
 	public <T extends EtlDatabaseObject> ConnectorRecordReader<T> get(EtlObjectConfiguration configuration) {
-		return get(getResource(configuration));
+		return this.get(this.getResource(configuration));
 	}
 
 	public ConnectorResource getResource(EtlObjectConfiguration configuration) {
-		ConnectorResource resource = resourcesByConfiguration.get(configuration);
+		ConnectorResource resource = this.resourcesByConfiguration.get(configuration);
 
 		if (resource == null) {
 			throw new IllegalArgumentException("No source resource registered for " + configuration);
@@ -79,10 +83,10 @@ public final class ConnectorRecordReadersAggregator implements ConnectorRecordCa
 	}
 
 	public List<ConnectorRecordReader<? extends EtlDatabaseObject>> getAll() {
-		List<ConnectorRecordReader<? extends EtlDatabaseObject>> all = new ArrayList<>(readers.values());
+		List<ConnectorRecordReader<? extends EtlDatabaseObject>> all = new ArrayList<>(this.readers.values());
 
-		if (primaryReader != null && !containsIdentity(all, primaryReader)) {
-			all.add(primaryReader);
+		if (this.primaryReader != null && !this.containsIdentity(all, this.primaryReader)) {
+			all.add(this.primaryReader);
 		}
 		return Collections.unmodifiableList(all);
 	}
@@ -90,7 +94,7 @@ public final class ConnectorRecordReadersAggregator implements ConnectorRecordCa
 	public <N> List<N> unwrapAll(Class<N> nativeType) {
 		List<N> values = new ArrayList<>();
 
-		for (ConnectorRecordReader<?> reader : getAll()) {
+		for (ConnectorRecordReader<?> reader : this.getAll()) {
 			N value;
 
 			try {
@@ -99,7 +103,7 @@ public final class ConnectorRecordReadersAggregator implements ConnectorRecordCa
 				continue;
 			}
 
-			if (!containsIdentity(values, value)) {
+			if (!this.containsIdentity(values, value)) {
 				values.add(value);
 			}
 		}
@@ -119,10 +123,11 @@ public final class ConnectorRecordReadersAggregator implements ConnectorRecordCa
 
 	@Override
 	public List<ConnectorCapabilityProvider<?>> collectAvaliableCapabilities() {
-		List<ConnectorCapabilityProvider<?>> capabilities = new ArrayList<ConnectorCapabilityProvider<?>>(readers.values());
+		List<ConnectorCapabilityProvider<?>> capabilities = new ArrayList<ConnectorCapabilityProvider<?>>(
+				this.readers.values());
 
-		if (primaryReader != null && !containsIdentity(capabilities, primaryReader)) {
-			capabilities.add(primaryReader);
+		if (this.primaryReader != null && !this.containsIdentity(capabilities, this.primaryReader)) {
+			capabilities.add(this.primaryReader);
 		}
 		return capabilities;
 	}
@@ -143,9 +148,5 @@ public final class ConnectorRecordReadersAggregator implements ConnectorRecordCa
 		if (this.etlSrcConn != null) {
 			this.etlSrcConn.finalizeConnection(openedFrom);
 		}
-	}
-
-	public Connection getEtlSrcConn() {
-		return this.etlSrcConn;
 	}
 }

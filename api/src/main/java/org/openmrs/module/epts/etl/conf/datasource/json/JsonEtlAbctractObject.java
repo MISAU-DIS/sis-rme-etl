@@ -25,13 +25,38 @@ public abstract class JsonEtlAbctractObject extends AbstractEtlDataConfiguration
 
 	}
 
-	@Override
-	public EtlConfiguration getRelatedEtlConf() {
-		return parent.getRelatedEtlConf();
+	public JsonEtlAbctractObject(JsonDataSource parent) {
+		this.setParent(parent);
 	}
 
-	public JsonEtlAbctractObject(JsonDataSource parent) {
-		setParent(parent);
+	public String getTable_name() {
+		return this.table_name;
+	}
+
+	public void setTable_name(String table_name) {
+		this.table_name = table_name;
+	}
+
+	public List<JsonEtlColumnInfo> getColumns() {
+		return this.columns;
+	}
+
+	public void setColumns(List<JsonEtlColumnInfo> columns) {
+		this.columns = columns;
+	}
+
+	public void setParent(EtlDataConfiguration parent) {
+		this.parent = parent;
+	}
+
+	@Override
+	public EtlConfiguration getRelatedEtlConf() {
+		return this.parent.getRelatedEtlConf();
+	}
+
+	@Override
+	public EtlDataConfiguration getParentConf() {
+		return this.parent;
 	}
 
 	private boolean hasColumns() {
@@ -43,49 +68,26 @@ public abstract class JsonEtlAbctractObject extends AbstractEtlDataConfiguration
 	}
 
 	public void init() {
-		if (initialized()) {
+
+		if (this.initialized()) {
 			return;
 		}
 
-		synchronized (LOCK) {
+		synchronized (this.LOCK) {
 
-			if (initialized()) {
+			if (this.initialized()) {
 				return;
 			}
 
-			if (hasColumns()) {
+			if (this.hasColumns()) {
+
 				for (JsonEtlColumnInfo c : this.columns) {
 					c.init();
 				}
 			}
 
-			initialized = true;
+			this.initialized = true;
 		}
-	}
-
-	public String getTable_name() {
-		return table_name;
-	}
-
-	public void setTable_name(String table_name) {
-		this.table_name = table_name;
-	}
-
-	public List<JsonEtlColumnInfo> getColumns() {
-		return columns;
-	}
-
-	public void setColumns(List<JsonEtlColumnInfo> columns) {
-		this.columns = columns;
-	}
-
-	@Override
-	public EtlDataConfiguration getParentConf() {
-		return this.parent;
-	}
-
-	public void setParent(EtlDataConfiguration parent) {
-		this.parent = parent;
 	}
 
 	@Override
@@ -103,11 +105,12 @@ public abstract class JsonEtlAbctractObject extends AbstractEtlDataConfiguration
 
 	@Override
 	public String toString() {
-		String msg = "table_name: " + table_name;
+		String msg = "table_name: " + this.table_name;
 
 		String columns = "";
 
-		if (hasColumns()) {
+		if (this.hasColumns()) {
+
 			for (JsonEtlColumnInfo col : this.getColumns()) {
 				columns += (columns.isEmpty() ? "" : ",") + col.getName();
 			}

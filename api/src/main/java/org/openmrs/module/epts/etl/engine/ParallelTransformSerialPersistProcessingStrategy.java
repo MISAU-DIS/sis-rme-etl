@@ -28,10 +28,12 @@ public class ParallelTransformSerialPersistProcessingStrategy extends AbstractRe
 		boolean sharedConnections = engine.getRelatedEtlOperationConfig().isUseSharedConnectionPerThread();
 
 		ExecutorService executor = Executors.newFixedThreadPool(processorCount, threadFactory);
+		List<CompletableFuture<Void>> tasks;
+		TaskProcessor<T> loader;
 
 		engine.resetCurrentTaskProcessor(processorCount + 1);
 
-		List<CompletableFuture<Void>> tasks = new ArrayList<>(processorCount);
+		tasks = new ArrayList<>(processorCount);
 
 		try {
 
@@ -50,7 +52,7 @@ public class ParallelTransformSerialPersistProcessingStrategy extends AbstractRe
 			engine.shutdownExecutor(executor);
 		}
 
-		TaskProcessor<T> loader = engine.initConcurrentTaskProcessor(interval, processorCount);
+		loader = engine.initConcurrentTaskProcessor(interval, processorCount);
 
 		engine.getCurrentTaskProcessor().add(loader);
 

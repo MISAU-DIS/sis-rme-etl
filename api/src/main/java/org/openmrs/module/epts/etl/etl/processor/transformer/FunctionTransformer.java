@@ -25,7 +25,7 @@ public class FunctionTransformer extends AbstractEtlFieldTransformer {
 			throws InvalidDataSourceOnFieldDefifitionException, FieldAvaliableInMultipleDataSources, DBException {
 
 		super(parameters, relatedEtlTransformTarget, field);
-		loadParameters();
+		this.loadParameters();
 	}
 
 	@Override
@@ -38,46 +38,34 @@ public class FunctionTransformer extends AbstractEtlFieldTransformer {
 
 			for (Object fieldData : this.parameters) {
 				String[] mapping = fieldData.toString().split(":", 2);
+				String paramName;
+				String paramValue;
 
 				if (mapping.length != 2) {
 					throw new EtlExceptionImpl(
-							"Wrong format for conditional parameters within the tranformer " + getTransformerDsc()
+							"Wrong format for conditional parameters within the tranformer " + super.getTransformerDsc()
 									+ "\n" + "Each object param must be specified as paramName:paramValue");
 				}
 
-				String paramName = mapping[0];
-				String paramValue = mapping[1];
+				paramName = mapping[0];
+				paramValue = mapping[1];
 
 				if (!utilities.stringHasValue(paramValue)) {
 					throw new EtlExceptionImpl("The paramValue for parameter " + paramName
-							+ " has no value on transformer:  " + getTransformerDsc());
+							+ " has no value on transformer:  " + super.getTransformerDsc());
 				}
 
 				if (paramName.equals("type")) {
+
 					try {
 						this.type = FunctionTransformerType.valueOf(paramValue);
 					} catch (Exception e) {
 						throw new EtlExceptionImpl("Unsupported value paramValue for parameter " + paramName
-								+ " on transformer:  " + getTransformerDsc());
+								+ " on transformer:  " + super.getTransformerDsc());
 					}
 				}
 			}
 		}
-	}
-
-	public static FunctionTransformer getInstance(List<Object> parameters, EtlTransformTarget relatedEtlTransformTarget,
-			TransformableField field) {
-
-		String key = buildCacheKey(relatedEtlTransformTarget, field, parameters);
-
-		return INSTANCES.computeIfAbsent(key, k -> {
-			try {
-				return new FunctionTransformer(parameters, relatedEtlTransformTarget, field);
-			} catch (DBException e) {
-				throw new EtlExceptionImpl(e);
-			}
-		});
-
 	}
 
 	@Override
@@ -87,20 +75,21 @@ public class FunctionTransformer extends AbstractEtlFieldTransformer {
 			org.openmrs.module.epts.etl.connector.capability.ConnectorRecordWriter<?> writer)
 			throws DBException, EtlTransformationException {
 
-		traceTransformationInitialization(field);
+		super.traceTransformationInitialization(field);
 
 		try {
 			Object valueToTransform = null;
 			FieldTransformingInfo transformingInfo = null;
+			Object result;
 
-			if (hasInput()) {
+			if (super.hasInput()) {
 				transformingInfo = this.input.getTransformerInstance().transform(processor, srcObject,
 						transformedRecord, additionalSrcObjects, this.input, reader, writer);
 
 				valueToTransform = transformingInfo.getTransformedValue();
 			}
 
-			Object result = evaluate(srcObject, valueToTransform);
+			result = this.evaluate(srcObject, valueToTransform);
 
 			transformingInfo = new FieldTransformingInfo(field, result, null);
 
@@ -109,11 +98,27 @@ public class FunctionTransformer extends AbstractEtlFieldTransformer {
 
 			return transformingInfo;
 		} finally {
-			traceTransformationFinalization(field);
+			super.traceTransformationFinalization(field);
 		}
 	}
 
 	private Object evaluate(EtlDatabaseObject srcObject, Object readyValueToTransform) {
 		return this.type.apply(readyValueToTransform);
+	}
+
+	public static FunctionTransformer getInstance(List<Object> parameters, EtlTransformTarget relatedEtlTransformTarget,
+			TransformableField field) {
+
+		String key = buildCacheKey(relatedEtlTransformTarget, field, parameters);
+
+		return INSTANCES.computeIfAbsent(key, k -> {
+
+			try {
+				return new FunctionTransformer(parameters, relatedEtlTransformTarget, field);
+			} catch (DBException e) {
+				throw new EtlExceptionImpl(e);
+			}
+		});
+
 	}
 }

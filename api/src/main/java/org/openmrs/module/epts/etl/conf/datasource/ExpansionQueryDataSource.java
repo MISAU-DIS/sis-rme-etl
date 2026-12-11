@@ -26,8 +26,8 @@ public class ExpansionQueryDataSource extends QueryDataSourceConfig implements E
 			full.addAll(availableSourceObjects);
 		}
 
-		if (!isPrepared()) {
-			prepare(full, srcConn);
+		if (!this.isPrepared()) {
+			super.prepare(full, srcConn);
 		}
 
 		return this.getDefaultPreparedQuery().query(processor.getRelatedEtlConfiguration(), processor,

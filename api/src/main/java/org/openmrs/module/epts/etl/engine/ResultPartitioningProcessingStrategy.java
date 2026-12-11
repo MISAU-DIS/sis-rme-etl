@@ -25,10 +25,11 @@ public class ResultPartitioningProcessingStrategy extends AbstractResultPartitio
 		boolean sharedConnections = engine.getRelatedEtlOperationConfig().isUseSharedConnectionPerThread();
 
 		ExecutorService executor = Executors.newFixedThreadPool(processorCount, threadFactory);
+		List<CompletableFuture<Void>> tasks;
 
 		engine.resetCurrentTaskProcessor(processorCount);
 
-		List<CompletableFuture<Void>> tasks = new ArrayList<>(processorCount);
+		tasks = new ArrayList<>(processorCount);
 
 		try {
 

@@ -7,21 +7,20 @@ import org.openmrs.module.epts.etl.utilities.CommonUtilities;
 import com.fasterxml.jackson.annotation.JsonCreator;
 
 public enum ActionOnEtlIssue {
-
 	// @formatter:off
 	DISCARD_MAPPING,
-	USE_LAST, 
-	USE_FIRST, 
+	USE_LAST,
+	USE_FIRST,
 	USE_EMPTY_STRING,
-	SET_TO_NULL, 
-	CREATE_ON_DST, 
-	USE_INPUT, 
-	USE_DEFAULT, 
-	LOG, 
-	IGNORE, 
+	SET_TO_NULL,
+	CREATE_ON_DST,
+	USE_INPUT,
+	USE_DEFAULT,
+	LOG,
+	IGNORE,
 	MARK_RECORD_AS_FAILED,
 	ABORT_PROCESS;
-	// @formatter:onn
+	// @formatter:on
 
 	public static final CommonUtilities utilities = CommonUtilities.getInstance();
 
@@ -36,38 +35,17 @@ public enum ActionOnEtlIssue {
 	public static final ActionOnEtlIssue[] FORCEABLE_EXCEPTION_BEHAVIOR = { LOG, MARK_RECORD_AS_FAILED, ABORT_PROCESS };
 
 	/**
-	 * The actions that tell how an exception must be handled. An exception carrying any other action (for example an
-	 * action that only makes sense while transforming a field) falls back to {@code defaultExceptionBehavior}.
+	 * The actions that tell how an exception must be handled. An exception carrying
+	 * any other action (for example an action that only makes sense while
+	 * transforming a field) falls back to {@code defaultExceptionBehavior}.
 	 */
 	public static final ActionOnEtlIssue[] EXCEPTION_HANDLING = { LOG, IGNORE, MARK_RECORD_AS_FAILED, ABORT_PROCESS };
 
 	/**
-	 * Name of the removed value that let the exception decide its own handling. That is now the normal rule.
+	 * Name of the removed value that let the exception decide its own handling.
+	 * That is now the normal rule.
 	 */
 	private static final String REMOVED_USE_EXCEPTION_BEHAVIOR = "USE_EXCEPTION_BEHAVIOR";
-
-	/**
-	 * Reads an action from the configuration, giving a clear message for removed values.
-	 */
-	@JsonCreator
-	public static ActionOnEtlIssue fromConfigValue(String value) {
-
-		if (value == null) {
-			return null;
-		}
-
-		String trimmed = value.trim();
-
-		if (REMOVED_USE_EXCEPTION_BEHAVIOR.equalsIgnoreCase(trimmed)) {
-			throw new IllegalArgumentException(REMOVED_USE_EXCEPTION_BEHAVIOR
-					+ " was removed. The behavior configured on the ETL elements (for example missingRequiredObjectBehavior"
-					+ " or nullValueBehavior) now always takes precedence over defaultExceptionBehavior, which only applies"
-					+ " to exceptions that carry no behavior. Use ABORT_PROCESS to keep the previous result, or"
-					+ " forceExceptionBehavior to override every element.");
-		}
-
-		return ActionOnEtlIssue.valueOf(trimmed);
-	}
 
 	public static final ActionOnEtlIssue[] ON_MULTIPLE_DATA_SOURCE_FOUND = { ABORT_PROCESS, USE_LAST, USE_FIRST };
 
@@ -91,6 +69,10 @@ public enum ActionOnEtlIssue {
 	public static final ActionOnEtlIssue[] LOGING = { MARK_RECORD_AS_FAILED, LOG };
 
 	public static final ActionOnEtlIssue[] INCOMPLETE_MAPPING_BEHAVIOR = { DISCARD_MAPPING, ABORT_PROCESS };
+
+	public boolean isExceptionHandling() {
+		return utilities.existOnArray(EXCEPTION_HANDLING, this);
+	}
 
 	public boolean useInputOnMissingMapping() {
 		return this.equals(USE_INPUT);
@@ -148,10 +130,6 @@ public enum ActionOnEtlIssue {
 		return this.equals(MARK_RECORD_AS_FAILED);
 	}
 
-	public boolean isExceptionHandling() {
-		return utilities.existOnArray(EXCEPTION_HANDLING, this);
-	}
-
 	public boolean allowedAsForcedExceptionBehavior() {
 		return utilities.existOnArray(FORCEABLE_EXCEPTION_BEHAVIOR, this);
 	}
@@ -197,48 +175,75 @@ public enum ActionOnEtlIssue {
 	}
 
 	public void validateAllowedOnEtlConfiguration(String field) throws EtlConfException {
-		validate(field, ALLOWED_ON_ETL_CONFIGURATION);
+		this.validate(field, ALLOWED_ON_ETL_CONFIGURATION);
 	}
 
 	public void validateAllowedAsForcedExceptionBehavior(String field) throws EtlConfException {
-		validate(field, FORCEABLE_EXCEPTION_BEHAVIOR);
+		this.validate(field, FORCEABLE_EXCEPTION_BEHAVIOR);
 	}
 
 	public void validateOnMultipleDataSourceFound(String field) throws EtlConfException {
-		validate(field, ON_MULTIPLE_DATA_SOURCE_FOUND);
+		this.validate(field, ON_MULTIPLE_DATA_SOURCE_FOUND);
 	}
 
 	public void validateOnNull(String field) throws EtlConfException {
-		validate(field, ON_NULL);
+		this.validate(field, ON_NULL);
 	}
 
 	public void validateOnInconsistency(String field) throws EtlConfException {
-		validate(field, ON_INCONSISTENCY);
+		this.validate(field, ON_INCONSISTENCY);
 	}
 
 	public void validateOnMissingFastSrcParent(String field) throws EtlConfException {
-		validate(field, ON_MISSING_FAST_SRC_PARENT);
+		this.validate(field, ON_MISSING_FAST_SRC_PARENT);
 	}
 
 	public void validateOnMissingMapping(String field) throws EtlConfException {
-		validate(field, ON_MISSING_MAPPING);
+		this.validate(field, ON_MISSING_MAPPING);
 	}
 
 	public void validateOnMissingFieldsMapping(String field) throws EtlConfException {
-		validate(field, ON_MISSING_FIELDS_MAPPING);
+		this.validate(field, ON_MISSING_FIELDS_MAPPING);
 	}
 
 	public void validateOnMissingRequiredObject(String field) throws EtlConfException {
-		validate(field, ON_MISSING_REQUIRED_OBJECT);
+		this.validate(field, ON_MISSING_REQUIRED_OBJECT);
 	}
 
 	public void validateOnIncompleteMapping(String field) throws EtlConfException {
-		validate(field, INCOMPLETE_MAPPING_BEHAVIOR);
+		this.validate(field, INCOMPLETE_MAPPING_BEHAVIOR);
 	}
 
 	private void validate(String field, ActionOnEtlIssue[] against) throws EtlConfException {
+
 		if (!utilities.existOnArray(against, this)) {
 			throw new ActionIssueNotAllowed(field, this, against);
 		}
+	}
+
+	/**
+	 * Reads an action from the configuration, giving a clear message for removed
+	 * values.
+	 */
+	@JsonCreator
+	public static ActionOnEtlIssue fromConfigValue(String value) {
+
+		String trimmed;
+
+		if (value == null) {
+			return null;
+		}
+
+		trimmed = value.trim();
+
+		if (REMOVED_USE_EXCEPTION_BEHAVIOR.equalsIgnoreCase(trimmed)) {
+			throw new IllegalArgumentException(REMOVED_USE_EXCEPTION_BEHAVIOR
+					+ " was removed. The behavior configured on the ETL elements (for example missingRequiredObjectBehavior"
+					+ " or nullValueBehavior) now always takes precedence over defaultExceptionBehavior, which only applies"
+					+ " to exceptions that carry no behavior. Use ABORT_PROCESS to keep the previous result, or"
+					+ " forceExceptionBehavior to override every element.");
+		}
+
+		return ActionOnEtlIssue.valueOf(trimmed);
 	}
 }

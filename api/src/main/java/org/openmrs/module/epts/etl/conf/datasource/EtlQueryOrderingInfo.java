@@ -26,13 +26,8 @@ public class EtlQueryOrderingInfo extends AbstractEtlDataConfiguration {
 		this.type = type;
 	}
 
-	@Override
-	public EtlConfiguration getRelatedEtlConf() {
-		return tableConf.getRelatedEtlConf();
-	}
-
 	public SqlOrderingType getType() {
-		return type;
+		return this.type;
 	}
 
 	public void setType(SqlOrderingType type) {
@@ -40,11 +35,21 @@ public class EtlQueryOrderingInfo extends AbstractEtlDataConfiguration {
 	}
 
 	public List<String> getFields() {
-		return fields;
+		return this.fields;
 	}
 
 	public void setFields(List<String> fields) {
 		this.fields = fields;
+	}
+
+	@Override
+	public EtlConfiguration getRelatedEtlConf() {
+		return this.tableConf.getRelatedEtlConf();
+	}
+
+	@Override
+	public EtlDataConfiguration getParentConf() {
+		return this.tableConf;
 	}
 
 	public String asFieldList() {
@@ -58,16 +63,11 @@ public class EtlQueryOrderingInfo extends AbstractEtlDataConfiguration {
 	}
 
 	@Override
-	public EtlDataConfiguration getParentConf() {
-		return this.tableConf;
-	}
-
-	@Override
 	public void tryToReplacePlaceholders(EtlDatabaseObject schemaInfoSrc) {
 	}
 
 	public String generateQueryOrderingInfo() {
-		return "ORDER BY " + asFieldList() + " " + this.getType().name();
+		return "ORDER BY " + this.asFieldList() + " " + this.getType().name();
 	}
 
 }

@@ -52,28 +52,6 @@ public class TransformableDataSource extends AbstractEtlDataConfiguration
 
 	private transient ConnectorResource resolvedResource;
 
-	@Override
-	public ConnectorResourceConfiguration getResource() {
-		return resource;
-	}
-
-	@Override
-	public void setResource(ConnectorResourceConfiguration resource) {
-		this.resource = resource;
-	}
-
-	@Override
-	@JsonIgnore
-	public ConnectorResource getResolvedResource() {
-		return resolvedResource;
-	}
-
-	@Override
-	@JsonIgnore
-	public void setResolvedResource(ConnectorResource resolvedResource) {
-		this.resolvedResource = resolvedResource;
-	}
-
 	private String name;
 
 	private ObjectLanguageType objectLanguage;
@@ -138,6 +116,189 @@ public class TransformableDataSource extends AbstractEtlDataConfiguration
 		this.onMultipleDataSourceForSameMapping = ActionOnEtlIssue.USE_LAST;
 	}
 
+	@Override
+	public ConnectorResourceConfiguration getResource() {
+		return this.resource;
+	}
+
+	@Override
+	public void setResource(ConnectorResourceConfiguration resource) {
+		this.resource = resource;
+	}
+
+	@Override
+	@JsonIgnore
+	public ConnectorResource getResolvedResource() {
+		return this.resolvedResource;
+	}
+
+	@Override
+	@JsonIgnore
+	public void setResolvedResource(ConnectorResource resolvedResource) {
+		this.resolvedResource = resolvedResource;
+	}
+
+	@Override
+	public String getName() {
+		return this.name;
+	}
+
+	public void setName(String name) {
+		this.name = name;
+	}
+
+	public ObjectLanguageType getObjectLanguage() {
+		return this.objectLanguage;
+	}
+
+	public void setObjectLanguage(ObjectLanguageType objectLanguage) {
+		this.objectLanguage = objectLanguage;
+	}
+
+	public List<TransformableDataSourceField> getObjectFields() {
+		return this.objectFields;
+	}
+
+	public void setObjectFields(List<TransformableDataSourceField> objectFields) {
+		this.objectFields = objectFields;
+	}
+
+	@Override
+	public Boolean isFullLoaded() {
+		return isTrue(this.fullLoaded);
+	}
+
+	public Boolean getFullLoaded() {
+		return this.fullLoaded;
+	}
+
+	public void setFullLoaded(Boolean fullLoaded) {
+		this.fullLoaded = fullLoaded;
+	}
+
+	@Override
+	public PrimaryDataSourceConfiguration getRelatedPrimaryDataSource() {
+		return this.relatedPrimaryDataSource;
+	}
+
+	@Override
+	public void setRelatedPrimaryDataSource(PrimaryDataSourceConfiguration primaryDataSource) {
+		this.relatedPrimaryDataSource = primaryDataSource;
+	}
+
+	@Override
+	public Boolean isRequired() {
+		return isTrue(this.required);
+	}
+
+	public Boolean getRequired() {
+		return this.required;
+	}
+
+	public void setRequired(Boolean required) {
+		this.required = required;
+	}
+
+	public String getFieldsValuesGenerator() {
+		return this.fieldsValuesGenerator;
+	}
+
+	public void setFieldsValuesGenerator(String fieldsValuesGenerator) {
+		this.fieldsValuesGenerator = fieldsValuesGenerator;
+	}
+
+	public JavaObjectFieldsValuesGenerator getFieldsValuesGeneratorInstance() {
+		return this.fieldsValuesGeneratorInstance;
+	}
+
+	public void setFieldsValuesGeneratorInstance(JavaObjectFieldsValuesGenerator fieldsValuesGeneratorInstance) {
+		this.fieldsValuesGeneratorInstance = fieldsValuesGeneratorInstance;
+	}
+
+	@Override
+	public EtlTemplateInfo getTemplate() {
+		return this.template;
+	}
+
+	@Override
+	public void setTemplate(EtlTemplateInfo template) {
+		this.template = template;
+	}
+
+	@Override
+	public List<String> getDynamicElements() {
+		return this.dynamicElements;
+	}
+
+	public void setDynamicElements(List<String> dynamicElements) {
+		this.dynamicElements = dynamicElements;
+	}
+
+	public List<String> getPrefferredDataSource() {
+		return this.prefferredDataSource;
+	}
+
+	public void setPrefferredDataSource(List<String> prefferredDataSource) {
+		this.prefferredDataSource = prefferredDataSource;
+	}
+
+	@Override
+	public List<EtlDataSource> getAllAvaliableDataSource() {
+		return this.allAvaliableDataSource;
+	}
+
+	@Override
+	public void setAllAvaliableDataSource(List<EtlDataSource> allAvaliableDataSource) {
+		this.allAvaliableDataSource = allAvaliableDataSource;
+	}
+
+	@Override
+	public List<EtlDataSource> getAllNotPrefferredDataSource() {
+		return this.allNotPrefferredDataSource;
+	}
+
+	@Override
+	public void setAllNotPrefferredDataSource(List<EtlDataSource> allNotPrefferredDataSource) {
+		this.allNotPrefferredDataSource = allNotPrefferredDataSource;
+	}
+
+	@Override
+	public List<EtlDataSource> getAllPrefferredDataSource() {
+		return this.allPrefferredDataSource;
+	}
+
+	@Override
+	public void setAllPrefferredDataSource(List<EtlDataSource> allPrefferredDataSource) {
+		this.allPrefferredDataSource = allPrefferredDataSource;
+	}
+
+	@Override
+	public List<FieldsMapping> getAllMapping() {
+		return this.allMapping;
+	}
+
+	@Override
+	public void setAllMapping(List<FieldsMapping> allMapping) {
+		this.allMapping = allMapping;
+	}
+
+	public ActionOnEtlIssue getOnMultipleDataSourceForSameMapping() {
+		return this.onMultipleDataSourceForSameMapping;
+	}
+
+	public void setOnMultipleDataSourceForSameMapping(ActionOnEtlIssue onMultipleDataSourceForSameMapping) {
+		this.onMultipleDataSourceForSameMapping = onMultipleDataSourceForSameMapping;
+	}
+
+	@Override
+	public Boolean isLoadedDataSourceInfo() {
+		return isTrue(this.loadedDataSourceInfo);
+	}
+
+	public ActionOnEtlIssue getUnmappedFieldBehavior() {
+		return this.unmappedFieldBehavior;
+	}
+
 	public void setUnmappedFieldBehavior(ActionOnEtlIssue unmappedFieldBehavior) {
 
 		if (unmappedFieldBehavior != null && !unmappedFieldBehavior.allowedOnMissingFieldsMapping()) {
@@ -147,174 +308,52 @@ public class TransformableDataSource extends AbstractEtlDataConfiguration
 		this.unmappedFieldBehavior = unmappedFieldBehavior;
 	}
 
+	public FieldMappingResolutionStrategy getMappingResolutionStrategy() {
+		return this.mappingResolutionStrategy;
+	}
+
+	public void setMappingResolutionStrategy(FieldMappingResolutionStrategy mappingResolutionStrategy) {
+		this.mappingResolutionStrategy = mappingResolutionStrategy;
+	}
+
+	public String getApplyCondition() {
+		return this.applyCondition;
+	}
+
+	public void setApplyCondition(String applyCondition) {
+		this.applyCondition = applyCondition;
+	}
+
 	@Override
 	public List<String> getExcludedFieldsFromObjectDesc() {
 		return this.excludedFieldsFromObjectDesc;
-	}
-
-	public ActionOnEtlIssue getIncompleteMappingBehavior() {
-		return incompleteMappingBehavior;
-	}
-
-	public void setIncompleteMappingBehavior(ActionOnEtlIssue incompleteMappingBehavior) {
-		this.incompleteMappingBehavior = incompleteMappingBehavior;
 	}
 
 	public void setExcludedFieldsFromObjectDesc(List<String> excludedFieldsFromObjectDesc) {
 		this.excludedFieldsFromObjectDesc = excludedFieldsFromObjectDesc;
 	}
 
-	public ActionOnEtlIssue getUnmappedFieldBehavior() {
-		return unmappedFieldBehavior;
+	public ActionOnEtlIssue getIncompleteMappingBehavior() {
+		return this.incompleteMappingBehavior;
+	}
+
+	public void setIncompleteMappingBehavior(ActionOnEtlIssue incompleteMappingBehavior) {
+		this.incompleteMappingBehavior = incompleteMappingBehavior;
 	}
 
 	@Override
-	public ActionOnEtlIssue unmappedFieldBehavior() {
-		return getUnmappedFieldBehavior();
+	public Class<? extends EtlDatabaseObject> getEtlRecordClass() throws ForbiddenOperationException {
+		return this.etlRecordClass;
 	}
 
 	@Override
-	public List<String> getDynamicElements() {
-		return dynamicElements;
-	}
-
-	public void setDynamicElements(List<String> dynamicElements) {
-		this.dynamicElements = dynamicElements;
-	}
-
-	@Override
-	public EtlTemplateInfo getTemplate() {
-		return template;
-	}
-
-	@Override
-	public void setTemplate(EtlTemplateInfo template) {
-		this.template = template;
+	public void setEtlRecordClass(Class<? extends EtlDatabaseObject> syncRecordClass) {
+		this.etlRecordClass = syncRecordClass;
 	}
 
 	@Override
 	public EtlConfiguration getRelatedEtlConf() {
 		return this.relatedPrimaryDataSource.getRelatedEtlConf();
-	}
-
-	public String getFieldsValuesGenerator() {
-		return fieldsValuesGenerator;
-	}
-
-	public void setFieldsValuesGenerator(String fieldsValuesGenerator) {
-		this.fieldsValuesGenerator = fieldsValuesGenerator;
-	}
-
-	public JavaObjectFieldsValuesGenerator getFieldsValuesGeneratorInstance() {
-		return fieldsValuesGeneratorInstance;
-	}
-
-	public void setFieldsValuesGeneratorInstance(JavaObjectFieldsValuesGenerator fieldsValuesGeneratorInstance) {
-		this.fieldsValuesGeneratorInstance = fieldsValuesGeneratorInstance;
-	}
-
-	public ObjectLanguageType getObjectLanguage() {
-		return objectLanguage;
-	}
-
-	public void setObjectLanguage(ObjectLanguageType objectLanguage) {
-		this.objectLanguage = objectLanguage;
-	}
-
-	public void setName(String name) {
-		this.name = name;
-	}
-
-	public void setRequired(Boolean required) {
-		this.required = required;
-	}
-
-	@Override
-	public String getName() {
-		return this.name;
-	}
-
-	@Override
-	public Boolean isFullLoaded() {
-		return isTrue(this.fullLoaded);
-	}
-
-	@Override
-	public synchronized void fullLoad() throws DBException {
-		fullLoad(null);
-	}
-
-	public Boolean hasObjectFields() {
-		return utilities.listHasElement(this.getObjectFields());
-	}
-
-	@Override
-	public synchronized void fullLoad(Connection conn) throws DBException {
-
-		if (isFullLoaded()) {
-			return;
-		}
-
-		if (!this.hasUnmappedFieldBehavior()) {
-			this.setUnmappedFieldBehavior(ActionOnEtlIssue.IGNORE);
-		}
-
-		if (hasIncompleteMappingBehavior()) {
-			getIncompleteMappingBehavior().validateOnIncompleteMapping("incompleteMappingBehavior");
-		}
-
-		this.loadDataSourceInfo(conn);
-
-		this.tryToLoadFieldValueGenerator();
-
-		if (hasObjectFields()) {
-
-			for (TransformableDataSourceField field : this.getObjectFields()) {
-				field.setParent(this);
-
-				FieldsMapping auxFieldMapping = FieldsMapping.fastCreate(this, field, conn);
-
-				if (auxFieldMapping.hasDataSourceName()) {
-					field.setValue(null);
-					field.setSrcField(null);
-
-					field.setAuxFieldMapping(auxFieldMapping);
-
-					field.setTransformer(SimpleValueTransformer.class.getCanonicalName());
-					field.setTransformerInstance(SimpleValueTransformer.getInstance(null, this, field));
-				}
-
-				field.loadType(this, this);
-			}
-		} else {
-			throw new ForbiddenOperationException(
-					"You must specify the 'objectFields' on extraObjectDataSource configuration (" + this.getName()
-							+ ")");
-		}
-
-		try {
-			this.setEtlRecordClass(this.generateEtlRecordClass(requireEtlSide()));
-		} catch (PojoNotFoundException e) {
-		}
-
-		this.setFullLoaded(true);
-	}
-
-	@Override
-	public String generateClassName() {
-		return generateClassName(this.name + "_transformable_data_source");
-	}
-
-	private String generateClassName(String tableName) {
-		String[] nameParts = tableName.split("_");
-
-		String className = utilities.capitalize(nameParts[0]);
-
-		for (int i = 1; i < nameParts.length; i++) {
-			className += utilities.capitalize(nameParts[i]);
-		}
-
-		return className + "VO";
 	}
 
 	@Override
@@ -333,14 +372,6 @@ public class TransformableDataSource extends AbstractEtlDataConfiguration
 		return this.objectFields;
 	}
 
-	public List<TransformableDataSourceField> getObjectFields() {
-		return this.objectFields;
-	}
-
-	public void setObjectFields(List<TransformableDataSourceField> objectFields) {
-		this.objectFields = objectFields;
-	}
-
 	@Override
 	public UniqueKeyInfo getPrimaryKey() {
 		return null;
@@ -349,16 +380,6 @@ public class TransformableDataSource extends AbstractEtlDataConfiguration
 	@Override
 	public String getSharePkWith() {
 		return null;
-	}
-
-	@Override
-	public Boolean hasPK() {
-		return false_();
-	}
-
-	@Override
-	public Boolean hasPK(Connection conn) throws DBException {
-		return false_();
 	}
 
 	@Override
@@ -377,17 +398,8 @@ public class TransformableDataSource extends AbstractEtlDataConfiguration
 	}
 
 	@Override
-	public void setEtlRecordClass(Class<? extends EtlDatabaseObject> syncRecordClass) {
-		this.etlRecordClass = syncRecordClass;
-	}
-
-	@Override
 	public Boolean isDestinationInstallationType() {
 		return false_();
-	}
-
-	@Override
-	public void generateRelatedPojoClass(EtlSide connInfo, Boolean fullClass) {
 	}
 
 	@Override
@@ -416,11 +428,6 @@ public class TransformableDataSource extends AbstractEtlDataConfiguration
 	}
 
 	@Override
-	public String generateSelectFromQuery() {
-		return null;
-	}
-
-	@Override
 	public List<Extension> getExtension() {
 		return null;
 	}
@@ -430,13 +437,146 @@ public class TransformableDataSource extends AbstractEtlDataConfiguration
 	}
 
 	@Override
-	public PrimaryDataSourceConfiguration getRelatedPrimaryDataSource() {
-		return relatedPrimaryDataSource;
+	public String getQuery() {
+		return null;
 	}
 
 	@Override
-	public void setRelatedPrimaryDataSource(PrimaryDataSourceConfiguration primaryDataSource) {
-		this.relatedPrimaryDataSource = primaryDataSource;
+	public ActionOnEtlIssue getGeneralBehaviourOnEtlException() {
+		return this.getRelatedEtlConf().getGeneralBehaviourOnEtlException();
+	}
+
+	@Override
+	public PreparedQuery getDefaultPreparedQuery() {
+		throw new ForbiddenOperationException("Forbiden Method");
+	}
+
+	@Override
+	public void setDefaultPreparedQuery(PreparedQuery defaultPreparedQuery) {
+		throw new ForbiddenOperationException("Forbiden Method");
+	}
+
+	@Override
+	public PrimaryDataSourceConfiguration getPrimaryDataSource() {
+		return this.relatedPrimaryDataSource;
+	}
+
+	@Override
+	public void setMapping(List<FieldsMapping> mapping) {
+	}
+
+	@Override
+	public String getCondition() {
+		return this.getApplyCondition();
+	}
+
+	@Override
+	public List<String> getIgnorableFields() {
+		return null;
+	}
+
+	@Override
+	public ActionOnEtlIssue unmappedFieldBehavior() {
+		return this.getUnmappedFieldBehavior();
+	}
+
+	@Override
+	public synchronized void fullLoad() throws DBException {
+		this.fullLoad(null);
+	}
+
+	public Boolean hasObjectFields() {
+		return utilities.listHasElement(this.getObjectFields());
+	}
+
+	@Override
+	public synchronized void fullLoad(Connection conn) throws DBException {
+
+		if (this.isFullLoaded()) {
+			return;
+		}
+
+		if (!this.hasUnmappedFieldBehavior()) {
+			this.setUnmappedFieldBehavior(ActionOnEtlIssue.IGNORE);
+		}
+
+		if (this.hasIncompleteMappingBehavior()) {
+			this.getIncompleteMappingBehavior().validateOnIncompleteMapping("incompleteMappingBehavior");
+		}
+
+		this.loadDataSourceInfo(conn);
+
+		this.tryToLoadFieldValueGenerator();
+
+		if (this.hasObjectFields()) {
+
+			for (TransformableDataSourceField field : this.getObjectFields()) {
+				FieldsMapping auxFieldMapping;
+
+				field.setParent(this);
+
+				auxFieldMapping = FieldsMapping.fastCreate(this, field, conn);
+
+				if (auxFieldMapping.hasDataSourceName()) {
+					field.setValue(null);
+					field.setSrcField(null);
+
+					field.setAuxFieldMapping(auxFieldMapping);
+
+					field.setTransformer(SimpleValueTransformer.class.getCanonicalName());
+					field.setTransformerInstance(SimpleValueTransformer.getInstance(null, this, field));
+				}
+
+				field.loadType(this, this);
+			}
+		} else {
+			throw new ForbiddenOperationException(
+					"You must specify the 'objectFields' on extraObjectDataSource configuration (" + this.getName()
+							+ ")");
+		}
+
+		try {
+			this.setEtlRecordClass(this.generateEtlRecordClass(this.requireEtlSide()));
+		} catch (PojoNotFoundException e) {
+		}
+
+		this.setFullLoaded(true);
+	}
+
+	@Override
+	public String generateClassName() {
+		return this.generateClassName(this.name + "_transformable_data_source");
+	}
+
+	private String generateClassName(String tableName) {
+		String[] nameParts = tableName.split("_");
+
+		String className = utilities.capitalize(nameParts[0]);
+
+		for (int i = 1; i < nameParts.length; i++) {
+			className += utilities.capitalize(nameParts[i]);
+		}
+
+		return className + "VO";
+	}
+
+	@Override
+	public Boolean hasPK() {
+		return false_();
+	}
+
+	@Override
+	public Boolean hasPK(Connection conn) throws DBException {
+		return false_();
+	}
+
+	@Override
+	public void generateRelatedPojoClass(EtlSide connInfo, Boolean fullClass) {
+	}
+
+	@Override
+	public String generateSelectFromQuery() {
+		return null;
 	}
 
 	@Override
@@ -448,7 +588,7 @@ public class TransformableDataSource extends AbstractEtlDataConfiguration
 			this.setEtlRecordClass(GenericDatabaseObject.class);
 		}
 
-		return getEtlRecordClass();
+		return this.getEtlRecordClass();
 	}
 
 	@Override
@@ -456,6 +596,8 @@ public class TransformableDataSource extends AbstractEtlDataConfiguration
 			EtlDatabaseObject dstObject, List<EtlDatabaseObject> avaliableSrcObjects, ConnectorRecordReader<?> reader)
 			throws DBException {
 		Connection conn = reader.unwrap(Connection.class);
+		Map<String, FieldTransformingInfo> values;
+		EtlDatabaseObject obj;
 
 		if (avaliableSrcObjects != null) {
 
@@ -465,8 +607,8 @@ public class TransformableDataSource extends AbstractEtlDataConfiguration
 			}
 		}
 
-		Map<String, FieldTransformingInfo> values = this.getFieldsValuesGeneratorInstance()
-				.generateObjectFields(processor, srcObject, dstObject, this, avaliableSrcObjects, conn, conn);
+		values = this.getFieldsValuesGeneratorInstance().generateObjectFields(processor, srcObject, dstObject, this,
+				avaliableSrcObjects, conn, conn);
 
 		if (values == null || values.isEmpty()) {
 			srcObject.getRelatedConfiguration().getRelatedEtlConf().err(
@@ -478,7 +620,7 @@ public class TransformableDataSource extends AbstractEtlDataConfiguration
 							+ ", dstObject: " + dstObject);
 		}
 
-		EtlDatabaseObject obj = this.newInstance();
+		obj = this.newInstance();
 
 		for (TransformableDataSourceField field : this.getObjectFields()) {
 			FieldTransformingInfo valueInfo = values.get(field.getName());
@@ -497,23 +639,8 @@ public class TransformableDataSource extends AbstractEtlDataConfiguration
 		return obj;
 	}
 
-	@Override
-	public Class<? extends EtlDatabaseObject> getEtlRecordClass() throws ForbiddenOperationException {
-		return this.etlRecordClass;
-	}
-
-	@Override
-	public Boolean isRequired() {
-		return isTrue(required);
-	}
-
-	@Override
-	public String getQuery() {
-		return null;
-	}
-
 	public Boolean hasFieldsValuesGenerator() {
-		return utilities.stringHasValue(fieldsValuesGenerator);
+		return utilities.stringHasValue(this.fieldsValuesGenerator);
 	}
 
 	@SuppressWarnings({ "unchecked", "deprecation" })
@@ -544,25 +671,6 @@ public class TransformableDataSource extends AbstractEtlDataConfiguration
 		return null;
 	}
 
-	public static List<TransformableDataSource> cloneAll(List<TransformableDataSource> allToCloneFrom,
-			PrimaryDataSourceConfiguration relatedPrimaryDataSource, Connection conn) throws DBException {
-
-		List<TransformableDataSource> allCloned = null;
-
-		if (utilities.listHasElement(allToCloneFrom)) {
-			allCloned = new ArrayList<>(allToCloneFrom.size());
-
-			for (TransformableDataSource aux : allToCloneFrom) {
-				TransformableDataSource cloned = new TransformableDataSource();
-				cloned.clone(aux, relatedPrimaryDataSource, conn);
-
-				allCloned.add(cloned);
-			}
-		}
-
-		return allCloned;
-	}
-
 	public void clone(TransformableDataSource toCloneFrom, PrimaryDataSourceConfiguration relatedPrimaryDataSource,
 			Connection conn) throws DBException {
 		this.setName(toCloneFrom.getName());
@@ -579,36 +687,9 @@ public class TransformableDataSource extends AbstractEtlDataConfiguration
 		this.setResource(toCloneFrom.getResource() == null ? null : toCloneFrom.getResource().copy());
 	}
 
-	public static void tryToReplacePlaceholders(List<TransformableDataSource> extraObjectDataSource,
-			EtlDatabaseObject schemaInfoSrc) {
-
-		if (utilities.listHasElement(extraObjectDataSource)) {
-
-			for (TransformableDataSource a : extraObjectDataSource) {
-				a.tryToReplacePlaceholders(schemaInfoSrc);
-			}
-		}
-
-	}
-
 	@Override
 	public void tryToReplacePlaceholders(EtlDatabaseObject schemaInfoSrc) {
 		DataSourceField.tryToReplacePlaceholders(this.getObjectFields(), schemaInfoSrc);
-	}
-
-	@Override
-	public ActionOnEtlIssue getGeneralBehaviourOnEtlException() {
-		return this.getRelatedEtlConf().getGeneralBehaviourOnEtlException();
-	}
-
-	@Override
-	public PreparedQuery getDefaultPreparedQuery() {
-		throw new ForbiddenOperationException("Forbiden Method");
-	}
-
-	@Override
-	public void setDefaultPreparedQuery(PreparedQuery defaultPreparedQuery) {
-		throw new ForbiddenOperationException("Forbiden Method");
 	}
 
 	@Override
@@ -627,100 +708,22 @@ public class TransformableDataSource extends AbstractEtlDataConfiguration
 
 	@Override
 	public void setParentConf(EtlDataConfiguration relatedParent) {
-		if (!(relatedParent instanceof PrimaryDataSourceConfiguration))
+
+		if (!(relatedParent instanceof PrimaryDataSourceConfiguration)) {
 			throw new ForbiddenOperationException(
 					"The parent of TransformableDataSource must be a primary data source");
+		}
 		this.relatedPrimaryDataSource = (PrimaryDataSourceConfiguration) relatedParent;
 	}
 
 	@Override
-	public PrimaryDataSourceConfiguration getPrimaryDataSource() {
-		return this.relatedPrimaryDataSource;
-	}
-
-	public Boolean getFullLoaded() {
-		return fullLoaded;
-	}
-
-	public void setFullLoaded(Boolean fullLoaded) {
-		this.fullLoaded = fullLoaded;
-	}
-
-	public List<String> getPrefferredDataSource() {
-		return prefferredDataSource;
-	}
-
-	public void setPrefferredDataSource(List<String> prefferredDataSource) {
-		this.prefferredDataSource = prefferredDataSource;
-	}
-
-	@Override
-	public List<EtlDataSource> getAllAvaliableDataSource() {
-		return allAvaliableDataSource;
-	}
-
-	@Override
-	public void setAllAvaliableDataSource(List<EtlDataSource> allAvaliableDataSource) {
-		this.allAvaliableDataSource = allAvaliableDataSource;
-	}
-
-	@Override
-	public List<EtlDataSource> getAllNotPrefferredDataSource() {
-		return allNotPrefferredDataSource;
-	}
-
-	@Override
-	public void setAllNotPrefferredDataSource(List<EtlDataSource> allNotPrefferredDataSource) {
-		this.allNotPrefferredDataSource = allNotPrefferredDataSource;
-	}
-
-	@Override
-	public List<EtlDataSource> getAllPrefferredDataSource() {
-		return allPrefferredDataSource;
-	}
-
-	@Override
-	public void setAllPrefferredDataSource(List<EtlDataSource> allPrefferredDataSource) {
-		this.allPrefferredDataSource = allPrefferredDataSource;
-	}
-
-	@Override
-	public List<FieldsMapping> getAllMapping() {
-		return allMapping;
-	}
-
-	@Override
-	public void setAllMapping(List<FieldsMapping> allMapping) {
-		this.allMapping = allMapping;
-	}
-
-	public ActionOnEtlIssue getOnMultipleDataSourceForSameMapping() {
-		return onMultipleDataSourceForSameMapping;
-	}
-
-	public void setOnMultipleDataSourceForSameMapping(ActionOnEtlIssue onMultipleDataSourceForSameMapping) {
-		this.onMultipleDataSourceForSameMapping = onMultipleDataSourceForSameMapping;
-	}
-
-	public Boolean getRequired() {
-		return required;
-	}
-
-	public FieldMappingResolutionStrategy getMappingResolutionStrategy() {
-		return mappingResolutionStrategy;
-	}
-
-	public void setMappingResolutionStrategy(FieldMappingResolutionStrategy mappingResolutionStrategy) {
-		this.mappingResolutionStrategy = mappingResolutionStrategy;
-	}
-
-	@Override
 	public void loadDataSourceInfo(Connection conn) throws DBException {
-		this.addToAvaliableDataSource((EtlDataSource) relatedPrimaryDataSource);
+		org.openmrs.module.epts.etl.conf.EtlItemConfiguration item;
+
+		this.addToAvaliableDataSource((EtlDataSource) this.relatedPrimaryDataSource);
 		this.addAllToAvaliableDataSource(
-				relatedPrimaryDataSource.getParentSource().getAvailableAdditionalDataSources());
-		org.openmrs.module.epts.etl.conf.EtlItemConfiguration item = relatedPrimaryDataSource
-				.getParentItemConfiguration();
+				this.relatedPrimaryDataSource.getParentSource().getAvailableAdditionalDataSources());
+		item = this.relatedPrimaryDataSource.getParentItemConfiguration();
 
 		if (item instanceof org.openmrs.module.epts.etl.conf.EtlChildItemConfiguration) {
 			this.addAllToAvaliableDataSource(item.collectAllAvaliableDataSources(conn));
@@ -730,17 +733,8 @@ public class TransformableDataSource extends AbstractEtlDataConfiguration
 	}
 
 	@Override
-	public Boolean isLoadedDataSourceInfo() {
-		return isTrue(loadedDataSourceInfo);
-	}
-
-	@Override
 	public ActionOnEtlIssue onMultipleDataSourceForSameMapping() {
 		return this.onMultipleDataSourceForSameMapping;
-	}
-
-	@Override
-	public void setMapping(List<FieldsMapping> mapping) {
 	}
 
 	@Override
@@ -758,26 +752,40 @@ public class TransformableDataSource extends AbstractEtlDataConfiguration
 		return this.mappingResolutionStrategy;
 	}
 
-	public String getApplyCondition() {
-		return applyCondition;
-	}
-
-	public void setApplyCondition(String applyCondition) {
-		this.applyCondition = applyCondition;
-	}
-
-	@Override
-	public String getCondition() {
-		return this.getApplyCondition();
-	}
-
 	@Override
 	public TableConfiguration retrieveRelatedTableConf() {
 		return null;
 	}
 
-	@Override
-	public List<String> getIgnorableFields() {
-		return null;
+	public static List<TransformableDataSource> cloneAll(List<TransformableDataSource> allToCloneFrom,
+			PrimaryDataSourceConfiguration relatedPrimaryDataSource, Connection conn) throws DBException {
+
+		List<TransformableDataSource> allCloned = null;
+
+		if (utilities.listHasElement(allToCloneFrom)) {
+			allCloned = new ArrayList<>(allToCloneFrom.size());
+
+			for (TransformableDataSource aux : allToCloneFrom) {
+				TransformableDataSource cloned = new TransformableDataSource();
+
+				cloned.clone(aux, relatedPrimaryDataSource, conn);
+
+				allCloned.add(cloned);
+			}
+		}
+
+		return allCloned;
+	}
+
+	public static void tryToReplacePlaceholders(List<TransformableDataSource> extraObjectDataSource,
+			EtlDatabaseObject schemaInfoSrc) {
+
+		if (utilities.listHasElement(extraObjectDataSource)) {
+
+			for (TransformableDataSource a : extraObjectDataSource) {
+				a.tryToReplacePlaceholders(schemaInfoSrc);
+			}
+		}
+
 	}
 }

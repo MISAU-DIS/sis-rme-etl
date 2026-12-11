@@ -5,20 +5,20 @@ public class EtlCounter {
 	Integer counter;
 
 	public EtlCounter() {
-		counter = 0;
-	}
-
-	public synchronized void increase() {
-		counter++;
-	}
-
-	@Override
-	public String toString() {
-		return "Counter = " + counter;
+		this.counter = 0;
 	}
 
 	public Integer getCounter() {
 		return this.counter;
+	}
+
+	public synchronized void increase() {
+		this.counter++;
+	}
+
+	@Override
+	public String toString() {
+		return "Counter = " + this.counter;
 	}
 
 	public synchronized void reset() {

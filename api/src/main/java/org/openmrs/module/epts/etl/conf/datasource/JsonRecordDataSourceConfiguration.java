@@ -23,28 +23,6 @@ public class JsonRecordDataSourceConfiguration extends AbstractRecordPrimaryData
 
 	private transient ConnectorResource resolvedResource;
 
-	@Override
-	public ConnectorResourceConfiguration getResource() {
-		return resource;
-	}
-
-	@Override
-	public void setResource(ConnectorResourceConfiguration resource) {
-		this.resource = resource;
-	}
-
-	@Override
-	@JsonIgnore
-	public ConnectorResource getResolvedResource() {
-		return resolvedResource;
-	}
-
-	@Override
-	@JsonIgnore
-	public void setResolvedResource(ConnectorResource resolvedResource) {
-		this.resolvedResource = resolvedResource;
-	}
-
 	private String path;
 
 	private JsonRecordCardinality cardinality = JsonRecordCardinality.ONE;
@@ -57,8 +35,30 @@ public class JsonRecordDataSourceConfiguration extends AbstractRecordPrimaryData
 
 	private transient PrimaryDataSourceConfiguration relatedPrimaryDataSource;
 
+	@Override
+	public ConnectorResourceConfiguration getResource() {
+		return this.resource;
+	}
+
+	@Override
+	public void setResource(ConnectorResourceConfiguration resource) {
+		this.resource = resource;
+	}
+
+	@Override
+	@JsonIgnore
+	public ConnectorResource getResolvedResource() {
+		return this.resolvedResource;
+	}
+
+	@Override
+	@JsonIgnore
+	public void setResolvedResource(ConnectorResource resolvedResource) {
+		this.resolvedResource = resolvedResource;
+	}
+
 	public String getPath() {
-		return path;
+		return this.path;
 	}
 
 	public void setPath(String path) {
@@ -66,11 +66,16 @@ public class JsonRecordDataSourceConfiguration extends AbstractRecordPrimaryData
 	}
 
 	public JsonRecordCardinality getCardinality() {
-		return cardinality == null ? JsonRecordCardinality.ONE : cardinality;
+		return this.cardinality == null ? JsonRecordCardinality.ONE : this.cardinality;
 	}
 
 	public void setCardinality(JsonRecordCardinality cardinality) {
 		this.cardinality = cardinality;
+	}
+
+	@Override
+	public Boolean isRequired() {
+		return isTrue(this.required);
 	}
 
 	public void setRequired(Boolean required) {
@@ -79,7 +84,7 @@ public class JsonRecordDataSourceConfiguration extends AbstractRecordPrimaryData
 
 	@Override
 	public String getCondition() {
-		return condition;
+		return this.condition;
 	}
 
 	public void setCondition(String condition) {
@@ -87,13 +92,8 @@ public class JsonRecordDataSourceConfiguration extends AbstractRecordPrimaryData
 	}
 
 	@Override
-	public Boolean isRequired() {
-		return isTrue(required);
-	}
-
-	@Override
 	public List<Field> getFields() {
-		return fields;
+		return this.fields;
 	}
 
 	@Override
@@ -102,24 +102,24 @@ public class JsonRecordDataSourceConfiguration extends AbstractRecordPrimaryData
 	}
 
 	@Override
-	protected String getSourceTypeName() {
-		return "extraJsonRecordDataSource";
-	}
-
-	@Override
 	public PrimaryDataSourceConfiguration getRelatedPrimaryDataSource() {
-		return relatedPrimaryDataSource;
+		return this.relatedPrimaryDataSource;
 	}
 
 	@Override
 	public void setRelatedPrimaryDataSource(PrimaryDataSourceConfiguration primaryDataSource) {
 		this.relatedPrimaryDataSource = primaryDataSource;
-		setParentSource(primaryDataSource == null ? null : primaryDataSource.getParentSource());
+		super.setParentSource(primaryDataSource == null ? null : primaryDataSource.getParentSource());
+	}
+
+	@Override
+	protected String getSourceTypeName() {
+		return "extraJsonRecordDataSource";
 	}
 
 	@Override
 	public EtlDataConfiguration getParentConf() {
-		return relatedPrimaryDataSource;
+		return this.relatedPrimaryDataSource;
 	}
 
 	@Override
@@ -129,7 +129,7 @@ public class JsonRecordDataSourceConfiguration extends AbstractRecordPrimaryData
 			throw new org.openmrs.module.epts.etl.exceptions.EtlConfException(
 					"An extra JSON record data source must belong to a primary data source");
 		}
-		setRelatedPrimaryDataSource((PrimaryDataSourceConfiguration) relatedParent);
+		this.setRelatedPrimaryDataSource((PrimaryDataSourceConfiguration) relatedParent);
 	}
 
 	@Override
@@ -140,16 +140,20 @@ public class JsonRecordDataSourceConfiguration extends AbstractRecordPrimaryData
 		if (avaliableSrcObjects != null) {
 
 			for (EtlDatabaseObject object : avaliableSrcObjects) {
-				if (object != null && object.getRelatedConfiguration() == this)
+
+				if (object != null && object.getRelatedConfiguration() == this) {
 					return object;
+				}
 			}
 		}
 
 		if (srcObject != null && srcObject.getAuxLoadObject() != null) {
 
 			for (EtlDatabaseObject object : srcObject.getAuxLoadObject()) {
-				if (object != null && object.getRelatedConfiguration() == this)
+
+				if (object != null && object.getRelatedConfiguration() == this) {
 					return object;
+				}
 			}
 		}
 		return null;

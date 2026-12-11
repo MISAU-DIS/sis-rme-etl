@@ -35,26 +35,26 @@ public final class JdbcConnectorRecordReader<T extends EtlDatabaseObject> extend
 
 	@Override
 	public ConnectorResource getResource() {
-		return resource;
+		return this.resource;
 	}
 
 	@Override
 	public List<T> read(ConnectorReadRequest<T> request) throws DBException {
 
 		if (request.isParallel()) {
-			return searchParams.searchNextRecordsInMultiThreads(request.getInterval(), request.getParentObject(),
-					request.getAuxiliarySourceObjects(), srcConn, null);
+			return this.searchParams.searchNextRecordsInMultiThreads(request.getInterval(), request.getParentObject(),
+					request.getAuxiliarySourceObjects(), this.srcConn, null);
 		}
 
-		return searchParams.search(request.getInterval(), request.getParentObject(),
-				request.getAuxiliarySourceObjects(), srcConn, null);
+		return this.searchParams.search(request.getInterval(), request.getParentObject(),
+				request.getAuxiliarySourceObjects(), this.srcConn, null);
 	}
 
 	@Override
 	public <N> N unwrap(Class<N> nativeType) {
 
-		if (nativeType != null && nativeType.isInstance(srcConn)) {
-			return nativeType.cast(srcConn);
+		if (nativeType != null && nativeType.isInstance(this.srcConn)) {
+			return nativeType.cast(this.srcConn);
 		}
 		throw new IllegalArgumentException(
 				"JDBC reader cannot be unwrapped as " + (nativeType == null ? "null" : nativeType.getName()));

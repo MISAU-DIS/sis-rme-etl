@@ -34,8 +34,6 @@ import org.openmrs.module.epts.etl.utilities.db.conn.OpenConnection;
  */
 public class DBUtilities {
 
-	static CommonUtilities utilities = CommonUtilities.getInstance();
-
 	public static final String ORACLE_DATABASE = "ORACLE";
 
 	public static final String MYSQL_DATABASE = "MYSQL";
@@ -70,7 +68,10 @@ public class DBUtilities {
 
 	public static final String RESOURCE_TYPE_SCHEMA = "SCHEMA";
 
+	static CommonUtilities utilities = CommonUtilities.getInstance();
+
 	private static String determineDataBaseFromString(String msg) {
+
 		if (msg.toUpperCase().contains("MYSQL")) {
 			return MYSQL_DATABASE;
 		} else if (msg.toUpperCase().contains("POSTGRESQL")) {
@@ -86,30 +87,36 @@ public class DBUtilities {
 
 	public static String determineDataBaseFromException(Throwable sqlExcetion) {
 		String db = determineDataBaseFromString(sqlExcetion.getClass().getName());
+		StackTraceElement[] trace;
 
-		if (db != null)
+		if (db != null) {
 			return db;
+		}
 
 		if (sqlExcetion.getCause() != null) {
 			db = determineDataBaseFromString(sqlExcetion.getCause().getClass().getName());
 
-			if (db != null)
+			if (db != null) {
 				return db;
+			}
 		}
 
 		if (sqlExcetion.getLocalizedMessage() != null) {
 			db = determineDataBaseFromString(sqlExcetion.getLocalizedMessage().toString());
-			if (db != null)
+
+			if (db != null) {
 				return db;
+			}
 		}
 
-		StackTraceElement[] trace = sqlExcetion.getStackTrace();
+		trace = sqlExcetion.getStackTrace();
 
 		for (int i = 0; i < trace.length; i++) {
 			db = determineDataBaseFromString((trace[i].toString()));
 
-			if (db != null)
+			if (db != null) {
 				return db;
+			}
 		}
 
 		if (sqlExcetion.getCause() != null) {
@@ -120,6 +127,7 @@ public class DBUtilities {
 	}
 
 	public static boolean isPostgresDB(Connection conn) throws DBException {
+
 		try {
 			return determineDataBaseFromConnection(conn).equals(POSTGRESQL_DATABASE);
 		} catch (SQLException e) {
@@ -128,6 +136,7 @@ public class DBUtilities {
 	}
 
 	public static boolean isOracleDB(Connection conn) throws DBException {
+
 		try {
 			return determineDataBaseFromConnection(conn).equals(ORACLE_DATABASE);
 		} catch (SQLException e) {
@@ -136,6 +145,7 @@ public class DBUtilities {
 	}
 
 	public static boolean isSqlServerDB(Connection conn) throws DBException {
+
 		try {
 			return determineDataBaseFromConnection(conn).equals(SQLSERVER_DATABASE);
 		} catch (SQLException e) {
@@ -144,6 +154,7 @@ public class DBUtilities {
 	}
 
 	public static boolean isMySQLDB(Connection conn) throws DBException {
+
 		try {
 			return determineDataBaseFromConnection(conn).equals(MYSQL_DATABASE);
 		} catch (SQLException e) {
@@ -155,7 +166,9 @@ public class DBUtilities {
 			throws ForbiddenOperationException, EtlConfException {
 
 		if (srcConnInfo.isMySQLConnection() && dstConnInfo.isMySQLConnection()) {
+
 			if (srcConnInfo.isInitialized() && dstConnInfo.isInitialized()) {
+
 				if (!srcConnInfo.getDbHostPort().equals(dstConnInfo.getDbHostPort())) {
 					return false;
 				}
@@ -174,19 +187,24 @@ public class DBUtilities {
 	}
 
 	public static boolean isSameDatabaseServer(Connection srcConn, Connection dstConn) throws DBException {
+
 		try {
 			String srcDatabaseType = DBUtilities.determineDataBaseFromConnection(srcConn);
 			String dstDatabaseType = DBUtilities.determineDataBaseFromConnection(dstConn);
+			DatabaseMetaData srcMetadata;
+			DatabaseMetaData dstMetadata;
+			String srcUrl;
+			String dstUrl;
 
 			if (!srcDatabaseType.equals(dstDatabaseType)) {
 				return false;
 			}
 
-			DatabaseMetaData srcMetadata = srcConn.getMetaData();
-			DatabaseMetaData dstMetadata = dstConn.getMetaData();
+			srcMetadata = srcConn.getMetaData();
+			dstMetadata = dstConn.getMetaData();
 
-			String srcUrl = srcMetadata.getURL();
-			String dstUrl = dstMetadata.getURL();
+			srcUrl = srcMetadata.getURL();
+			dstUrl = dstMetadata.getURL();
 
 			if (isPostgresDB(srcConn)) {
 				return srcUrl.equals(dstUrl);
@@ -229,17 +247,24 @@ public class DBUtilities {
 	}
 
 	public static String determineSchemaName(Connection conn) throws DBException {
+
 		try {
+
 			if (conn instanceof OpenConnection) {
 				return conn.getSchema();
 			}
 
-			if (isMySQLDB(conn))
+			if (isMySQLDB(conn)) {
 				return conn.getCatalog();
-			if (isOracleDB(conn))
+			}
+
+			if (isOracleDB(conn)) {
 				return conn.getMetaData().getUserName();
-			if (isPostgresDB(conn))
+			}
+
+			if (isPostgresDB(conn)) {
 				return "public";
+			}
 		} catch (SQLException e) {
 			throw new DBException(e);
 		}
@@ -268,7 +293,9 @@ public class DBUtilities {
 	}
 
 	public static void disableForegnKeyChecks(Connection conn) throws DBException {
+
 		try {
+
 			if (isMySQLDB(conn)) {
 				Statement st = conn.createStatement();
 
@@ -278,8 +305,9 @@ public class DBUtilities {
 
 				st.close();
 
-			} else
+			} else {
 				throw new RuntimeException("Database does not support disable FOREIGN_KEY_CHECKS!");
+			}
 		} catch (SQLException e) {
 			e.printStackTrace();
 
@@ -288,7 +316,9 @@ public class DBUtilities {
 	}
 
 	public static void enableForegnKeyChecks(Connection conn) throws DBException {
+
 		try {
+
 			if (isMySQLDB(conn)) {
 				Statement st = conn.createStatement();
 
@@ -298,8 +328,9 @@ public class DBUtilities {
 
 				st.close();
 
-			} else
+			} else {
 				throw new RuntimeException("Database not supported!");
+			}
 		} catch (SQLException e) {
 			e.printStackTrace();
 
@@ -309,6 +340,7 @@ public class DBUtilities {
 
 	public static boolean isTableColumnAllowNull(String tableName, String schema, String columnName, Connection conn)
 			throws DBException {
+
 		try {
 			PreparedStatement st = conn.prepareStatement("SELECT * FROM " + schema + "." + tableName + " WHERE 1 != 1");
 
@@ -333,6 +365,7 @@ public class DBUtilities {
 
 	public static String determineColunType(String schema, String tableName, String columnName, Connection conn)
 			throws DBException {
+
 		try {
 			PreparedStatement st = conn.prepareStatement("SELECT * FROM " + schema + "." + tableName + " WHERE 1 != 1");
 
@@ -357,6 +390,7 @@ public class DBUtilities {
 
 	public static boolean checkIfTableUseAutoIcrement(String schema, String tableName, Connection conn)
 			throws DBException {
+
 		try {
 			PreparedStatement st = conn.prepareStatement("SELECT * FROM " + schema + "." + tableName + " WHERE 1 != 1");
 
@@ -364,6 +398,7 @@ public class DBUtilities {
 			ResultSetMetaData rsMetaData = rs.getMetaData();
 
 			for (int i = 1; i <= rsMetaData.getColumnCount(); i++) {
+
 				if (rsMetaData.isAutoIncrement(i)) {
 					return true;
 				}
@@ -379,6 +414,7 @@ public class DBUtilities {
 
 	public static boolean isIndexExistsOnTable(String tableSchema, String tableName, String indexName, Connection conn)
 			throws SQLException {
+
 		if (isMySQLDB(conn)) {
 			return isMySQLIndexExistsOnTable(tableSchema, tableName, indexName, conn);
 		}
@@ -391,6 +427,8 @@ public class DBUtilities {
 		String fullTableName = SQLUtilities.tryToPutSchemaOnDatabaseObject(tableName, conn);
 
 		String selectQuery = "";
+		PreparedStatement statement;
+		ResultSet result;
 
 		selectQuery += " SELECT * \n";
 		selectQuery += " FROM INFORMATION_SCHEMA.INNODB_SYS_INDEXES INNER JOIN INFORMATION_SCHEMA.INNODB_SYS_TABLES ON INNODB_SYS_INDEXES.TABLE_ID = INNODB_SYS_TABLES.TABLE_ID";
@@ -398,9 +436,9 @@ public class DBUtilities {
 		selectQuery += " 		AND  INNODB_SYS_TABLES.NAME = '" + fullTableName + "'\n";
 		selectQuery += " 		AND  INNODB_SYS_INDEXES.NAME = '" + indexName + "'\n";
 
-		PreparedStatement statement = conn.prepareStatement(selectQuery);
+		statement = conn.prepareStatement(selectQuery);
 
-		ResultSet result = statement.executeQuery();
+		result = statement.executeQuery();
 
 		return result.next();
 	}
@@ -449,6 +487,7 @@ public class DBUtilities {
 		String resourceTableCondition = "1 = 1";
 		String resourceNameCondition = "1 = 1";
 		String fromClause = "";
+		String selectQuery = "";
 
 		if (resourceType.equalsIgnoreCase(DBUtilities.RESOURCE_TYPE_INDEX)) {
 			fromClause = "pg_indexes";
@@ -468,10 +507,9 @@ public class DBUtilities {
 			fromClause = "INFORMATION_SCHEMA.SCHEMATA";
 
 			resourceNameCondition = "SCHEMA_NAME = '" + resourceName + "'";
-		} else
+		} else {
 			throw new ForbiddenOperationException("Resource not supported");
-
-		String selectQuery = "";
+		}
 
 		selectQuery += " SELECT * \n";
 		selectQuery += " FROM " + fromClause + "\n";
@@ -497,6 +535,7 @@ public class DBUtilities {
 		String resourceTableCondition = "1 = 1";
 		String resourceNameCondition = "1 = 1";
 		String fromClause = "";
+		String selectQuery = "";
 
 		if (resourceType.equalsIgnoreCase(DBUtilities.RESOURCE_TYPE_INDEX)) {
 			throw new ForbiddenOperationException("Resource not supported");
@@ -510,10 +549,9 @@ public class DBUtilities {
 			fromClause = "sys.schemas";
 
 			resourceNameCondition = "name = '" + resourceName + "'";
-		} else
+		} else {
 			throw new ForbiddenOperationException("Resource not supported");
-
-		String selectQuery = "";
+		}
 
 		selectQuery += " SELECT * \n";
 		selectQuery += " FROM " + fromClause + "\n";
@@ -538,6 +576,7 @@ public class DBUtilities {
 		String resourceSchemaCondition = "";
 		String resourceNameCondition = "";
 		String fromClause = "";
+		String selectQuery = "";
 
 		if (resourceType.equalsIgnoreCase(DBUtilities.RESOURCE_TYPE_INDEX)) {
 			fromClause = "INFORMATION_SCHEMA.INNODB_SYS_INDEXES";
@@ -558,10 +597,9 @@ public class DBUtilities {
 			resourceNameCondition = "SCHEMA_NAME = '" + resourceName + "'";
 
 			resourceSchemaCondition = "1 = 1";
-		} else
+		} else {
 			throw new ForbiddenOperationException("Resource not supported");
-
-		String selectQuery = "";
+		}
 
 		selectQuery += " SELECT * \n";
 		selectQuery += " FROM " + fromClause + "\n";
@@ -593,8 +631,9 @@ public class DBUtilities {
 			for (int i = 1; i <= rsMetaData.getColumnCount(); i++) {
 				String cName = rsMetaData.getColumnName(i);
 
-				if (cName.toLowerCase().equals(columnName))
+				if (cName.toLowerCase().equals(columnName)) {
 					return true;
+				}
 			}
 		} catch (SQLException e) {
 			throw new DBException(e);
@@ -608,11 +647,13 @@ public class DBUtilities {
 
 		try {
 			String db = determineDataBaseFromConnection(conn);
+			ResultSet rs;
 
-			if (!db.equals(MYSQL_DATABASE))
+			if (!db.equals(MYSQL_DATABASE)) {
 				throw new ForbiddenOperationException("Unsupported DB Type [" + db + "]");
+			}
 
-			ResultSet rs = conn.getMetaData().getPrimaryKeys(null, null, tableName);
+			rs = conn.getMetaData().getPrimaryKeys(null, null, tableName);
 
 			if (rs.next()) {
 				String primaryKey = rs.getString("COLUMN_NAME");
@@ -654,6 +695,7 @@ public class DBUtilities {
 				indexName = rs.getString("INDEX_NAME");
 
 				if (!indexName.equals(prevIndexName)) {
+
 					if (starting) {
 						starting = false;
 					} else {
@@ -677,15 +719,18 @@ public class DBUtilities {
 
 	private static boolean addUniqueKey(AbstractTableConfiguration tabConf, String keyName, List<String> keyElements,
 			List<UniqueKeyInfo> uniqueKeys, String primaryKey) {
-		if (keyElements == null || keyElements.isEmpty())
+		UniqueKeyInfo uk;
+
+		if (keyElements == null || keyElements.isEmpty()) {
 			return false;
+		}
 
 		// Don't add PK as uniqueKey
 		if (keyElements.size() == 1 && keyElements.get(0).equals(primaryKey)) {
 			return false;
 		}
 
-		UniqueKeyInfo uk = UniqueKeyInfo.generateFromFieldList(tabConf, keyElements);
+		uk = UniqueKeyInfo.generateFromFieldList(tabConf, keyElements);
 		uk.setKeyName(keyName);
 
 		uniqueKeys.add(uk);
@@ -695,6 +740,7 @@ public class DBUtilities {
 
 	public static String determineDataBaseFromConnection(Connection conn) throws DBException {
 		String str;
+
 		try {
 			str = conn.getMetaData().getDriverName().toUpperCase();
 
@@ -707,14 +753,21 @@ public class DBUtilities {
 	public static String determineDataBaseFromConnectionUri(String connectionUri) {
 		String str = connectionUri.toUpperCase();
 
-		if (str.contains("ORACLE"))
+		if (str.contains("ORACLE")) {
 			return ORACLE_DATABASE;
-		if (str.contains("MYSQL"))
+		}
+
+		if (str.contains("MYSQL")) {
 			return MYSQL_DATABASE;
-		if (str.contains("POSTGRES"))
+		}
+
+		if (str.contains("POSTGRES")) {
 			return POSTGRESQL_DATABASE;
-		if (str.contains("SQLSERVER") || str.contains("SQL SERVER"))
+		}
+
+		if (str.contains("SQLSERVER") || str.contains("SQL SERVER")) {
 			return SQLSERVER_DATABASE;
+		}
 
 		throw new RuntimeException("Impossivel determinar a base de dados a partir da conexao");
 
@@ -723,24 +776,41 @@ public class DBUtilities {
 	public static String convertMySQLTypeTOJavaType(String mySQLTypeName) {
 		mySQLTypeName = mySQLTypeName.toUpperCase();
 
-		if (utilities.isStringIn(mySQLTypeName, "INT", "MEDIUMINT"))
+		if (utilities.isStringIn(mySQLTypeName, "INT", "MEDIUMINT")) {
 			return "Integer";
-		if (utilities.isStringIn(mySQLTypeName, "TINYINT", "BIT"))
+		}
+
+		if (utilities.isStringIn(mySQLTypeName, "TINYINT", "BIT")) {
 			return "byte";
-		if (utilities.isStringIn(mySQLTypeName, "YEAR", "SMALLINT"))
+		}
+
+		if (utilities.isStringIn(mySQLTypeName, "YEAR", "SMALLINT")) {
 			return "short";
-		if (utilities.isStringIn(mySQLTypeName, "BIGINT"))
+		}
+
+		if (utilities.isStringIn(mySQLTypeName, "BIGINT")) {
 			return "Long";
-		if (utilities.isStringIn(mySQLTypeName, "DECIMAL", "NUMERIC", "SMALLINT", "REAL", "DOUBLE"))
+		}
+
+		if (utilities.isStringIn(mySQLTypeName, "DECIMAL", "NUMERIC", "SMALLINT", "REAL", "DOUBLE")) {
 			return "double";
-		if (utilities.isStringIn(mySQLTypeName, "FLOAT", "NUMERIC", "SMALLINT"))
+		}
+
+		if (utilities.isStringIn(mySQLTypeName, "FLOAT", "NUMERIC", "SMALLINT")) {
 			return "float";
-		if (utilities.isStringIn(mySQLTypeName, "VARCHAR", "CHAR"))
+		}
+
+		if (utilities.isStringIn(mySQLTypeName, "VARCHAR", "CHAR")) {
 			return "String";
-		if (utilities.isStringIn(mySQLTypeName, "VARBINARY", "BLOB", "TEXT", "LONGBLOB"))
+		}
+
+		if (utilities.isStringIn(mySQLTypeName, "VARBINARY", "BLOB", "TEXT", "LONGBLOB")) {
 			return "byte[]";
-		if (utilities.isStringIn(mySQLTypeName, "DATE", "DATETIME", "TIME", "TIMESTAMP"))
+		}
+
+		if (utilities.isStringIn(mySQLTypeName, "DATE", "DATETIME", "TIME", "TIMESTAMP")) {
 			return "java.util.Date";
+		}
 
 		throw new ForbiddenOperationException("Unknown data type [" + mySQLTypeName + "]");
 	}
@@ -770,6 +840,7 @@ public class DBUtilities {
 
 	public static void setMySQLAutoIncrementValue(String fullTableName, long initialValue, Connection conn)
 			throws DBException {
+
 		if (!isMySQLDB(conn)) {
 			throw new ForbiddenOperationException(
 					"Setting a native AUTO_INCREMENT value is only supported for MySQL tables");
@@ -831,15 +902,20 @@ public class DBUtilities {
 	public static void runScriptOnDbServer(DBConnectionInfo connInfo, String databaseSchemaFullPath)
 			throws EtlExceptionImpl {
 
-		if (!connInfo.isMySQLConnection())
+		if (!connInfo.isMySQLConnection()) {
 			throw new EtlExceptionImpl("Currently only mysql db supports script execution");
+		}
 
 		try {
+			ProcessBuilder pb;
+			Thread errorThread;
+			int exitCode = 0;
+
 			connInfo.tryToExtractHostInfoFromMysqlUri();
 
 			connInfo.getRelatedEtlConf().warn("Start execution of scripn on database: " + databaseSchemaFullPath);
 
-			ProcessBuilder pb = new ProcessBuilder("mysql", "-u", connInfo.getDataBaseUserName(),
+			pb = new ProcessBuilder("mysql", "-u", connInfo.getDataBaseUserName(),
 					"-p" + connInfo.getDataBaseUserPassword(), "-h", connInfo.getDbHost(), "-P",
 					String.valueOf(connInfo.getDbHostPort()), connInfo.determineSchema());
 
@@ -849,10 +925,12 @@ public class DBUtilities {
 
 			StringBuilder errorOutput = new StringBuilder();
 
-			Thread errorThread = new Thread(() -> {
+			errorThread = new Thread(() -> {
+
 				try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getErrorStream()))) {
 
 					String line;
+
 					while ((line = reader.readLine()) != null) {
 						errorOutput.append(line).append("\n");
 					}
@@ -864,8 +942,6 @@ public class DBUtilities {
 			errorThread.start();
 
 			errorThread.join();
-
-			int exitCode = 0;
 
 			exitCode = process.waitFor();
 
@@ -909,6 +985,8 @@ public class DBUtilities {
 
 		try {
 
+			int qtyAttrs;
+
 			// @formatter:off
 			st = conn.prepareStatement("SELECT * FROM " + schema + "." + SQLUtilities.extractTableNameFromFullTableName(tableName) + " WHERE 1 != 1");
 			
@@ -916,10 +994,11 @@ public class DBUtilities {
 			rs = st.executeQuery();
 			rsMetaData = rs.getMetaData();
 
-			int qtyAttrs = rsMetaData.getColumnCount();
+			qtyAttrs = rsMetaData.getColumnCount();
 
 			for (int i = 1; i <= qtyAttrs; i++) {
 				Field field = new Field(rsMetaData.getColumnName(i));
+
 				field.setDataType(rsMetaData.getColumnTypeName(i));
 
 				field.setAllowNull(rsMetaData.isNullable(i) == ResultSetMetaData.columnNullable);
@@ -939,6 +1018,7 @@ public class DBUtilities {
 	}
 
 	public static String generateTableAutoIncrementField(String fieldName, Connection conn) throws DBException {
+
 		if (isMySQLDB(conn)) {
 			return fieldName + " bigint NOT NULL AUTO_INCREMENT";
 		} else if (isPostgresDB(conn)) {
@@ -1042,6 +1122,7 @@ public class DBUtilities {
 
 	public static String generateTableUniqueKeyDefinition(String uniqueKeyName, String uniqueKeyFields, Connection conn)
 			throws DBException {
+
 		if (isMySQLDB(conn)) {
 			return "UNIQUE KEY " + uniqueKeyName + "(" + uniqueKeyFields + ")";
 
@@ -1058,6 +1139,7 @@ public class DBUtilities {
 
 	public static String generateIndexDefinition(String tableName, String indexName, String indexFields,
 			Connection conn) throws DBException {
+
 		if (isMySQLDB(conn)) {
 			return "ALTER TABLE " + tableName + " ADD INDEX " + indexName + "(" + indexFields + ")";
 
@@ -1085,12 +1167,15 @@ public class DBUtilities {
 
 	public static void renameTable(String schema, String oldTableName, String newTableName, Connection conn)
 			throws DBException {
+
 		try {
+
 			if (isMySQLDB(conn)) {
 				renameMySQLTable(schema, oldTableName, newTableName, conn);
-			} else
+			} else {
 				throw new ForbiddenOperationException(
 						"Unsupported DB TaskProcessor.. [" + determineDataBaseFromConnection(conn) + "]");
+			}
 		} catch (SQLException e) {
 			throw new DBException(e);
 		}
@@ -1106,7 +1191,9 @@ public class DBUtilities {
 	}
 
 	public static void handlePostgresExceptionIssue(Connection conn) throws DBException {
+
 		if (DBUtilities.isPostgresDB(conn)) {
+
 			/*
 			 * PosgresSql fails when you continue to use a connection which previously
 			 * encontred an exception So we are commiting before try to use the connection

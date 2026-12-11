@@ -36,7 +36,18 @@ public class DataBaseMergeFromJSONSearchParams extends SyncImportInfoSearchParam
 	}
 
 	public DatabaseMergeFromJSONController getRelatedController() {
-		return relatedController;
+		return this.relatedController;
+	}
+
+	@Override
+	public Class<EtlStageRecordVO> getRecordClass() {
+		return EtlStageRecordVO.class;
+	}
+
+	@Override
+	protected VOLoaderHelper getLoaderHealper() {
+		// TODO Auto-generated method stub
+		return null;
 	}
 
 	@Override
@@ -52,7 +63,7 @@ public class DataBaseMergeFromJSONSearchParams extends SyncImportInfoSearchParam
 
 		searchClauses.addToClauseFrom(tableInfo.generateFullSrcStageTableName());
 
-		if (!forProgressMeter) {
+		if (!this.forProgressMeter) {
 			searchClauses.addToClauses("last_sync_date is null or last_sync_date < ?");
 			searchClauses.addToParameters(this.getSyncStartDate());
 
@@ -71,16 +82,11 @@ public class DataBaseMergeFromJSONSearchParams extends SyncImportInfoSearchParam
 		searchClauses.addToClauses("record_origin_location_code = ?");
 		searchClauses.addToParameters(this.getAppOriginLocationCode());
 
-		if (utilities.stringHasValue(getExtraCondition())) {
-			searchClauses.addToClauses(getExtraCondition());
+		if (utilities.stringHasValue(super.getExtraCondition())) {
+			searchClauses.addToClauses(super.getExtraCondition());
 		}
 
 		return searchClauses;
-	}
-
-	@Override
-	public Class<EtlStageRecordVO> getRecordClass() {
-		return EtlStageRecordVO.class;
 	}
 
 	@Override
@@ -104,12 +110,6 @@ public class DataBaseMergeFromJSONSearchParams extends SyncImportInfoSearchParam
 	public int countNotProcessedRecords(OperationController<EtlStageRecordVO> controller, Connection conn)
 			throws DBException {
 		return SearchParamsDAO.countAll(this, null, conn);
-	}
-
-	@Override
-	protected VOLoaderHelper getLoaderHealper() {
-		// TODO Auto-generated method stub
-		return null;
 	}
 
 	@Override

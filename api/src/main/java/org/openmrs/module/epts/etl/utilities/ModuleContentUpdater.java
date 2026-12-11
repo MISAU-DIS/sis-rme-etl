@@ -26,16 +26,21 @@ public class ModuleContentUpdater {
 	public static void copyPOJOContentToModule(EtlConfiguration etlConfiguration, EtlSide side) throws IOException {
 		File jarTmpFolder = new File(
 				etlConfiguration.getEtlRootDirectory() + FileUtilities.getPathSeparator() + "temp");
+		String omodFileName;
+		FileOutputStream newJarFileOut;
+		JarOutputStream newJar;
+		File classPathContentTempDir;
+		File writableClassPath;
 
 		FileUtilities.tryToCreateDirectoryStructure(jarTmpFolder.getAbsolutePath());
 
-		String omodFileName = jarTmpFolder.getAbsoluteFile() + FileUtilities.getPathSeparator()
+		omodFileName = jarTmpFolder.getAbsoluteFile() + FileUtilities.getPathSeparator()
 				+ FileUtilities.generateFileNameFromRealPath(retrieveModuleFile().getAbsolutePath());
 
-		FileOutputStream newJarFileOut = new FileOutputStream(omodFileName);
-		JarOutputStream newJar = new JarOutputStream(newJarFileOut);
+		newJarFileOut = new FileOutputStream(omodFileName);
+		newJar = new JarOutputStream(newJarFileOut);
 
-		File classPathContentTempDir = new File(jarTmpFolder + FileUtilities.getPathSeparator() + "classPathContent");
+		classPathContentTempDir = new File(jarTmpFolder + FileUtilities.getPathSeparator() + "classPathContent");
 
 		FileUtilities.tryToCreateDirectoryStructure(classPathContentTempDir.getAbsolutePath());
 
@@ -50,7 +55,7 @@ public class ModuleContentUpdater {
 		newJar.close();
 		newJarFileOut.close();
 
-		File writableClassPath = etlConfiguration.getClassPathAsFile();
+		writableClassPath = etlConfiguration.getClassPathAsFile();
 
 		if (writableClassPath == null) {
 			throw new IOException("No writable class path was configured");
@@ -69,6 +74,7 @@ public class ModuleContentUpdater {
 			}
 		} else {
 			String entryName = getEntryNamePackage(source, jarLocationRootFolder);
+
 			entryName += (!entryName.isEmpty() ? FileUtilities.getPathSeparator() : "") + source.getName();
 
 			jarOut.putNextEntry(new ZipEntry(entryName));
@@ -121,10 +127,11 @@ public class ModuleContentUpdater {
 			JarEntry entry = (JarEntry) enums.nextElement();
 
 			String fileName = destinationFolder.getAbsolutePath() + FileUtilities.getPathSeparator() + entry.getName();
+			File f;
 
 			FileUtilities.tryToCreateDirectoryStructureForFile(fileName);
 
-			File f = new File(fileName);
+			f = new File(fileName);
 
 			if (!fileName.endsWith("/")) {
 				InputStream is = jar.getInputStream(entry);
@@ -159,6 +166,7 @@ public class ModuleContentUpdater {
 				URLClassLoader classLoader = (URLClassLoader) ClassLoader.getSystemClassLoader();
 
 				Method method = URLClassLoader.class.getDeclaredMethod("addURL", URL.class);
+
 				method.setAccessible(true);
 
 				for (File classFile : existingClasses) {
@@ -186,17 +194,20 @@ public class ModuleContentUpdater {
 			}
 		});
 
-		if (allFiles == null)
+		if (allFiles == null) {
 			throw new ForbiddenOperationException(
 					"The modules directory was not located on " + modulesDirectory.getAbsolutePath());
+		}
 
-		if (allFiles.length == 0)
+		if (allFiles.length == 0) {
 			throw new ForbiddenOperationException("The application was not able to identify the epts-etlmodule on "
 					+ modulesDirectory.getAbsolutePath());
+		}
 
-		if (allFiles.length > 1)
+		if (allFiles.length > 1) {
 			throw new ForbiddenOperationException(
 					"There are multiple epts-etl modules on " + modulesDirectory.getAbsolutePath());
+		}
 
 		return allFiles[0];
 	}

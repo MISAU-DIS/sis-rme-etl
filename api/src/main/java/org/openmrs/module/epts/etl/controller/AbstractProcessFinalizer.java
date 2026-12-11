@@ -4,31 +4,32 @@ import org.openmrs.module.epts.etl.conf.EtlConfiguration;
 import org.openmrs.module.epts.etl.conf.ProcessFinalizerConf;
 
 public abstract class AbstractProcessFinalizer implements ProcessFinalizer {
-	
+
 	protected ProcessController relatedProcessController;
-	
+
 	public AbstractProcessFinalizer(ProcessController relatedProcessController) {
 		this.relatedProcessController = relatedProcessController;
 	}
-	
+
 	public ProcessController getRelatedProcessController() {
-		return relatedProcessController;
+		return this.relatedProcessController;
 	}
-	
+
 	public void setRelatedProcessController(ProcessController relatedProcessController) {
 		this.relatedProcessController = relatedProcessController;
 	}
-	
+
 	public EtlConfiguration getConfiguration() {
-		return getRelatedProcessController().getRelatedEtlConf();
+		return this.getRelatedProcessController().getRelatedEtlConf();
 	}
-	
-	boolean hasRelatedController() {
-		return this.relatedProcessController != null;
-	}
-	
+
 	@Override
 	public ProcessFinalizerConf getRelatedFinalizerConf() {
-		return this.hasRelatedController() ? this.getRelatedProcessController().getRelatedEtlConf().getFinalizer() : null;
+		return this.hasRelatedController() ? this.getRelatedProcessController().getRelatedEtlConf().getFinalizer()
+				: null;
+	}
+
+	boolean hasRelatedController() {
+		return this.relatedProcessController != null;
 	}
 }

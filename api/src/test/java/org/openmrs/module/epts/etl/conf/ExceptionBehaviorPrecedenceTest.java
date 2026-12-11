@@ -15,10 +15,11 @@ public class ExceptionBehaviorPrecedenceTest {
 	@Test
 	public void behaviorCarriedByExceptionWinsOverDefault() {
 		EtlConfiguration conf = new EtlConfiguration();
+
 		conf.setDefaultExceptionBehavior(ActionOnEtlIssue.ABORT_PROCESS);
 
 		assertEquals(ActionOnEtlIssue.MARK_RECORD_AS_FAILED,
-		    conf.resolveExceptionBehavior(ActionOnEtlIssue.MARK_RECORD_AS_FAILED));
+				conf.resolveExceptionBehavior(ActionOnEtlIssue.MARK_RECORD_AS_FAILED));
 
 		conf.setDefaultExceptionBehavior(ActionOnEtlIssue.LOG);
 
@@ -28,6 +29,7 @@ public class ExceptionBehaviorPrecedenceTest {
 	@Test
 	public void defaultAppliesWhenExceptionCarriesNoHandlingBehavior() {
 		EtlConfiguration conf = new EtlConfiguration();
+
 		conf.setDefaultExceptionBehavior(ActionOnEtlIssue.LOG);
 
 		assertEquals(ActionOnEtlIssue.LOG, conf.resolveExceptionBehavior(null));
@@ -42,6 +44,7 @@ public class ExceptionBehaviorPrecedenceTest {
 	@Test
 	public void forcedBehaviorOverridesEverything() {
 		EtlConfiguration conf = new EtlConfiguration();
+
 		conf.setDefaultExceptionBehavior(ActionOnEtlIssue.ABORT_PROCESS);
 		conf.setForceExceptionBehavior(ActionOnEtlIssue.LOG);
 
@@ -67,8 +70,7 @@ public class ExceptionBehaviorPrecedenceTest {
 		try {
 			mapper.readValue("\"USE_EXCEPTION_BEHAVIOR\"", ActionOnEtlIssue.class);
 			fail("USE_EXCEPTION_BEHAVIOR should be rejected");
-		}
-		catch (Exception e) {
+		} catch (Exception e) {
 			assertTrue(e.getMessage(), e.getMessage().contains("USE_EXCEPTION_BEHAVIOR was removed"));
 		}
 	}

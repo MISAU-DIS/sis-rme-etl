@@ -36,16 +36,14 @@ public final class OnDemandParentService {
 	private OnDemandParentService() {
 	}
 
-	public static OnDemandParentService getInstance() {
-		return INSTANCE;
-	}
-
 	public EtlDatabaseObject retrieveOrCreate(ParentOnDemandLoadTransformer transformer, EtlProcessor processor,
 			EtlDatabaseObject srcObject, EtlDatabaseObject transformedRecord,
 			List<EtlDatabaseObject> additionalSrcObjects, TransformableField field,
 			ConnectorRecordReader<?> currentReader, ConnectorRecordWriter<?> currentWriter) throws DBException {
 
 		EtlDatabaseObject srcParent = null;
+		String parentKey;
+		ParentLock parentLock;
 
 		if (transformer.existingSrcParentIsApplicable()) {
 
@@ -56,10 +54,11 @@ public final class OnDemandParentService {
 
 				ParentTable parentInfo = srcObject.getRelatedConfiguration().requireRelatedTableConf()
 						.findParentRefInfoByParentTable(transformer.getParentTableName());
+				InconsistenceInfo inconsistence;
 
 				parentInfo.setTableName(transformer.getParentTableName());
 
-				InconsistenceInfo inconsistence = InconsistenceInfo.generate(srcObject, parentInfo,
+				inconsistence = InconsistenceInfo.generate(srcObject, parentInfo,
 						processor.getRelatedEtlConfiguration().getOriginAppLocationCode());
 
 				srcObject.setFieldValue(transformer.getParentSourceField(), null);
@@ -69,15 +68,15 @@ public final class OnDemandParentService {
 			}
 		}
 
-		String parentKey = transformer.buildParentRequestKey(srcParent, srcObject, additionalSrcObjects, currentReader,
+		parentKey = transformer.buildParentRequestKey(srcParent, srcObject, additionalSrcObjects, currentReader,
 				currentWriter);
 
-		ParentLock parentLock = retainLock(parentKey);
+		parentLock = this.retainLock(parentKey);
 		parentLock.lock.lock();
 
 		try {
-			boolean useCurrentConnections = usesAutoCommit(currentWriter)
-					|| connectionIsSharedByConcurrentProcessors(processor) || !processor.isRunningInConcurrency();
+			boolean useCurrentConnections = this.usesAutoCommit(currentWriter)
+					|| this.connectionIsSharedByConcurrentProcessors(processor) || !processor.isRunningInConcurrency();
 
 			if (!useCurrentConnections) {
 				this.commitCurrentDestinationBeforeIndependentTransaction(processor, currentWriter, parentKey);
@@ -95,14 +94,16 @@ public final class OnDemandParentService {
 
 			} catch (DBException e) {
 
+				EtlDatabaseObject parent;
+
 				if (!e.isDuplicatePrimaryOrUniqueKeyException()) {
 					throw e;
 				}
 
-				EtlDatabaseObject parent = useCurrentConnections
-						? retrieveUsingConnectors(transformer, processor, srcParent, srcObject, transformedRecord,
+				parent = useCurrentConnections
+						? this.retrieveUsingConnectors(transformer, processor, srcParent, srcObject, transformedRecord,
 								additionalSrcObjects, currentReader, currentWriter)
-						: retrieveInIndependentTransaction(transformer, processor, srcParent, srcObject,
+						: this.retrieveInIndependentTransaction(transformer, processor, srcParent, srcObject,
 								transformedRecord, additionalSrcObjects);
 
 				if (parent != null) {
@@ -113,7 +114,7 @@ public final class OnDemandParentService {
 			}
 		} finally {
 			parentLock.lock.unlock();
-			releaseLock(parentKey, parentLock);
+			this.releaseLock(parentKey, parentLock);
 		}
 	}
 
@@ -157,7 +158,7 @@ public final class OnDemandParentService {
 			EtlDatabaseObject transformedRecord, List<EtlDatabaseObject> additionalSrcObjects, TransformableField field,
 			ConnectorRecordReader<?> reader, ConnectorRecordWriter<?> writer) throws DBException {
 
-		EtlDatabaseObject parent = retrieveUsingConnectors(transformer, processor, srcParent, srcObject,
+		EtlDatabaseObject parent = this.retrieveUsingConnectors(transformer, processor, srcParent, srcObject,
 				transformedRecord, additionalSrcObjects, reader, writer);
 
 		if (parent == null) {
@@ -194,17 +195,19 @@ public final class OnDemandParentService {
 			throws DBException {
 
 		for (int attempt = 1; attempt <= MAX_TRANSACTION_ATTEMPTS; attempt++) {
-			IndependentConnections connections = openIndependentConnections(processor);
+			IndependentConnections connections = this.openIndependentConnections(processor);
 			boolean retry = false;
 
 			try {
-				EtlDatabaseObject parent = retrieveOrCreateUsingConnectors(transformer, processor, srcParent, srcObject,
-						transformedRecord, additionalSrcObjects, field, connections.reader(), connections.writer());
+				EtlDatabaseObject parent = this.retrieveOrCreateUsingConnectors(transformer, processor, srcParent,
+						srcObject, transformedRecord, additionalSrcObjects, field, connections.reader(),
+						connections.writer());
 
 				connections.markSuccessful();
 				return parent;
 			} catch (DBException e) {
-				retry = attempt < MAX_TRANSACTION_ATTEMPTS && isTemporaryTransactionFailure(e, connections.dstConn);
+				retry = attempt < MAX_TRANSACTION_ATTEMPTS
+						&& this.isTemporaryTransactionFailure(e, connections.dstConn);
 
 				if (!retry) {
 					throw e;
@@ -215,7 +218,7 @@ public final class OnDemandParentService {
 
 			processor.logWarn("Retrying complete independent on-demand parent transaction after temporary database "
 					+ "error. Attempt {} of {}", attempt + 1, MAX_TRANSACTION_ATTEMPTS);
-			waitBeforeRetry(attempt);
+			this.waitBeforeRetry(attempt);
 		}
 
 		throw new DBException("On-demand parent transaction retry exhausted", (SQLException) null);
@@ -223,11 +226,13 @@ public final class OnDemandParentService {
 
 	private boolean isTemporaryTransactionFailure(Throwable failure, Connection conn) {
 
+		Throwable current;
+
 		if (conn == null) {
 			return false;
 		}
 
-		Throwable current = failure;
+		current = failure;
 
 		while (current != null) {
 
@@ -260,11 +265,12 @@ public final class OnDemandParentService {
 			EtlProcessor processor, EtlDatabaseObject srcParent, EtlDatabaseObject srcObject,
 			EtlDatabaseObject transformedRecord, List<EtlDatabaseObject> additionalSrcObjects) throws DBException {
 
-		IndependentConnections connections = openIndependentConnections(processor);
+		IndependentConnections connections = this.openIndependentConnections(processor);
 
 		try {
-			EtlDatabaseObject parent = retrieveUsingConnectors(transformer, processor, srcParent, srcObject,
+			EtlDatabaseObject parent = this.retrieveUsingConnectors(transformer, processor, srcParent, srcObject,
 					transformedRecord, additionalSrcObjects, connections.reader(), connections.writer());
+
 			connections.markSuccessful();
 			return parent;
 		} finally {
@@ -277,8 +283,10 @@ public final class OnDemandParentService {
 		OpenConnection srcConn = null;
 
 		try {
+			OpenConnection dstConn;
+
 			srcConn = engine.getRelatedEtlConf().openSrcConn(processor);
-			OpenConnection dstConn = engine.tryToOpenDstConn(processor);
+			dstConn = engine.tryToOpenDstConn(processor);
 			return new IndependentConnections(srcConn, dstConn);
 		} catch (DBException e) {
 			OpenConnection.finalizeAllConnections(processor, srcConn);
@@ -287,15 +295,16 @@ public final class OnDemandParentService {
 	}
 
 	private ParentLock retainLock(String key) {
-		return parentLocks.compute(key, (ignored, current) -> {
+		return this.parentLocks.compute(key, (ignored, current) -> {
 			ParentLock retained = current != null ? current : new ParentLock();
+
 			retained.references++;
 			return retained;
 		});
 	}
 
 	private void releaseLock(String key, ParentLock released) {
-		parentLocks.computeIfPresent(key, (ignored, current) -> {
+		this.parentLocks.computeIfPresent(key, (ignored, current) -> {
 
 			if (current != released) {
 				return current;
@@ -304,6 +313,10 @@ public final class OnDemandParentService {
 			current.references--;
 			return current.references == 0 ? null : current;
 		});
+	}
+
+	public static OnDemandParentService getInstance() {
+		return INSTANCE;
 	}
 
 	private static final class ParentLock {
@@ -321,15 +334,15 @@ public final class OnDemandParentService {
 		}
 
 		private ConnectorRecordReader<?> reader() {
-			return JdbcConnectorRuntimeAdapters.reader(srcConn);
+			return JdbcConnectorRuntimeAdapters.reader(this.srcConn);
 		}
 
 		private ConnectorRecordWriter<?> writer() {
-			return JdbcConnectorRuntimeAdapters.writer(dstConn);
+			return JdbcConnectorRuntimeAdapters.writer(this.dstConn);
 		}
 
 		private void markSuccessful() {
-			OpenConnection.markAllAsSuccessifullyTerminected(srcConn, dstConn);
+			OpenConnection.markAllAsSuccessifullyTerminected(this.srcConn, this.dstConn);
 		}
 
 		private void close(EtlProcessor processor) {
@@ -337,8 +350,8 @@ public final class OnDemandParentService {
 
 			try {
 
-				if (dstConn != null) {
-					dstConn.finalizeConnection(processor);
+				if (this.dstConn != null) {
+					this.dstConn.finalizeConnection(processor);
 				}
 			} catch (RuntimeException e) {
 				failure = e;
@@ -346,8 +359,8 @@ public final class OnDemandParentService {
 
 				try {
 
-					if (srcConn != null) {
-						srcConn.finalizeConnection(processor);
+					if (this.srcConn != null) {
+						this.srcConn.finalizeConnection(processor);
 					}
 				} catch (RuntimeException e) {
 

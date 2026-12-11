@@ -22,6 +22,7 @@ public class DBConnectionInfo extends AbstractEtlDataConfiguration {
 	private static final EtlLogger LOG = EtlLogger.getLogger(DBConnectionInfo.class);
 
 	public static CommonUtilities utilities = CommonUtilities.getInstance();
+
 	private String dataBaseUserName;
 
 	private String dataBaseUserPassword;
@@ -55,14 +56,15 @@ public class DBConnectionInfo extends AbstractEtlDataConfiguration {
 	private EtlDBConnectionType connType;
 
 	/**
-	 * Whether the changes made through this connection must be written to the MySQL binary log.
-	 * {@code null} keeps the server default; {@code false} skips the binary log for these sessions
-	 * without disabling it on the server. See {@link DBConnectionService#setBinaryLogWriting(Boolean)}.
+	 * Whether the changes made through this connection must be written to the MySQL
+	 * binary log. {@code null} keeps the server default; {@code false} skips the
+	 * binary log for these sessions without disabling it on the server. See
+	 * {@link DBConnectionService#setBinaryLogWriting(Boolean)}.
 	 */
 	private Boolean binaryLogWriting;
 
 	public DBConnectionInfo() {
-		isolationLevel = DBConnectionIsolationLevel.TRANSACTION_REPEATABLE_READ;
+		this.isolationLevel = DBConnectionIsolationLevel.TRANSACTION_REPEATABLE_READ;
 	}
 
 	public DBConnectionInfo(String dataBaseUserName, String dataBaseUserPassword, String connectionURI,
@@ -80,31 +82,132 @@ public class DBConnectionInfo extends AbstractEtlDataConfiguration {
 		this.schema = schema;
 	}
 
-	public void init(EtlConfiguration relatedEtlConf) {
-		if (isInitialized())
-			return;
+	public String getDataBaseUserName() {
+		return this.dataBaseUserName;
+	}
 
+	public void setDataBaseUserName(String dataBaseUserName) {
+		this.dataBaseUserName = dataBaseUserName;
+	}
+
+	public String getDataBaseUserPassword() {
+		return this.dataBaseUserPassword;
+	}
+
+	public void setDataBaseUserPassword(String dataBaseUserPassword) {
+		this.dataBaseUserPassword = dataBaseUserPassword;
+	}
+
+	public String getConnectionURI() {
+		return this.connectionURI;
+	}
+
+	public void setConnectionURI(String connectionURI) {
+		this.connectionURI = connectionURI;
+	}
+
+	public String getDriveClassName() {
+		return this.driveClassName;
+	}
+
+	public void setDriveClassName(String driveClassName) {
+		this.driveClassName = driveClassName;
+	}
+
+	public String getSchema() {
+		return this.schema;
+	}
+
+	public void setSchema(String schema) {
+		this.schema = schema;
+	}
+
+	public int getMaxActiveConnections() {
+		return this.maxActiveConnections;
+	}
+
+	public void setMaxActiveConnections(int maxActiveConnections) {
+		this.maxActiveConnections = maxActiveConnections;
+	}
+
+	public int getMaxIdleConnections() {
+		return this.maxIdleConnections;
+	}
+
+	public void setMaxIdleConnections(int maxIdleConnections) {
+		this.maxIdleConnections = maxIdleConnections;
+	}
+
+	public int getMinIdleConnections() {
+		return this.minIdleConnections;
+	}
+
+	public void setMinIdleConnections(int minIdleConnections) {
+		this.minIdleConnections = minIdleConnections;
+	}
+
+	public String getDatabaseSchemaPath() {
+		return this.databaseSchemaPath;
+	}
+
+	public void setDatabaseSchemaPath(String databaseSchemaPath) {
+		this.databaseSchemaPath = databaseSchemaPath;
+	}
+
+	public String getDbHost() {
+		return this.dbHost;
+	}
+
+	public void setDbHost(String dbHost) {
+		this.dbHost = dbHost;
+	}
+
+	public Integer getDbHostPort() {
+		return this.dbHostPort;
+	}
+
+	public void setDbHostPort(Integer dbHostPort) {
+		this.dbHostPort = dbHostPort;
+	}
+
+	public DBConnectionIsolationLevel getIsolationLevel() {
+		return this.isolationLevel;
+	}
+
+	public void setIsolationLevel(DBConnectionIsolationLevel isolationLevel) {
+		this.isolationLevel = isolationLevel;
+	}
+
+	public EtlConfiguration getRelatedEtlConf() {
+		return this.relatedEtlConf;
+	}
+
+	public void setRelatedEtlConf(EtlConfiguration relatedEtlConf) {
 		this.relatedEtlConf = relatedEtlConf;
+	}
 
-		this.tryToLoadPlaceHolders(this.relatedEtlConf);
+	public Boolean getDefaultAutoCommit() {
+		return this.defaultAutoCommit;
+	}
 
-		if (!utilities.stringHasValue(this.schema)) {
-			this.schema = determineSchema();
-		}
-
-		if (this.dbHostPort == null || !utilities.stringHasValue(this.dbHost)) {
-			this.tryToExtractHostInfoFromMysqlUri();
-		}
-
-		this.markAsInitialized();
+	public void setDefaultAutoCommit(Boolean defaultAutoCommit) {
+		this.defaultAutoCommit = defaultAutoCommit;
 	}
 
 	public EtlDBConnectionType getConnType() {
-		return connType;
+		return this.connType;
 	}
 
 	public void setConnType(EtlDBConnectionType connType) {
 		this.connType = connType;
+	}
+
+	public Boolean getBinaryLogWriting() {
+		return this.binaryLogWriting;
+	}
+
+	public void setBinaryLogWriting(Boolean binaryLogWriting) {
+		this.binaryLogWriting = binaryLogWriting;
 	}
 
 	public boolean isSrcConn() {
@@ -119,196 +222,102 @@ public class DBConnectionInfo extends AbstractEtlDataConfiguration {
 		return this.getConnType() != null && this.getConnType().isMain();
 	}
 
-	public Boolean getDefaultAutoCommit() {
-		return defaultAutoCommit;
-	}
-
-	public void setDefaultAutoCommit(Boolean defaultAutoCommit) {
-		this.defaultAutoCommit = defaultAutoCommit;
-	}
-
 	public boolean isAutoCommit() {
-		return isTrue(getDefaultAutoCommit());
+		return isTrue(this.getDefaultAutoCommit());
 	}
 
-	public Boolean getBinaryLogWriting() {
-		return binaryLogWriting;
+	public boolean isMySQLConnection() {
+		return this.connectionURI.toUpperCase().contains("MYSQL");
 	}
 
-	public void setBinaryLogWriting(Boolean binaryLogWriting) {
-		this.binaryLogWriting = binaryLogWriting;
+	@Override
+	public EtlDataConfiguration getParentConf() {
+		return this.relatedEtlConf;
 	}
 
-	public DBConnectionIsolationLevel getIsolationLevel() {
-		return isolationLevel;
-	}
+	public void init(EtlConfiguration relatedEtlConf) {
 
-	public void setIsolationLevel(DBConnectionIsolationLevel isolationLevel) {
-		this.isolationLevel = isolationLevel;
-	}
+		if (super.isInitialized()) {
+			return;
+		}
 
-	public EtlConfiguration getRelatedEtlConf() {
-		return relatedEtlConf;
-	}
-
-	public void setRelatedEtlConf(EtlConfiguration relatedEtlConf) {
 		this.relatedEtlConf = relatedEtlConf;
+
+		this.tryToLoadPlaceHolders(this.relatedEtlConf);
+
+		if (!utilities.stringHasValue(this.schema)) {
+			this.schema = this.determineSchema();
+		}
+
+		if (this.dbHostPort == null || !utilities.stringHasValue(this.dbHost)) {
+			this.tryToExtractHostInfoFromMysqlUri();
+		}
+
+		this.markAsInitialized();
 	}
 
 	public void finalize() {
-		if (dbService != null)
-			dbService.finalize();
+
+		if (this.dbService != null) {
+			this.dbService.finalize();
+		}
 	}
 
 	private DBConnectionService getRelatedDBConnectionService() {
-		if (this.dbService == null)
-			initRelatedDBConnectionService();
+
+		if (this.dbService == null) {
+			this.initRelatedDBConnectionService();
+		}
 
 		return this.dbService;
 	}
 
 	public OpenConnection openConnection(BaseConfiguration opendFrom) throws DBException {
-		return getRelatedDBConnectionService().openConnection(opendFrom);
+		return this.getRelatedDBConnectionService().openConnection(opendFrom);
 	}
 
 	private synchronized void initRelatedDBConnectionService() {
-		if (dbService == null) {
-			dbService = DBConnectionService.init(this);
+
+		if (this.dbService == null) {
+			this.dbService = DBConnectionService.init(this);
 		}
-	}
-
-	public String getDbHost() {
-		return dbHost;
-	}
-
-	public void setDbHost(String dbHost) {
-		this.dbHost = dbHost;
-	}
-
-	public Integer getDbHostPort() {
-		return dbHostPort;
-	}
-
-	public void setDbHostPort(Integer dbHostPort) {
-		this.dbHostPort = dbHostPort;
-	}
-
-	public String getDatabaseSchemaPath() {
-		return databaseSchemaPath;
-	}
-
-	public void setDatabaseSchemaPath(String databaseSchemaPath) {
-		this.databaseSchemaPath = databaseSchemaPath;
-	}
-
-	public int getMaxActiveConnections() {
-		return maxActiveConnections;
-	}
-
-	public void setMaxActiveConnections(int maxActiveConnections) {
-		this.maxActiveConnections = maxActiveConnections;
-	}
-
-	public int getMaxIdleConnections() {
-		return maxIdleConnections;
-	}
-
-	public void setMaxIdleConnections(int maxIdleConnections) {
-		this.maxIdleConnections = maxIdleConnections;
-	}
-
-	public int getMinIdleConnections() {
-		return minIdleConnections;
-	}
-
-	public void setMinIdleConnections(int minIdleConnections) {
-		this.minIdleConnections = minIdleConnections;
-	}
-
-	public String getSchema() {
-		return schema;
-	}
-
-	public void setSchema(String schema) {
-		this.schema = schema;
-	}
-
-	public String getDataBaseUserName() {
-		return dataBaseUserName;
-	}
-
-	public void setDataBaseUserName(String dataBaseUserName) {
-		this.dataBaseUserName = dataBaseUserName;
-	}
-
-	public String getDataBaseUserPassword() {
-		return dataBaseUserPassword;
-	}
-
-	public void setDataBaseUserPassword(String dataBaseUserPassword) {
-		this.dataBaseUserPassword = dataBaseUserPassword;
-	}
-
-	public String getConnectionURI() {
-		return connectionURI;
-	}
-
-	public void setConnectionURI(String connectionURI) {
-		this.connectionURI = connectionURI;
-	}
-
-	public String getDriveClassName() {
-		return driveClassName;
-	}
-
-	public void setDriveClassName(String driveClassName) {
-		this.driveClassName = driveClassName;
 	}
 
 	@Override
 	public boolean equals(Object obj) {
-		if (!(obj instanceof DBConnectionInfo))
-			return false;
+		DBConnectionInfo dbConn;
 
-		DBConnectionInfo dbConn = (DBConnectionInfo) obj;
+		if (!(obj instanceof DBConnectionInfo)) {
+			return false;
+		}
+
+		dbConn = (DBConnectionInfo) obj;
 
 		return this.connectionURI.equals(dbConn.connectionURI);
 	}
 
 	public DBConnectionInfo clone(String connURI) {
-		DBConnectionInfo db = new DBConnectionInfo(dataBaseUserName, dataBaseUserPassword, connURI, driveClassName);
-		db.setBinaryLogWriting(binaryLogWriting);
+		DBConnectionInfo db = new DBConnectionInfo(this.dataBaseUserName, this.dataBaseUserPassword, connURI,
+				this.driveClassName);
+
+		db.setBinaryLogWriting(this.binaryLogWriting);
 
 		return db;
 	}
 
-	public static DBConnectionInfo loadFromFile(File file) throws IOException {
-		DBConnectionInfo conf = utilities.loadObjectFormJSON(DBConnectionInfo.class,
-				new String(Files.readAllBytes(file.toPath())));
-
-		return conf;
-	}
-
-	public static DBConnectionInfo loadFromJson(String json) {
-		return utilities.loadObjectFormJSON(DBConnectionInfo.class, json);
-	}
-
 	public String determineSchema() {
 
-		if (utilities.stringHasValue(this.schema))
-			return schema;
+		if (utilities.stringHasValue(this.schema)) {
+			return this.schema;
+		}
 
-		if (isMySQLConnection()) {
+		if (this.isMySQLConnection()) {
 			String[] urlParts = this.getConnectionURI().split("/");
 
 			return urlParts[urlParts.length - 1].split("\\?")[0];
 		}
 
 		throw new ForbiddenOperationException("Unrecognized dbms");
-	}
-
-	public boolean isMySQLConnection() {
-		return this.connectionURI.toUpperCase().contains("MYSQL");
 	}
 
 	public void copyFromOther(DBConnectionInfo toCopyFrom) {
@@ -325,17 +334,17 @@ public class DBConnectionInfo extends AbstractEtlDataConfiguration {
 	}
 
 	public void tryToLoadPlaceHolders(EtlDatabaseObject schemaInfoSrc) {
-		this.setDataBaseUserName(tryToLoadPlaceHolders(this.getDataBaseUserName(), schemaInfoSrc));
-		this.setDataBaseUserPassword(tryToLoadPlaceHolders(this.getDataBaseUserPassword(), schemaInfoSrc));
-		this.setConnectionURI(tryToLoadPlaceHolders(this.getConnectionURI(), schemaInfoSrc));
-		this.setSchema(tryToLoadPlaceHolders(this.getSchema(), schemaInfoSrc));
+		this.setDataBaseUserName(this.tryToLoadPlaceHolders(this.getDataBaseUserName(), schemaInfoSrc));
+		this.setDataBaseUserPassword(this.tryToLoadPlaceHolders(this.getDataBaseUserPassword(), schemaInfoSrc));
+		this.setConnectionURI(this.tryToLoadPlaceHolders(this.getConnectionURI(), schemaInfoSrc));
+		this.setSchema(this.tryToLoadPlaceHolders(this.getSchema(), schemaInfoSrc));
 	}
 
 	public void tryToLoadPlaceHolders(EtlConfiguration schemaInfoSrc) {
-		this.setDataBaseUserName(tryToLoadPlaceHolders(this.getDataBaseUserName(), schemaInfoSrc));
-		this.setDataBaseUserPassword(tryToLoadPlaceHolders(this.getDataBaseUserPassword(), schemaInfoSrc));
-		this.setConnectionURI(tryToLoadPlaceHolders(this.getConnectionURI(), schemaInfoSrc));
-		this.setSchema(tryToLoadPlaceHolders(this.getSchema(), schemaInfoSrc));
+		this.setDataBaseUserName(this.tryToLoadPlaceHolders(this.getDataBaseUserName(), schemaInfoSrc));
+		this.setDataBaseUserPassword(this.tryToLoadPlaceHolders(this.getDataBaseUserPassword(), schemaInfoSrc));
+		this.setConnectionURI(this.tryToLoadPlaceHolders(this.getConnectionURI(), schemaInfoSrc));
+		this.setSchema(this.tryToLoadPlaceHolders(this.getSchema(), schemaInfoSrc));
 	}
 
 	private String tryToLoadPlaceHolders(String str, EtlConfiguration schemaInfoSrc) {
@@ -352,25 +361,28 @@ public class DBConnectionInfo extends AbstractEtlDataConfiguration {
 
 	public void tryToExtractHostInfoFromMysqlUri() {
 		String jdbcUrl = this.getConnectionURI();
+		String withoutPrefix;
+		int slashIndex;
+		String hostPortPart;
+		String host;
+		int port = 3306;
 
 		if (jdbcUrl == null || !jdbcUrl.startsWith("jdbc:mysql://")) {
 			throw new IllegalArgumentException("Invalid MySQL JDBC URL: " + jdbcUrl);
 		}
 
-		String withoutPrefix = jdbcUrl.substring("jdbc:mysql://".length());
+		withoutPrefix = jdbcUrl.substring("jdbc:mysql://".length());
 
-		int slashIndex = withoutPrefix.indexOf("/");
-		String hostPortPart = (slashIndex != -1) ? withoutPrefix.substring(0, slashIndex) : withoutPrefix;
+		slashIndex = withoutPrefix.indexOf("/");
+		hostPortPart = (slashIndex != -1) ? withoutPrefix.substring(0, slashIndex) : withoutPrefix;
 
 		if (hostPortPart.contains(",")) {
 			hostPortPart = hostPortPart.split(",")[0];
 		}
 
-		String host;
-		int port = 3306;
-
 		if (hostPortPart.contains(":")) {
 			String[] parts = hostPortPart.split(":");
+
 			host = parts[0];
 			port = Integer.parseInt(parts[1]);
 		} else {
@@ -408,12 +420,18 @@ public class DBConnectionInfo extends AbstractEtlDataConfiguration {
 	}
 
 	@Override
-	public EtlDataConfiguration getParentConf() {
-		return this.relatedEtlConf;
+	public void tryToReplacePlaceholders(EtlDatabaseObject schemaInfoSrc) {
 	}
 
-	@Override
-	public void tryToReplacePlaceholders(EtlDatabaseObject schemaInfoSrc) {
+	public static DBConnectionInfo loadFromFile(File file) throws IOException {
+		DBConnectionInfo conf = utilities.loadObjectFormJSON(DBConnectionInfo.class,
+				new String(Files.readAllBytes(file.toPath())));
+
+		return conf;
+	}
+
+	public static DBConnectionInfo loadFromJson(String json) {
+		return utilities.loadObjectFormJSON(DBConnectionInfo.class, json);
 	}
 
 	static void logDebug(String msg, Object... arguments) {
@@ -434,6 +452,7 @@ public class DBConnectionInfo extends AbstractEtlDataConfiguration {
 
 	static void logError(String msg, Throwable throwable, Object... arguments) {
 		Object[] argumentsWithThrowable = new Object[arguments.length + 1];
+
 		System.arraycopy(arguments, 0, argumentsWithThrowable, 0, arguments.length);
 		argumentsWithThrowable[arguments.length] = throwable;
 		LOG.err(msg, argumentsWithThrowable);

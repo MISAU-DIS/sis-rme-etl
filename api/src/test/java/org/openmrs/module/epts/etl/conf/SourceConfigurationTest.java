@@ -37,23 +37,22 @@ class SourceConfigurationTest {
 	@Test
 	void shouldRejectFormerPrimarySourcePropertyNames() {
 		assertThrows(UnrecognizedPropertyException.class,
-				() -> read("{\"jdbcTable\":{\"tableName\":\"patient\"}}"));
+				() -> this.read("{\"jdbcTable\":{\"tableName\":\"patient\"}}"));
 		assertThrows(UnrecognizedPropertyException.class,
-				() -> read("{\"json\":{\"fields\":[{\"name\":\"uuid\"}]}}"));
+				() -> this.read("{\"json\":{\"fields\":[{\"name\":\"uuid\"}]}}"));
 		assertThrows(UnrecognizedPropertyException.class,
-				() -> read("{\"csv\":{\"fields\":[{\"name\":\"uuid\"}]}}"));
+				() -> this.read("{\"csv\":{\"fields\":[{\"name\":\"uuid\"}]}}"));
 	}
 
 	@Test
 	void shouldInferJdbcTableAsTheUniquePrimarySource() throws Exception {
-		EtlSourceConfiguration source = read("{" +
-				"\"connector\":\"source-db\"," +
-				"\"tableDataSource\":{\"tableName\":\"patient\"}" +
-				"}");
+		EtlSourceConfiguration source = this
+				.read("{" + "\"connector\":\"source-db\"," + "\"tableDataSource\":{\"tableName\":\"patient\"}" + "}");
 
 		source.initialize(new EtlItemConfiguration());
 
-		assertTrue(source.getPrimaryDataSource() instanceof org.openmrs.module.epts.etl.conf.datasource.JdbcTablePrimaryDataSourceConfiguration);
+		assertTrue(source
+				.getPrimaryDataSource() instanceof org.openmrs.module.epts.etl.conf.datasource.JdbcTablePrimaryDataSourceConfiguration);
 		assertSame(source, source.getPrimaryDataSource().getParentSource());
 		assertEquals("source-db", source.getConnector());
 		assertEquals("patient", source.getPrimaryDataSource().getResourceName());
@@ -62,16 +61,13 @@ class SourceConfigurationTest {
 
 	@Test
 	void shouldInferJsonAndCsvWithoutDependingOnConnectorType() throws Exception {
-		EtlSourceConfiguration json = read("{" +
-				"\"connector\":\"patient-api\"," +
-				"\"resource\":{\"name\":\"patients.json\",\"recordPath\":\"/results\",\"layout\":\"ARRAY\"}," +
-				"\"jsonDataSource\":{\"name\":\"patients\"," +
-				"\"fields\":[{\"name\":\"uuid\"}]}}");
-		EtlSourceConfiguration csv = read("{" +
-				"\"connector\":\"input-files\"," +
-				"\"resource\":{\"name\":\"patients.csv\"}," +
-				"\"csvDataSource\":{\"name\":\"patients\",\"delimiter\":\";\",\"hasHeader\":true," +
-				"\"fields\":[{\"name\":\"uuid\"}]}}");
+		EtlSourceConfiguration json = this.read("{" + "\"connector\":\"patient-api\","
+				+ "\"resource\":{\"name\":\"patients.json\",\"recordPath\":\"/results\",\"layout\":\"ARRAY\"},"
+				+ "\"jsonDataSource\":{\"name\":\"patients\"," + "\"fields\":[{\"name\":\"uuid\"}]}}");
+		EtlSourceConfiguration csv = this
+				.read("{" + "\"connector\":\"input-files\"," + "\"resource\":{\"name\":\"patients.csv\"},"
+						+ "\"csvDataSource\":{\"name\":\"patients\",\"delimiter\":\";\",\"hasHeader\":true,"
+						+ "\"fields\":[{\"name\":\"uuid\"}]}}");
 
 		json.initialize(new EtlItemConfiguration());
 		csv.initialize(new EtlItemConfiguration());
@@ -91,12 +87,12 @@ class SourceConfigurationTest {
 
 	@Test
 	void shouldConfigureAliasOnEveryPrimaryDataSourceVariant() throws Exception {
-		EtlSourceConfiguration jdbc = read("{\"tableDataSource\":{\"tableName\":\"patient\","
-				+ "\"alias\":\"jdbc_patient\"}}");
-		EtlSourceConfiguration json = read("{\"resource\":{\"name\":\"patients.json\"},"
+		EtlSourceConfiguration jdbc = this
+				.read("{\"tableDataSource\":{\"tableName\":\"patient\"," + "\"alias\":\"jdbc_patient\"}}");
+		EtlSourceConfiguration json = this.read("{\"resource\":{\"name\":\"patients.json\"},"
 				+ "\"jsonDataSource\":{\"name\":\"patient\",\"alias\":\"json_patient\","
 				+ "\"fields\":[{\"name\":\"uuid\"}]}}");
-		EtlSourceConfiguration csv = read("{\"resource\":{\"name\":\"patients.csv\"},"
+		EtlSourceConfiguration csv = this.read("{\"resource\":{\"name\":\"patients.csv\"},"
 				+ "\"csvDataSource\":{\"name\":\"patient\",\"alias\":\"csv_patient\","
 				+ "\"fields\":[{\"name\":\"uuid\"}]}}");
 
@@ -111,11 +107,9 @@ class SourceConfigurationTest {
 
 	@Test
 	void shouldRejectMissingOrAmbiguousPrimarySource() throws Exception {
-		EtlSourceConfiguration missing = read("{\"connector\":\"source\"}");
-		EtlSourceConfiguration ambiguous = read("{" +
-				"\"connector\":\"source\"," +
-				"\"jsonDataSource\":{\"name\":\"records.json\"},"
-				+ "\"csvDataSource\":{\"name\":\"records.csv\"}}");
+		EtlSourceConfiguration missing = this.read("{\"connector\":\"source\"}");
+		EtlSourceConfiguration ambiguous = this.read("{" + "\"connector\":\"source\","
+				+ "\"jsonDataSource\":{\"name\":\"records.json\"}," + "\"csvDataSource\":{\"name\":\"records.csv\"}}");
 
 		EtlConfException missingError = assertThrows(EtlConfException.class,
 				() -> missing.initialize(new EtlItemConfiguration()));
@@ -128,11 +122,9 @@ class SourceConfigurationTest {
 
 	@Test
 	void shouldRequireFieldsOwnedByJsonAndCsv() throws Exception {
-		EtlSourceConfiguration json = read("{" +
-				"\"connector\":\"api\",\"resource\":{\"name\":\"patients.json\"},"
+		EtlSourceConfiguration json = this.read("{" + "\"connector\":\"api\",\"resource\":{\"name\":\"patients.json\"},"
 				+ "\"jsonDataSource\":{\"name\":\"patients\"}}");
-		EtlSourceConfiguration csv = read("{" +
-				"\"connector\":\"files\",\"resource\":{\"name\":\"patients.csv\"},"
+		EtlSourceConfiguration csv = this.read("{" + "\"connector\":\"files\",\"resource\":{\"name\":\"patients.csv\"},"
 				+ "\"csvDataSource\":{\"name\":\"patients\"}}");
 
 		EtlConfException jsonError = assertThrows(EtlConfException.class,
@@ -146,32 +138,31 @@ class SourceConfigurationTest {
 
 	@Test
 	void shouldAcceptSourceResourceAndRejectNestedPrimaryResource() throws Exception {
-		EtlSourceConfiguration configured = read("{"
-				+ "\"resource\":{\"connector\":\"source-db\",\"name\":\"patient\"},"
-				+ "\"tableDataSource\":{\"tableName\":\"patient\"}}");
+		EtlSourceConfiguration configured = this
+				.read("{" + "\"resource\":{\"connector\":\"source-db\",\"name\":\"patient\"},"
+						+ "\"tableDataSource\":{\"tableName\":\"patient\"}}");
+		EtlConfException error;
+
 		configured.initialize(new EtlItemConfiguration());
 		assertEquals("patient", configured.getResource().getName());
 
-		EtlSourceConfiguration source = read("{" +
-				"\"connector\":\"source-db\"," +
-				"\"tableDataSource\":{\"tableName\":\"patient\"," +
-				"\"resource\":{\"connector\":\"other-db\",\"name\":\"patient\"}}}");
+		EtlSourceConfiguration source = this
+				.read("{" + "\"connector\":\"source-db\"," + "\"tableDataSource\":{\"tableName\":\"patient\","
+						+ "\"resource\":{\"connector\":\"other-db\",\"name\":\"patient\"}}}");
 
-		EtlConfException error = assertThrows(EtlConfException.class,
-				() -> source.initialize(new EtlItemConfiguration()));
+		error = assertThrows(EtlConfException.class, () -> source.initialize(new EtlItemConfiguration()));
 
 		assertTrue(error.getMessage().contains("source.tableDataSource.resource is not allowed"));
 	}
 
 	@Test
 	void shouldKeepAdditionalSourceFamiliesDirectlyOnSource() throws Exception {
-		EtlSourceConfiguration source = read("{" +
-				"\"connector\":\"source-db\"," +
-				"\"tableDataSource\":{\"tableName\":\"patient\"}," +
-				"\"extraTableDataSource\":[{\"tableName\":\"person\"}]," +
-				"\"extraQueryDataSource\":[{\"name\":\"visits\",\"query\":\"select 1\"}]," +
-				"\"extraObjectDataSource\":[{\"name\":\"calculatedValues\"}]," +
-				"\"extraJsonDataSource\":[{\"name\":\"demographics\",\"payload\":\"{}\"}]}" );
+		EtlSourceConfiguration source = this
+				.read("{" + "\"connector\":\"source-db\"," + "\"tableDataSource\":{\"tableName\":\"patient\"},"
+						+ "\"extraTableDataSource\":[{\"tableName\":\"person\"}],"
+						+ "\"extraQueryDataSource\":[{\"name\":\"visits\",\"query\":\"select 1\"}],"
+						+ "\"extraObjectDataSource\":[{\"name\":\"calculatedValues\"}],"
+						+ "\"extraJsonDataSource\":[{\"name\":\"demographics\",\"payload\":\"{}\"}]}");
 
 		source.initialize(new EtlItemConfiguration());
 
@@ -184,18 +175,24 @@ class SourceConfigurationTest {
 	@Test
 	void shouldAllowConnectorNeutralAdditionalSourcesWithJsonPrimary() throws Exception {
 		EtlSourceConfiguration source = new EtlSourceConfiguration();
+		SourceResourceConfiguration resource;
+		JsonPrimaryDataSourceConfiguration primary;
+		TrackingTransformableDataSource transformable;
+		TrackingJsonDataSource json;
+		JsonMainOutputDataSource output;
+
 		source.setConnector("patient-api");
-		SourceResourceConfiguration resource = new SourceResourceConfiguration();
+		resource = new SourceResourceConfiguration();
 		resource.setName("patients.json");
 		source.setResource(resource);
-		JsonPrimaryDataSourceConfiguration primary = new JsonPrimaryDataSourceConfiguration();
+		primary = new JsonPrimaryDataSourceConfiguration();
 		primary.setName("/patients");
 		primary.setFields(Collections.singletonList(Field.fastCreateWithType("uuid", "java.lang.String")));
 		source.setJsonDataSource(primary);
 
-		TrackingTransformableDataSource transformable = new TrackingTransformableDataSource();
-		TrackingJsonDataSource json = new TrackingJsonDataSource();
-		JsonMainOutputDataSource output = new TrackingJsonOutputDataSource();
+		transformable = new TrackingTransformableDataSource();
+		json = new TrackingJsonDataSource();
+		output = new TrackingJsonOutputDataSource();
 		json.setOutputDataSource(output);
 		source.setExtraObjectDataSource(Collections.singletonList(transformable));
 		source.setExtraJsonDataSource(Collections.singletonList(json));
@@ -212,14 +209,12 @@ class SourceConfigurationTest {
 
 	@Test
 	void shouldInitializeExtraJsonRecordDataSources() throws Exception {
-		EtlSourceConfiguration source = read("{"
-				+ "\"connector\":\"input-files\","
-				+ "\"resource\":{\"name\":\"persons.json\",\"layout\":\"ARRAY\","
-				+ "\"recordPath\":\"/person_data\"},"
-				+ "\"jsonDataSource\":{\"name\":\"person\","
-				+ "\"fields\":[{\"name\":\"id\",\"dataType\":\"java.lang.Integer\"}]},"
-				+ "\"extraJsonRecordDataSource\":[{\"name\":\"address\",\"path\":\"/address\","
-				+ "\"cardinality\":\"ONE\",\"fields\":[{\"name\":\"uuid\"}]}]}" );
+		EtlSourceConfiguration source = this.read(
+				"{" + "\"connector\":\"input-files\"," + "\"resource\":{\"name\":\"persons.json\",\"layout\":\"ARRAY\","
+						+ "\"recordPath\":\"/person_data\"}," + "\"jsonDataSource\":{\"name\":\"person\","
+						+ "\"fields\":[{\"name\":\"id\",\"dataType\":\"java.lang.Integer\"}]},"
+						+ "\"extraJsonRecordDataSource\":[{\"name\":\"address\",\"path\":\"/address\","
+						+ "\"cardinality\":\"ONE\",\"fields\":[{\"name\":\"uuid\"}]}]}");
 
 		source.initialize(new EtlItemConfiguration());
 		source.fullLoad();
@@ -234,16 +229,17 @@ class SourceConfigurationTest {
 	@Test
 	void shouldResolvePrecompiledClassesForFileRecordSources(@TempDir Path temporaryDirectory) throws Exception {
 		EtlConfiguration etl = new EtlConfiguration();
+		EtlItemConfiguration item;
+		EtlSourceConfiguration source;
+
 		etl.setEtlRootDirectory(temporaryDirectory.toString());
 		etl.getDataModel().setDatabaseObjectInstantiationMode(DatabaseObjectInstantiationMode.PRECOMPILED_POJO);
 		etl.getDataModel().setSrcPojoPackageName("test_file");
 		etl.getDataModel().init(etl);
 
-		EtlItemConfiguration item = new EtlItemConfiguration();
+		item = new EtlItemConfiguration();
 		item.setRelatedEtlConf(etl);
-		EtlSourceConfiguration source = read("{"
-				+ "\"connector\":\"input-files\","
-				+ "\"resource\":{\"name\":\"persons.json\"},"
+		source = this.read("{" + "\"connector\":\"input-files\"," + "\"resource\":{\"name\":\"persons.json\"},"
 				+ "\"jsonDataSource\":{\"name\":\"patient\",\"fields\":[{\"name\":\"id\"}]},"
 				+ "\"extraJsonRecordDataSource\":[{\"name\":\"address\",\"path\":\"/address\","
 				+ "\"fields\":[{\"name\":\"id\"}]}]}");
@@ -255,17 +251,22 @@ class SourceConfigurationTest {
 		assertSame(AddressVO.class, source.getExtraJsonRecordDataSource().get(0).getEtlRecordClass());
 	}
 
+	private EtlSourceConfiguration read(String json) throws Exception {
+		return new ObjectMapperProvider().getContext(EtlSourceConfiguration.class).readValue(json,
+				EtlSourceConfiguration.class);
+	}
+
 	private static class TrackingTransformableDataSource extends TransformableDataSource {
 		private boolean loaded;
 
 		@Override
 		public void init(EtlDataConfiguration parent, EtlDatabaseObject schema, Connection src, Connection dst) {
-			setRelatedPrimaryDataSource((PrimaryDataSourceConfiguration) parent);
+			super.setRelatedPrimaryDataSource((PrimaryDataSourceConfiguration) parent);
 		}
 
 		@Override
 		public synchronized void fullLoad(Connection connection) {
-			loaded = true;
+			this.loaded = true;
 		}
 	}
 
@@ -275,25 +276,20 @@ class SourceConfigurationTest {
 		@Override
 		public void init(EtlDataConfiguration parent, EtlDatabaseObject schema, Connection src, Connection dst)
 				throws DBException {
-			setRelatedPrimaryDataSource((PrimaryDataSourceConfiguration) parent);
-			getOutputDataSource().init(parent, schema, src, dst);
+			super.setRelatedPrimaryDataSource((PrimaryDataSourceConfiguration) parent);
+			super.getOutputDataSource().init(parent, schema, src, dst);
 		}
 
 		@Override
 		public void fullLoad(Connection connection) {
-			loaded = true;
+			this.loaded = true;
 		}
 	}
 
 	private static class TrackingJsonOutputDataSource extends JsonMainOutputDataSource {
 		@Override
 		public void init(EtlDataConfiguration parent, EtlDatabaseObject schema, Connection src, Connection dst) {
-			setParentConf(parent);
+			super.setParentConf(parent);
 		}
-	}
-
-	private EtlSourceConfiguration read(String json) throws Exception {
-		return new ObjectMapperProvider().getContext(EtlSourceConfiguration.class)
-				.readValue(json, EtlSourceConfiguration.class);
 	}
 }

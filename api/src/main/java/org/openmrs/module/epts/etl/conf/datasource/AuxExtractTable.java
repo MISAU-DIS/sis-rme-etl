@@ -53,16 +53,20 @@ public class AuxExtractTable extends AbstractTableConfiguration
 		this.joinExtraConditionScope = ConditionClauseScope.JOIN_CLAUSE;
 	}
 
-	@Override
-	public void init(EtlDataConfiguration relatedParent, EtlDatabaseObject etlSchemaObject, Connection srcConn,
-			Connection dstConn) throws DBException {
-		super.init(relatedParent, etlSchemaObject, srcConn, dstConn);
+	public List<FieldsMapping> getJoinFields() {
+		return this.joinFields;
+	}
 
-		if (this.auxExtractTable != null) {
-			for (InnerAuxExtractTable aux : this.auxExtractTable) {
-				aux.init(this, etlSchemaObject, srcConn, dstConn);
-			}
-		}
+	public void setJoinFields(List<FieldsMapping> joinFields) {
+		this.joinFields = joinFields;
+	}
+
+	public String getJoinExtraCondition() {
+		return this.joinExtraCondition;
+	}
+
+	public void setJoinExtraCondition(String joinExtraCondition) {
+		this.joinExtraCondition = joinExtraCondition;
 	}
 
 	@Override
@@ -75,29 +79,33 @@ public class AuxExtractTable extends AbstractTableConfiguration
 		this.joinExtraConditionScope = joinExtraConditionScope;
 	}
 
+	public JoinType getJoinType() {
+		return this.joinType;
+	}
+
+	public void setJoinType(JoinType joinType) {
+		this.joinType = joinType;
+	}
+
 	public List<InnerAuxExtractTable> getAuxExtractTable() {
-		return auxExtractTable;
-	}
-
-	public Boolean isDoNotUseAsDatasource() {
-		return isTrue(doNotUseAsDatasource);
-	}
-
-	@Override
-	public Boolean doNotUseAsDatasource() {
-		return isDoNotUseAsDatasource();
-	}
-
-	public void setDoNotUseAsDatasource(Boolean doNotUseAsDatasource) {
-		this.doNotUseAsDatasource = doNotUseAsDatasource;
+		return this.auxExtractTable;
 	}
 
 	public void setAuxExtractTable(List<InnerAuxExtractTable> auxExtractTable) {
 		this.auxExtractTable = auxExtractTable;
 	}
 
+	public Boolean isDoNotUseAsDatasource() {
+		return isTrue(this.doNotUseAsDatasource);
+	}
+
+	public void setDoNotUseAsDatasource(Boolean doNotUseAsDatasource) {
+		this.doNotUseAsDatasource = doNotUseAsDatasource;
+	}
+
 	@Override
 	public void setExtraConditionForExtract(String extraConditionForExtract) {
+
 		if (extraConditionForExtract != null) {
 			throw new ForbiddenOperationException(
 					"Forbiden method for auxExtractTable(" + this + ") please use joinExtraCondition parameter!!!");
@@ -112,15 +120,12 @@ public class AuxExtractTable extends AbstractTableConfiguration
 	@Override
 	@SuppressWarnings("unchecked")
 	public void setJoiningTable(List<? extends JoinableEntity> joiningTable) {
-		setAuxExtractTable((List<InnerAuxExtractTable>) joiningTable);
+		this.setAuxExtractTable((List<InnerAuxExtractTable>) joiningTable);
 	}
 
-	public JoinType getJoinType() {
-		return joinType;
-	}
-
-	public void setJoinType(JoinType joinType) {
-		this.joinType = joinType;
+	@Override
+	public MainJoiningEntity getMainExtractTable() {
+		return this.getParentConf();
 	}
 
 	@Override
@@ -134,37 +139,18 @@ public class AuxExtractTable extends AbstractTableConfiguration
 	}
 
 	@Override
-	public MainJoiningEntity getMainExtractTable() {
-		return this.getParentConf();
-	}
+	public void setParentConf(EtlDataConfiguration parentConf) {
 
-	public String getJoinExtraCondition() {
-		return joinExtraCondition;
-	}
-
-	public void setJoinExtraCondition(String joinExtraCondition) {
-		this.joinExtraCondition = joinExtraCondition;
-	}
-
-	public List<FieldsMapping> getJoinFields() {
-		return joinFields;
-	}
-
-	public void setJoinFields(List<FieldsMapping> joinFields) {
-		this.joinFields = joinFields;
+		if (parentConf instanceof MainJoiningEntity) {
+			super.setParentConf(parentConf);
+		} else {
+			throw new EtlExceptionImpl("Only MainJoiningEntity are accepted as parent of an AuxExtractTable!");
+		}
 	}
 
 	@Override
 	public DBConnectionInfo getRelatedConnInfo() {
 		return this.getMainExtractTable().getRelatedConnInfo();
-	}
-
-	@Override
-	public void setParentConf(EtlDataConfiguration parentConf) {
-		if (parentConf instanceof MainJoiningEntity) {
-			super.setParentConf(parentConf);
-		} else
-			throw new EtlExceptionImpl("Only MainJoiningEntity are accepted as parent of an AuxExtractTable!");
 	}
 
 	@Override
@@ -178,17 +164,8 @@ public class AuxExtractTable extends AbstractTableConfiguration
 	}
 
 	@Override
-	public void loadOwnElements(EtlDatabaseObject schemaInfo, Connection conn) throws DBException {
-	}
-
-	@Override
 	public Boolean isMainJoiningEntity() {
 		return true_();
-	}
-
-	@Override
-	public MainJoiningEntity parseToJoining() throws ForbiddenOperationException {
-		return this;
 	}
 
 	@Override
@@ -197,32 +174,45 @@ public class AuxExtractTable extends AbstractTableConfiguration
 	}
 
 	@Override
-	public JoinableEntity parseToJoinable() throws ForbiddenOperationException {
-		return this;
-	}
-
-	@Override
 	public String getName() {
 		return this.getTableName();
 	}
 
-	public static List<AuxExtractTable> cloneAll(List<AuxExtractTable> allToCloneFrom,
-			MainJoiningEntity relatedMainExtractTable, EtlDatabaseObject schemaInfoSrc, Connection conn)
-			throws DBException {
-		List<AuxExtractTable> allCloned = null;
+	@Override
+	public String getQuery() {
+		return null;
+	}
 
-		if (utilities.listHasElement(allToCloneFrom)) {
-			allCloned = new ArrayList<>(allToCloneFrom.size());
+	@Override
+	public void init(EtlDataConfiguration relatedParent, EtlDatabaseObject etlSchemaObject, Connection srcConn,
+			Connection dstConn) throws DBException {
+		super.init(relatedParent, etlSchemaObject, srcConn, dstConn);
 
-			for (AuxExtractTable aux : allToCloneFrom) {
-				AuxExtractTable cloned = new AuxExtractTable();
-				cloned.clone(aux, relatedMainExtractTable, schemaInfoSrc, conn);
+		if (this.auxExtractTable != null) {
 
-				allCloned.add(cloned);
+			for (InnerAuxExtractTable aux : this.auxExtractTable) {
+				aux.init(this, etlSchemaObject, srcConn, dstConn);
 			}
 		}
+	}
 
-		return allCloned;
+	@Override
+	public Boolean doNotUseAsDatasource() {
+		return this.isDoNotUseAsDatasource();
+	}
+
+	@Override
+	public void loadOwnElements(EtlDatabaseObject schemaInfo, Connection conn) throws DBException {
+	}
+
+	@Override
+	public MainJoiningEntity parseToJoining() throws ForbiddenOperationException {
+		return this;
+	}
+
+	@Override
+	public JoinableEntity parseToJoinable() throws ForbiddenOperationException {
+		return this;
 	}
 
 	public void clone(AuxExtractTable toCloneFrom, MainJoiningEntity relatedMainExtractTable,
@@ -238,11 +228,13 @@ public class AuxExtractTable extends AbstractTableConfiguration
 		this.setJoinExtraCondition(toCloneFrom.getJoinExtraCondition());
 		this.setJoinType(toCloneFrom.getJoinType());
 		this.setJoinExtraConditionScope(toCloneFrom.getJoinExtraConditionScope());
+
 		if (utilities.listHasElement(toCloneFrom.getAuxExtractTable())) {
 			this.setAuxExtractTable(new ArrayList<>(toCloneFrom.getAuxExtractTable().size()));
 
 			for (InnerAuxExtractTable aux : toCloneFrom.getAuxExtractTable()) {
 				InnerAuxExtractTable cloned = new InnerAuxExtractTable();
+
 				cloned.clone(aux, this, schemaInfoSrc, conn);
 
 				this.getAuxExtractTable().add(cloned);
@@ -259,34 +251,21 @@ public class AuxExtractTable extends AbstractTableConfiguration
 		super.tryToLoadSchemaInfo(schemaInfoSrc, conn);
 
 		if (this.hasAuxExtractTable()) {
+
 			for (InnerAuxExtractTable tab : this.getAuxExtractTable()) {
 				tab.tryToLoadSchemaInfo(schemaInfoSrc, conn);
 			}
 		}
 	}
 
-	public static void tryToReplacePlaceholders(List<AuxExtractTable> auxExtractTable,
-			EtlDatabaseObject schemaInfoSrc) {
-		if (utilities.listHasElement(auxExtractTable)) {
-			for (AuxExtractTable a : auxExtractTable) {
-				a.tryToReplacePlaceholders(schemaInfoSrc);
-			}
-		}
-	}
-
 	@Override
 	public void tryToReplacePlaceholdersOnOwnElements(EtlDatabaseObject schemaInfoSrc) {
-		FieldsMapping.tryToReplacePlaceholders(getJoinFields(), schemaInfoSrc);
+		FieldsMapping.tryToReplacePlaceholders(this.getJoinFields(), schemaInfoSrc);
 
-		setJoinExtraCondition(utilities.tryToReplacePlaceholders(getJoinExtraCondition(), schemaInfoSrc));
+		this.setJoinExtraCondition(utilities.tryToReplacePlaceholders(this.getJoinExtraCondition(), schemaInfoSrc));
 
 		InnerAuxExtractTable.tryToReplacePlaceholders(this.getAuxExtractTable(), schemaInfoSrc);
 
-	}
-
-	@Override
-	public String getQuery() {
-		return null;
 	}
 
 	@Override
@@ -297,6 +276,37 @@ public class AuxExtractTable extends AbstractTableConfiguration
 	@Override
 	public void markJoinFieldAsLoaded() {
 		this.joinFieldsAlredyLoaded = true;
+	}
+
+	public static List<AuxExtractTable> cloneAll(List<AuxExtractTable> allToCloneFrom,
+			MainJoiningEntity relatedMainExtractTable, EtlDatabaseObject schemaInfoSrc, Connection conn)
+			throws DBException {
+		List<AuxExtractTable> allCloned = null;
+
+		if (utilities.listHasElement(allToCloneFrom)) {
+			allCloned = new ArrayList<>(allToCloneFrom.size());
+
+			for (AuxExtractTable aux : allToCloneFrom) {
+				AuxExtractTable cloned = new AuxExtractTable();
+
+				cloned.clone(aux, relatedMainExtractTable, schemaInfoSrc, conn);
+
+				allCloned.add(cloned);
+			}
+		}
+
+		return allCloned;
+	}
+
+	public static void tryToReplacePlaceholders(List<AuxExtractTable> auxExtractTable,
+			EtlDatabaseObject schemaInfoSrc) {
+
+		if (utilities.listHasElement(auxExtractTable)) {
+
+			for (AuxExtractTable a : auxExtractTable) {
+				a.tryToReplacePlaceholders(schemaInfoSrc);
+			}
+		}
 	}
 
 }

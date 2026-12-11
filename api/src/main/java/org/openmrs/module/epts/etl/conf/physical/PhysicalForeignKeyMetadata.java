@@ -30,32 +30,55 @@ public final class PhysicalForeignKeyMetadata {
 		this.mappings = Collections.unmodifiableList(new ArrayList<>(mappings));
 	}
 
-	public String getName() { return name; }
-	public String getReferencedCatalog() { return referencedCatalog; }
-	public String getReferencedSchema() { return referencedSchema; }
-	public String getReferencedTable() { return referencedTable; }
-	public List<PhysicalForeignKeyMapping> getMappings() { return mappings; }
+	public String getName() {
+		return this.name;
+	}
+
+	public String getReferencedCatalog() {
+		return this.referencedCatalog;
+	}
+
+	public String getReferencedSchema() {
+		return this.referencedSchema;
+	}
+
+	public String getReferencedTable() {
+		return this.referencedTable;
+	}
+
+	public List<PhysicalForeignKeyMapping> getMappings() {
+		return this.mappings;
+	}
 
 	@Override
 	public boolean equals(Object object) {
-		if (this == object) return true;
-		if (!(object instanceof PhysicalForeignKeyMetadata)) return false;
-		PhysicalForeignKeyMetadata other = (PhysicalForeignKeyMetadata) object;
-		return Objects.equals(name, other.name) && Objects.equals(referencedCatalog, other.referencedCatalog)
-				&& Objects.equals(referencedSchema, other.referencedSchema)
-				&& Objects.equals(referencedTable, other.referencedTable) && Objects.equals(mappings, other.mappings);
+		PhysicalForeignKeyMetadata other;
+
+		if (this == object) {
+			return true;
+		}
+
+		if (!(object instanceof PhysicalForeignKeyMetadata)) {
+			return false;
+		}
+		other = (PhysicalForeignKeyMetadata) object;
+		return Objects.equals(this.name, other.name) && Objects.equals(this.referencedCatalog, other.referencedCatalog)
+				&& Objects.equals(this.referencedSchema, other.referencedSchema)
+				&& Objects.equals(this.referencedTable, other.referencedTable)
+				&& Objects.equals(this.mappings, other.mappings);
 	}
 
 	@Override
 	public int hashCode() {
-		return Objects.hash(name, referencedCatalog, referencedSchema, referencedTable, mappings);
+		return Objects.hash(this.name, this.referencedCatalog, this.referencedSchema, this.referencedTable,
+				this.mappings);
 	}
 
 	@Override
 	public String toString() {
-		return "PhysicalForeignKeyMetadata{name='" + name + "', referencedCatalog='" + referencedCatalog
-				+ "', referencedSchema='" + referencedSchema + "', referencedTable='" + referencedTable
-				+ "', mappings=" + mappings + "}";
+		return "PhysicalForeignKeyMetadata{name='" + this.name + "', referencedCatalog='" + this.referencedCatalog
+				+ "', referencedSchema='" + this.referencedSchema + "', referencedTable='" + this.referencedTable
+				+ "', mappings=" + this.mappings + "}";
 	}
 
 	public static final class PhysicalForeignKeyMapping {
@@ -69,24 +92,39 @@ public final class PhysicalForeignKeyMetadata {
 			this.parentColumn = parentColumn;
 		}
 
-		public String getChildColumn() { return childColumn; }
-		public String getParentColumn() { return parentColumn; }
+		public String getChildColumn() {
+			return this.childColumn;
+		}
 
-		@Override
-		public boolean equals(Object object) {
-			if (this == object) return true;
-			if (!(object instanceof PhysicalForeignKeyMapping)) return false;
-			PhysicalForeignKeyMapping other = (PhysicalForeignKeyMapping) object;
-			return Objects.equals(childColumn, other.childColumn) && Objects.equals(parentColumn, other.parentColumn);
+		public String getParentColumn() {
+			return this.parentColumn;
 		}
 
 		@Override
-		public int hashCode() { return Objects.hash(childColumn, parentColumn); }
+		public boolean equals(Object object) {
+			PhysicalForeignKeyMapping other;
+
+			if (this == object) {
+				return true;
+			}
+
+			if (!(object instanceof PhysicalForeignKeyMapping)) {
+				return false;
+			}
+			other = (PhysicalForeignKeyMapping) object;
+			return Objects.equals(this.childColumn, other.childColumn)
+					&& Objects.equals(this.parentColumn, other.parentColumn);
+		}
+
+		@Override
+		public int hashCode() {
+			return Objects.hash(this.childColumn, this.parentColumn);
+		}
 
 		@Override
 		public String toString() {
-			return "PhysicalForeignKeyMapping{childColumn='" + childColumn + "', parentColumn='" + parentColumn
-					+ "'}";
+			return "PhysicalForeignKeyMapping{childColumn='" + this.childColumn + "', parentColumn='"
+					+ this.parentColumn + "'}";
 		}
 	}
 }

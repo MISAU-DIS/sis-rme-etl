@@ -28,11 +28,11 @@ public final class StageAreaPersistenceRequest implements EnginePersistenceReque
 	}
 
 	public Object getOwner() {
-		return owner;
+		return this.owner;
 	}
 
 	public List<EtlDatabaseObject> getSourceObjects() {
-		return sourceObjects;
+		return this.sourceObjects;
 	}
 
 	@Override
@@ -42,7 +42,7 @@ public final class StageAreaPersistenceRequest implements EnginePersistenceReque
 
 	@Override
 	public int size() {
-		return sourceObjects.size();
+		return this.sourceObjects.size();
 	}
 
 	@Override
@@ -50,7 +50,7 @@ public final class StageAreaPersistenceRequest implements EnginePersistenceReque
 			throws DBException {
 		List<EtlStageObjectInfo> stageInfo = new ArrayList<>();
 
-		for (EtlDatabaseObject sourceObject : sourceObjects) {
+		for (EtlDatabaseObject sourceObject : this.sourceObjects) {
 			stageInfo.add(EtlStageObjectInfo.generate(sourceObject, readers.getEtlSrcConn()));
 		}
 

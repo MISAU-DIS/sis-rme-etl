@@ -56,6 +56,7 @@ public class EtlLoadHelper {
 	private EtlProcessor processor;
 
 	private LoadingType loadingType;
+
 	private EtlItemConfiguration etlItemConf;
 
 	private List<EtlDestinationConfiguration> dstConf;
@@ -87,50 +88,63 @@ public class EtlLoadHelper {
 		}
 	}
 
-	public EtlItemConfiguration getEtlItemConf() {
-		return etlItemConf;
-	}
-
-	public List<EtlDestinationConfiguration> getDstConf() {
-		return dstConf;
+	public List<EtlDatabaseObject> getSrcObjects() {
+		return this.srcObjects;
 	}
 
 	public EtlProcessor getProcessor() {
 		return this.processor;
 	}
 
+	public EtlItemConfiguration getEtlItemConf() {
+		return this.etlItemConf;
+	}
+
+	public List<EtlDestinationConfiguration> getDstConf() {
+		return this.dstConf;
+	}
+
 	public Engine<? extends EtlDatabaseObject> getEngine() {
-		return getProcessor().getEngine();
+		return this.getProcessor().getEngine();
 	}
 
 	public EtlController getController() {
-		return (EtlController) getEngine().getRelatedOperationController();
+		return (EtlController) this.getEngine().getRelatedOperationController();
 	}
 
 	public EtlOperationConfig getEtlOperationConfig() {
-		return getController().getOperationConfig();
+		return this.getController().getOperationConfig();
 	}
 
 	public boolean isPrincipalLoading() {
 		return this.loadingType.isPrincipal();
 	}
 
-	public List<EtlDatabaseObject> getSrcObjects() {
-		return srcObjects;
+	private EtlConfiguration getEtlConfiguration() {
+		return this.getProcessor().getRelatedEtlConfiguration();
+	}
+
+	/**
+	 * @return
+	 */
+	public EtlActionType getActionType() {
+		return this.getEtlOperationConfig().getActionType();
 	}
 
 	public void load(ConnectorRecordReadersAggregator readers, ConnectorRecordWritersAggregator writers)
 			throws ParentNotYetMigratedException, DBException {
+
+		boolean writeOperation;
 
 		if (this.hasDstConf()) {
 
 			for (EtlDestinationConfiguration dst : this.getDstConf()) {
 
 				try {
-					load(dst, readers, writers);
+					this.load(dst, readers, writers);
 				} catch (Exception e) {
-					logWarn("Error happened while perfoming load within etl {} with dstConf {}", dst.getParentConf(),
-							dst);
+					this.logWarn("Error happened while perfoming load within etl {} with dstConf {}",
+							dst.getParentConf(), dst);
 
 					throw e;
 				}
@@ -139,11 +153,11 @@ public class EtlLoadHelper {
 					EtlDatabaseObject err = this.retrieveFirstDstRecordWithUnresolvedError(dst);
 
 					if (err != null) {
-						logError("Found issues loading object {} {}",
+						this.logError("Found issues loading object {} {}",
 								(EtlExceptionImpl) err.getEtlDefaultEtlException(), err,
 								((EtlExceptionImpl) err.getEtlDefaultEtlException()).getLocalizedMessage());
 
-						logWarn("Aborting operation");
+						this.logWarn("Aborting operation");
 
 						return;
 					}
@@ -151,7 +165,7 @@ public class EtlLoadHelper {
 			}
 		}
 
-		for (EtlDatabaseObject obj : getAllTransformedObjects()) {
+		for (EtlDatabaseObject obj : this.getAllTransformedObjects()) {
 			EtlInfo info = obj.getEtlInfo();
 
 			if (info.hasExceptionOnEtl()) {
@@ -161,14 +175,14 @@ public class EtlLoadHelper {
 			}
 		}
 
-		boolean writeOperation = getEtlOperationConfig().writeOperationHistory();
+		writeOperation = this.getEtlOperationConfig().writeOperationHistory();
 
 		if (writeOperation) {
-			logInfo("Registering StageArea persistence within {}", generateAvaliableEtl());
+			this.logInfo("Registering StageArea persistence within {}", this.generateAvaliableEtl());
 
-			getEngine().registerStageAreaPersistence(getProcessor(), getSrcObjects(), readers, writers);
+			this.getEngine().registerStageAreaPersistence(this.getProcessor(), this.getSrcObjects(), readers, writers);
 
-			logDebug("StageArea persistence registered!");
+			this.logDebug("StageArea persistence registered!");
 		}
 	}
 
@@ -189,8 +203,8 @@ public class EtlLoadHelper {
 
 			if (dstObject != null && dstObject.getEtlInfo().hasExceptionOnEtl()) {
 
-				if (isIgnorableException(dst, dstObject.getEtlInfo().getExceptionOnEtl())) {
-					logWarn("\n\t-> {} \n\t\t-> While processing record {} \n\t\t\t-> The issue will be logged!",
+				if (this.isIgnorableException(dst, dstObject.getEtlInfo().getExceptionOnEtl())) {
+					this.logWarn("\n\t-> {} \n\t\t-> While processing record {} \n\t\t\t-> The issue will be logged!",
 							((EtlExceptionImpl) dstObject.getEtlInfo().getExceptionOnEtl()).getSuperLocalizedMessage(),
 							dstObject);
 
@@ -210,6 +224,7 @@ public class EtlLoadHelper {
 		Throwable cause = e.getException();
 
 		DBException dbException = null;
+		boolean isMarkRecordAsFailedBehaviour;
 
 		while (cause != null) {
 
@@ -224,7 +239,7 @@ public class EtlLoadHelper {
 
 		isInconsistency = isInconsistency || dbException != null && dbException.isInconsistentDataException();
 
-		boolean isMarkRecordAsFailedBehaviour = dstConf.getInconsistencyBehavior().logging();
+		isMarkRecordAsFailedBehaviour = dstConf.getInconsistencyBehavior().logging();
 
 		if (isInconsistency && isMarkRecordAsFailedBehaviour) {
 			return true;
@@ -235,7 +250,7 @@ public class EtlLoadHelper {
 
 	private void load(EtlDestinationConfiguration dstConf, ConnectorRecordReadersAggregator readers,
 			ConnectorRecordWritersAggregator writers) throws ParentNotYetMigratedException, DBException {
-		loadToConnector(dstConf, readers, writers);
+		this.loadToConnector(dstConf, readers, writers);
 	}
 
 	private void loadToConnector(EtlDestinationConfiguration dstConf, ConnectorRecordReadersAggregator readers,
@@ -244,22 +259,24 @@ public class EtlLoadHelper {
 		if (dstConf.getDestinationDataConfiguration() instanceof JdbcTableDestinationConfiguration) {
 			this.loadToDb(dstConf, readers, writers);
 		} else {
-			writeToConnector(dstConf, writers);
+			this.writeToConnector(dstConf, writers);
 		}
 	}
 
 	private void writeToConnector(EtlDestinationConfiguration dstConf, ConnectorRecordWritersAggregator writers)
 			throws DBException {
 		List<EtlDatabaseObject> records = this.getAllTransformedObjects(dstConf, null);
+		List<EtlDatabaseObject> ready;
+		ConnectorRecordWriter<EtlDatabaseObject> writer;
 
 		for (EtlDatabaseObject record : records) {
 			record.loadObjectIdData();
 			record.getEtlInfo().markAsReady();
 		}
 
-		List<EtlDatabaseObject> ready = this.getAllReadyTransformedObjects(dstConf);
+		ready = this.getAllReadyTransformedObjects(dstConf);
 
-		ConnectorRecordWriter<EtlDatabaseObject> writer = writers.get(dstConf);
+		writer = writers.get(dstConf);
 
 		this.loadAndAddResult(writer.write(new ConnectorWriteRequest<>(ConnectorWriteMode.INSERT, ready)), dstConf);
 	}
@@ -290,12 +307,12 @@ public class EtlLoadHelper {
 	public void afterLoadToDb(EtlDestinationConfiguration dstConf, ConnectorRecordReadersAggregator readers,
 			ConnectorRecordWritersAggregator writers) throws ParentNotYetMigratedException, DBException {
 
-		if (getActionType().isCreate() || getActionType().isUpdate()) {
+		if (this.getActionType().isCreate() || this.getActionType().isUpdate()) {
 
 			for (EtlDatabaseObject loadRec : this.getAllReadyTransformedObjects(dstConf)) {
 
 				if (loadRec.getEtlInfo().hasParentsWithDefaultValues()) {
-					getEngine().registerDefaultParentPersistence(getProcessor(), loadRec.getEtlInfo());
+					this.getEngine().registerDefaultParentPersistence(this.getProcessor(), loadRec.getEtlInfo());
 				}
 
 				if (loadRec.getEtlDefaultEtlException() == null) {
@@ -304,8 +321,8 @@ public class EtlLoadHelper {
 					loadRec.getEtlInfo().markAsFailed();
 				}
 
-				if (loadRec.getEtlInfo().isInSuccessStatus() && getEtlConfiguration().verifyRecordAfterCreate()) {
-					logDebug("Verifying record after load: {}", loadRec);
+				if (loadRec.getEtlInfo().isInSuccessStatus() && this.getEtlConfiguration().verifyRecordAfterCreate()) {
+					this.logDebug("Verifying record after load: {}", loadRec);
 
 					loadRec.validateIfRecordExistsOnDB(
 							writers.get(loadRec.getRelatedConfiguration()).unwrap(Connection.class));
@@ -316,17 +333,17 @@ public class EtlLoadHelper {
 
 	void tryToAddToResult(EtlOperationItemResult<EtlDatabaseObject> resultItem) {
 
-		if (isPrincipalLoading()) {
-			getProcessor().getTaskResultInfo().addOrUpdate(resultItem);
+		if (this.isPrincipalLoading()) {
+			this.getProcessor().getTaskResultInfo().addOrUpdate(resultItem);
 		}
 	}
 
 	void loadAndAddResult(EtlOperationResultHeader<EtlDatabaseObject> result, EtlDestinationConfiguration dstConf) {
 
-		if (isPrincipalLoading()) {
+		if (this.isPrincipalLoading()) {
 
 			if (result != null) {
-				getProcessor().getTaskResultInfo().addAllFromOtherResult(result);
+				this.getProcessor().getTaskResultInfo().addAllFromOtherResult(result);
 			}
 		}
 	}
@@ -348,13 +365,16 @@ public class EtlLoadHelper {
 
 		JdbcTableDestinationConfiguration tabConf = dstConf.getTableDataDestination();
 
-		if (getActionType().isCreate()) {
-			logDebug("Starting the insertion of " + objects.size() + " " + tabConf.getTableName() + " on db...");
+		if (this.getActionType().isCreate()) {
+			List<EtlDatabaseObject> recordToUpdate;
+			List<EtlDatabaseObject> recordToCreate;
+
+			this.logDebug("Starting the insertion of " + objects.size() + " " + tabConf.getTableName() + " on db...");
 
 			tabConf.setUseMysqlInsertIgnore(this.getEtlOperationConfig().useseMysqlInsertIgnore());
 
-			List<EtlDatabaseObject> recordToUpdate = new ArrayList<>();
-			List<EtlDatabaseObject> recordToCreate = new ArrayList<>();
+			recordToUpdate = new ArrayList<>();
+			recordToCreate = new ArrayList<>();
 
 			if (tabConf.hasActionWhenRecordIdIsSet()) {
 
@@ -387,31 +407,31 @@ public class EtlLoadHelper {
 			this.loadAndAddResult(writer.write(new ConnectorWriteRequest<>(ConnectorWriteMode.INSERT, recordToCreate)),
 					dstConf);
 
-			logDebug(recordToCreate.size() + " " + tabConf.getTableName() + "  inserted on db!");
+			this.logDebug(recordToCreate.size() + " " + tabConf.getTableName() + "  inserted on db!");
 
 			if (!recordToUpdate.isEmpty()) {
 				this.loadAndAddResult(
 						writer.write(new ConnectorWriteRequest<>(ConnectorWriteMode.UPDATE, recordToUpdate)), dstConf);
-				logDebug(recordToUpdate.size() + " " + tabConf.getTableName() + "  updated on db!");
+				this.logDebug(recordToUpdate.size() + " " + tabConf.getTableName() + "  updated on db!");
 			}
 
-		} else if (getActionType().isUpdate()) {
-			logDebug("Starting the update of " + objects.size() + " " + tabConf.getTableName() + " on db...");
+		} else if (this.getActionType().isUpdate()) {
+			this.logDebug("Starting the update of " + objects.size() + " " + tabConf.getTableName() + " on db...");
 
 			this.loadAndAddResult(writer.write(new ConnectorWriteRequest<>(ConnectorWriteMode.UPDATE_ALL, objects)),
 					dstConf);
-			logDebug(objects.size() + " " + tabConf.getTableName() + " updated from db!");
+			this.logDebug(objects.size() + " " + tabConf.getTableName() + " updated from db!");
 
-		} else if (getActionType().isDelete()) {
-			logDebug("Starting the deletion of " + objects.size() + " " + tabConf.getTableName() + " on db...");
+		} else if (this.getActionType().isDelete()) {
+			this.logDebug("Starting the deletion of " + objects.size() + " " + tabConf.getTableName() + " on db...");
 
 			this.loadAndAddResult(writer.write(new ConnectorWriteRequest<>(ConnectorWriteMode.DELETE_ALL, objects)),
 					dstConf);
 
-			logDebug(objects.size() + " " + tabConf.getTableName() + "  deleted on db!");
+			this.logDebug(objects.size() + " " + tabConf.getTableName() + "  deleted on db!");
 
 		} else {
-			throw new ForbiddenOperationException("Unsupported operation " + getActionType() + " on ETL");
+			throw new ForbiddenOperationException("Unsupported operation " + this.getActionType() + " on ETL");
 		}
 	}
 
@@ -420,17 +440,18 @@ public class EtlLoadHelper {
 	}
 
 	private List<EtlDatabaseObject> getAllReadyTransformedObjects(EtlDestinationConfiguration dstConf) {
-		return getAllTransformedObjects(dstConf, EtlStatus.READY);
+		return this.getAllTransformedObjects(dstConf, EtlStatus.READY);
 	}
 
 	public List<EtlDatabaseObject> getAllTransformedObjects(EtlDestinationConfiguration dstConf) {
-		return getAllTransformedObjects(dstConf, null);
+		return this.getAllTransformedObjects(dstConf, null);
 	}
 
 	public List<EtlDatabaseObject> getAllTransformedObjects() {
 		List<EtlDatabaseObject> allOfDst = new ArrayList<>();
 
 		for (EtlDatabaseObject obj : this.getSrcObjects()) {
+
 			if (!obj.hasDestinationRecords()) {
 				continue;
 			}
@@ -478,18 +499,22 @@ public class EtlLoadHelper {
 
 		for (EtlDatabaseObject obj : toLoad) {
 
+			EtlInfo etlInfo;
+
 			if (obj.getEtlInfo().hasExceptionOnEtl()) {
 				continue;
 			}
 
-			EtlInfo etlInfo = obj.getEtlInfo();
+			etlInfo = obj.getEtlInfo();
 
 			this.logTrace("Preparing the load of dstRecord " + etlInfo.getTransformedObject());
 
-			if (getActionType().isCreate() || getActionType().isUpdate()) {
+			if (this.getActionType().isCreate() || this.getActionType().isUpdate()) {
+				String errorMsg;
+
 				etlInfo.loadDstParentInfo(readers, writers);
 
-				String errorMsg = "Found inconsistences on dstRecord " + etlInfo.getTransformedObject()
+				errorMsg = "Found inconsistences on dstRecord " + etlInfo.getTransformedObject()
 						+ " but all were resolved!";
 
 				if (!etlInfo.getResultItem().hasUnresolvedInconsistences()) {
@@ -502,8 +527,8 @@ public class EtlLoadHelper {
 					InconsistentStateException e = new InconsistentStateException(
 							etlInfo.getResultItem().getInconsistenceInfo());
 
-					if (getEtlConfiguration().getDefaultInconsistencyBehavior().abortProcess()) {
-						logError("Error while processing record: " + obj, e);
+					if (this.getEtlConfiguration().getDefaultInconsistencyBehavior().abortProcess()) {
+						this.logError("Error while processing record: " + obj, e);
 
 						throw e;
 					} else {
@@ -515,54 +540,44 @@ public class EtlLoadHelper {
 				etlInfo.setStatus(EtlStatus.READY);
 			}
 
-			tryToAddToResult(etlInfo.getResultItem());
+			this.tryToAddToResult(etlInfo.getResultItem());
 
 		}
 
 	}
 
-	private EtlConfiguration getEtlConfiguration() {
-		return getProcessor().getRelatedEtlConfiguration();
-	}
-
-	/**
-	 * @return
-	 */
-	public EtlActionType getActionType() {
-		return getEtlOperationConfig().getActionType();
-	}
-
 	public void loadToFile(EtlDestinationConfiguration dstConf) throws ParentNotYetMigratedException, DBException {
 		List<EtlDatabaseObject> toLoad = this.getAllTransformedObjects(dstConf);
+		List<EtlDatabaseObject> objs;
+		String dataFile;
+		String data = null;
 
 		for (EtlDatabaseObject obj : toLoad) {
 			obj.loadObjectIdData();
 			obj.getEtlInfo().markAsReady();
 		}
 
-		List<EtlDatabaseObject> objs = this.getAllReadyTransformedObjects(dstConf);
+		objs = this.getAllReadyTransformedObjects(dstConf);
 
-		String dataFile = getEngine().getDataDir().getAbsolutePath() + File.separator + objs.get(0).generateTableName();
+		dataFile = this.getEngine().getDataDir().getAbsolutePath() + File.separator + objs.get(0).generateTableName();
 
-		String data = null;
-
-		if (getEngine().isJsonDst()) {
+		if (this.getEngine().isJsonDst()) {
 			data = utilities.parseToJSON(objs);
 
 			dataFile += ".json";
-		} else if (getEngine().isCsvDst()) {
+		} else if (this.getEngine().isCsvDst()) {
 			dataFile += ".csv";
 
 			data = utilities.parseToCSVWithoutHeader(objs, dstConf.getExcludedFields(),
 					dstConf.getCsvDataDestination().getDelimiter());
-		} else if (getEngine().isDumpDst()) {
+		} else if (this.getEngine().isDumpDst()) {
 			dataFile += ".sql";
 
 			data = TableConfiguration.generateInsertDump(objs);
 		}
 
-		synchronized (getEngine()) {
-			boolean includeHeader = FileUtilities.isEmpty(new File(dataFile)) && getEngine().isCsvDst();
+		synchronized (this.getEngine()) {
+			boolean includeHeader = FileUtilities.isEmpty(new File(dataFile)) && this.getEngine().isCsvDst();
 
 			if (includeHeader) {
 				FileUtilities.write(dataFile, utilities.generateCsvHeader(objs.get(0), dstConf.getExcludedFields(),
@@ -572,43 +587,47 @@ public class EtlLoadHelper {
 			FileUtilities.write(dataFile, data);
 		}
 
-		getProcessor().getTaskResultInfo().addSuccessfulRecords(objs);
+		this.getProcessor().getTaskResultInfo().addSuccessfulRecords(objs);
 	}
 
 	void logTrace(String msg) {
-		getProcessor().logTrace(msg);
+		this.getProcessor().logTrace(msg);
 	}
 
 	void logDebug(String msg) {
-		getProcessor().logDebug(msg);
+		this.getProcessor().logDebug(msg);
 	}
 
 	void logDebug(String msg, Object... arguments) {
-		getProcessor().logDebug(msg, arguments);
+		this.getProcessor().logDebug(msg, arguments);
 	}
 
 	void logInfo(String msg) {
-		getProcessor().logInfo(msg);
+		this.getProcessor().logInfo(msg);
 	}
 
 	void logInfo(String msg, Object... arguments) {
-		getProcessor().logInfo(msg, arguments);
+		this.getProcessor().logInfo(msg, arguments);
 	}
 
 	void logWarn(String msg) {
-		getProcessor().logWarn(msg);
+		this.getProcessor().logWarn(msg);
 	}
 
 	void logWarn(String msg, Object... arguments) {
-		getProcessor().logWarn(msg, arguments);
+		this.getProcessor().logWarn(msg, arguments);
 	}
 
 	void logError(String msg, Exception e) {
-		getProcessor().logError(msg, e);
+		this.getProcessor().logError(msg, e);
 	}
 
 	void logError(String msg, Exception e, Object... arguments) {
-		getProcessor().logError(msg, e, arguments);
+		this.getProcessor().logError(msg, e, arguments);
+	}
+
+	public boolean hasDstConf() {
+		return utilities.listHasElement(this.getDstConf());
 	}
 
 	public static void performeParentLoading(EtlDatabaseObject srcObject, ConnectorRecordReadersAggregator readers,
@@ -651,12 +670,15 @@ public class EtlLoadHelper {
 
 		EtlItemConfiguration conf = dstConf.getParentConf();
 		List<EtlDestinationConfiguration> destinations = new ArrayList<>();
-		collectOnDemandDestinations(conf, destinations,
-				java.util.Collections.newSetFromMap(new IdentityHashMap<>()));
+
+		collectOnDemandDestinations(conf, destinations, java.util.Collections.newSetFromMap(new IdentityHashMap<>()));
+
 		if (!canReuseOnDemandWriter(destinations, writer)) {
 			ConnectorRecordWritersAggregator destinationWriters = conf.createDestinationWriters(processor);
+
 			try {
 				EtlLoadHelper result = loadOnDemandWithReaders(processor, srcRecord, dstConf, destinationWriters);
+
 				destinationWriters.markAvaliableCapabilitiesAsSuccessifullyTerminected();
 				return result;
 			} finally {
@@ -666,15 +688,19 @@ public class EtlLoadHelper {
 		return loadOnDemandWithReaders(processor, srcRecord, dstConf, createOnDemandWriters(destinations, writer));
 	}
 
-	static void collectOnDemandDestinations(EtlItemConfiguration item,
-			List<EtlDestinationConfiguration> destinations, Set<EtlItemConfiguration> visited) {
+	static void collectOnDemandDestinations(EtlItemConfiguration item, List<EtlDestinationConfiguration> destinations,
+			Set<EtlItemConfiguration> visited) {
+
 		if (!visited.add(item)) {
 			return;
 		}
+
 		if (item.hasDestinations()) {
 			destinations.addAll(item.getDestinations());
 		}
+
 		if (item.hasChildItemConf()) {
+
 			for (EtlItemConfiguration child : item.getChildItemConf()) {
 				collectOnDemandDestinations(child, destinations, visited);
 			}
@@ -683,10 +709,14 @@ public class EtlLoadHelper {
 
 	static boolean canReuseOnDemandWriter(List<EtlDestinationConfiguration> destinations,
 			ConnectorRecordWriter<?> writer) {
+
 		for (EtlDestinationConfiguration destination : destinations) {
+
 			if (destination.getResolvedResource() == null) {
-				throw new IllegalArgumentException("The on-demand destination has no resolved resource: " + destination);
+				throw new IllegalArgumentException(
+						"The on-demand destination has no resolved resource: " + destination);
 			}
+
 			if (writer.getResource() != null
 					&& writer.getResource().getEndpoint() != destination.getResolvedResource().getEndpoint()) {
 				return false;
@@ -697,22 +727,25 @@ public class EtlLoadHelper {
 
 	static ConnectorRecordWritersAggregator createOnDemandWriters(List<EtlDestinationConfiguration> destinations,
 			ConnectorRecordWriter<?> writer) {
+		Map<ConnectorResource, ConnectorRecordWriter<? extends EtlDatabaseObject>> destinationWriters;
+		Map<EtlDestinationConfiguration, ConnectorResource> destinationResources;
+
 		if (!canReuseOnDemandWriter(destinations, writer)) {
 			throw new IllegalArgumentException("On-demand destinations require their own connector connections");
 		}
-		Map<ConnectorResource, ConnectorRecordWriter<? extends EtlDatabaseObject>> destinationWriters = new IdentityHashMap<>();
-		Map<EtlDestinationConfiguration, ConnectorResource> destinationResources = new IdentityHashMap<>();
+		destinationWriters = new IdentityHashMap<>();
+		destinationResources = new IdentityHashMap<>();
 
 		for (EtlDestinationConfiguration destination : destinations) {
 			ConnectorResource resource = destination.getResolvedResource();
+
 			if (!destinationWriters.containsKey(resource)) {
 				destinationWriters.put(resource, createOnDemandWriter(destination, writer));
 			}
 			destinationResources.put(destination, resource);
 		}
 
-		return new ConnectorRecordWritersAggregator(destinationWriters,
-				destinationResources);
+		return new ConnectorRecordWritersAggregator(destinationWriters, destinationResources);
 	}
 
 	private static EtlLoadHelper loadOnDemandWithReaders(EtlProcessor processor, EtlDatabaseObject srcRecord,
@@ -720,9 +753,11 @@ public class EtlLoadHelper {
 		EtlItemConfiguration item = destination.getParentConf();
 		ConnectorRecordReadersAggregator readers = item.createSourceReaders(
 				new EtlDatabaseObjectSearchParams(item.getPrimaryDataSource(), null), processor, writers);
+
 		try {
 			EtlLoadHelper result = processor.performTransformationAndLoading(item, destination,
 					utilities.parseToList(srcRecord), null, LoadingType.PARENT, readers, writers);
+
 			readers.markAvaliableCapabilitiesAsSuccessifullyTerminected();
 			return result;
 		} finally {
@@ -743,9 +778,5 @@ public class EtlLoadHelper {
 		}
 
 		return ConnectorRecordWriterFactory.create(destination.getResolvedResource(), null);
-	}
-
-	public boolean hasDstConf() {
-		return utilities.listHasElement(this.getDstConf());
 	}
 }

@@ -42,6 +42,10 @@ public class TransportRecord extends BaseVO implements EtlDatabaseObject {
 
 	private File destDirectory;
 
+	private String destFileName;
+
+	private String pathToBkpMinimalFile;
+
 	public TransportRecord(File file, File destDirectory, File bkpDirectory) {
 		this.file = file;
 		this.bkpDirectory = bkpDirectory;
@@ -49,129 +53,15 @@ public class TransportRecord extends BaseVO implements EtlDatabaseObject {
 	}
 
 	public File getFile() {
-		return file;
-	}
-
-	public File generateRelatedMinimalInfoFile() {
-		if (this.relatedMinimalInfoFile == null) {
-			String[] parts = this.file.getAbsolutePath().split(".json");
-			String minimalFile = parts[0] + "_minimal.json";
-
-			this.relatedMinimalInfoFile = new File(minimalFile);
-		}
-
-		return this.relatedMinimalInfoFile;
+		return this.file;
 	}
 
 	public File getDestinationFile() {
-		return new File(destFileName + ".json");
+		return new File(this.destFileName + ".json");
 	}
 
 	public File getMinimalDestinationFile() {
-		return new File(pathToBkpMinimalFile + ".json");
-	}
-
-	private String destFileName;
-
-	private String pathToBkpMinimalFile;
-
-	public void moveToBackUpDirectory() {
-		String pathToBkpFile = "";
-
-		pathToBkpFile += bkpDirectory.getAbsolutePath();
-		pathToBkpFile += FileUtilities.getPathSeparator();
-
-		pathToBkpFile += FileUtilities.generateFileNameFromRealPath(this.file.getAbsolutePath());
-
-		FileUtilities.renameTo(this.file.getAbsolutePath(), pathToBkpFile);
-
-		// NOW, MOVE MINIMAL FILE
-		pathToBkpMinimalFile = "";
-		pathToBkpMinimalFile += this.bkpDirectory.getAbsolutePath();
-		pathToBkpMinimalFile += FileUtilities.getPathSeparator();
-
-		pathToBkpMinimalFile += FileUtilities
-				.generateFileNameFromRealPath(generateRelatedMinimalInfoFile().getAbsolutePath());
-
-		FileUtilities.renameTo(generateRelatedMinimalInfoFile().getAbsolutePath(), pathToBkpMinimalFile);
-	}
-
-	public void transport() {
-		try {
-			destFileName = "";
-
-			destFileName += this.destDirectory.getAbsolutePath();
-			destFileName += FileUtilities.getPathSeparator();
-
-			// To make a file only avaliable after a copy process terminated, the name must
-			// be without extension
-			destFileName += FileUtilities.generateFileNameFromRealPathWithoutExtension(this.file.getAbsolutePath());
-
-			copy(this.file, new File(destFileName));
-
-			String minimalDestFileName = "";
-
-			minimalDestFileName += this.destDirectory.getAbsolutePath();
-			minimalDestFileName += FileUtilities.getPathSeparator();
-			minimalDestFileName += FileUtilities.generateFileNameFromRealPathWithoutExtension(
-					this.generateRelatedMinimalInfoFile().getAbsolutePath());
-
-			copy(this.generateRelatedMinimalInfoFile(), new File(minimalDestFileName));
-
-			FileUtilities.renameTo(minimalDestFileName, minimalDestFileName + ".json");
-			FileUtilities.renameTo(destFileName, destFileName + ".json");
-		} catch (IOException e) {
-			e.printStackTrace();
-
-			throw new RuntimeException(e);
-		}
-	}
-
-	@SuppressWarnings("null")
-	private static void copy(File source, File dest) throws IOException {
-		InputStream is = null;
-		OutputStream os = null;
-		try {
-			is = new FileInputStream(source);
-			os = new FileOutputStream(dest);
-			byte[] buffer = new byte[1024];
-			int length;
-			while ((length = is.read(buffer)) > 0) {
-				os.write(buffer, 0, length);
-			}
-		} finally {
-			is.close();
-			os.close();
-		}
-	}
-
-	@SuppressWarnings("unused")
-	private void copy_old(File source, File dest) throws IOException {
-		try {
-			FileUtilities.copyFile(source, dest);
-		} catch (IOException e) {
-			if (e.getLocalizedMessage().contains("Failed to copy full contents from")) {
-				/*
-				 * The file is on the creation process wait and try again
-				 */
-				TimeCountDown.sleep(10);
-				copy(source, dest);
-			}
-		}
-	}
-
-	@Override
-	public void refreshLastSyncDateOnOrigin(TableConfiguration tableConfiguration, String recordOriginLocationCode,
-			Connection conn) {
-		// TODO Auto-generated method stub
-
-	}
-
-	@Override
-	public void refreshLastSyncDateOnDestination(TableConfiguration tableConfiguration, String recordOriginLocationCode,
-			Connection conn) {
-		// TODO Auto-generated method stub
-
+		return new File(this.pathToBkpMinimalFile + ".json");
 	}
 
 	@Override
@@ -194,13 +84,6 @@ public class TransportRecord extends BaseVO implements EtlDatabaseObject {
 
 	@Override
 	public void setUniqueKeysInfo(List<EtlDatabaseObjectUniqueKeyInfo> uniqueKeysInfo) {
-		// TODO Auto-generated method stub
-
-	}
-
-	@Override
-	public void loadDestParentInfo(TableConfiguration tableInfo, String recordOriginLocationCode, Connection conn)
-			throws ParentNotYetMigratedException, DBException {
 		// TODO Auto-generated method stub
 
 	}
@@ -242,13 +125,7 @@ public class TransportRecord extends BaseVO implements EtlDatabaseObject {
 	}
 
 	@Override
-	public String generateInsertValuesWithoutObjectId() {
-		// TODO Auto-generated method stub
-		return null;
-	}
-
-	@Override
-	public String generateInsertValuesWithObjectId() {
+	public String getInsertSQLQuestionMarksWithObjectId() {
 		// TODO Auto-generated method stub
 		return null;
 	}
@@ -260,31 +137,13 @@ public class TransportRecord extends BaseVO implements EtlDatabaseObject {
 	}
 
 	@Override
-	public String getInsertSQLQuestionMarksWithObjectId() {
-		// TODO Auto-generated method stub
-		return null;
-	}
-
-	@Override
-	public void setInsertSQLQuestionMarksWithoutObjectId(String insertQuestionMarks) {
-		// TODO Auto-generated method stub
-
-	}
-
-	@Override
 	public String getInsertSQLQuestionMarksWithoutObjectId() {
 		// TODO Auto-generated method stub
 		return null;
 	}
 
 	@Override
-	public void save(TableConfiguration syncTableInfo, Connection conn) throws DBException {
-		// TODO Auto-generated method stub
-
-	}
-
-	@Override
-	public void update(TableConfiguration syncTableInfo, Connection conn) throws DBException {
+	public void setInsertSQLQuestionMarksWithoutObjectId(String insertQuestionMarks) {
 		// TODO Auto-generated method stub
 
 	}
@@ -297,6 +156,224 @@ public class TransportRecord extends BaseVO implements EtlDatabaseObject {
 
 	@Override
 	public void setUuid(String uuid) {
+		// TODO Auto-generated method stub
+
+	}
+
+	@Override
+	public EtlDatabaseObject getSharedPkObj() {
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+	@Override
+	public void setSharedPkObj(EtlDatabaseObject sharedPkObj) {
+		// TODO Auto-generated method stub
+
+	}
+
+	@Override
+	public EtlStageRecordVO getRelatedSyncInfo() {
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+	@Override
+	public void setRelatedSyncInfo(EtlStageRecordVO relatedSyncInfo) {
+		// TODO Auto-generated method stub
+
+	}
+
+	@Override
+	public void setParentToNull(ParentTableImpl refInfo) {
+		// TODO Auto-generated method stub
+
+	}
+
+	@Override
+	public List<EtlDatabaseObject> getDestinationObjects() {
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+	@Override
+	public void setDestinationObjects(List<EtlDatabaseObject> destinationObjects) {
+		// TODO Auto-generated method stub
+
+	}
+
+	@Override
+	public List<EtlDatabaseObject> getAuxLoadObject() {
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+	@Override
+	public void setAuxLoadObject(List<EtlDatabaseObject> auxLoadObjects) {
+		// TODO Auto-generated method stub
+
+	}
+
+	@Override
+	public EtlInfo getEtlInfo() {
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+	@Override
+	public void setEtlInfo(EtlInfo info) {
+		// TODO Auto-generated method stub
+
+	}
+
+	@Override
+	public EtlStageObjectInfo getEtlStageObjectInfo() {
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+	@Override
+	public void setEtlStageObjectInfo(EtlStageObjectInfo etlStageObjectInfo) {
+		// TODO Auto-generated method stub
+
+	}
+
+	@Override
+	public List<EtlDatabaseObject> getChildObjects() {
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+	@Override
+	public void setChildObjects(List<EtlDatabaseObject> childObjs) {
+		// TODO Auto-generated method stub
+
+	}
+
+	public File generateRelatedMinimalInfoFile() {
+
+		if (this.relatedMinimalInfoFile == null) {
+			String[] parts = this.file.getAbsolutePath().split(".json");
+			String minimalFile = parts[0] + "_minimal.json";
+
+			this.relatedMinimalInfoFile = new File(minimalFile);
+		}
+
+		return this.relatedMinimalInfoFile;
+	}
+
+	public void moveToBackUpDirectory() {
+		String pathToBkpFile = "";
+
+		pathToBkpFile += this.bkpDirectory.getAbsolutePath();
+		pathToBkpFile += FileUtilities.getPathSeparator();
+
+		pathToBkpFile += FileUtilities.generateFileNameFromRealPath(this.file.getAbsolutePath());
+
+		FileUtilities.renameTo(this.file.getAbsolutePath(), pathToBkpFile);
+
+		// NOW, MOVE MINIMAL FILE
+		this.pathToBkpMinimalFile = "";
+		this.pathToBkpMinimalFile += this.bkpDirectory.getAbsolutePath();
+		this.pathToBkpMinimalFile += FileUtilities.getPathSeparator();
+
+		this.pathToBkpMinimalFile += FileUtilities
+				.generateFileNameFromRealPath(this.generateRelatedMinimalInfoFile().getAbsolutePath());
+
+		FileUtilities.renameTo(this.generateRelatedMinimalInfoFile().getAbsolutePath(), this.pathToBkpMinimalFile);
+	}
+
+	public void transport() {
+
+		try {
+			String minimalDestFileName = "";
+
+			this.destFileName = "";
+
+			this.destFileName += this.destDirectory.getAbsolutePath();
+			this.destFileName += FileUtilities.getPathSeparator();
+
+			// To make a file only avaliable after a copy process terminated, the name must
+			// be without extension
+			this.destFileName += FileUtilities
+					.generateFileNameFromRealPathWithoutExtension(this.file.getAbsolutePath());
+
+			copy(this.file, new File(this.destFileName));
+
+			minimalDestFileName += this.destDirectory.getAbsolutePath();
+			minimalDestFileName += FileUtilities.getPathSeparator();
+			minimalDestFileName += FileUtilities.generateFileNameFromRealPathWithoutExtension(
+					this.generateRelatedMinimalInfoFile().getAbsolutePath());
+
+			copy(this.generateRelatedMinimalInfoFile(), new File(minimalDestFileName));
+
+			FileUtilities.renameTo(minimalDestFileName, minimalDestFileName + ".json");
+			FileUtilities.renameTo(this.destFileName, this.destFileName + ".json");
+		} catch (IOException e) {
+			e.printStackTrace();
+
+			throw new RuntimeException(e);
+		}
+	}
+
+	@SuppressWarnings("unused")
+	private void copy_old(File source, File dest) throws IOException {
+
+		try {
+			FileUtilities.copyFile(source, dest);
+		} catch (IOException e) {
+
+			if (e.getLocalizedMessage().contains("Failed to copy full contents from")) {
+				/*
+				 * The file is on the creation process wait and try again
+				 */
+				TimeCountDown.sleep(10);
+				copy(source, dest);
+			}
+		}
+	}
+
+	@Override
+	public void refreshLastSyncDateOnOrigin(TableConfiguration tableConfiguration, String recordOriginLocationCode,
+			Connection conn) {
+		// TODO Auto-generated method stub
+
+	}
+
+	@Override
+	public void refreshLastSyncDateOnDestination(TableConfiguration tableConfiguration, String recordOriginLocationCode,
+			Connection conn) {
+		// TODO Auto-generated method stub
+
+	}
+
+	@Override
+	public void loadDestParentInfo(TableConfiguration tableInfo, String recordOriginLocationCode, Connection conn)
+			throws ParentNotYetMigratedException, DBException {
+		// TODO Auto-generated method stub
+
+	}
+
+	@Override
+	public String generateInsertValuesWithoutObjectId() {
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+	@Override
+	public String generateInsertValuesWithObjectId() {
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+	@Override
+	public void save(TableConfiguration syncTableInfo, Connection conn) throws DBException {
+		// TODO Auto-generated method stub
+
+	}
+
+	@Override
+	public void update(TableConfiguration syncTableInfo, Connection conn) throws DBException {
 		// TODO Auto-generated method stub
 
 	}
@@ -322,12 +399,6 @@ public class TransportRecord extends BaseVO implements EtlDatabaseObject {
 	public void loadObjectIdData(TableConfiguration tabConf) {
 		// TODO Auto-generated method stub
 
-	}
-
-	@Override
-	public EtlDatabaseObject getSharedPkObj() {
-		// TODO Auto-generated method stub
-		return null;
 	}
 
 	@Override
@@ -360,18 +431,6 @@ public class TransportRecord extends BaseVO implements EtlDatabaseObject {
 	}
 
 	@Override
-	public EtlStageRecordVO getRelatedSyncInfo() {
-		// TODO Auto-generated method stub
-		return null;
-	}
-
-	@Override
-	public void setRelatedSyncInfo(EtlStageRecordVO relatedSyncInfo) {
-		// TODO Auto-generated method stub
-
-	}
-
-	@Override
 	public String generateMissingInfo(Map<ParentTableImpl, Integer> missingParents) {
 		// TODO Auto-generated method stub
 		return null;
@@ -399,12 +458,6 @@ public class TransportRecord extends BaseVO implements EtlDatabaseObject {
 
 	@Override
 	public void changeParentValue(ParentTable refInfo, EtlDatabaseObject newParent) {
-		// TODO Auto-generated method stub
-
-	}
-
-	@Override
-	public void setParentToNull(ParentTableImpl refInfo) {
 		// TODO Auto-generated method stub
 
 	}
@@ -458,24 +511,6 @@ public class TransportRecord extends BaseVO implements EtlDatabaseObject {
 	}
 
 	@Override
-	public List<EtlDatabaseObject> getDestinationObjects() {
-		// TODO Auto-generated method stub
-		return null;
-	}
-
-	@Override
-	public void setDestinationObjects(List<EtlDatabaseObject> destinationObjects) {
-		// TODO Auto-generated method stub
-
-	}
-
-	@Override
-	public List<EtlDatabaseObject> getAuxLoadObject() {
-		// TODO Auto-generated method stub
-		return null;
-	}
-
-	@Override
 	public void save(TableConfiguration syncTableInfo, ConflictResolutionType onConflict, Connection conn)
 			throws DBException {
 		// TODO Auto-generated method stub
@@ -483,55 +518,7 @@ public class TransportRecord extends BaseVO implements EtlDatabaseObject {
 	}
 
 	@Override
-	public void setSharedPkObj(EtlDatabaseObject sharedPkObj) {
-		// TODO Auto-generated method stub
-
-	}
-
-	@Override
-	public EtlInfo getEtlInfo() {
-		// TODO Auto-generated method stub
-		return null;
-	}
-
-	@Override
-	public void setEtlInfo(EtlInfo info) {
-		// TODO Auto-generated method stub
-
-	}
-
-	@Override
 	public void tryToReplaceFieldValueWithKeyValue(Key k) {
-		// TODO Auto-generated method stub
-
-	}
-
-	@Override
-	public void setAuxLoadObject(List<EtlDatabaseObject> auxLoadObjects) {
-		// TODO Auto-generated method stub
-
-	}
-
-	@Override
-	public void setEtlStageObjectInfo(EtlStageObjectInfo etlStageObjectInfo) {
-		// TODO Auto-generated method stub
-
-	}
-
-	@Override
-	public EtlStageObjectInfo getEtlStageObjectInfo() {
-		// TODO Auto-generated method stub
-		return null;
-	}
-
-	@Override
-	public List<EtlDatabaseObject> getChildObjects() {
-		// TODO Auto-generated method stub
-		return null;
-	}
-
-	@Override
-	public void setChildObjects(List<EtlDatabaseObject> childObjs) {
 		// TODO Auto-generated method stub
 
 	}
@@ -546,5 +533,27 @@ public class TransportRecord extends BaseVO implements EtlDatabaseObject {
 	public void markAsNotCollactable() {
 		// TODO Auto-generated method stub
 
+	}
+
+	@SuppressWarnings("null")
+	private static void copy(File source, File dest) throws IOException {
+		InputStream is = null;
+		OutputStream os = null;
+
+		try {
+			byte[] buffer;
+			int length;
+
+			is = new FileInputStream(source);
+			os = new FileOutputStream(dest);
+			buffer = new byte[1024];
+
+			while ((length = is.read(buffer)) > 0) {
+				os.write(buffer, 0, length);
+			}
+		} finally {
+			is.close();
+			os.close();
+		}
 	}
 }

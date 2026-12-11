@@ -22,15 +22,15 @@ public final class ConnectorConfigurationResolver {
 	private ConnectorConfigurationResolver() {
 	}
 
-	public static ConnectorEndpoint requireDirectionCapability(ConnectorEndpoint endpoint,
-			EtlSide direction) {
+	public static ConnectorEndpoint requireDirectionCapability(ConnectorEndpoint endpoint, EtlSide direction) {
+
+		ConnectorCapability required;
 
 		if (endpoint == null) {
 			return null;
 		}
 
-		ConnectorCapability required = direction == EtlSide.SRC ? ConnectorCapability.READ
-				: ConnectorCapability.WRITE;
+		required = direction == EtlSide.SRC ? ConnectorCapability.READ : ConnectorCapability.WRITE;
 
 		endpoint.requireCapabilities(Collections.singleton(required));
 
@@ -40,7 +40,10 @@ public final class ConnectorConfigurationResolver {
 	public static ConnectorEndpoint resolveEndpoint(ConnectorEndpointConfiguration configured,
 			DBConnectionInfo legacyJdbc) {
 
+		DBConnectionInfo jdbc;
+
 		if (configured == null) {
+
 			if (legacyJdbc == null) {
 				return null;
 			}
@@ -52,7 +55,7 @@ public final class ConnectorConfigurationResolver {
 			return new ConfiguredConnectorEndpoint(configured);
 		}
 
-		DBConnectionInfo jdbc = new DBConnectionInfo();
+		jdbc = new DBConnectionInfo();
 
 		if (legacyJdbc != null) {
 			jdbc.copyFromOther(legacyJdbc);
@@ -81,52 +84,68 @@ public final class ConnectorConfigurationResolver {
 
 		Object driver = configured.hasProperty("driverClassName") ? configured.getProperty("driverClassName")
 				: configured.getProperty("driveClassName");
+		Object schema;
+		Object autoCommit;
+		Object isolation;
+		Object maxActive;
+		Object maxIdle;
+		Object minIdle;
+		Object schemaPath;
 
 		if (driver != null) {
 			jdbc.setDriveClassName(String.valueOf(driver));
 		}
 
-		Object schema = configured.getProperty("schema");
+		schema = configured.getProperty("schema");
 
 		if (schema != null) {
 			jdbc.setSchema(String.valueOf(schema));
 		}
 
-		Object autoCommit = configured.getProperty("defaultAutoCommit");
+		autoCommit = configured.getProperty("defaultAutoCommit");
 
 		if (autoCommit != null) {
 			jdbc.setDefaultAutoCommit(Boolean.valueOf(String.valueOf(autoCommit)));
 		}
 
-		Object isolation = configured.getProperty("isolationLevel");
+		isolation = configured.getProperty("isolationLevel");
+
 		if (isolation != null) {
 			jdbc.setIsolationLevel(DBConnectionIsolationLevel.valueOf(String.valueOf(isolation)));
 		}
-		Object maxActive = configured.getProperty("maxActiveConnections");
+		maxActive = configured.getProperty("maxActiveConnections");
+
 		if (maxActive != null) {
 			jdbc.setMaxActiveConnections(Integer.parseInt(String.valueOf(maxActive)));
 		}
-		Object maxIdle = configured.getProperty("maxIdleConnections");
+		maxIdle = configured.getProperty("maxIdleConnections");
+
 		if (maxIdle != null) {
 			jdbc.setMaxIdleConnections(Integer.parseInt(String.valueOf(maxIdle)));
 		}
-		Object minIdle = configured.getProperty("minIdleConnections");
+		minIdle = configured.getProperty("minIdleConnections");
+
 		if (minIdle != null) {
 			jdbc.setMinIdleConnections(Integer.parseInt(String.valueOf(minIdle)));
 		}
-		Object schemaPath = configured.getProperty("databaseSchemaPath");
+		schemaPath = configured.getProperty("databaseSchemaPath");
+
 		if (schemaPath != null) {
 			jdbc.setDatabaseSchemaPath(String.valueOf(schemaPath));
 		}
+
 		if (configured.hasProperty("binaryLogWriting")) {
 			jdbc.setBinaryLogWriting(parseBinaryLogWriting(configured.getProperty("binaryLogWriting")));
 		}
 	}
 
 	/**
-	 * Accepts {@code true}/{@code false}; an empty value or {@code DEFAULT} keeps the server default.
+	 * Accepts {@code true}/{@code false}; an empty value or {@code DEFAULT} keeps
+	 * the server default.
 	 */
 	static Boolean parseBinaryLogWriting(Object value) {
+		String text;
+
 		if (value == null) {
 			return null;
 		}
@@ -135,7 +154,7 @@ public final class ConnectorConfigurationResolver {
 			return (Boolean) value;
 		}
 
-		String text = String.valueOf(value).trim();
+		text = String.valueOf(value).trim();
 
 		if (text.isEmpty() || "DEFAULT".equalsIgnoreCase(text) || "SERVER_DEFAULT".equalsIgnoreCase(text)) {
 			return null;
@@ -149,8 +168,7 @@ public final class ConnectorConfigurationResolver {
 			return Boolean.FALSE;
 		}
 
-		throw new IllegalArgumentException(
-				"Invalid binaryLogWriting value '" + text + "'. Use true, false or DEFAULT");
+		throw new IllegalArgumentException("Invalid binaryLogWriting value '" + text + "'. Use true, false or DEFAULT");
 	}
 
 	public static ConnectorResource resolveResource(ConnectorResourceConfiguration configured,
@@ -162,6 +180,7 @@ public final class ConnectorConfigurationResolver {
 
 		if (configured == null) {
 			DBConnectionInfo jdbc = endpoint.unwrap(DBConnectionInfo.class);
+
 			return new JdbcTableResource(legacyTable, direction, jdbc);
 		}
 
@@ -174,10 +193,12 @@ public final class ConnectorConfigurationResolver {
 		}
 
 		if (legacyTable != null && endpoint.getType() == ConnectorType.JDBC) {
+
 			if (!configured.getName().equals(legacyTable.getTableName())) {
 				throw new IllegalArgumentException("Configured JDBC resource name '" + configured.getName()
 						+ "' differs from legacy tableName '" + legacyTable.getTableName() + "'");
 			}
+
 			if (UTILITIES.stringHasValue(configured.getAlias())) {
 				legacyTable.setTableAlias(configured.getAlias());
 			}

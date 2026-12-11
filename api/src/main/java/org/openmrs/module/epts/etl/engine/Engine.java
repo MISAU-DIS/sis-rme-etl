@@ -123,8 +123,8 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 	private boolean checkFinishedOperationForNewRecords;
 
 	/**
-	 * When greater than zero, the intervals manager starts at this record instead of
-	 * minRecordId (only the new records of a reopened finished operation).
+	 * When greater than zero, the intervals manager starts at this record instead
+	 * of minRecordId (only the new records of a reopened finished operation).
 	 */
 	private long resumeFromRecordId;
 
@@ -152,32 +152,22 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 		this.operationStatus = EtlOperationStatus.NOT_INITIALIZED;
 		this.tableOperationProgressInfo = tableOperationProgressInfo;
 
-		this.engineId = getTableOperationProgressInfo().getOperationId();
+		this.engineId = this.getTableOperationProgressInfo().getOperationId();
 
 		this.finalCheckStatus = MigrationFinalCheckStatus.NOT_INITIALIZED;
 		this.persistenceCoordinator = new EnginePersistenceCoordinator();
 	}
 
-	public EnginePersistenceCoordinator getPersistenceCoordinator() {
-		return persistenceCoordinator;
+	public OperationController<T> getController() {
+		return this.controller;
 	}
 
-	public void registerDefaultParentPersistence(TaskProcessor<?> owner, EtlInfo etlInfo) {
-		getPersistenceCoordinator().register(owner, new DefaultParentPersistenceRequest(etlInfo));
+	public EtlItemConfiguration getEtlItemConfiguration() {
+		return this.etlItemConfiguration;
 	}
 
-	public void registerStageAreaPersistence(TaskProcessor<?> owner, List<EtlDatabaseObject> sourceObjects,
-			ConnectorRecordReadersAggregator readers, ConnectorRecordWritersAggregator writers) throws DBException {
-		getPersistenceCoordinator().register(owner, new StageAreaPersistenceRequest(owner, sourceObjects));
-
-		if (canFlushStageAreaImmediately(owner)) {
-			this.flushStageArea(readers, writers);
-		}
-	}
-
-	private boolean canFlushStageAreaImmediately(TaskProcessor<?> owner) {
-		return !getRelatedEtlConf().hasTestingItem()
-				&& (!owner.isRunningInConcurrency() || determineProcessingStrategy().usesSinglePersistenceWorker());
+	public String getEngineId() {
+		return this.engineId;
 	}
 
 	@Override
@@ -190,113 +180,84 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 		this.operationStatus = status;
 	}
 
-	public Map<String, List<EtlDatabaseObject>> getRecordsToDisplay() {
-		return recordsToDisplay;
-	}
-
-	public void setRecordsToDisplay(Map<String, List<EtlDatabaseObject>> recordsToDisplay) {
-		this.recordsToDisplay = recordsToDisplay;
-	}
-
-	public EtlDstType getGlobalDstType() {
-		return getRelatedEtlOperationConfig().getDstType();
-	}
-
-	public List<TaskProcessor<T>> getCurrentTaskProcessor() {
-		return currentTaskProcessor;
-	}
-
-	public MigrationFinalCheckStatus getFinalCheckStatus() {
-		return finalCheckStatus;
-	}
-
-	public OpenConnection tryToOpenDstConn(BaseConfiguration opendFrom) throws DBException {
-		return getController().tryToOpenDstConn(opendFrom);
-	}
-
-	public List<OpenConnection> tryToOpenDstConn(int qtyConnections, BaseConfiguration opendFrom) throws DBException {
-		List<OpenConnection> conns = new ArrayList<>(qtyConnections);
-
-		for (int i = 0; i < qtyConnections; i++) {
-			conns.add(this.tryToOpenDstConn(opendFrom));
-		}
-
-		return conns;
-	}
-
-	public boolean isDbDst() {
-		return getRelatedEtlOperationConfig().isDbDst();
-	}
-
-	public boolean isJsonDst() {
-		return getRelatedEtlOperationConfig().isJsonDst();
-	}
-
-	public boolean isDumpDst() {
-		return getRelatedEtlOperationConfig().isDumpDst();
-	}
-
-	public boolean isCsvDst() {
-		return getRelatedEtlOperationConfig().isCsvDst();
-	}
-
-	public boolean isFileDst() {
-		return getRelatedEtlOperationConfig().isFileDst();
-	}
-
-	protected boolean mustDoFinalCheck() {
-
-		if (getRelatedOperationController().getOperationConfig().skipFinalDataVerification()) {
-			return false;
-		} else {
-			OpenConnection srcConn = null;
-			OpenConnection dstConn = null;
-
-			try {
-				srcConn = getRelatedEtlConf().openSrcConn(this);
-				dstConn = this.tryToOpenDstConn(this);
-
-				if (dstConn != null && DBUtilities.isSameDatabaseServer(srcConn, dstConn)) {
-					return utilities
-							.stringHasValue(getSearchParams().generateDestinationExclusionClause(srcConn, dstConn));
-				} else {
-					return false;
-				}
-			} catch (DBException e) {
-				throw new RuntimeException(e);
-			} finally {
-				finalizeConnection(dstConn, this);
-				finalizeConnection(srcConn, this);
-			}
-		}
-	}
-
-	public AbstractEtlSearchParams<T> getSearchParams() {
-		return searchParams;
-	}
-
-	public ThreadRecordIntervalsManager<T> getThreadRecordIntervalsManager() {
-		return getSearchParams().getThreadRecordIntervalsManager();
-	}
-
-	public void setSearchParams(AbstractEtlSearchParams<T> searchParams) {
-		this.searchParams = searchParams;
-	}
-
-	public List<IntervalExtremeRecord> getExcludedRecordsIntervals() {
-		return excludedRecordsLimits;
+	public TableOperationProgressInfo getTableOperationProgressInfo() {
+		return this.tableOperationProgressInfo;
 	}
 
 	public void setExcludedRecordsLimits(List<IntervalExtremeRecord> excludedRecordsLimits) {
 		this.excludedRecordsLimits = excludedRecordsLimits;
 	}
 
+	public AbstractEtlSearchParams<T> getSearchParams() {
+		return this.searchParams;
+	}
+
+	public void setSearchParams(AbstractEtlSearchParams<T> searchParams) {
+		this.searchParams = searchParams;
+	}
+
+	public MigrationFinalCheckStatus getFinalCheckStatus() {
+		return this.finalCheckStatus;
+	}
+
+	public List<TaskProcessor<T>> getCurrentTaskProcessor() {
+		return this.currentTaskProcessor;
+	}
+
+	public Map<String, List<EtlDatabaseObject>> getRecordsToDisplay() {
+		return this.recordsToDisplay;
+	}
+
+	public void setRecordsToDisplay(Map<String, List<EtlDatabaseObject>> recordsToDisplay) {
+		this.recordsToDisplay = recordsToDisplay;
+	}
+
+	public int getCurrentIteration() {
+		return this.currentIteration;
+	}
+
+	public EnginePersistenceCoordinator getPersistenceCoordinator() {
+		return this.persistenceCoordinator;
+	}
+
+	public EtlDstType getGlobalDstType() {
+		return this.getRelatedEtlOperationConfig().getDstType();
+	}
+
+	public boolean isDbDst() {
+		return this.getRelatedEtlOperationConfig().isDbDst();
+	}
+
+	public boolean isJsonDst() {
+		return this.getRelatedEtlOperationConfig().isJsonDst();
+	}
+
+	public boolean isDumpDst() {
+		return this.getRelatedEtlOperationConfig().isDumpDst();
+	}
+
+	public boolean isCsvDst() {
+		return this.getRelatedEtlOperationConfig().isCsvDst();
+	}
+
+	public boolean isFileDst() {
+		return this.getRelatedEtlOperationConfig().isFileDst();
+	}
+
+	public ThreadRecordIntervalsManager<T> getThreadRecordIntervalsManager() {
+		return this.getSearchParams().getThreadRecordIntervalsManager();
+	}
+
+	public List<IntervalExtremeRecord> getExcludedRecordsIntervals() {
+		return this.excludedRecordsLimits;
+	}
+
 	public long getMinRecordId() {
-		return getProgressMeter().getMinRecordId();
+		return this.getProgressMeter().getMinRecordId();
 	}
 
 	public long getMaxRecordId() {
-		return getProgressMeter().getMaxRecordId();
+		return this.getProgressMeter().getMaxRecordId();
 	}
 
 	public JdbcTablePrimaryDataSourceConfiguration getJdbcPrimaryDataSource() {
@@ -307,21 +268,9 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 		return this.getEtlItemConfiguration().getPrimaryDataSource();
 	}
 
-	public String getEngineId() {
-		return engineId;
-	}
-
 	@Override
 	public String getOperationId() {
 		return this.getEngineId();
-	}
-
-	public EtlItemConfiguration getEtlItemConfiguration() {
-		return this.etlItemConfiguration;
-	}
-
-	public OperationController<T> getController() {
-		return controller;
 	}
 
 	public String getEtlConfigCode() {
@@ -345,48 +294,157 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 		return this.getRelatedOperationController().getSrcConnInfo();
 	}
 
+	public int getMaxSupportedProcessors() {
+		return this.getController().getOperationConfig().getMaxSupportedProcessors();
+	}
+
+	public void setMaxSupportedProcessors(int maxSupportedProcessors) {
+		this.getController().getOperationConfig().setMaxSupportedProcessors(maxSupportedProcessors);
+	}
+
+	public void setMaxRecordsPerProcessing(int maxRecordsPerProcessing) {
+		this.getController().getOperationConfig().setProcessingBatch(maxRecordsPerProcessing);
+	}
+
+	public OperationController<T> getRelatedOperationController() {
+		return this.controller;
+	}
+
+	public EtlOperationConfig getRelatedEtlOperationConfig() {
+		return this.getRelatedOperationController().getOperationConfig();
+	}
+
+	@Override
+	public TimeController getTotalTimer() {
+		return this.getProgressMeter() != null ? this.getProgressMeter().getTotalTimer() : null;
+	}
+
+	@Override
+	public TimeController getProcessingTimer() {
+		return this.getProgressMeter() != null ? this.getProgressMeter().getProcessingTimer() : null;
+	}
+
+	@Override
+	public TimeController getPauseTimer() {
+		return this.getProgressMeter() != null ? this.getProgressMeter().getPauseTimer() : null;
+	}
+
+	@Override
+	public int getWaitTimeToCheckStatus() {
+		return 5;
+	}
+
+	/**
+	 * @return true if the intro mode applies to this engine: intro mode on, ETL
+	 *         operation and not restarting in the end
+	 */
+	public boolean isIntroModeActive() {
+		return this.getRelatedEtlConf().introMode()
+				&& this.getRelatedEtlOperationConfig().getOperationType() == EtlOperationType.ETL
+				&& !this.mustRestartInTheEnd();
+	}
+
+	public void registerDefaultParentPersistence(TaskProcessor<?> owner, EtlInfo etlInfo) {
+		this.getPersistenceCoordinator().register(owner, new DefaultParentPersistenceRequest(etlInfo));
+	}
+
+	public void registerStageAreaPersistence(TaskProcessor<?> owner, List<EtlDatabaseObject> sourceObjects,
+			ConnectorRecordReadersAggregator readers, ConnectorRecordWritersAggregator writers) throws DBException {
+		this.getPersistenceCoordinator().register(owner, new StageAreaPersistenceRequest(owner, sourceObjects));
+
+		if (this.canFlushStageAreaImmediately(owner)) {
+			this.flushStageArea(readers, writers);
+		}
+	}
+
+	private boolean canFlushStageAreaImmediately(TaskProcessor<?> owner) {
+		return !this.getRelatedEtlConf().hasTestingItem() && (!owner.isRunningInConcurrency()
+				|| this.determineProcessingStrategy().usesSinglePersistenceWorker());
+	}
+
+	public OpenConnection tryToOpenDstConn(BaseConfiguration opendFrom) throws DBException {
+		return this.getController().tryToOpenDstConn(opendFrom);
+	}
+
+	public List<OpenConnection> tryToOpenDstConn(int qtyConnections, BaseConfiguration opendFrom) throws DBException {
+		List<OpenConnection> conns = new ArrayList<>(qtyConnections);
+
+		for (int i = 0; i < qtyConnections; i++) {
+			conns.add(this.tryToOpenDstConn(opendFrom));
+		}
+
+		return conns;
+	}
+
+	protected boolean mustDoFinalCheck() {
+
+		if (this.getRelatedOperationController().getOperationConfig().skipFinalDataVerification()) {
+			return false;
+		} else {
+			OpenConnection srcConn = null;
+			OpenConnection dstConn = null;
+
+			try {
+				srcConn = this.getRelatedEtlConf().openSrcConn(this);
+				dstConn = this.tryToOpenDstConn(this);
+
+				if (dstConn != null && DBUtilities.isSameDatabaseServer(srcConn, dstConn)) {
+					return utilities.stringHasValue(
+							this.getSearchParams().generateDestinationExclusionClause(srcConn, dstConn));
+				} else {
+					return false;
+				}
+			} catch (DBException e) {
+				throw new RuntimeException(e);
+			} finally {
+				this.finalizeConnection(dstConn, this);
+				this.finalizeConnection(srcConn, this);
+			}
+		}
+	}
+
 	@Override
 	public void changeStatusToRunning() {
 		MonitoredOperation.super.changeStatusToRunning();
 
-		updateProgressInfo(EtlOperationStatus.RUNNING);
+		this.updateProgressInfo(EtlOperationStatus.RUNNING);
 	}
 
 	@Override
 	public void changeStatusToStopping() {
 		MonitoredOperation.super.changeStatusToStopping();
 
-		updateProgressInfo(EtlOperationStatus.STOPPING);
+		this.updateProgressInfo(EtlOperationStatus.STOPPING);
 	}
 
 	@Override
 	public void changeStatusToStopped() {
 		MonitoredOperation.super.changeStatusToStopped();
 
-		updateProgressInfo(EtlOperationStatus.STOPPED);
+		this.updateProgressInfo(EtlOperationStatus.STOPPED);
 	}
 
 	@Override
 	public void changeStatusToFinished() {
 		MonitoredOperation.super.changeStatusToFinished();
 
-		updateProgressInfo(EtlOperationStatus.FINISHED);
+		this.updateProgressInfo(EtlOperationStatus.FINISHED);
 	}
 
 	@Override
 	public void changeStatusToPaused() {
 		MonitoredOperation.super.changeStatusToPaused();
 
-		updateProgressInfo(EtlOperationStatus.PAUSED);
+		this.updateProgressInfo(EtlOperationStatus.PAUSED);
 	}
 
 	private void updateProgressInfo(EtlOperationStatus status) {
-		this.getTableOperationProgressInfo().getProgressMeter().changeStatus(status);
-
 		OpenConnection conn = null;
 
+		this.getTableOperationProgressInfo().getProgressMeter().changeStatus(status);
+
 		try {
-			conn = getRelatedEtlConf().openSrcConn(this);
+			conn = this.getRelatedEtlConf().openSrcConn(this);
 
 			this.getTableOperationProgressInfo().save(conn);
 
@@ -394,35 +452,35 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 		} catch (DBException e) {
 			throw new EtlExceptionImpl(e);
 		} finally {
-			finalizeConnection(conn, this);
+			this.finalizeConnection(conn, this);
 		}
 	}
 
 	@Override
 	public void run() {
-		beginExecutionLifecycle();
+		this.beginExecutionLifecycle();
 
 		// Must be determined before the status changes to RUNNING
-		this.checkFinishedOperationForNewRecords = mustCheckFinishedOperationForNewRecords();
+		this.checkFinishedOperationForNewRecords = this.mustCheckFinishedOperationForNewRecords();
 
 		try {
+			boolean restart;
+
 			if (this.checkFinishedOperationForNewRecords) {
 				this.checkFinishedOperationForNewRecords = false;
 
-				if (!reopenFinishedOperationIfThereAreNewRecords()) {
-					keepFinishedOperationUntouched();
+				if (!this.reopenFinishedOperationIfThereAreNewRecords()) {
+					this.keepFinishedOperationUntouched();
 
 					return;
 				}
 			}
 
-			boolean restart;
-
 			do {
 				this.changeStatusToRunning();
 
-				if (stopRequested() || isStopped()) {
-					logWarn("Aborting engine as stop requested!", 10, true);
+				if (this.stopRequested() || this.isStopped()) {
+					this.logWarn("Aborting engine as stop requested!", 10, true);
 
 					return;
 				}
@@ -436,42 +494,44 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 		} catch (Exception e) {
 			this.stopOperationDueError(e);
 
-			logErr(e.getLocalizedMessage(), e);
+			this.logErr(e.getLocalizedMessage(), e);
 		} finally {
-			completeExecutionLifecycle();
+			this.completeExecutionLifecycle();
 		}
 	}
 
 	void beginExecutionLifecycle() {
-		executionActive = true;
+		this.executionActive = true;
 	}
 
 	void completeExecutionLifecycle() {
-		executionActive = false;
+		this.executionActive = false;
 
-		if (stopRequested() && !isFinished()) {
+		if (this.stopRequested() && !this.isFinished()) {
 			// Reaching this point means the active strategy has returned. Its workers,
 			// transaction and final auxiliary-persistence flush are no longer in flight.
-			changeStatusToStopped();
+			this.changeStatusToStopped();
 		}
 	}
 
 	private boolean runIteration() throws DBException, Exception {
+		EtlTotalRecordsCountStrategy countStrategy;
+
 		this.ensureIterationIsInitialized();
 
 		// Currently this mean that the operation was finalized within the
 		// #ensureIterationIsInitialized
 		if (this.getOperationStatus().stopped()) {
-			return mustRestartInTheEnd() && !stopRequested();
+			return this.mustRestartInTheEnd() && !this.stopRequested();
 		}
 
 		this.ensureSearchParamInitialized();
 
 		this.addNewRecordsToPreviousTotal();
 
-		EtlTotalRecordsCountStrategy countStrategy = this.getRelatedEtlOperationConfig().getTotalCountStrategy();
+		countStrategy = this.getRelatedEtlOperationConfig().getTotalCountStrategy();
 
-		this.calculateStatistics(getProgressMeter().getTotal() > 0 && countStrategy.isCountAlways()
+		this.calculateStatistics(this.getProgressMeter().getTotal() > 0 && countStrategy.isCountAlways()
 				? EtlTotalRecordsCountStrategy.COUNT_ONCE
 				: null);
 
@@ -490,17 +550,17 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 			this.logTrace("DEFAULT PARENT OBJECTS CREATED");
 		}
 
-		this.process(determineProcessingStrategy());
+		this.process(this.determineProcessingStrategy());
 
 		this.performEngineFinalization();
 
-		return mustRestartInTheEnd() && !stopRequested();
+		return this.mustRestartInTheEnd() && !this.stopRequested();
 	}
 
 	public ParallelProcessingStrategyType determineProcessingStrategy() {
-		ParallelProcessingStrategyType configuredStrategy = getParallelProcessingStrategy();
+		ParallelProcessingStrategyType configuredStrategy = this.getParallelProcessingStrategy();
 
-		if (configuredStrategy.isMultiThreaded() && getMaxSupportedProcessors() <= 1) {
+		if (configuredStrategy.isMultiThreaded() && this.getMaxSupportedProcessors() <= 1) {
 			return ParallelProcessingStrategyType.SINGLE_THREAD;
 		}
 
@@ -508,97 +568,99 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 	}
 
 	private void ensureIterationIsInitialized() throws DBException {
-		logWarn("INITIALIZING ENGINE FOR ETL CONFIG [" + getEtlItemConfiguration().getConfigCode().toUpperCase() + "]");
-
-		long minRecId = this.tableOperationProgressInfo.getProgressMeter().getMinRecordId();
-
-		if (minRecId == 0) {
-			logInfo("DETERMINING MIN RECORD FOR " + getPrimaryDataSource().getObjectName());
-
-			minRecId = getController().getMinRecordId(this);
-
-			this.logDebug("FOUND MIN RECORD " + getEtlItemConfiguration() + " = " + minRecId);
-
-			tableOperationProgressInfo.getProgressMeter().setMinRecordId(minRecId);
-
-		} else {
-			logDebug("USING SAVED MIN RECORD " + getEtlItemConfiguration() + " = " + minRecId);
-		}
-
+		long minRecId;
 		long maxRecId = 0;
 
+		this.logWarn("INITIALIZING ENGINE FOR ETL CONFIG ["
+				+ this.getEtlItemConfiguration().getConfigCode().toUpperCase() + "]");
+
+		minRecId = this.tableOperationProgressInfo.getProgressMeter().getMinRecordId();
+
+		if (minRecId == 0) {
+			this.logInfo("DETERMINING MIN RECORD FOR " + this.getPrimaryDataSource().getObjectName());
+
+			minRecId = this.getController().getMinRecordId(this);
+
+			this.logDebug("FOUND MIN RECORD " + this.getEtlItemConfiguration() + " = " + minRecId);
+
+			this.tableOperationProgressInfo.getProgressMeter().setMinRecordId(minRecId);
+
+		} else {
+			this.logDebug("USING SAVED MIN RECORD " + this.getEtlItemConfiguration() + " = " + minRecId);
+		}
+
 		if (minRecId != 0) {
-			maxRecId = tableOperationProgressInfo.getProgressMeter().getMaxRecordId();
+			maxRecId = this.tableOperationProgressInfo.getProgressMeter().getMaxRecordId();
 
 			if (maxRecId == 0) {
-				this.logInfo("DETERMINING MAX RECORD FOR CONFIG '" + getEtlItemConfiguration().getConfigCode() + "'");
+				this.logInfo(
+						"DETERMINING MAX RECORD FOR CONFIG '" + this.getEtlItemConfiguration().getConfigCode() + "'");
 
-				maxRecId = getController().getMaxRecordId(this);
+				maxRecId = this.getController().getMaxRecordId(this);
 
-				tableOperationProgressInfo.getProgressMeter().setMaxRecordId(maxRecId);
+				this.tableOperationProgressInfo.getProgressMeter().setMaxRecordId(maxRecId);
 
-				this.logDebug("FOUND MAX RECORD " + getEtlItemConfiguration() + " = " + maxRecId);
+				this.logDebug("FOUND MAX RECORD " + this.getEtlItemConfiguration() + " = " + maxRecId);
 			} else {
-				logDebug("USING SAVED MAX RECORD " + getEtlItemConfiguration() + " = " + maxRecId);
+				this.logDebug("USING SAVED MAX RECORD " + this.getEtlItemConfiguration() + " = " + maxRecId);
 			}
 		} else {
-			logWarn("MIN RECORD IS ZERO! SKIPING MAX RECORD VERIFICATION...");
+			this.logWarn("MIN RECORD IS ZERO! SKIPING MAX RECORD VERIFICATION...");
 		}
 
 		if (maxRecId == 0 && minRecId == 0) {
-			String msg = "NO RECORD TO PROCESS FOR ETL CONFIG '" + getPrimaryDataSource().getObjectName().toUpperCase()
-					+ "' NO ENGINE WILL BE CRIETED BY NOW!";
+			String msg = "NO RECORD TO PROCESS FOR ETL CONFIG '"
+					+ this.getPrimaryDataSource().getObjectName().toUpperCase() + "' NO ENGINE WILL BE CRIETED BY NOW!";
 
-			if (mustRestartInTheEnd()) {
+			if (this.mustRestartInTheEnd()) {
 				msg += " GOING SLEEP....";
 			} else {
 				msg += " FINISHING....";
 
 				this.changeStatusToFinished();
 
-				this.getRelatedOperationController().markTableOperationAsFinished(getEtlItemConfiguration());
+				this.getRelatedOperationController().markTableOperationAsFinished(this.getEtlItemConfiguration());
 			}
 
-			logWarn(msg);
+			this.logWarn(msg);
 
 			return;
 		}
 
-		if (getController().getOperationConfig().getParallelProcessingStrategy().isMultiThreaded()
-				&& getController().getOperationConfig().getMaxSupportedProcessors() > getMaxRecordsPerProcessing()) {
-			setMaxRecordsPerProcessing(getController().getOperationConfig().getMaxSupportedProcessors());
+		if (this.getController().getOperationConfig().getParallelProcessingStrategy().isMultiThreaded() && this
+				.getController().getOperationConfig().getMaxSupportedProcessors() > this.getMaxRecordsPerProcessing()) {
+			this.setMaxRecordsPerProcessing(this.getController().getOperationConfig().getMaxSupportedProcessors());
 		}
 
 		this.changeStatusToRunning();
 	}
 
 	private void ensureSearchParamInitialized() {
-		logDebug("Initializing search Params");
-
 		ThreadRecordIntervalsManager<T> t = null;
 
+		this.logDebug("Initializing search Params");
+
 		if (this.getRelatedOperationController().isResumable() && this.resumeFromRecordId <= 0) {
-			t = ThreadRecordIntervalsManager.tryToLoadFromFile(getEngineId(), this);
+			t = ThreadRecordIntervalsManager.tryToLoadFromFile(this.getEngineId(), this);
 
 			if (t != null) {
-				prepareLoadedIntervalsToResume(t);
+				this.prepareLoadedIntervalsToResume(t);
 			}
 		}
 
 		if (this.getRelatedEtlConf().hasTestingItem()) {
 			this.getRelatedEtlOperationConfig()
-					.setProcessingBatch((int) tableOperationProgressInfo.getProgressMeter().getMaxRecordId());
+					.setProcessingBatch((int) this.tableOperationProgressInfo.getProgressMeter().getMaxRecordId());
 		}
 
 		if (t == null) {
 			ParallelProcessingStrategyType threadingMode = this.getRelatedEtlOperationConfig()
 					.getParallelProcessingStrategy();
+			int processors = 1;
 
 			if (this.getEtlItemConfiguration().hasParallelProcessingStrategyType()) {
 				threadingMode = this.getEtlItemConfiguration().getParallelProcessingStrategyType();
 			}
-
-			int processors = 1;
 
 			if (threadingMode.isMultiThreaded() && this.getMaxSupportedProcessors() > 1) {
 				processors = this.getMaxSupportedProcessors();
@@ -620,10 +682,10 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 			}
 		}
 
-		this.setSearchParams(controller.initMainSearchParams(t, this));
+		this.setSearchParams(this.controller.initMainSearchParams(t, this));
 		this.getSearchParams().setThreadRecordIntervalsManager(t);
 
-		logTrace("Search Params Initialized!");
+		this.logTrace("Search Params Initialized!");
 
 	}
 
@@ -633,27 +695,29 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 	 * intro mode is off.
 	 */
 	private void prepareLoadedIntervalsToResume(ThreadRecordIntervalsManager<T> t) {
+
 		if (!t.isIntroModeFinished()) {
 			return;
 		}
 
-		if (t.getMaxRecordId() < getMaxRecordId()) {
-			logDebug("Extending the saved intervals from max {} to {}", t.getMaxRecordId(), getMaxRecordId());
+		if (t.getMaxRecordId() < this.getMaxRecordId()) {
+			this.logDebug("Extending the saved intervals from max {} to {}", t.getMaxRecordId(), this.getMaxRecordId());
 
-			t.setMaxRecordId(getMaxRecordId());
+			t.setMaxRecordId(this.getMaxRecordId());
 		}
 
-		if (!isIntroModeActive()) {
+		if (!this.isIntroModeActive()) {
 			t.setIntroModeFinished(false);
 		}
 	}
 
 	private boolean mustCheckFinishedOperationForNewRecords() {
-		if (getController() == null || getProgressMeter() == null || !getProgressMeter().isFinished()) {
+
+		if (this.getController() == null || this.getProgressMeter() == null || !this.getProgressMeter().isFinished()) {
 			return false;
 		}
 
-		return getController().resumeFinishedOnNewRecords(getEtlItemConfiguration());
+		return this.getController().resumeFinishedOnNewRecords(this.getEtlItemConfiguration());
 	}
 
 	/**
@@ -664,21 +728,24 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 	 * @return true if the operation was reopened
 	 */
 	private boolean reopenFinishedOperationIfThereAreNewRecords() {
-		EtlProgressMeter pm = getProgressMeter();
+		EtlProgressMeter pm = this.getProgressMeter();
+		FinishedOperationResumeDecision decision;
+		boolean introModeFinished;
+		String oldIntervalsFile;
 
-		logInfo("CHECKING NEW RECORDS FOR THE FINISHED ETL CONFIG '" + getEtlItemConfiguration().getConfigCode()
-				+ "'. SAVED LIMITS [" + pm.getMinRecordId() + " - " + pm.getMaxRecordId() + "]");
+		this.logInfo(
+				"CHECKING NEW RECORDS FOR THE FINISHED ETL CONFIG '" + this.getEtlItemConfiguration().getConfigCode()
+						+ "'. SAVED LIMITS [" + pm.getMinRecordId() + " - " + pm.getMaxRecordId() + "]");
 
-		FinishedOperationResumeDecision decision = FinishedOperationResumeDecision.decide(pm.getMinRecordId(),
-				pm.getMaxRecordId(), () -> getController().getMinRecordId(this),
-				() -> getController().getMaxRecordId(this));
+		decision = FinishedOperationResumeDecision.decide(pm.getMinRecordId(), pm.getMaxRecordId(),
+				() -> this.getController().getMinRecordId(this), () -> this.getController().getMaxRecordId(this));
 
 		// An item finished by the intro mode keeps its intervals file: it is resumed
 		// from where the intro mode stopped (extended to the new max if needed)
-		boolean introModeFinished = ThreadRecordIntervalsManager.isIntroModeFinished(getController(), getEngineId());
+		introModeFinished = ThreadRecordIntervalsManager.isIntroModeFinished(this.getController(), this.getEngineId());
 
-		if (introModeFinished && (decision != null || !isIntroModeActive())) {
-			logWarn("ETL CONFIG '" + getEtlItemConfiguration().getConfigCode().toUpperCase()
+		if (introModeFinished && (decision != null || !this.isIntroModeActive())) {
+			this.logWarn("ETL CONFIG '" + this.getEtlItemConfiguration().getConfigCode().toUpperCase()
 					+ "' WAS FINISHED BY THE INTRO MODE. RESUMING FROM WHERE IT STOPPED"
 					+ (decision != null ? " AND INCLUDING THE NEW RECORDS " + decision : ""));
 
@@ -696,13 +763,13 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 			return false;
 		}
 
-		logWarn("NEW RECORDS FOUND FOR ETL CONFIG '" + getEtlItemConfiguration().getConfigCode().toUpperCase()
+		this.logWarn("NEW RECORDS FOUND FOR ETL CONFIG '" + this.getEtlItemConfiguration().getConfigCode().toUpperCase()
 				+ "'. REOPENING THE OPERATION TO PROCESS " + decision);
 
 		// Remove the old intervals file before the new limits are saved: if the process
 		// is interrupted in between, it either re-checks (still finished) or
 		// reprocesses the whole range, but never skips the new records.
-		String oldIntervalsFile = ThreadRecordIntervalsManager.generateFilePath(getEngineId(), this);
+		oldIntervalsFile = ThreadRecordIntervalsManager.generateFilePath(this.getEngineId(), this);
 
 		if (new File(oldIntervalsFile).exists()) {
 			FileUtilities.removeFile(oldIntervalsFile);
@@ -722,22 +789,23 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 
 	/**
 	 * A finished item without new records keeps its saved progress untouched: no
-	 * status change is saved, so neither the finish time nor the processing and pause
-	 * times are changed.
+	 * status change is saved, so neither the finish time nor the processing and
+	 * pause times are changed.
 	 */
 	private void keepFinishedOperationUntouched() {
-		logWarn("NO NEW RECORDS FOUND FOR THE FINISHED ETL CONFIG '"
-				+ getEtlItemConfiguration().getConfigCode().toUpperCase() + "'. KEEPING IT AS FINISHED...");
+		this.logWarn("NO NEW RECORDS FOUND FOR THE FINISHED ETL CONFIG '"
+				+ this.getEtlItemConfiguration().getConfigCode().toUpperCase() + "'. KEEPING IT AS FINISHED...");
 
 		MonitoredOperation.super.changeStatusToFinished();
 
 		// Items finished before quickStatusCheck existed have no finished progress on
 		// file yet: write it so that the next start does not query the database
-		if (getController().quickStatusCheck()
-				&& !ThreadRecordIntervalsManager.isIntroModeFinished(getController(), getEngineId())
-				&& ThreadRecordIntervalsManager.tryToLoadFinishedProgress(getController(), getEngineId()) == null) {
-			ThreadRecordIntervalsManager.writeFinishedProgress(getController(), getEngineId(),
-					FinishedProgressSnapshot.fromProgressMeter(getProgressMeter()));
+		if (this.getController().quickStatusCheck()
+				&& !ThreadRecordIntervalsManager.isIntroModeFinished(this.getController(), this.getEngineId())
+				&& ThreadRecordIntervalsManager.tryToLoadFinishedProgress(this.getController(),
+						this.getEngineId()) == null) {
+			ThreadRecordIntervalsManager.writeFinishedProgress(this.getController(), this.getEngineId(),
+					FinishedProgressSnapshot.fromProgressMeter(this.getProgressMeter()));
 		}
 
 		this.getRelatedOperationController().finalize(this);
@@ -748,30 +816,33 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 	 * previous total, so that remain = new records and processed is kept.
 	 */
 	private void addNewRecordsToPreviousTotal() throws DBException {
+		FinishedOperationResumeDecision increment;
+		long qtyNewRecords;
+		boolean countByMaxRecordId;
+		int previousTotal;
+
 		if (this.pendingTotalIncrement == null) {
 			return;
 		}
 
-		FinishedOperationResumeDecision increment = this.pendingTotalIncrement;
+		increment = this.pendingTotalIncrement;
 
 		this.pendingTotalIncrement = null;
 
-		long qtyNewRecords;
-
-		boolean countByMaxRecordId = getEtlItemConfiguration().getResolvedSrcResource().getEndpoint()
+		countByMaxRecordId = this.getEtlItemConfiguration().getResolvedSrcResource().getEndpoint()
 				.getType() != ConnectorType.JDBC
 				|| this.getRelatedEtlOperationConfig().getTotalCountStrategy().isUseMaxRecordIdAsCount();
 
 		if (countByMaxRecordId) {
 			qtyNewRecords = increment.getMaxRecordId() - increment.getResumeFromRecordId() + 1;
-		} else if (prepareExtraDataSourcesCountMode()) {
-			qtyNewRecords = new ExtraDataSourcesCountEvaluator(asEtlEngine()).count(increment.getResumeFromRecordId(),
-					increment.getMaxRecordId());
+		} else if (this.prepareExtraDataSourcesCountMode()) {
+			qtyNewRecords = new ExtraDataSourcesCountEvaluator(this.asEtlEngine())
+					.count(increment.getResumeFromRecordId(), increment.getMaxRecordId());
 		} else {
-			OpenConnection conn = getController().openSrcConnection(this);
+			OpenConnection conn = this.getController().openSrcConnection(this);
 
 			try {
-				qtyNewRecords = getSearchParams().countAllRecords(increment.getResumeFromRecordId(),
+				qtyNewRecords = this.getSearchParams().countAllRecords(increment.getResumeFromRecordId(),
 						increment.getMaxRecordId(), conn);
 
 				conn.markAsSuccessifullyTerminated();
@@ -781,56 +852,58 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 
 			// The count above only covers the new records and must not be reused as the
 			// count of the whole interval
-			getSearchParams().clearSavedCount();
+			this.getSearchParams().clearSavedCount();
 		}
 
-		int previousTotal = getProgressMeter().getTotal();
+		previousTotal = this.getProgressMeter().getTotal();
 
-		getProgressMeter().refresh(getProgressMeter().getStatusMsg(), previousTotal + (int) qtyNewRecords,
-				getProgressMeter().getProcessed(), getProgressMeter().getLastAnalyzedRecordId());
+		this.getProgressMeter().refresh(this.getProgressMeter().getStatusMsg(), previousTotal + (int) qtyNewRecords,
+				this.getProgressMeter().getProcessed(), this.getProgressMeter().getLastAnalyzedRecordId());
 
-		logInfo("ADDED " + qtyNewRecords + " NEW RECORDS TO THE PREVIOUS TOTAL " + previousTotal + " FOR ETL CONFIG '"
-				+ getEtlItemConfiguration().getConfigCode() + "'");
+		this.logInfo("ADDED " + qtyNewRecords + " NEW RECORDS TO THE PREVIOUS TOTAL " + previousTotal
+				+ " FOR ETL CONFIG '" + this.getEtlItemConfiguration().getConfigCode() + "'");
 	}
 
 	private void prepareAndInitializeRerun() throws DBException {
 
-		if (!mustRestartInTheEnd()) {
+		TimeCountDown tcd;
+		ThreadRecordIntervalsManager<T> oldLImitsManagers;
+
+		if (!this.mustRestartInTheEnd()) {
 			throw new ForbiddenOperationException("The operation is not set to mustRestartInTheEnd");
 		}
 
-		TimeCountDown tcd = TimeCountDown.wait(15,
+		tcd = TimeCountDown.wait(15,
 				"Current Operation Iteration is Finished! Preparing to start the nex iteration...");
 
 		while (tcd.isInExecution()) {
 			TimeCountDown.sleep(5);
 		}
 
-		logWarn("Restarting the Operation...");
+		this.logWarn("Restarting the Operation...");
 
-		ThreadRecordIntervalsManager<T> oldLImitsManagers = ThreadRecordIntervalsManager
-				.tryToLoadFromFile(this.getEngineId(), this);
+		oldLImitsManagers = ThreadRecordIntervalsManager.tryToLoadFromFile(this.getEngineId(), this);
 
 		if (oldLImitsManagers != null) {
 			oldLImitsManagers.remove(this);
 		}
 
-		logDebug("Reseting minRecordId");
-		getProgressMeter().setMinRecordId(getController().getMinRecordId(this));
+		this.logDebug("Reseting minRecordId");
+		this.getProgressMeter().setMinRecordId(this.getController().getMinRecordId(this));
 
-		logDebug("Reseting maxRecordId");
-		getProgressMeter().setMaxRecordId(getController().getMaxRecordId(this));
+		this.logDebug("Reseting maxRecordId");
+		this.getProgressMeter().setMaxRecordId(this.getController().getMaxRecordId(this));
 
-		logTrace("Extreme records set!");
+		this.logTrace("Extreme records set!");
 
-		getProgressMeter().resetTotal();
+		this.getProgressMeter().resetTotal();
 	}
 
 	void processRangePartition(TaskProcessor<T> processor, boolean useSharedConnection,
 			ConnectorRecordReadersAggregator sharedReaders, ConnectorRecordWritersAggregator sharedWriters) {
 
 		if (useSharedConnection) {
-			performExtractTransformationAndLoading(processor, false, false, sharedReaders, sharedWriters);
+			this.performExtractTransformationAndLoading(processor, false, false, sharedReaders, sharedWriters);
 
 			return;
 		}
@@ -843,26 +916,28 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 			boolean retryTransaction = false;
 
 			try {
+				Exception failure;
+
 				writers = this.getEtlItemConfiguration().createDestinationWriters(this);
-				readers = this.getEtlItemConfiguration().createSourceReaders(getSearchParams(), this, writers);
+				readers = this.getEtlItemConfiguration().createSourceReaders(this.getSearchParams(), this, writers);
 
 				this.performExtractTransformationAndLoading(processor, false, false, readers, writers);
 
-				Exception failure = processor.getTaskResultInfo().getFatalException();
+				failure = processor.getTaskResultInfo().getFatalException();
 
-				retryTransaction = failure != null && isRetryableTransactionFailure(failure)
+				retryTransaction = failure != null && this.isRetryableTransactionFailure(failure)
 						&& attempt < MAX_TRANSACTION_ATTEMPTS;
 
-				if (!retryTransaction && !getRelatedEtlConf().hasTestingItem()
+				if (!retryTransaction && !this.getRelatedEtlConf().hasTestingItem()
 						&& !processor.getTaskResultInfo().hasFatalError()) {
-					markConnectionsAsSuccessfullyTerminated(readers, writers);
+					this.markConnectionsAsSuccessfullyTerminated(readers, writers);
 					flushWorkerPersistence = true;
 				}
 			} catch (DBException e) {
-				retryTransaction = attempt < MAX_TRANSACTION_ATTEMPTS && isRetryableTransactionFailure(e);
+				retryTransaction = attempt < MAX_TRANSACTION_ATTEMPTS && this.isRetryableTransactionFailure(e);
 
 				if (!retryTransaction) {
-					failRangeProcessor(processor, e, true);
+					this.failRangeProcessor(processor, e, true);
 				}
 			} finally {
 
@@ -874,20 +949,21 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 				} catch (RuntimeException e) {
 					retryTransaction = false;
 					flushWorkerPersistence = false;
-					failRangeProcessor(processor, e, true);
+					this.failRangeProcessor(processor, e, true);
 				}
 			}
 
 			if (retryTransaction) {
 				this.discardPendingPersistence(processor);
 
-				logWarn("Retrying complete transaction for processor {} on interval {} after temporary database error. "
-						+ "Attempt {} of {}", processor.getProcessorId(), processor.getLimits(), attempt + 1,
-						MAX_TRANSACTION_ATTEMPTS);
+				this.logWarn(
+						"Retrying complete transaction for processor {} on interval {} after temporary database error. "
+								+ "Attempt {} of {}",
+						processor.getProcessorId(), processor.getLimits(), attempt + 1, MAX_TRANSACTION_ATTEMPTS);
 
 				processor.resetForTransactionRetry();
 
-				if (!waitBeforeTransactionRetry(attempt, processor)) {
+				if (!this.waitBeforeTransactionRetry(attempt, processor)) {
 					return;
 				}
 				continue;
@@ -896,9 +972,9 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 			if (flushWorkerPersistence) {
 
 				try {
-					flushStageAreaUsingDedicatedConnection(processor);
+					this.flushStageAreaUsingDedicatedConnection(processor);
 				} catch (Exception e) {
-					failRangeProcessor(processor, e, false);
+					this.failRangeProcessor(processor, e, false);
 				}
 			}
 			return;
@@ -915,7 +991,7 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 				try {
 					return ((DBException) current).isTemporaryDBErrr();
 				} catch (DBException classificationFailure) {
-					logWarn("Unable to classify database error for transaction retry: {}",
+					this.logWarn("Unable to classify database error for transaction retry: {}",
 							classificationFailure.getMessage());
 					return false;
 				}
@@ -936,7 +1012,7 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 			return true;
 		} catch (InterruptedException e) {
 			Thread.currentThread().interrupt();
-			failRangeProcessor(processor, e, true);
+			this.failRangeProcessor(processor, e, true);
 			return false;
 		}
 	}
@@ -950,21 +1026,29 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 		// capability must still close the remaining resources and must not allow
 		// their JDBC transactions to commit.
 		List<ConnectorCapabilityProvider<?>> capabilities = new ArrayList<>();
+		RuntimeException failure = null;
+
 		if (writers != null) {
 			capabilities.addAll(writers.collectAvaliableCapabilities());
 		}
+
 		if (readers != null) {
 			capabilities.addAll(readers.collectAvaliableCapabilities());
 		}
-		RuntimeException failure = null;
+
 		for (ConnectorCapabilityProvider<?> capability : capabilities) {
+
 			try {
+
 				if (failure != null) {
+
 					try {
 						OpenConnection connection = capability instanceof ConnectorRecordReader
 								? ((ConnectorRecordReader<?>) capability).unwrap(OpenConnection.class)
 								: capability instanceof ConnectorRecordWriter
-										? ((ConnectorRecordWriter<?>) capability).unwrap(OpenConnection.class) : null;
+										? ((ConnectorRecordWriter<?>) capability).unwrap(OpenConnection.class)
+										: null;
+
 						if (connection != null) {
 							connection.setOperationTerminatedSuccessifully(false);
 						}
@@ -974,6 +1058,7 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 				}
 				capability.finalizeCapability(this);
 			} catch (RuntimeException exception) {
+
 				if (failure == null) {
 					failure = exception;
 				} else if (failure != exception) {
@@ -981,14 +1066,18 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 				}
 			}
 		}
+
 		if (readers != null && readers.getEtlSrcConn() instanceof OpenConnection) {
 			OpenConnection stateConnection = (OpenConnection) readers.getEtlSrcConn();
+
 			try {
+
 				if (failure != null) {
 					stateConnection.setOperationTerminatedSuccessifully(false);
 				}
 				stateConnection.finalizeConnection(this);
 			} catch (RuntimeException exception) {
+
 				if (failure == null) {
 					failure = exception;
 				} else if (failure != exception) {
@@ -996,6 +1085,7 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 				}
 			}
 		}
+
 		if (failure != null) {
 			throw failure;
 		}
@@ -1010,6 +1100,7 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 
 	void markConnectionsAsSuccessfullyTerminated(OpenConnection srcConn, List<OpenConnection> dstConnections) {
 		List<OpenConnection> connections = new ArrayList<>(dstConnections);
+
 		connections.add(srcConn);
 		OpenConnection.markAllAsSuccessifullyTerminected(connections);
 	}
@@ -1017,7 +1108,7 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 	private void failRangeProcessor(TaskProcessor<T> processor, Exception failure, boolean discardPersistence) {
 
 		if (discardPersistence) {
-			discardPendingPersistence(processor);
+			this.discardPendingPersistence(processor);
 		}
 
 		processor.changeStatusToStopped();
@@ -1026,49 +1117,51 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 
 	private void process(ParallelProcessingStrategyType strategy) throws Exception {
 
-		ThreadRecordIntervalsManager<T> intervalManager = getThreadRecordIntervalsManager();
+		ThreadRecordIntervalsManager<T> intervalManager = this.getThreadRecordIntervalsManager();
 
 		while (intervalManager.canGoNext() || !intervalManager.getCurrentLimits().isFullProcessed()) {
+
+			List<IntervalExtremeRecord> availableIntervals;
 
 			if (this.getCurrentIteration() > 1 && this.getRelatedEtlOperationConfig().finishAfterOneExecution()) {
 				return;
 			}
 
-			if (stopRequested() || isStopped()) {
-				logWarn("Stopping the Task as Stop Requested!");
-				changeStatusToStopped();
+			if (this.stopRequested() || this.isStopped()) {
+				this.logWarn("Stopping the Task as Stop Requested!");
+				this.changeStatusToStopped();
 				return;
 			}
 
-			if (introModeLimitReached()) {
-				finishByIntroMode(intervalManager);
-
-				return;
-			}
-
-			increaseIteration();
-
-			moveToNextCurrentLimitsWhenCompleted(intervalManager);
-
-			if (shouldFinishBecauseNoRecordsRemain()) {
-				tryToProcessSkippedrecords();
+			if (this.introModeLimitReached()) {
+				this.finishByIntroMode(intervalManager);
 
 				return;
 			}
 
-			List<IntervalExtremeRecord> availableIntervals = intervalManager.getCurrentLimits().getAllNotProcessed();
+			this.increaseIteration();
+
+			this.moveToNextCurrentLimitsWhenCompleted(intervalManager);
+
+			if (this.shouldFinishBecauseNoRecordsRemain()) {
+				this.tryToProcessSkippedrecords();
+
+				return;
+			}
+
+			availableIntervals = intervalManager.getCurrentLimits().getAllNotProcessed();
 
 			if (availableIntervals.isEmpty()) {
-				tryToProcessSkippedrecords();
+				this.tryToProcessSkippedrecords();
 
 				continue;
 			}
 
-			logDebug("The current interval still has {} internal intervals to process", availableIntervals.size());
+			this.logDebug("The current interval still has {} internal intervals to process", availableIntervals.size());
 
 			strategy.process(this, availableIntervals);
 
-			logWarn("Current iteration finished {}", intervalManager.getCurrentLimits());
+			this.logWarn("Current iteration finished {}", intervalManager.getCurrentLimits());
 		}
 	}
 
@@ -1078,40 +1171,50 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 
 	public void tryToProcessSkippedrecords() throws DBException, Exception {
 
-		if (stopRequested()) {
+		ThreadRecordIntervalsManager<T> iManager;
+
+		if (this.stopRequested()) {
 			return;
 		}
 
-		ThreadRecordIntervalsManager<T> iManager = this.getThreadRecordIntervalsManager();
+		iManager = this.getThreadRecordIntervalsManager();
 
-		if (!getRelatedEtlOperationConfig().doNotProcessSkippedRecords()) {
+		if (!this.getRelatedEtlOperationConfig().doNotProcessSkippedRecords()) {
+
+			JdbcTablePrimaryDataSourceConfiguration jdbcPrimaryDataSource;
+			TaskProcessor<T> taskProcessor;
 
 			if (!this.getPrimaryDataSource().isJdbc()) {
-				logDebug("Skipping JDBC-specific default-parent record reload for non-JDBC primary data source '{}'",
+				this.logDebug(
+						"Skipping JDBC-specific default-parent record reload for non-JDBC primary data source '{}'",
 						this.getPrimaryDataSource().getObjectName());
 				iManager.getCurrentLimits().markSkippedRecordsAsProcessed();
 				iManager.save();
 				return;
 			}
 
-			JdbcTablePrimaryDataSourceConfiguration jdbcPrimaryDataSource = (JdbcTablePrimaryDataSourceConfiguration) this
-					.getPrimaryDataSource();
+			jdbcPrimaryDataSource = (JdbcTablePrimaryDataSourceConfiguration) this.getPrimaryDataSource();
 
 			// The reload query reads this auxiliary table, so it must only start after
 			// every successful worker registration is durable.
 			this.flushDefaultParentsUsingDedicatedConnection();
 
-			logDebug("TRY TO PROCESS SKIPPED RECORDS ON INTERVAL " + iManager.getCurrentLimits());
+			this.logDebug("TRY TO PROCESS SKIPPED RECORDS ON INTERVAL " + iManager.getCurrentLimits());
 
-			TaskProcessor<T> taskProcessor = getController()
-					.initRelatedTaskProcessor(this, getThreadRecordIntervalsManager().getCurrentLimits(), false)
+			taskProcessor = this.getController()
+					.initRelatedTaskProcessor(this, this.getThreadRecordIntervalsManager().getCurrentLimits(), false)
 					.initReloadRecordsWithDefaultParentsTaskProcessor(iManager);
 
 			if (taskProcessor != null) {
-				String originalExtraCondition = getSearchParams().getExtraCondition();
+				String originalExtraCondition = this.getSearchParams().getExtraCondition();
 				String originalExtraConditionForExtract = jdbcPrimaryDataSource.getExtraConditionForExtract();
 
 				try {
+					boolean persistTheWork;
+					boolean useMultiThreadSearch = true;
+					ConnectorRecordWritersAggregator writers;
+					ConnectorRecordReadersAggregator readers;
+
 					jdbcPrimaryDataSource.setExtraConditionForExtract(null);
 
 					this.getSearchParams()
@@ -1119,13 +1222,9 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 
 					taskProcessor.setProcessorId(this.getEngineId());
 
-					boolean persistTheWork = this.getRelatedEtlConf().hasTestingItem() ? false : true;
-					boolean useMultiThreadSearch = true;
-
-					ConnectorRecordWritersAggregator writers = this.getEtlItemConfiguration()
-							.createDestinationWriters(this);
-					ConnectorRecordReadersAggregator readers = this.getEtlItemConfiguration()
-							.createSourceReaders(this.getSearchParams(), this, writers);
+					persistTheWork = this.getRelatedEtlConf().hasTestingItem() ? false : true;
+					writers = this.getEtlItemConfiguration().createDestinationWriters(this);
+					readers = this.getEtlItemConfiguration().createSourceReaders(this.getSearchParams(), this, writers);
 
 					this.performExtractTransformationAndLoading(taskProcessor, useMultiThreadSearch, persistTheWork,
 							readers, writers);
@@ -1152,40 +1251,42 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 					}
 				} finally {
 					jdbcPrimaryDataSource.setExtraConditionForExtract(originalExtraConditionForExtract);
-					getSearchParams().setExtraCondition(originalExtraCondition);
+					this.getSearchParams().setExtraCondition(originalExtraCondition);
 				}
 			} else {
 				iManager.getCurrentLimits().markSkippedRecordsAsProcessed();
 				iManager.save();
 			}
 		} else {
-			warn("Skipping record with default parents reload as 'doNotProcessSkippedRecords' is set to true");
+			super.warn("Skipping record with default parents reload as 'doNotProcessSkippedRecords' is set to true");
 		}
 	}
 
 	private void moveToNextCurrentLimitsWhenCompleted(ThreadRecordIntervalsManager<T> intervalManager) {
 
+		String previousLimits;
+
 		if (!intervalManager.getCurrentLimits().isFullProcessed()) {
 			return;
 		}
 
-		String previousLimits = intervalManager.getCurrentLimits().toString();
+		previousLimits = intervalManager.getCurrentLimits().toString();
 		intervalManager.moveNext();
-		logWarn("Moving from current limits {} to {}", previousLimits, intervalManager.getCurrentLimits());
+		this.logWarn("Moving from current limits {} to {}", previousLimits, intervalManager.getCurrentLimits());
 	}
 
 	private boolean shouldFinishBecauseNoRecordsRemain() {
 
-		if (getProgressMeter().getRemain() != 0) {
+		if (this.getProgressMeter().getRemain() != 0) {
 			return false;
 		}
 
-		if (getRelatedEtlOperationConfig().finishOnNoRemainRecordsToProcess()) {
-			logInfo("Finishing operation as there is no more record to process");
+		if (this.getRelatedEtlOperationConfig().finishOnNoRemainRecordsToProcess()) {
+			this.logInfo("Finishing operation as there is no more record to process");
 			return true;
 		}
 
-		logDebug(
+		this.logDebug(
 				"No remain records to process but still checking... consider setting finishOnNoRemainRecordsToProcess to true");
 		return false;
 	}
@@ -1193,15 +1294,16 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 	public ParallelProcessingStrategyType getParallelProcessingStrategy() {
 		ParallelProcessingStrategyType configured;
 
-		if (getEtlItemConfiguration().hasParallelProcessingStrategyType()) {
-			configured = getEtlItemConfiguration().getParallelProcessingStrategyType();
+		if (this.getEtlItemConfiguration().hasParallelProcessingStrategyType()) {
+			configured = this.getEtlItemConfiguration().getParallelProcessingStrategyType();
 		} else {
-			configured = getRelatedEtlOperationConfig().getParallelProcessingStrategy();
+			configured = this.getRelatedEtlOperationConfig().getParallelProcessingStrategy();
 		}
 
-		if (usesFileSource() && configured.isRangePartitioning()) {
-			logFileBatchPolicy("RANGE_PARTITIONING is not applicable to FILE sources; using RESULT_PARTITIONING to "
-					+ "read the file once and process its records in parallel");
+		if (this.usesFileSource() && configured.isRangePartitioning()) {
+			this.logFileBatchPolicy(
+					"RANGE_PARTITIONING is not applicable to FILE sources; using RESULT_PARTITIONING to "
+							+ "read the file once and process its records in parallel");
 			return ParallelProcessingStrategyType.RESULT_PARTITIONING;
 		}
 
@@ -1209,15 +1311,18 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 	}
 
 	TaskProcessor<T> initConcurrentTaskProcessor(IntervalExtremeRecord interval, int index) {
-		TaskProcessor<T> processor = getController().initRelatedTaskProcessor(this, interval, true);
-		processor.setProcessorId(getEngineId() + "_" + utilities.garantirXCaracterOnNumber(index, 2));
+		TaskProcessor<T> processor = this.getController().initRelatedTaskProcessor(this, interval, true);
+
+		processor.setProcessorId(this.getEngineId() + "_" + utilities.garantirXCaracterOnNumber(index, 2));
 
 		return processor;
 	}
 
 	TaskProcessor<T> initTaskProcessor(IntervalExtremeRecord interval, boolean runningInConcurrency,
 			String processorId) {
-		TaskProcessor<T> processor = getController().initRelatedTaskProcessor(this, interval, runningInConcurrency);
+		TaskProcessor<T> processor = this.getController().initRelatedTaskProcessor(this, interval,
+				runningInConcurrency);
+
 		processor.setProcessorId(processorId);
 		return processor;
 	}
@@ -1228,21 +1333,21 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 			ConnectorRecordWritersAggregator sharedWriters) {
 
 		if (!sharedConnections) {
-			consumeTransformAndLoadQueueWithWorkerTransactionRetry(processor, transformationQueue);
+			this.consumeTransformAndLoadQueueWithWorkerTransactionRetry(processor, transformationQueue);
 
 			return;
 		}
 
 		try {
-			processor.changeStatusToRunning();
-
 			T record;
+
+			processor.changeStatusToRunning();
 
 			while (!processor.getTaskResultInfo().hasFatalError() && (record = transformationQueue.poll()) != null) {
 				processor.transformAndLoadExtractedRecords(utilities.parseToList(record), sharedReaders, sharedWriters);
 			}
 
-			completeExtractedTask(processor, sharedReaders, sharedWriters, true);
+			this.completeExtractedTask(processor, sharedReaders, sharedWriters, true);
 
 		} catch (Exception e) {
 			processor.changeStatusToStopped();
@@ -1262,8 +1367,10 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 			boolean retryTransaction = false;
 
 			try {
-				writers = getEtlItemConfiguration().createDestinationWriters(this);
-				readers = getEtlItemConfiguration().createSourceReaders(getSearchParams(), this, writers);
+				Exception failure;
+
+				writers = this.getEtlItemConfiguration().createDestinationWriters(this);
+				readers = this.getEtlItemConfiguration().createSourceReaders(this.getSearchParams(), this, writers);
 
 				processor.changeStatusToRunning();
 
@@ -1271,8 +1378,10 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 					T sourceRecord;
 
 					while ((sourceRecord = transformationQueue.poll()) != null) {
+						T attemptRecord;
+
 						claimedRecords.add(sourceRecord);
-						T attemptRecord = (T) sourceRecord.createACopy();
+						attemptRecord = (T) sourceRecord.createACopy();
 						processor.transformAndLoadExtractedRecords(utilities.parseToList(attemptRecord), readers,
 								writers);
 
@@ -1284,6 +1393,7 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 
 					for (T sourceRecord : claimedRecords) {
 						T attemptRecord = (T) sourceRecord.createACopy();
+
 						processor.transformAndLoadExtractedRecords(utilities.parseToList(attemptRecord), readers,
 								writers);
 
@@ -1293,18 +1403,18 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 					}
 				}
 
-				completeExtractedTask(processor, readers, writers, true);
+				this.completeExtractedTask(processor, readers, writers, true);
 
-				Exception failure = processor.getTaskResultInfo().getFatalException();
+				failure = processor.getTaskResultInfo().getFatalException();
 				retryTransaction = failure != null && attempt < MAX_TRANSACTION_ATTEMPTS
-						&& isRetryableTransactionFailure(failure);
+						&& this.isRetryableTransactionFailure(failure);
 
-				if (!retryTransaction && !getRelatedEtlConf().hasTestingItem()
+				if (!retryTransaction && !this.getRelatedEtlConf().hasTestingItem()
 						&& !processor.getTaskResultInfo().hasFatalError()) {
-					markConnectionsAsSuccessfullyTerminated(readers, writers);
+					this.markConnectionsAsSuccessfullyTerminated(readers, writers);
 				}
 			} catch (Exception e) {
-				retryTransaction = attempt < MAX_TRANSACTION_ATTEMPTS && isRetryableTransactionFailure(e);
+				retryTransaction = attempt < MAX_TRANSACTION_ATTEMPTS && this.isRetryableTransactionFailure(e);
 
 				if (!retryTransaction) {
 					processor.changeStatusToStopped();
@@ -1321,13 +1431,14 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 				return;
 			}
 
-			discardPendingPersistence(processor);
-			logWarn("Retrying complete RESULT_PARTITIONING worker transaction for processor {} after temporary "
-					+ "database error. Attempt {} of {}", processor.getProcessorId(), attempt + 1,
-					MAX_TRANSACTION_ATTEMPTS);
+			this.discardPendingPersistence(processor);
+			this.logWarn(
+					"Retrying complete RESULT_PARTITIONING worker transaction for processor {} after temporary "
+							+ "database error. Attempt {} of {}",
+					processor.getProcessorId(), attempt + 1, MAX_TRANSACTION_ATTEMPTS);
 			processor.resetForTransactionRetry();
 
-			if (!waitBeforeTransactionRetry(attempt, processor)) {
+			if (!this.waitBeforeTransactionRetry(attempt, processor)) {
 				return;
 			}
 		}
@@ -1342,14 +1453,14 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 
 		try {
 
+			T record;
+
 			if (!sharedConnections) {
-				writers = getEtlItemConfiguration().createDestinationWriters(this);
-				readers = getEtlItemConfiguration().createSourceReaders(getSearchParams(), this, writers);
+				writers = this.getEtlItemConfiguration().createDestinationWriters(this);
+				readers = this.getEtlItemConfiguration().createSourceReaders(this.getSearchParams(), this, writers);
 			}
 
 			processor.changeStatusToRunning();
-
-			T record;
 
 			while ((record = transformationQueue.poll()) != null) {
 				processor.transformExtractedRecords(utilities.parseToList(record), readers, writers);
@@ -1357,8 +1468,8 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 
 			processor.changeStatusToFinished();
 
-			if (!sharedConnections && !getRelatedEtlConf().hasTestingItem()) {
-				markConnectionsAsSuccessfullyTerminated(readers, writers);
+			if (!sharedConnections && !this.getRelatedEtlConf().hasTestingItem()) {
+				this.markConnectionsAsSuccessfullyTerminated(readers, writers);
 			}
 		} catch (Exception e) {
 			processor.changeStatusToStopped();
@@ -1375,19 +1486,20 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 			ConnectorRecordWritersAggregator writers, boolean refreshProgress) throws DBException {
 
 		if (processor.getTaskResultInfo().hasFatalError()) {
-			discardPendingPersistence(processor);
+			this.discardPendingPersistence(processor);
 			processor.changeStatusToStopped();
 			return;
 		}
 
-		getController().afterEtl(processor.getTaskResultInfo().getAllSuccessfulyProcessedRecords(), readers, writers);
+		this.getController().afterEtl(processor.getTaskResultInfo().getAllSuccessfulyProcessedRecords(), readers,
+				writers);
 
 		if (processor.getTaskResultInfo().hasRecordsWithErrors()) {
 			processor.getTaskResultInfo().documentErrors(readers, writers);
 		}
 
 		if (refreshProgress) {
-			refreshProgressMeter(processor, readers.getEtlSrcConn());
+			this.refreshProgressMeter(processor, readers.getEtlSrcConn());
 		}
 
 		processor.changeStatusToFinished();
@@ -1407,7 +1519,7 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 
 	void flushStageArea(ConnectorRecordReadersAggregator readers, ConnectorRecordWritersAggregator writers)
 			throws DBException {
-		int pending = getPersistenceCoordinator().pendingCount(PersistenceType.STAGE_AREA);
+		int pending = this.getPersistenceCoordinator().pendingCount(PersistenceType.STAGE_AREA);
 
 		if (pending == 0) {
 			return;
@@ -1422,36 +1534,36 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 
 	void flushDefaultParents(ConnectorRecordReadersAggregator readers, ConnectorRecordWritersAggregator writers)
 			throws DBException {
-		int pending = getPersistenceCoordinator().pendingCount(PersistenceType.DEFAULT_PARENT);
+		int pending = this.getPersistenceCoordinator().pendingCount(PersistenceType.DEFAULT_PARENT);
 
 		if (pending == 0) {
 			return;
 		}
 
-		logInfo("Persisting {} pending records with default parents", pending);
-		getPersistenceCoordinator().flush(PersistenceType.DEFAULT_PARENT, readers, writers);
-		logDebug("Pending records with default parents persisted");
+		this.logInfo("Persisting {} pending records with default parents", pending);
+		this.getPersistenceCoordinator().flush(PersistenceType.DEFAULT_PARENT, readers, writers);
+		this.logDebug("Pending records with default parents persisted");
 	}
 
 	void flushPendingPersistence(ConnectorRecordReadersAggregator readers, ConnectorRecordWritersAggregator writers)
 			throws DBException {
-		int pending = getPersistenceCoordinator().pendingCount();
+		int pending = this.getPersistenceCoordinator().pendingCount();
 
 		if (pending == 0) {
 			return;
 		}
 
-		logInfo("Persisting {} pending auxiliary records", pending);
+		this.logInfo("Persisting {} pending auxiliary records", pending);
 
-		getPersistenceCoordinator().flush(readers, writers);
+		this.getPersistenceCoordinator().flush(readers, writers);
 
-		logDebug("Pending auxiliary records persisted");
+		this.logDebug("Pending auxiliary records persisted");
 	}
 
 	void flushPendingPersistenceUsingDedicatedConnection(ConnectorRecordReadersAggregator readers,
 			ConnectorRecordWritersAggregator writers) throws DBException {
 
-		if (getPersistenceCoordinator().pendingCount() == 0) {
+		if (this.getPersistenceCoordinator().pendingCount() == 0) {
 			return;
 		}
 
@@ -1460,51 +1572,56 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 
 	private void flushDefaultParentsUsingDedicatedConnection() throws DBException {
 
-		if (getPersistenceCoordinator().pendingCount(PersistenceType.DEFAULT_PARENT) == 0) {
+		ConnectorRecordWritersAggregator writers;
+		ConnectorRecordReadersAggregator readers;
+
+		if (this.getPersistenceCoordinator().pendingCount(PersistenceType.DEFAULT_PARENT) == 0) {
 			return;
 		}
 
-		ConnectorRecordWritersAggregator writers = this.getEtlItemConfiguration().createDestinationWriters(this);
+		writers = this.getEtlItemConfiguration().createDestinationWriters(this);
 
-		ConnectorRecordReadersAggregator readers = this.getEtlItemConfiguration()
-				.createSourceReaders(this.getSearchParams(), this, writers);
+		readers = this.getEtlItemConfiguration().createSourceReaders(this.getSearchParams(), this, writers);
 
 		try {
 			this.flushDefaultParents(readers, writers);
 		} finally {
-			finalizeConnections(readers, writers);
+			this.finalizeConnections(readers, writers);
 		}
 
 	}
 
 	private void flushStageAreaUsingDedicatedConnection(TaskProcessor<?> owner) throws DBException {
-		int pending = getPersistenceCoordinator().pendingCount(owner, PersistenceType.STAGE_AREA);
+		int pending = this.getPersistenceCoordinator().pendingCount(owner, PersistenceType.STAGE_AREA);
+		OpenConnection connection;
 
 		if (pending == 0) {
 			return;
 		}
 
-		logInfo("Persisting {} pending StageArea records for processor {}", pending, owner.getProcessorId());
+		this.logInfo("Persisting {} pending StageArea records for processor {}", pending, owner.getProcessorId());
 
-		OpenConnection connection = getRelatedEtlConf().openSrcConn(this);
+		connection = this.getRelatedEtlConf().openSrcConn(this);
+
 		try {
 			ConnectorRecordReadersAggregator stageReaders = new ConnectorRecordReadersAggregator(connection,
 					java.util.Collections.emptyMap(), java.util.Collections.emptyMap());
-			getPersistenceCoordinator().flush(owner, PersistenceType.STAGE_AREA, stageReaders, null);
+
+			this.getPersistenceCoordinator().flush(owner, PersistenceType.STAGE_AREA, stageReaders, null);
 			connection.markAsSuccessifullyTerminated();
 		} finally {
 			connection.finalizeConnection(this);
 		}
 
-		logDebug("Pending StageArea records persisted for processor {}", owner.getProcessorId());
+		this.logDebug("Pending StageArea records persisted for processor {}", owner.getProcessorId());
 	}
 
 	void discardPendingPersistence(Object owner) {
-		getPersistenceCoordinator().discard(owner);
+		this.getPersistenceCoordinator().discard(owner);
 	}
 
 	void discardPendingPersistence() {
-		getPersistenceCoordinator().discardPending();
+		this.getPersistenceCoordinator().discardPending();
 	}
 
 	void shutdownExecutor(ExecutorService executor) {
@@ -1528,25 +1645,27 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 
 	public List<T> extract(IntervalExtremeRecord interval, ConnectorRecordReader<T> reader) throws DBException {
 		boolean useMultiThreadSearch;
+		String threads;
+		List<T> records;
 
-		if (getRelatedEtlOperationConfig().isDisableMultithreadingSearch()) {
+		if (this.getRelatedEtlOperationConfig().isDisableMultithreadingSearch()) {
 			useMultiThreadSearch = false;
 		} else {
 			useMultiThreadSearch = true;
 		}
 
-		String threads = useMultiThreadSearch ? "MULTI-THREAD" : "SINGLE THREAD";
+		threads = useMultiThreadSearch ? "MULTI-THREAD" : "SINGLE THREAD";
 
 		if (interval != null) {
-			logDebug("SERCHING NEXT RECORDS WITHIN INTERVAL {} USING {}", interval, threads);
+			this.logDebug("SERCHING NEXT RECORDS WITHIN INTERVAL {} USING {}", interval, threads);
 		} else {
-			logDebug("SERCHING NEXT RECORDS USING {}", threads);
+			this.logDebug("SERCHING NEXT RECORDS USING {}", threads);
 		}
 
-		List<T> records = reader.read(new ConnectorReadRequest<>(interval, null, null, useMultiThreadSearch));
+		records = reader.read(new ConnectorReadRequest<>(interval, null, null, useMultiThreadSearch));
 
-		logDebug("SERCH RECORDS FOR NEXT ITERATION ON ETL '{}' ON TABLE '{}' WAS FINISHED! FOUND '{}' RECORDS",
-				this.getEtlItemConfiguration().getConfigCode(), getPrimaryDataSource().getObjectName(),
+		this.logDebug("SERCH RECORDS FOR NEXT ITERATION ON ETL '{}' ON TABLE '{}' WAS FINISHED! FOUND '{}' RECORDS",
+				this.getEtlItemConfiguration().getConfigCode(), this.getPrimaryDataSource().getObjectName(),
 				utilities.arraySize(records));
 
 		return records;
@@ -1567,63 +1686,63 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 		try {
 			taskProcessor.changeStatusToRunning();
 
-			logTrace("INITIALIZING TASK FOR INTERVAL " + taskProcessor.getLimits());
+			this.logTrace("INITIALIZING TASK FOR INTERVAL " + taskProcessor.getLimits());
 
 			taskProcessor.extractTransformAndLoad(useMultiTreadSearch, readers, writers);
 
-			completeExtractedTask(taskProcessor, readers, writers, true);
+			this.completeExtractedTask(taskProcessor, readers, writers, true);
 
 			if (!taskProcessor.getTaskResultInfo().hasFatalError()) {
 
 				if (persistTheWork) {
 					this.flushPendingPersistence(readers, writers);
-				} else if (getRelatedEtlConf().hasTestingItem()) {
-					discardPendingPersistence();
+				} else if (this.getRelatedEtlConf().hasTestingItem()) {
+					this.discardPendingPersistence();
 				}
 
 				if (persistTheWork) {
-					logTrace("PERSISTING WORK OF TASK ON INTERVAL " + taskProcessor.getLimits());
+					this.logTrace("PERSISTING WORK OF TASK ON INTERVAL " + taskProcessor.getLimits());
 
 					this.markConnectionsAsSuccessfullyTerminated(readers, writers);
 					this.finalizeConnections(readers, writers);
 
 					taskProcessor.getLimits().markAsProcessed();
-					getThreadRecordIntervalsManager().save();
+					this.getThreadRecordIntervalsManager().save();
 
-					logTrace("WORK OF TASK PERSISTED ON INTERVAL " + taskProcessor.getLimits());
-				} else if (getRelatedEtlConf().hasTestingItem()) {
+					this.logTrace("WORK OF TASK PERSISTED ON INTERVAL " + taskProcessor.getLimits());
+				} else if (this.getRelatedEtlConf().hasTestingItem()) {
 					taskProcessor.getLimits().markAsProcessed();
 				}
 
 				taskProcessor.changeStatusToFinished();
 			} else {
-				discardPendingPersistence(taskProcessor);
+				this.discardPendingPersistence(taskProcessor);
 				taskProcessor.changeStatusToStopped();
 			}
 		} catch (Exception e) {
-			discardPendingPersistence(taskProcessor);
+			this.discardPendingPersistence(taskProcessor);
 			taskProcessor.changeStatusToStopped();
 
-			if (!canDeferFailureToWorkerTransactionRetry(taskProcessor, e)) {
-				stopOperationDueError(e);
+			if (!this.canDeferFailureToWorkerTransactionRetry(taskProcessor, e)) {
+				this.stopOperationDueError(e);
 			}
 
 			taskProcessor.getTaskResultInfo().setFatalException(e);
 		} finally {
 
 			if (persistTheWork) {
-				finalizeConnections(readers, writers);
+				this.finalizeConnections(readers, writers);
 			}
 		}
 	}
 
 	private boolean canDeferFailureToWorkerTransactionRetry(TaskProcessor<T> processor, Exception failure) {
-		ParallelProcessingStrategyType strategy = getParallelProcessingStrategy();
+		ParallelProcessingStrategyType strategy = this.getParallelProcessingStrategy();
 		boolean hasWorkerTransactionRetry = strategy.isRangePartitioning() || strategy.isResultPartitioning();
 
 		return processor.isRunningInConcurrency() && hasWorkerTransactionRetry
-				&& !getRelatedEtlOperationConfig().isUseSharedConnectionPerThread()
-				&& isRetryableTransactionFailure(failure);
+				&& !this.getRelatedEtlOperationConfig().isUseSharedConnectionPerThread()
+				&& this.isRetryableTransactionFailure(failure);
 	}
 
 	void resetCurrentTaskProcessor(int qtyProcessors) {
@@ -1631,23 +1750,27 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 	}
 
 	private void calculateStatistics(EtlTotalRecordsCountStrategy overrideCountStrategy) throws DBException {
-		OpenConnection conn = getController().openSrcConnection(this);
+		OpenConnection conn = this.getController().openSrcConnection(this);
 
 		EtlTotalRecordsCountStrategy countStrategy = overrideCountStrategy != null ? overrideCountStrategy
 				: this.getRelatedEtlOperationConfig().getTotalCountStrategy();
 
 		try {
-			logWarn("CALCULATING STATISTICS! Using '"
+			int remaining;
+			int total;
+			int processed;
+
+			this.logWarn("CALCULATING STATISTICS! Using '"
 					+ this.getRelatedEtlOperationConfig().getTotalCountStrategy().toString() + "' strategy...");
 
-			int remaining = getProgressMeter().getRemain();
-			int total = getProgressMeter().getTotal();
-			int processed = total - remaining;
+			remaining = this.getProgressMeter().getRemain();
+			total = this.getProgressMeter().getTotal();
+			processed = total - remaining;
 
 			if (countStrategy.isCountAlways()) {
 
 				if (total > 0) {
-					logDebug(
+					this.logDebug(
 							"Recorded statistic found! But the statistics will be recalculated as per configuration totalCountStrategy set to COUNT_ALWAYS");
 
 					total = 0;
@@ -1659,7 +1782,7 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 
 			if (total == 0) {
 
-				if (getEtlItemConfiguration().getResolvedSrcResource().getEndpoint()
+				if (this.getEtlItemConfiguration().getResolvedSrcResource().getEndpoint()
 						.getType() != org.openmrs.module.epts.etl.connector.ConnectorType.JDBC) {
 					total = (int) this.getProgressMeter().getMaxRecordId();
 					remaining = total;
@@ -1670,15 +1793,15 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 					total = this.getRelatedEtlOperationConfig().getTotalAvaliableRecordsToProcess();
 					remaining = total;
 				} else {
-					logDebug("Loading from Database...");
+					this.logDebug("Loading from Database...");
 
-					if (prepareExtraDataSourcesCountMode()) {
-						total = (int) new ExtraDataSourcesCountEvaluator(asEtlEngine())
-								.count(getProgressMeter().getMinRecordId(), getProgressMeter().getMaxRecordId());
+					if (this.prepareExtraDataSourcesCountMode()) {
+						total = (int) new ExtraDataSourcesCountEvaluator(this.asEtlEngine()).count(
+								this.getProgressMeter().getMinRecordId(), this.getProgressMeter().getMaxRecordId());
 						remaining = total;
 					} else {
-						total = getSearchParams().countAllRecords(this.getController(), conn);
-						remaining = getSearchParams().countNotProcessedRecords(this.getController(), conn);
+						total = this.getSearchParams().countAllRecords(this.getController(), conn);
+						remaining = this.getSearchParams().countNotProcessedRecords(this.getController(), conn);
 					}
 				}
 
@@ -1686,19 +1809,19 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 			}
 
 			this.getProgressMeter().refresh(this.getProgressMeter().getStatusMsg(), total, processed,
-					getThreadRecordIntervalsManager().getCurrentLastRecordId());
+					this.getThreadRecordIntervalsManager().getCurrentLastRecordId());
 
-			if (getRelatedOperationController().isResumable()) {
+			if (this.getRelatedOperationController().isResumable()) {
 				this.getTableOperationProgressInfo().save(conn);
 			}
 
-			logInfo("CALCULATION DONE. TOTAL RECORDS " + total + "! PROCESSED RECORDS " + processed);
+			this.logInfo("CALCULATION DONE. TOTAL RECORDS " + total + "! PROCESSED RECORDS " + processed);
 
 			conn.markAsSuccessifullyTerminated();
 
-			reportProgress(null);
+			this.reportProgress(null);
 		} catch (DBException e) {
-			stopOperationDueError(e);
+			this.stopOperationDueError(e);
 		} finally {
 			conn.finalizeConnection(this);
 		}
@@ -1710,30 +1833,32 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 	}
 
 	/**
-	 * Applies the {@link ExtraDataSourcesCountMode} of the current item to the count of records. For
-	 * the SQL mode the translated extra data sources are set as counting condition on the search params.
+	 * Applies the {@link ExtraDataSourcesCountMode} of the current item to the
+	 * count of records. For the SQL mode the translated extra data sources are set
+	 * as counting condition on the search params.
 	 * 
-	 * @return true if the records must be counted by evaluation (ExtraDataSourcesCountMode.EVALUATE)
+	 * @return true if the records must be counted by evaluation
+	 *         (ExtraDataSourcesCountMode.EVALUATE)
 	 */
 	boolean prepareExtraDataSourcesCountMode() {
-		ExtraDataSourcesCountMode mode = getEtlItemConfiguration()
-				.resolveExtraDataSourcesCountMode(getRelatedEtlOperationConfig());
+		ExtraDataSourcesCountMode mode = this.getEtlItemConfiguration()
+				.resolveExtraDataSourcesCountMode(this.getRelatedEtlOperationConfig());
 
 		if (mode.isEvaluate()) {
 
 			if (this.extraDataSourcesCountEvaluationSupported == null) {
 				this.extraDataSourcesCountEvaluationSupported = ExtraDataSourcesCountEvaluator
-						.isSupported(asEtlEngine());
+						.isSupported(this.asEtlEngine());
 			}
 
 			if (this.extraDataSourcesCountEvaluationSupported) {
-				getSearchParams().setCountingExtraCondition(null);
+				this.getSearchParams().setCountingExtraCondition(null);
 
 				return true;
 			}
 
-			logWarn("extraDataSourcesCountMode EVALUATE is not supported by the operation {}. Using SQL instead.",
-					getRelatedEtlOperationConfig().getOperationType());
+			this.logWarn("extraDataSourcesCountMode EVALUATE is not supported by the operation {}. Using SQL instead.",
+					this.getRelatedEtlOperationConfig().getOperationType());
 
 			mode = ExtraDataSourcesCountMode.SQL;
 		}
@@ -1741,23 +1866,25 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 		if (mode.isSql()) {
 
 			if (this.extraDataSourcesCountSqlFilter == null) {
-				this.extraDataSourcesCountSqlFilter = ExtraDataSourcesCountSqlFilter.generate(getEtlItemConfiguration());
+				this.extraDataSourcesCountSqlFilter = ExtraDataSourcesCountSqlFilter
+						.generate(this.getEtlItemConfiguration());
 
 				if (!this.extraDataSourcesCountSqlFilter.getTranslated().isEmpty()) {
-					logInfo("Extra data sources included on the count of {}: {}",
-							getEtlItemConfiguration().getConfigCode(), this.extraDataSourcesCountSqlFilter.getTranslated());
+					this.logInfo("Extra data sources included on the count of {}: {}",
+							this.getEtlItemConfiguration().getConfigCode(),
+							this.extraDataSourcesCountSqlFilter.getTranslated());
 				}
 
 				if (!this.extraDataSourcesCountSqlFilter.getNotConsidered().isEmpty()) {
-					logWarn("Required extra data sources NOT considered on the count of {}: {}",
-							getEtlItemConfiguration().getConfigCode(),
+					this.logWarn("Required extra data sources NOT considered on the count of {}: {}",
+							this.getEtlItemConfiguration().getConfigCode(),
 							this.extraDataSourcesCountSqlFilter.getNotConsidered());
 				}
 			}
 
-			getSearchParams().setCountingExtraCondition(this.extraDataSourcesCountSqlFilter.getCondition());
+			this.getSearchParams().setCountingExtraCondition(this.extraDataSourcesCountSqlFilter.getCondition());
 		} else {
-			getSearchParams().setCountingExtraCondition(null);
+			this.getSearchParams().setCountingExtraCondition(null);
 		}
 
 		return false;
@@ -1767,7 +1894,7 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 
 		this.getProgressMeter().setLastException(e);
 
-		getRelatedOperationController().requestStopDueError(this, e);
+		this.getRelatedOperationController().requestStopDueError(this, e);
 	}
 
 	public void logErr(String msg, Exception e) {
@@ -1781,25 +1908,25 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 	@Override
 	public void requestStop() {
 
-		if (isStopped() || isFinished() || stopRequested()) {
+		if (this.isStopped() || this.isFinished() || this.stopRequested()) {
 			return;
 		}
 
-		synchronized (LOCK) {
+		synchronized (this.LOCK) {
 
-			if (isStopped() || isFinished() || stopRequested()) {
+			if (this.isStopped() || this.isFinished() || this.stopRequested()) {
 				return;
 			}
 
 			this.stopRequested = true;
 
-			changeStatusToStopping();
+			this.changeStatusToStopping();
 
-			if (!executionActive) {
-				logWarn("Engine execution is not active, stopping now: " + this.getEngineId());
-				changeStatusToStopped();
+			if (!this.executionActive) {
+				this.logWarn("Engine execution is not active, stopping now: " + this.getEngineId());
+				this.changeStatusToStopped();
 			} else {
-				logWarn("Engine will stop after the active strategy commits and flushes pending persistence: {}",
+				this.logWarn("Engine will stop after the active strategy commits and flushes pending persistence: {}",
 						this.getEngineId());
 			}
 		}
@@ -1814,69 +1941,52 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 	}
 
 	public File getDataDir() {
-		String subFolder = getRelatedEtlConf().getEtlRootDirectory();
+		String subFolder = this.getRelatedEtlConf().getEtlRootDirectory();
 
 		subFolder += FileUtilities.getPathSeparator() + "data";
 
-		subFolder += FileUtilities.getPathSeparator() + getRelatedEtlConf().getOriginAppLocationCode();
+		subFolder += FileUtilities.getPathSeparator() + this.getRelatedEtlConf().getOriginAppLocationCode();
 
 		return new File(subFolder);
 	}
 
 	public int getMaxRecordsPerProcessing() {
 
-		if (usesFileSource()) {
-			long recordCount = getMaxRecordId() >= getMinRecordId() ? getMaxRecordId() - getMinRecordId() + 1 : 0;
+		if (this.usesFileSource()) {
+			long recordCount = this.getMaxRecordId() >= this.getMinRecordId()
+					? this.getMaxRecordId() - this.getMinRecordId() + 1
+					: 0;
 
 			if (recordCount > 0) {
-				logFileBatchPolicy("processingBatch is ignored for FILE sources; all " + recordCount
+				this.logFileBatchPolicy("processingBatch is ignored for FILE sources; all " + recordCount
 						+ " records will be read in one pass");
 				return (int) Math.min(Integer.MAX_VALUE, recordCount);
 			}
 		}
 
-		return getController().getOperationConfig().getProcessingBatch();
+		return this.getController().getOperationConfig().getProcessingBatch();
 	}
 
 	private boolean usesFileSource() {
-		return getEtlItemConfiguration() != null && getEtlItemConfiguration().getResolvedSrcResource() != null
-				&& getEtlItemConfiguration().getResolvedSrcResource().getEndpoint().getType() == ConnectorType.FILE;
+		return this.getEtlItemConfiguration() != null && this.getEtlItemConfiguration().getResolvedSrcResource() != null
+				&& this.getEtlItemConfiguration().getResolvedSrcResource().getEndpoint()
+						.getType() == ConnectorType.FILE;
 	}
 
 	private void logFileBatchPolicy(String message) {
 
-		if (!fileBatchPolicyLogged) {
-			logInfo(message);
-			fileBatchPolicyLogged = true;
+		if (!this.fileBatchPolicyLogged) {
+			this.logInfo(message);
+			this.fileBatchPolicyLogged = true;
 		}
 	}
 
-	public int getMaxSupportedProcessors() {
-		return getController().getOperationConfig().getMaxSupportedProcessors();
-	}
-
-	public void setMaxSupportedProcessors(int maxSupportedProcessors) {
-		getController().getOperationConfig().setMaxSupportedProcessors(maxSupportedProcessors);
-	}
-
-	public void setMaxRecordsPerProcessing(int maxRecordsPerProcessing) {
-		getController().getOperationConfig().setProcessingBatch(maxRecordsPerProcessing);
-	}
-
 	private boolean mustRestartInTheEnd() {
-		return getController().mustRestartInTheEnd();
+		return this.getController().mustRestartInTheEnd();
 	}
 
 	public void logErr(String msg, Throwable throwable) {
 		LOG.err(msg, throwable);
-	}
-
-	public OperationController<T> getRelatedOperationController() {
-		return controller;
-	}
-
-	public EtlOperationConfig getRelatedEtlOperationConfig() {
-		return getRelatedOperationController().getOperationConfig();
 	}
 
 	public void logInfo(String msg) {
@@ -1922,45 +2032,18 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 		return this.getEngineId();
 	}
 
-	public static <T extends EtlDatabaseObject> Engine<T> init(OperationController<T> controller,
-			EtlItemConfiguration etlItemConfiguration, TableOperationProgressInfo tableOperationProgressInfo) {
-
-		Engine<T> monitor = new Engine<>(controller, etlItemConfiguration, tableOperationProgressInfo);
-
-		return monitor;
-	}
-
 	@Override
 	public void onStop() {
-		getTotalTimer().stop();
+		this.getTotalTimer().stop();
 
 		this.changeStatusToStopped();
 	}
 
 	@Override
 	public void onFinish() {
-		getTotalTimer().stop();
+		this.getTotalTimer().stop();
 
 		this.changeStatusToFinished();
-	}
-
-	@Override
-	public TimeController getTotalTimer() {
-		return getProgressMeter() != null ? getProgressMeter().getTotalTimer() : null;
-	}
-
-	@Override
-	public TimeController getProcessingTimer() {
-		return getProgressMeter() != null ? getProgressMeter().getProcessingTimer() : null;
-	}
-
-	@Override
-	public TimeController getPauseTimer() {
-		return getProgressMeter() != null ? getProgressMeter().getPauseTimer() : null;
-	}
-
-	public TableOperationProgressInfo getTableOperationProgressInfo() {
-		return tableOperationProgressInfo;
 	}
 
 	@Override
@@ -1970,7 +2053,8 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 
 	@Override
 	public boolean isStopped() {
-		if (isNotInitialized()) {
+
+		if (this.isNotInitialized()) {
 			return false;
 		}
 
@@ -1980,33 +2064,28 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 	@Override
 	public boolean isFinished() {
 
-		if (isNotInitialized()) {
+		if (this.isNotInitialized()) {
 			return false;
 		}
 
 		return MonitoredOperation.super.isFinished();
 	}
 
-	@Override
-	public int getWaitTimeToCheckStatus() {
-		return 5;
-	}
-
 	public synchronized void refreshProgressMeter(TaskProcessor<T> taskProcessor, Connection conn) throws DBException {
 		int newlyProcessedRecords = taskProcessor.getTaskResultInfo().countAllSuccessfulyProcessedRecords();
 
-		logDebug("REFRESHING PROGRESS METER FOR MORE " + newlyProcessedRecords + " RECORDS.");
+		this.logDebug("REFRESHING PROGRESS METER FOR MORE " + newlyProcessedRecords + " RECORDS.");
 		this.getProgressMeter().refresh("RUNNING", this.getProgressMeter().getTotal(),
 				this.getProgressMeter().getProcessed() + newlyProcessedRecords,
 				this.getThreadRecordIntervalsManager().getCurrentLastRecordId());
 
-		if (getRelatedOperationController().isResumable()) {
+		if (this.getRelatedOperationController().isResumable()) {
 			this.getTableOperationProgressInfo().save(conn);
 		}
 
-		logDebug("PROGRESS METER REFRESHED");
+		this.logDebug("PROGRESS METER REFRESHED");
 
-		reportProgress(taskProcessor);
+		this.reportProgress(taskProcessor);
 	}
 
 	public void reportProgress(TaskProcessor<T> taskProcessor) {
@@ -2017,6 +2096,7 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 		int qtyThreads = this.getRelatedEtlOperationConfig().getParallelProcessingStrategy().isMultiThreaded()
 				? this.getThreadRecordIntervalsManager().getMaxSupportedProcessors()
 				: 1;
+		long diff;
 
 		log.append("\n");
 		log.append("-----------\n");
@@ -2028,7 +2108,7 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 		log.append(formatReportLine("OPERATION", this.getEngineId()));
 		log.append("\n");
 
-		long diff = globalProgressMeter.getTotalToAnalyze() - globalProgressMeter.getTotal();
+		diff = globalProgressMeter.getTotalToAnalyze() - globalProgressMeter.getTotal();
 
 		if (!utilities.isBetween(diff, -10, 10)) {
 
@@ -2069,18 +2149,16 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 		this.logWarn(log.toString());
 	}
 
-	private static String formatReportLine(String label, Object value) {
-		return String.format("%-22s : %s%n", label, value);
-	}
-
 	public synchronized void requestDisplayOfEtlResult(JdbcTableDestinationConfiguration dstConf,
 			List<EtlDatabaseObject> resultObjs) {
+
+		List<EtlDatabaseObject> dstRecords;
 
 		if (this.getRecordsToDisplay() == null) {
 			this.setRecordsToDisplay(new HashMap<>());
 		}
 
-		List<EtlDatabaseObject> dstRecords = this.getRecordsToDisplay().get(dstConf.getTableName());
+		dstRecords = this.getRecordsToDisplay().get(dstConf.getTableName());
 
 		if (dstRecords == null) {
 			dstRecords = new ArrayList<>();
@@ -2089,10 +2167,6 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 		dstRecords.addAll(resultObjs);
 
 		this.getRecordsToDisplay().put(dstConf.getTableName(), dstRecords);
-	}
-
-	public int getCurrentIteration() {
-		return this.currentIteration;
 	}
 
 	@Override
@@ -2107,10 +2181,10 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 
 	private void performEngineFinalization() throws DBException, Exception {
 
-		if (!stopRequested()) {
+		if (!this.stopRequested()) {
 
-			if (!this.finishedByIntroMode && mustDoFinalCheck()) {
-				perfomeFinalization();
+			if (!this.finishedByIntroMode && this.mustDoFinalCheck()) {
+				this.perfomeFinalization();
 			}
 
 			if (this.getRecordsToDisplay() != null) {
@@ -2118,38 +2192,28 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 				for (JdbcTableDestinationConfiguration dstConf : this.getEtlItemConfiguration().getJdbcDestinations()) {
 
 					if (dstConf.getDstType().isConsole()) {
-						displayResultInConsole(this.getRecordsToDisplay().get(dstConf.getTableName()));
+						this.displayResultInConsole(this.getRecordsToDisplay().get(dstConf.getTableName()));
 					} else if (dstConf.getDstType().isPopUp()) {
-						displayResultInPopUp(this.getRecordsToDisplay().get(dstConf.getTableName()));
+						this.displayResultInPopUp(this.getRecordsToDisplay().get(dstConf.getTableName()));
 					} else {
 						throw new ForbiddenOperationException("Unsupported display method " + dstConf.getDstType());
 					}
 				}
 			}
 
-			if (!mustRestartInTheEnd()) {
-				changeStatusToFinished();
+			if (!this.mustRestartInTheEnd()) {
+				this.changeStatusToFinished();
 
-				if (getRelatedOperationController().isResumable()) {
+				if (this.getRelatedOperationController().isResumable()) {
 					// The finished snapshot of an item finished by the intro mode is only trusted
 					// while the intro mode is on: then the database is the reference again
-					getRelatedOperationController().markTableOperationAsFinished(this.getEtlItemConfiguration(),
+					this.getRelatedOperationController().markTableOperationAsFinished(this.getEtlItemConfiguration(),
 							this.finishedByIntroMode);
 				}
 
-				getRelatedOperationController().finalize(this);
+				this.getRelatedOperationController().finalize(this);
 			}
 		}
-	}
-
-	/**
-	 * @return true if the intro mode applies to this engine: intro mode on, ETL
-	 *         operation and not restarting in the end
-	 */
-	public boolean isIntroModeActive() {
-		return getRelatedEtlConf().introMode()
-				&& getRelatedEtlOperationConfig().getOperationType() == EtlOperationType.ETL
-				&& !mustRestartInTheEnd();
 	}
 
 	/**
@@ -2157,28 +2221,30 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 	 *         Without a known total, the analyzed record id range is used instead.
 	 */
 	private boolean introModeLimitReached() {
-		if (!isIntroModeActive()) {
+		EtlProgressMeter pm;
+
+		if (!this.isIntroModeActive()) {
 			return false;
 		}
 
-		EtlProgressMeter pm = getProgressMeter();
+		pm = this.getProgressMeter();
 
-		return IntroModeLimit.isReached(getRelatedEtlConf().getEffectiveIntroModePercentage(), pm.getTotal(),
+		return IntroModeLimit.isReached(this.getRelatedEtlConf().getEffectiveIntroModePercentage(), pm.getTotal(),
 				pm.getProcessed(), pm.getMinRecordId(), pm.getMaxRecordId(),
-				getCurrentIteration() > 0 ? getThreadRecordIntervalsManager().getCurrentLastRecordId() : 0);
+				this.getCurrentIteration() > 0 ? this.getThreadRecordIntervalsManager().getCurrentLastRecordId() : 0);
 	}
 
 	private void finishByIntroMode(ThreadRecordIntervalsManager<T> intervalManager) {
-		logWarn("INTRO MODE: FINISHING ETL CONFIG '" + getEtlItemConfiguration().getConfigCode().toUpperCase()
-				+ "' AFTER " + getProgressMeter().getProcessed() + " OF " + getProgressMeter().getTotal()
-				+ " RECORDS (" + getRelatedEtlConf().getEffectiveIntroModePercentage() + "%). STOPPED AT "
+		this.logWarn("INTRO MODE: FINISHING ETL CONFIG '" + this.getEtlItemConfiguration().getConfigCode().toUpperCase()
+				+ "' AFTER " + this.getProgressMeter().getProcessed() + " OF " + this.getProgressMeter().getTotal()
+				+ " RECORDS (" + this.getRelatedEtlConf().getEffectiveIntroModePercentage() + "%). STOPPED AT "
 				+ intervalManager.getCurrentLimits());
 
 		this.finishedByIntroMode = true;
 
 		intervalManager.setIntroModeFinished(true);
 
-		if (getRelatedOperationController().isResumable()) {
+		if (this.getRelatedOperationController().isResumable()) {
 			// Keeps where the processing stopped, so it can be resumed later
 			intervalManager.save();
 		}
@@ -2190,20 +2256,20 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 	public void perfomeFinalization() throws DBException, Exception {
 		this.finalCheckStatus = MigrationFinalCheckStatus.ONGOING;
 
-		logDebug("INITIALIZING FINAL CHECK...");
+		this.logDebug("INITIALIZING FINAL CHECK...");
 
-		if (getThreadRecordIntervalsManager().getFinalCheckIntervalsManager() == null) {
-			getThreadRecordIntervalsManager().initializeFinalCheckIntervalManager();
+		if (this.getThreadRecordIntervalsManager().getFinalCheckIntervalsManager() == null) {
+			this.getThreadRecordIntervalsManager().initializeFinalCheckIntervalManager();
 		}
 
-		getSearchParams().setFinalCheckStatus(finalCheckStatus);
+		this.getSearchParams().setFinalCheckStatus(this.finalCheckStatus);
 
-		getSearchParams()
-				.setThreadRecordIntervalsManager(getThreadRecordIntervalsManager().getFinalCheckIntervalsManager());
+		this.getSearchParams().setThreadRecordIntervalsManager(
+				this.getThreadRecordIntervalsManager().getFinalCheckIntervalsManager());
 
-		process(ParallelProcessingStrategyType.SINGLE_THREAD);
+		this.process(ParallelProcessingStrategyType.SINGLE_THREAD);
 
-		logDebug("FINAL CHECK FINISHED!");
+		this.logDebug("FINAL CHECK FINISHED!");
 
 		this.finalCheckStatus = MigrationFinalCheckStatus.DONE;
 	}
@@ -2217,6 +2283,7 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 		if (utilities.listHasElement(objs)) {
 			String header = utilities.generateTabDelimitedHeader(objs.get(0));
 			String separator = utilities.maskToken(header, header, '#');
+
 			System.out.println(separator);
 			System.out.println(header);
 			System.out.println(utilities.parseToTabDelimitedWithoutHeader(objs));
@@ -2224,5 +2291,17 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 		} else {
 			System.out.println("No result");
 		}
+	}
+
+	public static <T extends EtlDatabaseObject> Engine<T> init(OperationController<T> controller,
+			EtlItemConfiguration etlItemConfiguration, TableOperationProgressInfo tableOperationProgressInfo) {
+
+		Engine<T> monitor = new Engine<>(controller, etlItemConfiguration, tableOperationProgressInfo);
+
+		return monitor;
+	}
+
+	private static String formatReportLine(String label, Object value) {
+		return String.format("%-22s : %s%n", label, value);
 	}
 }

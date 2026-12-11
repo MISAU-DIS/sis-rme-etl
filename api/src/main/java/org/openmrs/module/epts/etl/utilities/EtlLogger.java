@@ -12,6 +12,8 @@ import org.slf4j.event.Level;
 
 public class EtlLogger {
 
+	// private final Level level;
+
 	private static final CommonUtilities utilities = CommonUtilities.getInstance();
 
 	private final Map<String, AtomicLong> lastLogByKey = new ConcurrentHashMap<>();
@@ -20,9 +22,8 @@ public class EtlLogger {
 
 	private final Logger logger;
 
-	// private final Level level;
-
 	private volatile boolean blocked;
+
 	private Class<?> clazz;
 
 	public <T> EtlLogger(Class<T> clazz) {
@@ -37,16 +38,23 @@ public class EtlLogger {
 		this.blocked = false;
 	}
 
-	public Class<?> getClazz() {
-		return clazz;
+	/*
+	 * public Level getLevel() { return level; }
+	 */
+	public Logger getLogger() {
+		return this.logger;
 	}
 
-	public static <T> EtlLogger getLogger(Class<T> clazz) {
-		return new EtlLogger(clazz);
+	public boolean isBlocked() {
+		return this.blocked;
+	}
+
+	public Class<?> getClazz() {
+		return this.clazz;
 	}
 
 	public double getElapsedTimeSinceLastEffectiveLogInSeconds() {
-		long last = lastEffectiveLogTimeMillis.get();
+		long last = this.lastEffectiveLogTimeMillis.get();
 
 		if (last < 0) {
 			return -1;
@@ -56,23 +64,27 @@ public class EtlLogger {
 	}
 
 	public void warn(String msg, double logIntervalInSeconds, boolean suppressIfAnyRecentLog) {
-		warn(msg, msg, logIntervalInSeconds, suppressIfAnyRecentLog);
+		this.warn(msg, msg, logIntervalInSeconds, suppressIfAnyRecentLog);
 	}
 
 	public void warn(String msg, Object... arguments) {
-		log(Level.WARN, msg, null, arguments);
+		this.log(Level.WARN, msg, null, arguments);
 	}
 
 	public void warn(String key, String msg, double logIntervalInSeconds, boolean suppressIfAnyRecentLog) {
 
-		if (!isEnabled(Level.WARN)) {
+		long now;
+		long intervalMillis;
+		AtomicLong lastLogTime;
+
+		if (!this.isEnabled(Level.WARN)) {
 			return;
 		}
 
-		long now = System.currentTimeMillis();
-		long intervalMillis = (long) (logIntervalInSeconds * 1000);
+		now = System.currentTimeMillis();
+		intervalMillis = (long) (logIntervalInSeconds * 1000);
 
-		AtomicLong lastLogTime = lastLogByKey.computeIfAbsent(key, k -> new AtomicLong(-1));
+		lastLogTime = this.lastLogByKey.computeIfAbsent(key, k -> new AtomicLong(-1));
 
 		while (true) {
 
@@ -85,7 +97,7 @@ public class EtlLogger {
 
 			// 2. opcionalmente suprimir se QUALQUER log foi exibido recentemente
 			if (suppressIfAnyRecentLog) {
-				long lastGlobalLog = lastEffectiveLogTimeMillis.get();
+				long lastGlobalLog = this.lastEffectiveLogTimeMillis.get();
 
 				if (lastGlobalLog > 0 && now - lastGlobalLog < intervalMillis) {
 					return;
@@ -93,61 +105,63 @@ public class EtlLogger {
 			}
 
 			if (lastLogTime.compareAndSet(lastForThisKey, now)) {
-				warn(msg);
+				this.warn(msg);
 				return;
 			}
 		}
 	}
 
 	public void warn(String msg) {
-		log(Level.WARN, msg, null);
+		this.log(Level.WARN, msg, null);
 	}
 
 	public void info(String msg) {
-		log(Level.INFO, msg, null);
+		this.log(Level.INFO, msg, null);
 	}
 
 	public void err(String msg, Exception e) {
-		log(Level.ERROR, msg, e);
+		this.log(Level.ERROR, msg, e);
 	}
 
 	public void debug(String msg) {
-		log(Level.DEBUG, msg, null);
+		this.log(Level.DEBUG, msg, null);
 	}
 
 	public void trace(String msg) {
-		log(Level.TRACE, msg, null);
+		this.log(Level.TRACE, msg, null);
 	}
 
 	public void err(String msg, Object... arguments) {
-		log(Level.ERROR, msg, null, arguments);
+		this.log(Level.ERROR, msg, null, arguments);
 	}
 
 	public void info(String msg, Object... arguments) {
-		log(Level.INFO, msg, null, arguments);
+		this.log(Level.INFO, msg, null, arguments);
 	}
 
 	public void trace(String msg, Object... arguments) {
-		log(Level.TRACE, msg, null, arguments);
+		this.log(Level.TRACE, msg, null, arguments);
 	}
 
 	public void debug(String msg, Object... arguments) {
-		log(Level.DEBUG, msg, null, arguments);
+		this.log(Level.DEBUG, msg, null, arguments);
 	}
 
 	private boolean log(Level msgLevel, String msg, Throwable throwable) {
 		Object[] arguments = null;
 
-		return log(msgLevel, msg, throwable, arguments);
+		return this.log(msgLevel, msg, throwable, arguments);
 	}
 
 	private boolean log(Level msgLevel, String msg, Throwable throwable, Object... arguments) {
+
+		String finalMsg;
 
 		if (!this.isEnabled(msgLevel)) {
 			return false;
 		}
 
-		String finalMsg = putAdditionalInfoOnLog(msg);
+		finalMsg = this.putAdditionalInfoOnLog(msg);
 
 		switch (msgLevel) {
 		case ERROR:
@@ -156,63 +170,80 @@ public class EtlLogger {
 			}
 
 			if (arguments != null) {
-				logger.error(finalMsg, arguments);
+				this.logger.error(finalMsg, arguments);
 			} else {
-				logger.error(finalMsg, throwable);
+				this.logger.error(finalMsg, throwable);
 			}
 
 			break;
 
 		case WARN:
-			logger.warn(finalMsg, arguments);
+			this.logger.warn(finalMsg, arguments);
 			break;
 
 		case INFO:
-			logger.info(finalMsg, arguments);
+			this.logger.info(finalMsg, arguments);
 			break;
 
 		case DEBUG:
-			logger.debug(finalMsg, arguments);
+			this.logger.debug(finalMsg, arguments);
 			break;
 
 		case TRACE:
-			logger.trace(finalMsg, arguments);
+			this.logger.trace(finalMsg, arguments);
 			break;
 
 		default:
 			return false;
 		}
 
-		lastEffectiveLogTimeMillis.set(System.currentTimeMillis());
+		this.lastEffectiveLogTimeMillis.set(System.currentTimeMillis());
 
 		return true;
 
 	}
 
 	private boolean isEnabled(Level msgLevel) {
-		if (blocked) {
+
+		if (this.blocked) {
 			return false;
 		}
 
 		switch (msgLevel) {
 		case ERROR:
-			return logger.isErrorEnabled();
+			return this.logger.isErrorEnabled();
 
 		case WARN:
-			return logger.isWarnEnabled();
+			return this.logger.isWarnEnabled();
 
 		case INFO:
-			return logger.isInfoEnabled();
+			return this.logger.isInfoEnabled();
 
 		case DEBUG:
-			return logger.isDebugEnabled();
+			return this.logger.isDebugEnabled();
 
 		case TRACE:
-			return logger.isTraceEnabled();
+			return this.logger.isTraceEnabled();
 
 		default:
 			return false;
 		}
+	}
+
+	String putAdditionalInfoOnLog(String msg) {
+		return msg;
+	}
+
+	public void block() {
+		this.blocked = true;
+	}
+
+	public void unblock() {
+		this.blocked = false;
+	}
+
+	public static <T> EtlLogger getLogger(Class<T> clazz) {
+		return new EtlLogger(clazz);
 	}
 
 	public static Level determineLogLevel() {
@@ -227,28 +258,5 @@ public class EtlLogger {
 		} catch (Exception e) {
 			throw new ForbiddenOperationException("Unsupported Log Level [" + log + "]");
 		}
-	}
-
-	String putAdditionalInfoOnLog(String msg) {
-		return msg;
-	}
-
-	public boolean isBlocked() {
-		return blocked;
-	}
-
-	public void block() {
-		this.blocked = true;
-	}
-
-	public void unblock() {
-		this.blocked = false;
-	}
-
-	/*
-	 * public Level getLevel() { return level; }
-	 */
-	public Logger getLogger() {
-		return logger;
 	}
 }

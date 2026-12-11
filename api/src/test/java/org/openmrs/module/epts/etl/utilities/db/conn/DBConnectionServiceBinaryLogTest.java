@@ -21,50 +21,6 @@ import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
 
 class DBConnectionServiceBinaryLogTest {
 
-	private static DBConnectionService mysqlService(Boolean binaryLogWriting) {
-		DBConnectionInfo info = new DBConnectionInfo();
-		info.setDataBaseUserName("u");
-		info.setDataBaseUserPassword("p");
-		info.setDriveClassName("com.mysql.cj.jdbc.Driver");
-		info.setConnectionURI("jdbc:mysql://localhost/binlog_" + UUID.randomUUID().toString().replace("-", ""));
-		info.setBinaryLogWriting(binaryLogWriting);
-
-		return DBConnectionService.init(info);
-	}
-
-	/** A connection that records the SQL executed through its statements. */
-	private static Connection recordingConnection(List<String> executed, boolean failOnSet) {
-		return (Connection) Proxy.newProxyInstance(DBConnectionServiceBinaryLogTest.class.getClassLoader(),
-				new Class<?>[] { Connection.class }, (proxy, method, args) -> {
-					switch (method.getName()) {
-						case "isWrapperFor":
-							return false;
-						case "hashCode":
-							return System.identityHashCode(proxy);
-						case "equals":
-							return proxy == args[0];
-						case "createStatement":
-							return Proxy.newProxyInstance(DBConnectionServiceBinaryLogTest.class.getClassLoader(),
-									new Class<?>[] { Statement.class }, (st, m, a) -> {
-										switch (m.getName()) {
-											case "execute":
-												if (failOnSet) {
-													throw new SQLException("Access denied; you need SUPER", "42000", 1227);
-												}
-												executed.add((String) a[0]);
-												return false;
-											case "close":
-												return null;
-											default:
-												throw new AssertionError("Unexpected statement call: " + m.getName());
-										}
-									});
-						default:
-							throw new AssertionError("Unexpected JDBC call: " + method.getName());
-					}
-				});
-	}
-
 	@Test
 	void serverDefaultMustNotTouchTheSession() throws Exception {
 		DBConnectionService service = mysqlService(null);
@@ -130,5 +86,58 @@ class DBConnectionServiceBinaryLogTest {
 
 		service.useServerDefaultBinaryLogWriting();
 		assertNull(service.getBinaryLogWriting());
+	}
+
+	private static DBConnectionService mysqlService(Boolean binaryLogWriting) {
+		DBConnectionInfo info = new DBConnectionInfo();
+
+		info.setDataBaseUserName("u");
+		info.setDataBaseUserPassword("p");
+		info.setDriveClassName("com.mysql.cj.jdbc.Driver");
+		info.setConnectionURI("jdbc:mysql://localhost/binlog_" + UUID.randomUUID().toString().replace("-", ""));
+		info.setBinaryLogWriting(binaryLogWriting);
+
+		return DBConnectionService.init(info);
+	}
+
+	/** A connection that records the SQL executed through its statements. */
+	private static Connection recordingConnection(List<String> executed, boolean failOnSet) {
+		return (Connection) Proxy.newProxyInstance(DBConnectionServiceBinaryLogTest.class.getClassLoader(),
+				new Class<?>[] { Connection.class }, (proxy, method, args) -> {
+
+					switch (method.getName()) {
+					case "isWrapperFor":
+						return false;
+
+					case "hashCode":
+						return System.identityHashCode(proxy);
+
+					case "equals":
+						return proxy == args[0];
+
+					case "createStatement":
+						return Proxy.newProxyInstance(DBConnectionServiceBinaryLogTest.class.getClassLoader(),
+								new Class<?>[] { Statement.class }, (st, m, a) -> {
+
+									switch (m.getName()) {
+									case "execute":
+										if (failOnSet) {
+											throw new SQLException("Access denied; you need SUPER", "42000", 1227);
+										}
+										executed.add((String) a[0]);
+										return false;
+
+									case "close":
+										return null;
+
+									default:
+										throw new AssertionError("Unexpected statement call: " + m.getName());
+									}
+								});
+
+					default:
+						throw new AssertionError("Unexpected JDBC call: " + method.getName());
+					}
+				});
 	}
 }

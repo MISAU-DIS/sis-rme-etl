@@ -1,7 +1,8 @@
 package org.openmrs.module.epts.etl.conf;
 
 /**
- * The "comparison" form of a validator: the parts of an expression given separately.
+ * The "comparison" form of a validator: the parts of an expression given
+ * separately.
  *
  * <pre>
  * "comparison": {
@@ -11,9 +12,10 @@ package org.openmrs.module.epts.etl.conf;
  * }
  * </pre>
  *
- * The operands are written like the operands of an expression (a literal or SQL(...)); they can also
- * be a JSON number, boolean or (for IN / NOT IN) a JSON list. The rightOperand is not used with IS
- * [NOT] NULL and [NOT] EXISTS (with EXISTS the query is the leftOperand).
+ * The operands are written like the operands of an expression (a literal or
+ * SQL(...)); they can also be a JSON number, boolean or (for IN / NOT IN) a
+ * JSON list. The rightOperand is not used with IS [NOT] NULL and [NOT] EXISTS
+ * (with EXISTS the query is the leftOperand).
  */
 public class ValidatorComparison {
 
@@ -24,7 +26,7 @@ public class ValidatorComparison {
 	private Object rightOperand;
 
 	public Object getLeftOperand() {
-		return leftOperand;
+		return this.leftOperand;
 	}
 
 	public void setLeftOperand(Object leftOperand) {
@@ -32,7 +34,7 @@ public class ValidatorComparison {
 	}
 
 	public String getOperator() {
-		return operator;
+		return this.operator;
 	}
 
 	public void setOperator(String operator) {
@@ -40,7 +42,7 @@ public class ValidatorComparison {
 	}
 
 	public Object getRightOperand() {
-		return rightOperand;
+		return this.rightOperand;
 	}
 
 	public void setRightOperand(Object rightOperand) {
@@ -48,6 +50,6 @@ public class ValidatorComparison {
 	}
 
 	public ValidatorCheckExpression toExpression() {
-		return ValidatorCheckExpression.of(leftOperand, operator, rightOperand);
+		return ValidatorCheckExpression.of(this.leftOperand, this.operator, this.rightOperand);
 	}
 }

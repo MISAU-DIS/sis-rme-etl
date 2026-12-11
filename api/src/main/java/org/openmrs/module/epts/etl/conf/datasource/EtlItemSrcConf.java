@@ -12,15 +12,32 @@ import org.openmrs.module.epts.etl.utilities.db.conn.DBConnectionInfo;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
 
 /**
- * This class represent a table which can act as source of {@link JdbcTablePrimaryDataSourceConfiguration} or
- * {@link JdbcTableDestinationConfiguration}. This allow the dynamic configuration of
- * {@link EtlItemConfiguration}
+ * This class represent a table which can act as source of
+ * {@link JdbcTablePrimaryDataSourceConfiguration} or
+ * {@link JdbcTableDestinationConfiguration}. This allow the dynamic
+ * configuration of {@link EtlItemConfiguration}
  */
 public class EtlItemSrcConf extends JdbcTablePrimaryDataSourceConfiguration {
 
 	private List<AuxExtractTable> auxExtractTable;
 
 	private EtlItemConfiguration relatedItemConf;
+
+	public List<AuxExtractTable> getAuxExtractTable() {
+		return this.auxExtractTable;
+	}
+
+	public void setAuxExtractTable(List<AuxExtractTable> auxExtractTable) {
+		this.auxExtractTable = auxExtractTable;
+	}
+
+	public EtlItemConfiguration getRelatedItemConf() {
+		return this.relatedItemConf;
+	}
+
+	public void setRelatedItemConf(EtlItemConfiguration relatedItemConf) {
+		this.relatedItemConf = relatedItemConf;
+	}
 
 	@Override
 	public Boolean isGeneric() {
@@ -30,29 +47,6 @@ public class EtlItemSrcConf extends JdbcTablePrimaryDataSourceConfiguration {
 	@Override
 	public EtlItemConfiguration getParentConf() {
 		return this.relatedItemConf;
-	}
-
-	public List<AuxExtractTable> getAuxExtractTable() {
-		return auxExtractTable;
-	}
-
-	public void setAuxExtractTable(List<AuxExtractTable> auxExtractTable) {
-		this.auxExtractTable = auxExtractTable;
-	}
-
-	public EtlItemConfiguration getRelatedItemConf() {
-		return relatedItemConf;
-	}
-
-	public void setRelatedItemConf(EtlItemConfiguration relatedItemConf) {
-		this.relatedItemConf = relatedItemConf;
-	}
-
-	@Override
-	public void loadOwnElements(EtlDatabaseObject schemaInfo, Connection conn) throws DBException {
-		this.tryToLoadAuxExtraJoinTable(schemaInfo, conn);
-
-		this.setFullLoaded(true);
 	}
 
 	@Override
@@ -68,12 +62,19 @@ public class EtlItemSrcConf extends JdbcTablePrimaryDataSourceConfiguration {
 	@Override
 	@SuppressWarnings("unchecked")
 	public void setJoiningTable(List<? extends JoinableEntity> joiningTable) {
-		setAuxExtractTable((List<AuxExtractTable>) joiningTable);
+		this.setAuxExtractTable((List<AuxExtractTable>) joiningTable);
 	}
 
 	@Override
 	public Boolean isJoinable() {
 		return false_();
+	}
+
+	@Override
+	public void loadOwnElements(EtlDatabaseObject schemaInfo, Connection conn) throws DBException {
+		this.tryToLoadAuxExtraJoinTable(schemaInfo, conn);
+
+		this.setFullLoaded(true);
 	}
 
 	@Override

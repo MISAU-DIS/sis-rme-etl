@@ -14,6 +14,7 @@ public final class PhysicalTableIdentity {
 	private final String catalog;
 	private final String schema;
 	private final String tableName;
+
 	public PhysicalTableIdentity(String connectionUrl, String databaseUser, String catalog, String schema,
 			String tableName) {
 		this.connectionUrl = normalize(connectionUrl);
@@ -23,54 +24,60 @@ public final class PhysicalTableIdentity {
 		this.tableName = normalize(tableName);
 	}
 
-	private static String normalize(String value) {
-		return value == null ? "" : value.trim();
-	}
-
 	public String getConnectionUrl() {
-		return connectionUrl;
+		return this.connectionUrl;
 	}
 
 	public String getDatabaseUser() {
-		return databaseUser;
+		return this.databaseUser;
 	}
 
 	public String getCatalog() {
-		return catalog;
+		return this.catalog;
 	}
 
 	public String getSchema() {
-		return schema;
+		return this.schema;
 	}
 
 	public String getTableName() {
-		return tableName;
+		return this.tableName;
 	}
 
 	public PhysicalTableKey toPersistentKey(String logicalDatabaseId, String databaseDialect) {
-		return new PhysicalTableKey(logicalDatabaseId, databaseDialect, catalog, schema, tableName);
+		return new PhysicalTableKey(logicalDatabaseId, databaseDialect, this.catalog, this.schema, this.tableName);
 	}
 
 	@Override
 	public int hashCode() {
-		return Objects.hash(connectionUrl, databaseUser, catalog, schema, tableName);
+		return Objects.hash(this.connectionUrl, this.databaseUser, this.catalog, this.schema, this.tableName);
 	}
 
 	@Override
 	public boolean equals(Object obj) {
-		if (this == obj)
-			return true;
-		if (!(obj instanceof PhysicalTableIdentity))
-			return false;
-		PhysicalTableIdentity other = (PhysicalTableIdentity) obj;
+		PhysicalTableIdentity other;
 
-		return Objects.equals(connectionUrl, other.connectionUrl) && Objects.equals(databaseUser, other.databaseUser)
-				&& Objects.equals(catalog, other.catalog) && Objects.equals(schema, other.schema)
-				&& Objects.equals(tableName, other.tableName);
+		if (this == obj) {
+			return true;
+		}
+
+		if (!(obj instanceof PhysicalTableIdentity)) {
+			return false;
+		}
+		other = (PhysicalTableIdentity) obj;
+
+		return Objects.equals(this.connectionUrl, other.connectionUrl)
+				&& Objects.equals(this.databaseUser, other.databaseUser) && Objects.equals(this.catalog, other.catalog)
+				&& Objects.equals(this.schema, other.schema) && Objects.equals(this.tableName, other.tableName);
 	}
 
 	@Override
 	public String toString() {
-		return connectionUrl + "|" + databaseUser + "|" + catalog + "|" + schema + "." + tableName;
+		return this.connectionUrl + "|" + this.databaseUser + "|" + this.catalog + "|" + this.schema + "."
+				+ this.tableName;
+	}
+
+	private static String normalize(String value) {
+		return value == null ? "" : value.trim();
 	}
 }

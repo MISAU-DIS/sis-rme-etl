@@ -64,28 +64,6 @@ public class QueryDataSourceConfig extends AbstractEtlDataConfiguration
 
 	private transient ConnectorResource resolvedResource;
 
-	@Override
-	public ConnectorResourceConfiguration getResource() {
-		return resource;
-	}
-
-	@Override
-	public void setResource(ConnectorResourceConfiguration resource) {
-		this.resource = resource;
-	}
-
-	@Override
-	@JsonIgnore
-	public ConnectorResource getResolvedResource() {
-		return resolvedResource;
-	}
-
-	@Override
-	@JsonIgnore
-	public void setResolvedResource(ConnectorResource resolvedResource) {
-		this.resolvedResource = resolvedResource;
-	}
-
 	private final String stringLock = new String("LOCK_STRING");
 
 	private String name;
@@ -113,6 +91,7 @@ public class QueryDataSourceConfig extends AbstractEtlDataConfiguration
 	private Boolean doNotLoadFields;
 
 	private RelationshipResolutionStrategy relationshipResolutionStrategy;
+
 	private ActionOnEtlIssue onMultipleSrcObjectsFound;
 
 	private String applyCondition;
@@ -130,71 +109,100 @@ public class QueryDataSourceConfig extends AbstractEtlDataConfiguration
 	public QueryDataSourceConfig(String query, PrimaryDataSourceConfiguration relatedPrimaryDataSource) {
 		this();
 
-		setRelatedPrimaryDataSource(relatedPrimaryDataSource);
+		this.setRelatedPrimaryDataSource(relatedPrimaryDataSource);
 
-		setQuery(query);
+		this.setQuery(query);
 	}
 
 	@Override
-	public List<String> getExcludedFieldsFromObjectDesc() {
-		return this.excludedFieldsFromObjectDesc;
-	}
-
-	public void setExcludedFieldsFromObjectDesc(List<String> excludedFieldsFromObjectDesc) {
-		this.excludedFieldsFromObjectDesc = excludedFieldsFromObjectDesc;
-	}
-
-	public ActionOnEtlIssue getOnMultipleSrcObjectsFound() {
-		return onMultipleSrcObjectsFound;
-	}
-
-	public void setOnMultipleSrcObjectsFound(ActionOnEtlIssue onMultipleSrcObjectsFound) {
-		this.onMultipleSrcObjectsFound = onMultipleSrcObjectsFound;
+	public ConnectorResourceConfiguration getResource() {
+		return this.resource;
 	}
 
 	@Override
-	public ActionOnEtlIssue onMultipleSrcObjectsFound() {
-		return this.onMultipleSrcObjectsFound != null ? this.onMultipleSrcObjectsFound
-				: EtlAdditionalDataSource.super.onMultipleSrcObjectsFound();
-	}
-
-	public RelationshipResolutionStrategy getRelationshipResolutionStrategy() {
-		return relationshipResolutionStrategy;
-	}
-
-	public void setRelationshipResolutionStrategy(RelationshipResolutionStrategy relationshipResolutionStrategy) {
-		this.relationshipResolutionStrategy = relationshipResolutionStrategy;
-	}
-
-	public RelationshipResolutionStrategy relationshipResolutionStrategy() {
-		return this.relationshipResolutionStrategy;
-	}
-
-	public Boolean isDoNotLoadFields() {
-		return isTrue(doNotLoadFields) || (this.hasFields() && isFullLoaded());
-	}
-
-	public void setDoNotLoadFields(Boolean doNotLoadFields) {
-		this.doNotLoadFields = doNotLoadFields;
+	public void setResource(ConnectorResourceConfiguration resource) {
+		this.resource = resource;
 	}
 
 	@Override
-	public EtlTemplateInfo getTemplate() {
-		return template;
+	@JsonIgnore
+	public ConnectorResource getResolvedResource() {
+		return this.resolvedResource;
 	}
 
 	@Override
-	public void setTemplate(EtlTemplateInfo template) {
-		this.template = template;
+	@JsonIgnore
+	public void setResolvedResource(ConnectorResource resolvedResource) {
+		this.resolvedResource = resolvedResource;
+	}
+
+	public String getName() {
+		return this.name;
+	}
+
+	public void setName(String name) {
+		this.name = name;
+	}
+
+	public String getQuery() {
+
+		if (!utilities.stringHasValue(this.query) && utilities.stringHasValue(this.getScript())) {
+			this.loadQueryFromFile();
+		}
+
+		if (!utilities.stringHasValue(this.query)) {
+			throw new ForbiddenOperationException("No query was defined!");
+		}
+
+		return utilities.removeNewline(this.query);
+	}
+
+	public void setQuery(String query) {
+		this.query = query;
+	}
+
+	public String getScript() {
+		return this.script;
+	}
+
+	public void setScript(String script) {
+		this.script = script;
+	}
+
+	public List<Field> getFields() {
+		return this.fields;
+	}
+
+	public void setFields(List<Field> fields) {
+		this.fields = fields;
+	}
+
+	public Boolean isFullLoaded() {
+		return isTrue(this.fullLoaded);
 	}
 
 	@Override
-	public DatabaseObjectLoaderHelper getLoadHealper() {
-		return this.loadHealper;
+	public PrimaryDataSourceConfiguration getRelatedPrimaryDataSource() {
+		return this.relatedPrimaryDataSource;
 	}
 
-	public void setLoadHealper(DatabaseObjectLoaderHelper loadHealper) {
-		this.loadHealper = loadHealper;
+	@Override
+	public void setRelatedPrimaryDataSource(PrimaryDataSourceConfiguration primaryDataSource) {
+		this.relatedPrimaryDataSource = primaryDataSource;
+
+		if (primaryDataSource != null && primaryDataSource.getEtlSide() != null) {
+			super.setEtlSide(primaryDataSource.getEtlSide());
+		}
+	}
+
+	@JsonIgnore
+	@Override
+	public Class<? extends EtlDatabaseObject> getEtlRecordClass() throws ForbiddenOperationException {
+		return this.etlRecordClass;
+	}
+
+	public void setEtlRecordClass(Class<? extends EtlDatabaseObject> syncRecordClass) {
+		this.etlRecordClass = syncRecordClass;
 	}
 
 	@Override
@@ -207,65 +215,191 @@ public class QueryDataSourceConfig extends AbstractEtlDataConfiguration
 	}
 
 	@Override
-	public PrimaryDataSourceConfiguration getRelatedPrimaryDataSource() {
-		return relatedPrimaryDataSource;
+	public DatabaseObjectLoaderHelper getLoadHealper() {
+		return this.loadHealper;
+	}
+
+	public void setLoadHealper(DatabaseObjectLoaderHelper loadHealper) {
+		this.loadHealper = loadHealper;
+	}
+
+	public PreparedQuery getDefaultPreparedQuery() {
+		return this.defaultPreparedQuery;
+	}
+
+	public void setDefaultPreparedQuery(PreparedQuery defaultPreparedQuery) {
+		this.defaultPreparedQuery = defaultPreparedQuery;
 	}
 
 	@Override
-	public void setRelatedPrimaryDataSource(PrimaryDataSourceConfiguration primaryDataSource) {
-		this.relatedPrimaryDataSource = primaryDataSource;
-
-		if (primaryDataSource != null && primaryDataSource.getEtlSide() != null) {
-			setEtlSide(primaryDataSource.getEtlSide());
-		}
+	public EtlTemplateInfo getTemplate() {
+		return this.template;
 	}
 
-	public String getScript() {
-		return script;
+	@Override
+	public void setTemplate(EtlTemplateInfo template) {
+		this.template = template;
 	}
 
-	public void setScript(String script) {
-		this.script = script;
+	public Boolean isDoNotLoadFields() {
+		return isTrue(this.doNotLoadFields) || (this.hasFields() && this.isFullLoaded());
 	}
 
-	public List<Field> getFields() {
-		return fields;
+	public void setDoNotLoadFields(Boolean doNotLoadFields) {
+		this.doNotLoadFields = doNotLoadFields;
 	}
 
-	public void setFields(List<Field> fields) {
-		this.fields = fields;
+	public RelationshipResolutionStrategy getRelationshipResolutionStrategy() {
+		return this.relationshipResolutionStrategy;
 	}
 
-	public String getName() {
-		return name;
+	public void setRelationshipResolutionStrategy(RelationshipResolutionStrategy relationshipResolutionStrategy) {
+		this.relationshipResolutionStrategy = relationshipResolutionStrategy;
 	}
 
-	public void setName(String name) {
-		this.name = name;
+	public ActionOnEtlIssue getOnMultipleSrcObjectsFound() {
+		return this.onMultipleSrcObjectsFound;
 	}
 
-	public String getQuery() {
+	public void setOnMultipleSrcObjectsFound(ActionOnEtlIssue onMultipleSrcObjectsFound) {
+		this.onMultipleSrcObjectsFound = onMultipleSrcObjectsFound;
+	}
 
-		if (!utilities.stringHasValue(this.query) && utilities.stringHasValue(this.getScript())) {
-			loadQueryFromFile();
-		}
+	public String getApplyCondition() {
+		return this.applyCondition;
+	}
 
-		if (!utilities.stringHasValue(this.query)) {
-			throw new ForbiddenOperationException("No query was defined!");
-		}
+	public void setApplyCondition(String applyCondition) {
+		this.applyCondition = applyCondition;
+	}
 
-		return utilities.removeNewline(this.query);
+	@Override
+	public List<String> getExcludedFieldsFromObjectDesc() {
+		return this.excludedFieldsFromObjectDesc;
+	}
+
+	public void setExcludedFieldsFromObjectDesc(List<String> excludedFieldsFromObjectDesc) {
+		this.excludedFieldsFromObjectDesc = excludedFieldsFromObjectDesc;
+	}
+
+	public EtlConfiguration getRelatedEtlConf() {
+		return this.relatedEtlConfiguration != null ? this.relatedEtlConfiguration
+				: this.relatedPrimaryDataSource != null ? this.relatedPrimaryDataSource.getRelatedEtlConf() : null;
+	}
+
+	public void setRelatedEtlConf(EtlConfiguration relatedEtlConfiguration) {
+		this.relatedEtlConfiguration = relatedEtlConfiguration;
+	}
+
+	@Override
+	public EtlDataConfiguration getParentConf() {
+		return this.relatedPrimaryDataSource;
+	}
+
+	@Override
+	public File getPOJOSourceFilesDirectory() {
+		return this.getRelatedEtlConf().getPOJOSourceFilesDirectory();
+	}
+
+	@Override
+	public String getObjectName() {
+		return this.name;
+	}
+
+	@Override
+	public PrimaryKey getPrimaryKey() {
+		return null;
+	}
+
+	@Override
+	public String getSharePkWith() {
+		return null;
+	}
+
+	@Override
+	public Boolean isMetadata() {
+		return Boolean.FALSE;
+	}
+
+	@Override
+	public File getPOJOCopiledFilesDirectory() {
+		return this.getRelatedEtlConf().getPOJOCompiledFilesDirectory();
+	}
+
+	@Override
+	public List<File> getClassPath() {
+		return this.getRelatedEtlConf().getClassPathAsFiles();
+	}
+
+	@Override
+	public Boolean isDestinationInstallationType() {
+		return Boolean.FALSE;
+	}
+
+	@Override
+	public List<ParentTable> getParentRefInfo() {
+		return null;
+	}
+
+	@Override
+	public List<ChildTable> getChildRefInfo() {
+		return null;
+	}
+
+	@Override
+	public String getAlias() {
+		return this.getName();
+	}
+
+	@Override
+	public DBConnectionInfo getRelatedConnInfo() {
+		return EtlAdditionalDataSource.super.getRelatedConnInfo();
+	}
+
+	@Override
+	public Boolean isMustLoadChildrenInfo() {
+		return false_();
+	}
+
+	public String getDesc() {
+		return this.hasName() ? this.getName() : this.getQuery();
+	}
+
+	@Override
+	public ActionOnEtlIssue getGeneralBehaviourOnEtlException() {
+		return this.relatedPrimaryDataSource != null ? this.relatedPrimaryDataSource.getGeneralBehaviourOnEtlException()
+				: this.getRelatedEtlConf().getGeneralBehaviourOnEtlException();
+	}
+
+	@Override
+	public String getCondition() {
+		return this.applyCondition;
+	}
+
+	@Override
+	public List<String> getIgnorableFields() {
+		return null;
+	}
+
+	@Override
+	public ActionOnEtlIssue onMultipleSrcObjectsFound() {
+		return this.onMultipleSrcObjectsFound != null ? this.onMultipleSrcObjectsFound
+				: EtlAdditionalDataSource.super.onMultipleSrcObjectsFound();
+	}
+
+	public RelationshipResolutionStrategy relationshipResolutionStrategy() {
+		return this.relationshipResolutionStrategy;
 	}
 
 	private void loadQueryFromFile() {
-		String pathToScript = getRelatedEtlConf().getSqlScriptsDirectory().getAbsolutePath() + File.separator
+		String pathToScript = this.getRelatedEtlConf().getSqlScriptsDirectory().getAbsolutePath() + File.separator
 				+ this.script;
 
 		try {
 
 			String query = new String(Files.readAllBytes(Paths.get(pathToScript)));
 
-			query = EtlDataConfiguration.resolvePlaceholders(query, null, retrieveAllAvailableTemplateParameters(),
+			query = EtlDataConfiguration.resolvePlaceholders(query, null, this.retrieveAllAvailableTemplateParameters(),
 					false);
 
 			this.setQuery(query);
@@ -273,14 +407,6 @@ public class QueryDataSourceConfig extends AbstractEtlDataConfiguration
 		} catch (IOException e) {
 			throw new RuntimeException(e);
 		}
-	}
-
-	public void setQuery(String query) {
-		this.query = query;
-	}
-
-	public Boolean isFullLoaded() {
-		return isTrue(fullLoaded);
 	}
 
 	@Override
@@ -296,36 +422,30 @@ public class QueryDataSourceConfig extends AbstractEtlDataConfiguration
 		}
 	}
 
-	public PreparedQuery getDefaultPreparedQuery() {
-		return defaultPreparedQuery;
-	}
-
-	public void setDefaultPreparedQuery(PreparedQuery defaultPreparedQuery) {
-		this.defaultPreparedQuery = defaultPreparedQuery;
-	}
-
 	@Override
 	public synchronized void fullLoad(Connection conn) throws DBException {
 		PreparedQuery query;
 
 		try {
 
+			PreparedQueryInfo pq;
+
 			this.debug("Initializing full loading of QueryDataSourceConfig [" + this.getDesc() + "]");
 
-			query = PreparedQuery.prepare(this, getRelatedEtlConf(), null, true,
+			query = PreparedQuery.prepare(this, this.getRelatedEtlConf(), null, true,
 					DbmsType.determineFromConnection(conn));
 
 			this.trace("Determining fields for query...");
 
-			PreparedQueryInfo pq = query.generatePreparedQuery(this.getRelatedEtlConf(), this.getQuery(), conn);
+			pq = query.generatePreparedQuery(this.getRelatedEtlConf(), this.getQuery(), conn);
 
-			setFields(SQLUtilities.determineFieldsFromQuery(pq.getPreparedQuery(), pq.extractParametersValueToArray(),
-					conn));
+			this.setFields(SQLUtilities.determineFieldsFromQuery(pq.getPreparedQuery(),
+					pq.extractParametersValueToArray(), conn));
 
 			this.debug("QueryDataSourceConfig [" + this.getDesc() + "] full loaded!");
 
 			try {
-				this.setEtlRecordClass(this.generateEtlRecordClass(requireEtlSide()));
+				this.setEtlRecordClass(this.generateEtlRecordClass(this.requireEtlSide()));
 			} catch (PojoNotFoundException e) {
 			}
 
@@ -337,7 +457,7 @@ public class QueryDataSourceConfig extends AbstractEtlDataConfiguration
 			// Note that we are not marking the record as fullLoaded as there will be
 			// missing information on fields
 
-			setFields(SQLUtilities.determineFieldsFromQuery(this.getQuery()));
+			this.setFields(SQLUtilities.determineFieldsFromQuery(this.getQuery()));
 		}
 
 	}
@@ -345,25 +465,26 @@ public class QueryDataSourceConfig extends AbstractEtlDataConfiguration
 	@Override
 	public void prepare(List<EtlDatabaseObject> avaliableSrcObjects, Connection conn) throws DBException {
 
-		if (isPrepared()) {
+		if (this.isPrepared()) {
 			return;
 		}
 
 		this.trace("Starting Preparation of QueryDataSourceConfig: " + this.getDesc());
 
-		synchronized (stringLock) {
+		synchronized (this.stringLock) {
 
-			if (isPrepared()) {
+			PreparedQuery query;
+
+			if (this.isPrepared()) {
 				return;
 			}
 
 			this.trace("Preparing QueryDataSourceConfig: " + this.getDesc());
 
-			PreparedQuery query = PreparedQuery.prepare(this,
-					EtlDataSource.extractDataSourceFromObjects(avaliableSrcObjects), getRelatedEtlConf(),
-					DbmsType.determineFromConnection(conn));
+			query = PreparedQuery.prepare(this, EtlDataSource.extractDataSourceFromObjects(avaliableSrcObjects),
+					this.getRelatedEtlConf(), DbmsType.determineFromConnection(conn));
 
-			if (!isDoNotLoadFields()) {
+			if (!this.isDoNotLoadFields()) {
 
 				PreparedQueryInfo pq = query.generatePreparedQuery(this.getRelatedEtlConf(), null, null, null,
 						avaliableSrcObjects, conn);
@@ -371,9 +492,9 @@ public class QueryDataSourceConfig extends AbstractEtlDataConfiguration
 				Object[] params = pq.extractParametersValueToArray();
 
 				try {
-					setFields(SQLUtilities.determineFieldsFromQuery(pq.getPreparedQuery(), params, conn));
+					this.setFields(SQLUtilities.determineFieldsFromQuery(pq.getPreparedQuery(), params, conn));
 				} catch (DBException e) {
-					err("Error computing QueryDataSourceConfig\n\t{}", this.getDesc());
+					super.err("Error computing QueryDataSourceConfig\n\t{}", this.getDesc());
 
 					throw new DBException("Error computing QueryDataSourceConfig " + this.getDesc(), e);
 				}
@@ -388,29 +509,14 @@ public class QueryDataSourceConfig extends AbstractEtlDataConfiguration
 	}
 
 	@JsonIgnore
-	@Override
-	public Class<? extends EtlDatabaseObject> getEtlRecordClass() throws ForbiddenOperationException {
-		return this.etlRecordClass;
-	}
-
-	public EtlConfiguration getRelatedEtlConf() {
-		return this.relatedEtlConfiguration != null ? this.relatedEtlConfiguration
-				: this.relatedPrimaryDataSource != null ? this.relatedPrimaryDataSource.getRelatedEtlConf() : null;
-	}
-
-	@JsonIgnore
 	public Boolean existsSyncRecordClass(EtlSide side) {
 
 		try {
-			return generateEtlRecordClass(side) != null;
+			return this.generateEtlRecordClass(side) != null;
 		} catch (ForbiddenOperationException e) {
 
 			return false_();
 		}
-	}
-
-	public void setEtlRecordClass(Class<? extends EtlDatabaseObject> syncRecordClass) {
-		this.etlRecordClass = syncRecordClass;
 	}
 
 	@JsonIgnore
@@ -430,11 +536,11 @@ public class QueryDataSourceConfig extends AbstractEtlDataConfiguration
 	public String generateFullClassName(EtlSide side) {
 		String rootPackageName = "org.openmrs.module.epts.etl.model.pojo";
 
-		String packageName = getClassPackage(side);
+		String packageName = this.getClassPackage(side);
 
 		String fullPackageName = utilities.concatStringsWithSeparator(rootPackageName, packageName, ".");
 
-		return utilities.concatStringsWithSeparator(fullPackageName, generateClassName(), ".");
+		return utilities.concatStringsWithSeparator(fullPackageName, this.generateClassName(), ".");
 	}
 
 	@Override
@@ -458,7 +564,7 @@ public class QueryDataSourceConfig extends AbstractEtlDataConfiguration
 	public String generateFullPackageName(EtlSide side) {
 		String rootPackageName = "org.openmrs.module.epts.etl.model.pojo";
 
-		String packageName = getClassPackage(side);
+		String packageName = this.getClassPackage(side);
 
 		String fullPackageName = utilities.concatStringsWithSeparator(rootPackageName, packageName, ".");
 
@@ -511,7 +617,7 @@ public class QueryDataSourceConfig extends AbstractEtlDataConfiguration
 	@JsonIgnore
 	@Override
 	public String generateClassName() {
-		return generateClassName(this.name + "_query_result");
+		return this.generateClassName(this.name + "_query_result");
 	}
 
 	private String generateClassName(String tableName) {
@@ -527,52 +633,7 @@ public class QueryDataSourceConfig extends AbstractEtlDataConfiguration
 	}
 
 	@Override
-	public EtlDataConfiguration getParentConf() {
-		return this.relatedPrimaryDataSource;
-	}
-
-	@Override
-	public File getPOJOSourceFilesDirectory() {
-		return getRelatedEtlConf().getPOJOSourceFilesDirectory();
-	}
-
-	@Override
-	public String getObjectName() {
-		return this.name;
-	}
-
-	@Override
-	public PrimaryKey getPrimaryKey() {
-		return null;
-	}
-
-	@Override
-	public String getSharePkWith() {
-		return null;
-	}
-
-	@Override
 	public Boolean hasPK() {
-		return Boolean.FALSE;
-	}
-
-	@Override
-	public Boolean isMetadata() {
-		return Boolean.FALSE;
-	}
-
-	@Override
-	public File getPOJOCopiledFilesDirectory() {
-		return getRelatedEtlConf().getPOJOCompiledFilesDirectory();
-	}
-
-	@Override
-	public List<File> getClassPath() {
-		return getRelatedEtlConf().getClassPathAsFiles();
-	}
-
-	@Override
-	public Boolean isDestinationInstallationType() {
 		return Boolean.FALSE;
 	}
 
@@ -581,6 +642,8 @@ public class QueryDataSourceConfig extends AbstractEtlDataConfiguration
 			EtlDatabaseObject dstObject, List<EtlDatabaseObject> avaliableSrcObjects, ConnectorRecordReader<?> reader)
 			throws DBException {
 		Connection srcConn = reader.unwrap(Connection.class);
+		List<EtlDatabaseObject> list;
+		EtlDatabaseObject result;
 
 		this.trace("Loading related Src Objects for Query DataSource: " + this.getDesc());
 
@@ -591,17 +654,18 @@ public class QueryDataSourceConfig extends AbstractEtlDataConfiguration
 			}
 		}
 
-		if (!isPrepared()) {
+		if (!this.isPrepared()) {
 			this.prepare(avaliableSrcObjects, srcConn);
 		}
 
-		List<EtlDatabaseObject> list = this.getDefaultPreparedQuery().query(this.getRelatedEtlConf(), processor,
-				srcObject, dstObject, avaliableSrcObjects, srcConn);
+		list = this.getDefaultPreparedQuery().query(this.getRelatedEtlConf(), processor, srcObject, dstObject,
+				avaliableSrcObjects, srcConn);
 
 		if (utilities.listHasNoElement(list)) {
 			return null;
-		} else if (utilities.arrayHasMoreThanOneElements(list) && onMultipleSrcObjectsFound().abort()) {
+		} else if (utilities.arrayHasMoreThanOneElements(list) && this.onMultipleSrcObjectsFound().abort()) {
 			List<EtlDatabaseObject> objs = new ArrayList<>();
+			PreparedQueryInfo pq;
 
 			objs.add(srcObject);
 
@@ -609,8 +673,8 @@ public class QueryDataSourceConfig extends AbstractEtlDataConfiguration
 				objs.addAll(avaliableSrcObjects);
 			}
 
-			PreparedQueryInfo pq = this.getDefaultPreparedQuery().generatePreparedQuery(this.getRelatedEtlConf(),
-					processor, srcObject, dstObject, avaliableSrcObjects, this.getQuery(), srcConn);
+			pq = this.getDefaultPreparedQuery().generatePreparedQuery(this.getRelatedEtlConf(), processor, srcObject,
+					dstObject, avaliableSrcObjects, this.getQuery(), srcConn);
 
 			this.err("The query datasource {} returned more than one src objects. ", pq);
 
@@ -618,13 +682,14 @@ public class QueryDataSourceConfig extends AbstractEtlDataConfiguration
 					"The query datasource" + pq + " returned more than one src objects for src objects: " + objs);
 		}
 
-		EtlDatabaseObject result = this.onMultipleSrcObjectsFound().useLast() ? list.get(list.size() - 1) : list.get(0);
+		result = this.onMultipleSrcObjectsFound().useLast() ? list.get(list.size() - 1) : list.get(0);
 
-		if (relationshipResolutionStrategy.skip()) {
+		if (this.relationshipResolutionStrategy.skip()) {
 
 			for (Field f : result.getFields()) {
 				FieldsMapping tf = FieldsMapping.fastCreate((EtlTransformTarget) dstObject.getRelatedConfiguration(),
 						f.getName(), f.getName(), true, srcConn);
+
 				tf.setRelationshipResolutionStrategy(RelationshipResolutionStrategy.SKIP);
 
 				f.setTransformingInfo(new FieldTransformingInfo(tf, result.getFieldValue(f.getName()), this));
@@ -636,16 +701,6 @@ public class QueryDataSourceConfig extends AbstractEtlDataConfiguration
 
 	public boolean hasName() {
 		return utilities.stringHasValue(this.getName());
-	}
-
-	@Override
-	public List<ParentTable> getParentRefInfo() {
-		return null;
-	}
-
-	@Override
-	public List<ChildTable> getChildRefInfo() {
-		return null;
 	}
 
 	@Override
@@ -676,18 +731,8 @@ public class QueryDataSourceConfig extends AbstractEtlDataConfiguration
 	}
 
 	@Override
-	public String getAlias() {
-		return getName();
-	}
-
-	@Override
 	public Boolean hasPK(Connection conn) {
 		return Boolean.FALSE;
-	}
-
-	@Override
-	public DBConnectionInfo getRelatedConnInfo() {
-		return EtlAdditionalDataSource.super.getRelatedConnInfo();
 	}
 
 	@Override
@@ -696,50 +741,14 @@ public class QueryDataSourceConfig extends AbstractEtlDataConfiguration
 	}
 
 	@Override
-	public Boolean isMustLoadChildrenInfo() {
-		return false_();
-	}
-
-	public static QueryDataSourceConfig fastCreate(String query,
-			PrimaryDataSourceConfiguration relatedPrimaryDataSource) {
-		QueryDataSourceConfig q = new QueryDataSourceConfig(query, relatedPrimaryDataSource);
-
-		q.setDynamicElements(relatedPrimaryDataSource.getDynamicElements());
-
-		return q;
-	}
-
-	@Override
 	public String toString() {
-		return "Query " + getName() + "\nQuery\n--------------------\n" + getQuery() + "\n--------------------";
-	}
-
-	public String getDesc() {
-		return this.hasName() ? this.getName() : this.getQuery();
+		return "Query " + this.getName() + "\nQuery\n--------------------\n" + this.getQuery()
+				+ "\n--------------------";
 	}
 
 	@Override
 	public TableConfiguration findFullConfiguredConfInAllRelatedTable(String fullTableName, List<Integer> a) {
 		return null;
-	}
-
-	public static List<QueryDataSourceConfig> cloneAll(List<QueryDataSourceConfig> allToCloneFrom,
-			PrimaryDataSourceConfiguration relatedPrimaryDataSource, Connection conn) throws DBException {
-
-		List<QueryDataSourceConfig> allCloned = null;
-
-		if (utilities.listHasElement(allToCloneFrom)) {
-			allCloned = new ArrayList<>(allToCloneFrom.size());
-
-			for (QueryDataSourceConfig aux : allToCloneFrom) {
-				QueryDataSourceConfig cloned = new QueryDataSourceConfig();
-				cloned.clone(aux, relatedPrimaryDataSource, conn);
-
-				allCloned.add(cloned);
-			}
-		}
-
-		return allCloned;
 	}
 
 	public void clone(QueryDataSourceConfig toCloneFrom, PrimaryDataSourceConfiguration relatedPrimaryDataSource,
@@ -756,29 +765,11 @@ public class QueryDataSourceConfig extends AbstractEtlDataConfiguration
 		this.setQuery(SQLUtilities.tryToReplaceParamsInQuery(this.getQuery(), schemaInfoSrc));
 	}
 
-	public static void tryToReplacePlaceholders(List<QueryDataSourceConfig> extraQueryDataSource,
-			EtlDatabaseObject schemaInfoSrc) {
-
-		if (utilities.listHasElement(extraQueryDataSource)) {
-
-			for (QueryDataSourceConfig a : extraQueryDataSource) {
-				a.tryToReplacePlaceholders(schemaInfoSrc);
-			}
-		}
-
-	}
-
 	@Override
 	public void tryToReplacePlaceholders(EtlDatabaseObject schemaInfoSrc) {
-		setName(utilities.tryToReplacePlaceholders(this.getName(), schemaInfoSrc));
-		setQuery(utilities.tryToReplacePlaceholders(getQuery(), schemaInfoSrc));
-		setScript(utilities.tryToReplacePlaceholders(this.getScript(), schemaInfoSrc));
-	}
-
-	@Override
-	public ActionOnEtlIssue getGeneralBehaviourOnEtlException() {
-		return relatedPrimaryDataSource != null ? relatedPrimaryDataSource.getGeneralBehaviourOnEtlException()
-				: getRelatedEtlConf().getGeneralBehaviourOnEtlException();
+		this.setName(utilities.tryToReplacePlaceholders(this.getName(), schemaInfoSrc));
+		this.setQuery(utilities.tryToReplacePlaceholders(this.getQuery(), schemaInfoSrc));
+		this.setScript(utilities.tryToReplacePlaceholders(this.getScript(), schemaInfoSrc));
 	}
 
 	@Override
@@ -801,29 +792,48 @@ public class QueryDataSourceConfig extends AbstractEtlDataConfiguration
 	}
 
 	@Override
-	public String getCondition() {
-		return this.applyCondition;
-	}
-
-	public String getApplyCondition() {
-		return applyCondition;
-	}
-
-	public void setApplyCondition(String applyCondition) {
-		this.applyCondition = applyCondition;
-	}
-
-	public void setRelatedEtlConf(EtlConfiguration relatedEtlConfiguration) {
-		this.relatedEtlConfiguration = relatedEtlConfiguration;
-	}
-
-	@Override
 	public TableConfiguration retrieveRelatedTableConf() {
 		return null;
 	}
 
-	@Override
-	public List<String> getIgnorableFields() {
-		return null;
+	public static QueryDataSourceConfig fastCreate(String query,
+			PrimaryDataSourceConfiguration relatedPrimaryDataSource) {
+		QueryDataSourceConfig q = new QueryDataSourceConfig(query, relatedPrimaryDataSource);
+
+		q.setDynamicElements(relatedPrimaryDataSource.getDynamicElements());
+
+		return q;
+	}
+
+	public static List<QueryDataSourceConfig> cloneAll(List<QueryDataSourceConfig> allToCloneFrom,
+			PrimaryDataSourceConfiguration relatedPrimaryDataSource, Connection conn) throws DBException {
+
+		List<QueryDataSourceConfig> allCloned = null;
+
+		if (utilities.listHasElement(allToCloneFrom)) {
+			allCloned = new ArrayList<>(allToCloneFrom.size());
+
+			for (QueryDataSourceConfig aux : allToCloneFrom) {
+				QueryDataSourceConfig cloned = new QueryDataSourceConfig();
+
+				cloned.clone(aux, relatedPrimaryDataSource, conn);
+
+				allCloned.add(cloned);
+			}
+		}
+
+		return allCloned;
+	}
+
+	public static void tryToReplacePlaceholders(List<QueryDataSourceConfig> extraQueryDataSource,
+			EtlDatabaseObject schemaInfoSrc) {
+
+		if (utilities.listHasElement(extraQueryDataSource)) {
+
+			for (QueryDataSourceConfig a : extraQueryDataSource) {
+				a.tryToReplacePlaceholders(schemaInfoSrc);
+			}
+		}
+
 	}
 }

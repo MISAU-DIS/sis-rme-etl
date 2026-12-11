@@ -27,6 +27,17 @@ public class LoadedRecordsSearchParams extends AbstractEtlSearchParams<EtlDataba
 	}
 
 	@Override
+	public Class<EtlDatabaseObject> getRecordClass() {
+		return EtlDatabaseObject.class;
+	}
+
+	@Override
+	protected VOLoaderHelper getLoaderHealper() {
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+	@Override
 	public SearchClauses<EtlDatabaseObject> generateSearchClauses(IntervalExtremeRecord limits,
 			EtlDatabaseObject parentObject, List<EtlDatabaseObject> auxDataSourceObjects, Connection srcConn,
 			Connection dstConn) throws DBException {
@@ -39,16 +50,11 @@ public class LoadedRecordsSearchParams extends AbstractEtlSearchParams<EtlDataba
 		searchClauses.addToClauses("record_origin_location_code = ?");
 		searchClauses.addToParameters(this.appOriginLocationCode);
 
-		if (utilities.stringHasValue(getExtraCondition())) {
-			searchClauses.addToClauses(getExtraCondition());
+		if (utilities.stringHasValue(super.getExtraCondition())) {
+			searchClauses.addToClauses(super.getExtraCondition());
 		}
 
 		return searchClauses;
-	}
-
-	@Override
-	public Class<EtlDatabaseObject> getRecordClass() {
-		return EtlDatabaseObject.class;
 	}
 
 	@Override
@@ -60,12 +66,6 @@ public class LoadedRecordsSearchParams extends AbstractEtlSearchParams<EtlDataba
 	public int countNotProcessedRecords(OperationController<EtlDatabaseObject> controller, Connection conn)
 			throws DBException {
 		return 0;
-	}
-
-	@Override
-	protected VOLoaderHelper getLoaderHealper() {
-		// TODO Auto-generated method stub
-		return null;
 	}
 
 	@Override

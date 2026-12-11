@@ -10,13 +10,14 @@ import org.openmrs.module.epts.etl.problems_solver.controller.GenericOperationCo
  * @author jpboane
  */
 public abstract class GenericProcessor extends JdbcEtlProcessor {
-	
+
 	public static boolean done;
-	
-	public GenericProcessor(Engine<EtlDatabaseObject> monitor, IntervalExtremeRecord limits, boolean runningInConcurrency) {
+
+	public GenericProcessor(Engine<EtlDatabaseObject> monitor, IntervalExtremeRecord limits,
+			boolean runningInConcurrency) {
 		super(monitor, limits, runningInConcurrency);
 	}
-	
+
 	@Override
 	public GenericOperationController getRelatedOperationController() {
 		return (GenericOperationController) super.getRelatedOperationController();

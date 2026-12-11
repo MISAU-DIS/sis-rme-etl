@@ -30,6 +30,8 @@ public final class ConnectorRecordWriterFactory {
 	public static <T extends EtlDatabaseObject> ConnectorRecordWriter<T> create(ConnectorResource resource,
 			AbstractTableConfiguration tableConfiguration, Connection destinationConnection) {
 
+		ConnectorEndpoint endpoint;
+
 		if (resource == null) {
 			throw new IllegalArgumentException("A resolved destination resource is required");
 		}
@@ -39,7 +41,7 @@ public final class ConnectorRecordWriterFactory {
 		}
 		resource.getEndpoint().requireCapabilities(Collections.singleton(ConnectorCapability.WRITE));
 
-		ConnectorEndpoint endpoint = resource.getEndpoint();
+		endpoint = resource.getEndpoint();
 
 		if (endpoint.getType() == ConnectorType.JDBC) {
 
@@ -50,7 +52,8 @@ public final class ConnectorRecordWriterFactory {
 			if (tableConfiguration == null) {
 				throw new IllegalArgumentException("A JDBC writer requires its physical table configuration");
 			}
-			return new JdbcConnectorRecordWriter<>(resource, tableConfiguration, (OpenConnection) destinationConnection);
+			return new JdbcConnectorRecordWriter<>(resource, tableConfiguration,
+					(OpenConnection) destinationConnection);
 		}
 
 		if (endpoint.getType() == ConnectorType.FILE) {

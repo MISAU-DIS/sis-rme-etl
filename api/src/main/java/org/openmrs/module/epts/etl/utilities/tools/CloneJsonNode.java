@@ -21,14 +21,16 @@ public class CloneJsonNode {
 
 			JsonNode root = mapper.readTree(json);
 			JsonNode mapArray = root.get("map");
+			JsonNode originalMapping = null;
+			ArrayNode resultArray;
+			String fullJson;
 
 			if (mapArray == null || !mapArray.isArray()) {
 				throw new RuntimeException("Invalid mapping structure: 'map' not found");
 			}
 
-			JsonNode originalMapping = null;
-
 			for (JsonNode node : mapArray) {
+
 				if (mappingToReplicate.equals(node.get("mapping").asText())) {
 					originalMapping = node;
 					break;
@@ -39,7 +41,7 @@ public class CloneJsonNode {
 				throw new RuntimeException("Mapping not found: " + mappingToReplicate);
 			}
 
-			ArrayNode resultArray = mapper.createArrayNode();
+			resultArray = mapper.createArrayNode();
 
 			// 🔹 2. Criar replicas
 			for (String replica : replicas) {
@@ -56,7 +58,7 @@ public class CloneJsonNode {
 
 			// 🔹 3. Retornar como JSON string (sem colchetes externos, se quiser igual ao
 			// exemplo)
-			String fullJson = mapper.writerWithDefaultPrettyPrinter().writeValueAsString(resultArray);
+			fullJson = mapper.writerWithDefaultPrettyPrinter().writeValueAsString(resultArray);
 
 			// opcional: remover [ ] para ficar como no teu exemplo
 			return fullJson.substring(1, fullJson.length() - 1).trim();

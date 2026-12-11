@@ -41,28 +41,8 @@ public class ParentTableImpl extends AbstractRelatedTable implements ParentTable
 		super(tableName, refCode);
 	}
 
-	public static ParentTableImpl init(String tableName, String refCode, TableConfiguration child) {
-		ParentTableImpl p = new ParentTableImpl(tableName, refCode);
-
-		p.setChildTableConf(child);
-
-		// A parent discovered from JDBC metadata lives on the same ETL side and
-		// connector resource as the child that references it.
-		if (child != null) {
-			if (child.getEtlSide() != null) {
-				p.setEtlSide(child.getEtlSide());
-			}
-
-			if (child.getResolvedResource() != null) {
-				p.setResolvedResource(child.getResolvedResource());
-			}
-		}
-
-		return p;
-	}
-
 	public TableConfiguration getChildTableConf() {
-		return childTableConf;
+		return this.childTableConf;
 	}
 
 	public void setChildTableConf(TableConfiguration childTableConf) {
@@ -70,11 +50,27 @@ public class ParentTableImpl extends AbstractRelatedTable implements ParentTable
 	}
 
 	public List<Field> getConditionalFields() {
-		return conditionalFields;
+		return this.conditionalFields;
 	}
 
 	public void setConditionalFields(List<Field> conditionalFields) {
 		this.conditionalFields = conditionalFields;
+	}
+
+	public Object getDefaultValueDueInconsistency() {
+		return this.defaultValueDueInconsistency;
+	}
+
+	public void setDefaultValueDueInconsistency(Object defaultValueDueInconsistency) {
+		this.defaultValueDueInconsistency = defaultValueDueInconsistency;
+	}
+
+	public Boolean isSetNullDueInconsistency() {
+		return isTrue(this.setNullDueInconsistency);
+	}
+
+	public void setSetNullDueInconsistency(Boolean setNullDueInconsistency) {
+		this.setNullDueInconsistency = setNullDueInconsistency;
 	}
 
 	@Override
@@ -87,20 +83,19 @@ public class ParentTableImpl extends AbstractRelatedTable implements ParentTable
 		return this.childTableConf.getRelatedConnInfo();
 	}
 
-	public Object getDefaultValueDueInconsistency() {
-		return defaultValueDueInconsistency;
+	@Override
+	public EtlConfiguration getRelatedEtlConf() {
+		return this.getParentConf() != null ? this.getParentConf().getRelatedEtlConf() : null;
 	}
 
-	public void setDefaultValueDueInconsistency(Object defaultValueDueInconsistency) {
-		this.defaultValueDueInconsistency = defaultValueDueInconsistency;
+	@Override
+	public TableConfiguration getRelatedTabConf() {
+		return this.childTableConf;
 	}
 
-	public Boolean isSetNullDueInconsistency() {
-		return isTrue(setNullDueInconsistency);
-	}
-
-	public void setSetNullDueInconsistency(Boolean setNullDueInconsistency) {
-		this.setNullDueInconsistency = setNullDueInconsistency;
+	@Override
+	public void setRelatedTabConf(TableConfiguration relatedTabConf) {
+		this.childTableConf = relatedTabConf;
 	}
 
 	@Override
@@ -119,31 +114,19 @@ public class ParentTableImpl extends AbstractRelatedTable implements ParentTable
 		String conditionFields = "";
 
 		for (int i = 0; i < this.getRefMapping().size(); i++) {
-			if (i > 0)
+			RefMapping field;
+
+			if (i > 0) {
 				conditionFields += " AND ";
+			}
 
-			RefMapping field = this.getRefMapping().get(i);
+			field = this.getRefMapping().get(i);
 
-			conditionFields += getRelatedTabConf().getTableAlias() + "." + field.getChildFieldName() + " = "
+			conditionFields += this.getRelatedTabConf().getTableAlias() + "." + field.getChildFieldName() + " = "
 					+ this.getTableAlias() + "." + field.getParentFieldName();
 		}
 
 		return conditionFields;
-	}
-
-	@Override
-	public EtlConfiguration getRelatedEtlConf() {
-		return this.getParentConf() != null ? this.getParentConf().getRelatedEtlConf() : null;
-	}
-
-	@Override
-	public TableConfiguration getRelatedTabConf() {
-		return this.childTableConf;
-	}
-
-	@Override
-	public void setRelatedTabConf(TableConfiguration relatedTabConf) {
-		this.childTableConf = relatedTabConf;
 	}
 
 	public Boolean hasConditionalFields() {
@@ -154,16 +137,16 @@ public class ParentTableImpl extends AbstractRelatedTable implements ParentTable
 	@JsonIgnore
 	public String toString() {
 		String str = super.toString();
+		String mappingStr = "";
 
 		if (this.hasRelated()) {
 			str += " Parent of " + this.getRelatedTabConf().getFullTableDescription();
 		}
 
-		String mappingStr = "";
-
-		if (hasMapping()) {
+		if (this.hasMapping()) {
 
 			for (RefMapping map : this.getRefMapping()) {
+
 				if (utilities.stringHasValue(mappingStr)) {
 					mappingStr += ",";
 				}
@@ -196,5 +179,26 @@ public class ParentTableImpl extends AbstractRelatedTable implements ParentTable
 	@Override
 	public void tryToReplacePlaceholdersOnOwnElements(EtlDatabaseObject schemaInfoSrc) {
 		Field.tryToReplacePlaceholders(this.getConditionalFields(), schemaInfoSrc);
+	}
+
+	public static ParentTableImpl init(String tableName, String refCode, TableConfiguration child) {
+		ParentTableImpl p = new ParentTableImpl(tableName, refCode);
+
+		p.setChildTableConf(child);
+
+		// A parent discovered from JDBC metadata lives on the same ETL side and
+		// connector resource as the child that references it.
+		if (child != null) {
+
+			if (child.getEtlSide() != null) {
+				p.setEtlSide(child.getEtlSide());
+			}
+
+			if (child.getResolvedResource() != null) {
+				p.setResolvedResource(child.getResolvedResource());
+			}
+		}
+
+		return p;
 	}
 }

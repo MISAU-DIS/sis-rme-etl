@@ -40,16 +40,26 @@ public class DBQuickLoadSearchParams extends AbstractEtlSearchParams<EtlDatabase
 		this.engine = engine;
 	}
 
-	public SyncJSONInfo getCurrJSONInfo() {
-		return currJSONInfo;
+	public File getCurrJSONSourceFile() {
+		return this.currJSONSourceFile;
 	}
 
-	public File getCurrJSONSourceFile() {
-		return currJSONSourceFile;
+	public SyncJSONInfo getCurrJSONInfo() {
+		return this.currJSONInfo;
 	}
 
 	public DBQuickLoadController getRelatedController() {
-		return (DBQuickLoadController) engine.getController();
+		return (DBQuickLoadController) this.engine.getController();
+	}
+
+	private File getSyncDirectory() {
+		return this.getRelatedController().getSyncDirectory(this.getJdbcPrimaryDataSource());
+	}
+
+	@Override
+	protected VOLoaderHelper getLoaderHealper() {
+		// TODO Auto-generated method stub
+		return null;
 	}
 
 	@Override
@@ -65,7 +75,7 @@ public class DBQuickLoadSearchParams extends AbstractEtlSearchParams<EtlDatabase
 	}
 
 	private File getNextJSONFileToLoad() {
-		File[] files = getSyncDirectory().listFiles(this);
+		File[] files = this.getSyncDirectory().listFiles(this);
 
 		if (files != null && files.length > 0) {
 			return files[0];
@@ -77,18 +87,20 @@ public class DBQuickLoadSearchParams extends AbstractEtlSearchParams<EtlDatabase
 	@Override
 	public List<EtlDatabaseObject> search(IntervalExtremeRecord intervalExtremeRecord, EtlDatabaseObject parentObject,
 			List<EtlDatabaseObject> auxDataSourceObjects, Connection srcConn, Connection dstCOnn) throws DBException {
-		this.currJSONSourceFile = getNextJSONFileToLoad();
+		this.currJSONSourceFile = this.getNextJSONFileToLoad();
 
-		if (this.currJSONSourceFile == null)
+		if (this.currJSONSourceFile == null) {
 			return null;
+		}
 
-		getRelatedController().logInfo("Loading content on JSON File " + this.currJSONSourceFile.getAbsolutePath());
+		this.getRelatedController()
+				.logInfo("Loading content on JSON File " + this.currJSONSourceFile.getAbsolutePath());
 
 		try {
-			String json = new String(Files.readAllBytes(Paths.get(currJSONSourceFile.getAbsolutePath())));
+			String json = new String(Files.readAllBytes(Paths.get(this.currJSONSourceFile.getAbsolutePath())));
 
 			this.currJSONInfo = SyncJSONInfo.loadFromJSON(json);
-			this.currJSONInfo.setFileName(currJSONSourceFile.getAbsolutePath());
+			this.currJSONInfo.setFileName(this.currJSONSourceFile.getAbsolutePath());
 
 			for (EtlStageRecordVO rec : this.currJSONInfo.getSyncInfo()) {
 				rec.setRecordOriginLocationCode(this.currJSONInfo.getOriginAppLocationCode());
@@ -97,7 +109,7 @@ public class DBQuickLoadSearchParams extends AbstractEtlSearchParams<EtlDatabase
 			return utilities.parseList(this.currJSONInfo.getSyncInfo(), EtlDatabaseObject.class);
 
 		} catch (Exception e) {
-			getRelatedController().logInfo("Error performing " + this.currJSONSourceFile.getAbsolutePath());
+			this.getRelatedController().logInfo("Error performing " + this.currJSONSourceFile.getAbsolutePath());
 
 			e.printStackTrace();
 
@@ -108,12 +120,12 @@ public class DBQuickLoadSearchParams extends AbstractEtlSearchParams<EtlDatabase
 
 	@Override
 	public int countAllRecords(OperationController<EtlDatabaseObject> controller, Connection conn) throws DBException {
-		LoadedRecordsSearchParams syncSearchParams = new LoadedRecordsSearchParams(engine, null,
-				getRelatedController().getAppOriginLocationCode());
+		LoadedRecordsSearchParams syncSearchParams = new LoadedRecordsSearchParams(this.engine, null,
+				this.getRelatedController().getAppOriginLocationCode());
 
 		int processed = syncSearchParams.countAllRecords(controller, conn);
 
-		int notProcessed = countNotProcessedRecords(controller, conn);
+		int notProcessed = this.countNotProcessedRecords(controller, conn);
 
 		return processed + notProcessed;
 	}
@@ -123,7 +135,7 @@ public class DBQuickLoadSearchParams extends AbstractEtlSearchParams<EtlDatabase
 			throws DBException {
 
 		try {
-			File[] files = getSyncDirectory().listFiles(new FilenameFilter() {
+			File[] files = this.getSyncDirectory().listFiles(new FilenameFilter() {
 
 				@Override
 				public boolean accept(File dir, String name) {
@@ -133,8 +145,9 @@ public class DBQuickLoadSearchParams extends AbstractEtlSearchParams<EtlDatabase
 
 			int notYetProcessed = 0;
 
-			if (files == null)
+			if (files == null) {
 				return 0;
+			}
 
 			for (File file : files) {
 
@@ -152,16 +165,6 @@ public class DBQuickLoadSearchParams extends AbstractEtlSearchParams<EtlDatabase
 
 			throw new RuntimeException(e);
 		}
-	}
-
-	private File getSyncDirectory() {
-		return this.getRelatedController().getSyncDirectory(this.getJdbcPrimaryDataSource());
-	}
-
-	@Override
-	protected VOLoaderHelper getLoaderHealper() {
-		// TODO Auto-generated method stub
-		return null;
 	}
 
 	@Override

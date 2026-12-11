@@ -61,6 +61,7 @@ public class DatabaseModelGenerationVisitTrackerTest {
 	@Test
 	public void shouldDescribeElementsInProgressAndAlreadyGenerated() {
 		DatabaseModelGenerationVisitTracker<String> tracker = new DatabaseModelGenerationVisitTracker<>();
+
 		tracker.begin("UsersVO");
 		tracker.begin("PersonVO");
 		tracker.complete("PersonVO");

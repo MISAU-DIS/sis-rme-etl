@@ -21,19 +21,19 @@ public class OpenMrsIndexUpdateProcessor extends AbstractOpenMrsIndexUpdateProce
 	}
 
 	@Override
-	protected void updateIndex(String resourceType, String uuid, String operation) throws Exception {
-		OpenMrsIndexClientProvider.getInstance().updateIndex(resourceType, uuid, operation);
-	}
-
-	@Override
 	protected String getIndexModeDescription() {
 		return "through HTTP";
 	}
 
 	@Override
+	protected void updateIndex(String resourceType, String uuid, String operation) throws Exception {
+		OpenMrsIndexClientProvider.getInstance().updateIndex(resourceType, uuid, operation);
+	}
+
+	@Override
 	public TaskProcessor<EtlDatabaseObject> initReloadRecordsWithDefaultParentsTaskProcessor(
 			IntervalExtremeRecord limits) {
-		return new OpenMrsIndexUpdateProcessor(getEngine(), limits, Boolean.FALSE);
+		return new OpenMrsIndexUpdateProcessor(super.getEngine(), limits, Boolean.FALSE);
 	}
 
 	/**

@@ -34,16 +34,17 @@ public interface ConditionalEtlElement extends EtlDataConfiguration {
 
 	default Boolean shouldBeProcessed(EtlDatabaseObject srcObject, Set<EtlDatabaseObject> avaliableSrcObjects,
 			ConnectorRecordReader<?> reader, ConnectorRecordWriter<?> writer) throws DBException {
-		Connection srcConn = unwrapConnection(reader);
-		Connection dstConn = unwrapConnection(writer);
+		Connection srcConn = this.unwrapConnection(reader);
+		Connection dstConn = this.unwrapConnection(writer);
 
 		if (this.hasCondition()) {
 			String condition = this.getCondition();
+			String[] orConditions;
 
 			condition = condition.replaceAll("(?i)\\s+or\\s+", "||");
 			condition = condition.replaceAll("(?i)\\s+and\\s+", "&&");
 
-			String[] orConditions = condition.split("\\|\\|");
+			orConditions = condition.split("\\|\\|");
 
 			for (String orCond : orConditions) {
 
@@ -53,14 +54,14 @@ public interface ConditionalEtlElement extends EtlDataConfiguration {
 
 				for (String andCond : andConditions) {
 
-					andCond = andCond.trim();
-
 					boolean result;
 
-					if (isEtlConfCheckExpression(andCond)) {
-						result = evaluateEtlConfCheck(andCond, srcObject, avaliableSrcObjects);
+					andCond = andCond.trim();
+
+					if (this.isEtlConfCheckExpression(andCond)) {
+						result = this.evaluateEtlConfCheck(andCond, srcObject, avaliableSrcObjects);
 					} else {
-						result = evaluateCondition(srcObject, avaliableSrcObjects, andCond, srcConn, dstConn);
+						result = this.evaluateCondition(srcObject, avaliableSrcObjects, andCond, srcConn, dstConn);
 					}
 
 					if (!result) {
@@ -115,7 +116,7 @@ public interface ConditionalEtlElement extends EtlDataConfiguration {
 	default boolean evaluateEtlConfCheck(String expressionText, EtlDatabaseObject srcObject,
 			Set<EtlDatabaseObject> avaliableSrcObjects) throws EtlTransformationException, DBException {
 
-		EtlConfCheckExpression expression = parseEtlConfCheckExpression(expressionText);
+		EtlConfCheckExpression expression = this.parseEtlConfCheckExpression(expressionText);
 
 		Object result = new EtlConfCheckEvaluator().evaluate(expression, srcObject, avaliableSrcObjects);
 
@@ -134,18 +135,24 @@ public interface ConditionalEtlElement extends EtlDataConfiguration {
 		Pattern pattern = Pattern.compile("(?i)^ETL_CONF_CHECK\\s*\\((.*)\\)$");
 
 		Matcher matcher = pattern.matcher(text);
+		String body;
+		Map<String, String> params;
+		String confName;
+		String operation;
+		String field;
+		EtlConfCheckExpression expression;
 
 		if (!matcher.find()) {
 			throw new EtlConfException("Invalid ETL_CONF_CHECK expression: " + expressionText);
 		}
 
-		String body = matcher.group(1).trim();
+		body = matcher.group(1).trim();
 
-		Map<String, String> params = parseEtlConfCheckParams(body);
+		params = this.parseEtlConfCheckParams(body);
 
-		String confName = params.get("conf_name");
-		String operation = params.get("operation");
-		String field = params.get("field");
+		confName = params.get("conf_name");
+		operation = params.get("operation");
+		field = params.get("field");
 
 		if (confName == null || confName.isBlank()) {
 			throw new EtlConfException("ETL_CONF_CHECK requires parameter 'confName'.");
@@ -155,7 +162,7 @@ public interface ConditionalEtlElement extends EtlDataConfiguration {
 			throw new EtlConfException("ETL_CONF_CHECK requires parameter 'operation'.");
 		}
 
-		EtlConfCheckExpression expression = new EtlConfCheckExpression();
+		expression = new EtlConfCheckExpression();
 
 		expression.setConfName(confName);
 		expression.setOperation(EtlConfCheckType.valueOf(operation.trim().toUpperCase()));
@@ -176,12 +183,13 @@ public interface ConditionalEtlElement extends EtlDataConfiguration {
 	default Map<String, String> parseEtlConfCheckParams(String body) {
 
 		Map<String, String> params = new LinkedHashMap<>();
+		String[] parts;
 
 		if (body == null || body.isBlank()) {
 			return params;
 		}
 
-		String[] parts = body.split("\\s*,\\s*");
+		parts = body.split("\\s*,\\s*");
 
 		for (String part : parts) {
 
@@ -191,7 +199,7 @@ public interface ConditionalEtlElement extends EtlDataConfiguration {
 				throw new EtlConfException("Invalid ETL_CONF_CHECK parameter: " + part);
 			}
 
-			params.put(keyValue[0].trim(), stripQuotes(keyValue[1].trim()));
+			params.put(keyValue[0].trim(), this.stripQuotes(keyValue[1].trim()));
 		}
 
 		return params;
@@ -204,6 +212,13 @@ public interface ConditionalEtlElement extends EtlDataConfiguration {
 		List<EtlDatabaseObject> list = utilities.setHasElement(avaliableSrcObjects)
 				? new ArrayList<>(avaliableSrcObjects)
 				: utilities.parseToList(obj);
+		// operadores de comparação
+		String operator = null;
+		String[] parts;
+		String field;
+		String expected;
+		Object value;
+		String actual;
 
 		try {
 			condition = org.openmrs.module.epts.etl.utilities.db.SQLUtilities
@@ -219,21 +234,18 @@ public interface ConditionalEtlElement extends EtlDataConfiguration {
 
 		// NOT IN
 		if (condition.matches("(?i).+\\s+not\\s+in\\s*\\(.+\\)")) {
-			return evaluateIn(obj, condition, true);
+			return this.evaluateIn(obj, condition, true);
 		}
 
 		// IN
 		if (condition.matches("(?i).+\\s+in\\s*\\(.+\\)")) {
-			return evaluateIn(obj, condition, false);
+			return this.evaluateIn(obj, condition, false);
 		}
 
 		// LIKE
 		if (condition.matches("(?i).+\\s+like\\s+.+")) {
-			return evaluateLike(obj, condition);
+			return this.evaluateLike(obj, condition);
 		}
-
-		// operadores de comparação
-		String operator = null;
 
 		if (condition.contains(">=")) {
 			operator = ">=";
@@ -253,12 +265,10 @@ public interface ConditionalEtlElement extends EtlDataConfiguration {
 			throw new IllegalArgumentException("Unsupported condition: " + condition);
 		}
 
-		String[] parts = condition.split("\\Q" + operator + "\\E");
+		parts = condition.split("\\Q" + operator + "\\E");
 
-		String field = parts[0].trim();
-		String expected = stripQuotes(parts[1].trim());
-
-		Object value;
+		field = parts[0].trim();
+		expected = this.stripQuotes(parts[1].trim());
 
 		try {
 			value = obj.getFieldValue(field);
@@ -270,7 +280,7 @@ public interface ConditionalEtlElement extends EtlDataConfiguration {
 			value = "null";
 		}
 
-		String actual = value.toString();
+		actual = value.toString();
 
 		switch (operator) {
 
@@ -281,16 +291,16 @@ public interface ConditionalEtlElement extends EtlDataConfiguration {
 			return !actual.equals(expected);
 
 		case ">":
-			return compare(actual, expected) > 0;
+			return this.compare(actual, expected) > 0;
 
 		case "<":
-			return compare(actual, expected) < 0;
+			return this.compare(actual, expected) < 0;
 
 		case ">=":
-			return compare(actual, expected) >= 0;
+			return this.compare(actual, expected) >= 0;
 
 		case "<=":
-			return compare(actual, expected) <= 0;
+			return this.compare(actual, expected) <= 0;
 
 		default:
 			throw new IllegalArgumentException("Unsupported operator");
@@ -312,25 +322,32 @@ public interface ConditionalEtlElement extends EtlDataConfiguration {
 
 	default Boolean evaluateIn(EtlDatabaseObject obj, String condition, boolean negated) {
 
+		String operator;
+		Pattern pattern;
+		Matcher matcher;
+		String field;
+		String valuesPart;
+		Object value = null;
+		String actual;
+		boolean found = false;
+
 		if (condition == null || condition.trim().isEmpty()) {
 			return false;
 		}
 
-		String operator = negated ? "\\bNOT\\s+IN\\b" : "\\bIN\\b";
+		operator = negated ? "\\bNOT\\s+IN\\b" : "\\bIN\\b";
 
-		Pattern pattern = Pattern.compile("^\\s*(.*?)\\s+" + operator + "\\s*\\((.*)\\)\\s*$",
+		pattern = Pattern.compile("^\\s*(.*?)\\s+" + operator + "\\s*\\((.*)\\)\\s*$",
 				Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
 
-		Matcher matcher = pattern.matcher(condition);
+		matcher = pattern.matcher(condition);
 
 		if (!matcher.matches()) {
 			throw new IllegalArgumentException("Invalid IN condition: " + condition);
 		}
 
-		String field = matcher.group(1).trim();
-		String valuesPart = matcher.group(2).trim();
-
-		Object value = null;
+		field = matcher.group(1).trim();
+		valuesPart = matcher.group(2).trim();
 
 		try {
 			value = obj.getFieldValue(field);
@@ -339,16 +356,14 @@ public interface ConditionalEtlElement extends EtlDataConfiguration {
 		}
 
 		if (value == null) {
-			value = stripQuotes(field);
+			value = this.stripQuotes(field);
 		}
 
-		String actual = String.valueOf(value);
-
-		boolean found = false;
+		actual = String.valueOf(value);
 
 		for (String item : valuesPart.split(",")) {
 
-			String expected = stripQuotes(item.trim());
+			String expected = this.stripQuotes(item.trim());
 
 			if (actual.equals(expected)) {
 				found = true;
@@ -364,17 +379,19 @@ public interface ConditionalEtlElement extends EtlDataConfiguration {
 		String[] parts = condition.split("(?i)like");
 
 		String field = parts[0].trim();
-		String pattern = stripQuotes(parts[1].trim());
+		String pattern = this.stripQuotes(parts[1].trim());
 
 		Object value = obj.getFieldValue(field);
+		String actual;
+		String regex;
 
 		if (value == null) {
 			value = field;
 		}
 
-		String actual = value.toString();
+		actual = value.toString();
 
-		String regex = pattern.replace("%", ".*").replace("_", ".");
+		regex = pattern.replace("%", ".*").replace("_", ".");
 
 		return actual.matches(regex);
 	}

@@ -19,7 +19,7 @@ public class JsonEtlColumnInfo {
 	private Field asField;
 
 	public String getName() {
-		return name;
+		return this.name;
 	}
 
 	public void setName(String name) {
@@ -27,7 +27,7 @@ public class JsonEtlColumnInfo {
 	}
 
 	public String getColumn_type() {
-		return column_type;
+		return this.column_type;
 	}
 
 	public void setColumn_type(String column_type) {
@@ -35,7 +35,7 @@ public class JsonEtlColumnInfo {
 	}
 
 	public Object getValue() {
-		return value;
+		return this.value;
 	}
 
 	public void setValue(Object value) {
@@ -43,24 +43,32 @@ public class JsonEtlColumnInfo {
 	}
 
 	public void init() {
-		asEtlField();
+		this.asEtlField();
 	}
 
 	public Field asEtlField() {
-		if (asField != null) {
-			return asField;
+		Field f;
+
+		if (this.asField != null) {
+			return this.asField;
 		}
 
-		Field f = Field.fastCreateWithType(name, column_type);
+		f = Field.fastCreateWithType(this.name, this.column_type);
 
 		f.setValue(this.getValue());
 
-		asField = f;
+		this.asField = f;
 
-		return asField;
+		return this.asField;
+	}
+
+	@Override
+	public String toString() {
+		return "name: " + this.name + ", type: " + this.column_type + ", value " + this.value;
 	}
 
 	public static List<Field> toEtlField(List<JsonEtlColumnInfo> columns) {
+
 		if (utilities.listHasElement(columns)) {
 			List<Field> fields = new ArrayList<>(columns.size());
 
@@ -72,11 +80,6 @@ public class JsonEtlColumnInfo {
 		}
 
 		return null;
-	}
-
-	@Override
-	public String toString() {
-		return "name: " + name + ", type: " + column_type + ", value " + value;
 	}
 
 }

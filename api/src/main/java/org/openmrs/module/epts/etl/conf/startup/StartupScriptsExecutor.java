@@ -54,36 +54,6 @@ public class StartupScriptsExecutor {
 		this.startupScriptsDir = etlConf.getStartupScriptsDirectory();
 	}
 
-	/**
-	 * Validates the lists of startup scripts (names, connectors, databases and
-	 * files).
-	 *
-	 * @throws EtlConfException if any issue is found
-	 */
-	public static void validate(List<StartupScriptsConfiguration> lists, File startupScriptsDir) {
-		List<String> issues = new ArrayList<>();
-
-		Set<String> names = new HashSet<>();
-
-		for (StartupScriptsConfiguration list : lists) {
-
-			if (list == null) {
-				issues.add("startupScripts contains an empty entry");
-				continue;
-			}
-
-			issues.addAll(list.validate(startupScriptsDir));
-
-			if (list.getName() != null && !names.add(list.getName().toLowerCase())) {
-				issues.add("startupScripts '" + list.getName() + "' is duplicated");
-			}
-		}
-
-		if (!issues.isEmpty()) {
-			throw new EtlConfException("Invalid startupScripts:\n - " + String.join("\n - ", issues));
-		}
-	}
-
 	public void executeAll(List<StartupScriptsConfiguration> lists) throws DBException {
 		List<StartupScriptsConfiguration> declared = lists != null ? lists : new ArrayList<>();
 
@@ -96,7 +66,7 @@ public class StartupScriptsExecutor {
 
 		validate(declared, this.startupScriptsDir);
 
-		warnUndeclaredScripts(declared);
+		this.warnUndeclaredScripts(declared);
 
 		for (StartupScriptsConfiguration list : declared) {
 
@@ -112,7 +82,7 @@ public class StartupScriptsExecutor {
 				continue;
 			}
 
-			execute(list);
+			this.execute(list);
 		}
 	}
 
@@ -134,21 +104,25 @@ public class StartupScriptsExecutor {
 	}
 
 	private void execute(StartupScriptsConfiguration list) throws DBException {
-		DBConnectionInfo connInfo = resolveConnector(list);
-
-		checkDatabase(list, connInfo);
-
-		StartupScriptExecutionRegistry registry = new StartupScriptExecutionRegistry(connInfo, this.etlConf);
-
-		List<File> files = new ArrayList<>();
-		List<String> paths = new ArrayList<>();
-		List<String> checksums = new ArrayList<>();
-		List<Decision> decisions = new ArrayList<>();
-
-		StringBuilder plan = new StringBuilder(
-				"Startup scripts plan for " + list + " (" + list.resolveRunPolicy() + "):");
-
+		DBConnectionInfo connInfo = this.resolveConnector(list);
+		StartupScriptExecutionRegistry registry;
+		List<File> files;
+		List<String> paths;
+		List<String> checksums;
+		List<Decision> decisions;
+		StringBuilder plan;
 		boolean anyToExecute = false;
+
+		this.checkDatabase(list, connInfo);
+
+		registry = new StartupScriptExecutionRegistry(connInfo, this.etlConf);
+
+		files = new ArrayList<>();
+		paths = new ArrayList<>();
+		checksums = new ArrayList<>();
+		decisions = new ArrayList<>();
+
+		plan = new StringBuilder("Startup scripts plan for " + list + " (" + list.resolveRunPolicy() + "):");
 
 		for (String script : list.getScripts()) {
 			String path = StartupScriptsConfiguration.normalizePath(script);
@@ -174,7 +148,7 @@ public class StartupScriptsExecutor {
 
 		this.etlConf.warn(plan.toString());
 
-		if (anyToExecute && list.hasValidators() && !checkValidators(list, connInfo)) {
+		if (anyToExecute && list.hasValidators() && !this.checkValidators(list, connInfo)) {
 			return;
 		}
 
@@ -192,7 +166,7 @@ public class StartupScriptsExecutor {
 				continue;
 			}
 
-			warnUseStatements(list, files.get(i));
+			this.warnUseStatements(list, files.get(i));
 
 			try {
 				DBUtilities.runScriptOnDbServer(connInfo, files.get(i).getAbsolutePath());
@@ -216,6 +190,7 @@ public class StartupScriptsExecutor {
 	 */
 	private void checkDatabase(StartupScriptsConfiguration list, DBConnectionInfo connInfo) throws DBException {
 		String configured = connInfo.determineSchema();
+		OpenConnection conn;
 
 		if (!list.getDatabase().equalsIgnoreCase(configured)) {
 			throw new EtlConfException(
@@ -223,7 +198,7 @@ public class StartupScriptsExecutor {
 							+ "' and not to '" + list.getDatabase() + "'. The scripts were NOT executed");
 		}
 
-		OpenConnection conn = connInfo.openConnection(this.etlConf);
+		conn = connInfo.openConnection(this.etlConf);
 
 		try (Statement st = conn.createStatement(); ResultSet rs = st.executeQuery("SELECT DATABASE()")) {
 			String inUse = rs.next() ? rs.getString(1) : null;
@@ -252,6 +227,10 @@ public class StartupScriptsExecutor {
 
 		for (DefaultEtlValidator validator : list.getValidators()) {
 
+			OpenConnection conn;
+			DefaultEtlValidator.ValidationOutcome outcome;
+			String msg;
+
 			if (validator.isDisabled()) {
 				continue;
 			}
@@ -260,9 +239,7 @@ public class StartupScriptsExecutor {
 				validator.setConnector(list.getConnector());
 			}
 
-			OpenConnection conn = connInfo.openConnection(this.etlConf);
-
-			DefaultEtlValidator.ValidationOutcome outcome;
+			conn = connInfo.openConnection(this.etlConf);
 
 			try {
 				validator.init(this.etlConf, conn);
@@ -278,7 +255,7 @@ public class StartupScriptsExecutor {
 				continue;
 			}
 
-			String msg = list + ": " + validator.generateFailureMessage(outcome.getObtainedValue());
+			msg = list + ": " + validator.generateFailureMessage(outcome.getObtainedValue());
 
 			if (validator.getBehavior() == ActionOnEtlIssue.LOG) {
 				this.etlConf.warn(msg);
@@ -296,10 +273,6 @@ public class StartupScriptsExecutor {
 		}
 
 		return true;
-	}
-
-	static boolean containsUseStatement(String sql) {
-		return USE_STATEMENT.matcher(sql).find();
 	}
 
 	private void warnUseStatements(StartupScriptsConfiguration list, File script) {
@@ -352,5 +325,39 @@ public class StartupScriptsExecutor {
 		} catch (IOException e) {
 			// Only informative
 		}
+	}
+
+	/**
+	 * Validates the lists of startup scripts (names, connectors, databases and
+	 * files).
+	 *
+	 * @throws EtlConfException if any issue is found
+	 */
+	public static void validate(List<StartupScriptsConfiguration> lists, File startupScriptsDir) {
+		List<String> issues = new ArrayList<>();
+
+		Set<String> names = new HashSet<>();
+
+		for (StartupScriptsConfiguration list : lists) {
+
+			if (list == null) {
+				issues.add("startupScripts contains an empty entry");
+				continue;
+			}
+
+			issues.addAll(list.validate(startupScriptsDir));
+
+			if (list.getName() != null && !names.add(list.getName().toLowerCase())) {
+				issues.add("startupScripts '" + list.getName() + "' is duplicated");
+			}
+		}
+
+		if (!issues.isEmpty()) {
+			throw new EtlConfException("Invalid startupScripts:\n - " + String.join("\n - ", issues));
+		}
+	}
+
+	static boolean containsUseStatement(String sql) {
+		return USE_STATEMENT.matcher(sql).find();
 	}
 }

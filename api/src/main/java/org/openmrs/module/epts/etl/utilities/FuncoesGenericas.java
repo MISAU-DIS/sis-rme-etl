@@ -34,11 +34,14 @@ public class FuncoesGenericas {
 	}
 
 	public static List<?> parseObjectToList(Object obj) {
-		if (obj == null)
-			return null;
 
-		if (!(obj instanceof List))
+		if (obj == null) {
+			return null;
+		}
+
+		if (!(obj instanceof List)) {
 			throw new ClassCastException(obj.getClass() + " CANNOT CAST TO " + List.class);
+		}
 
 		return (List<?>) obj;
 	}
@@ -53,18 +56,23 @@ public class FuncoesGenericas {
 	 * @return
 	 */
 	public static String concatStringsWithSeparator(String currentString, String toConcant, String scapeStr) {
-		if (!stringHasValue(toConcant))
-			return currentString;
 
-		if (!stringHasValue(currentString))
+		if (!stringHasValue(toConcant)) {
+			return currentString;
+		}
+
+		if (!stringHasValue(currentString)) {
 			return toConcant;
+		}
 
 		return currentString + scapeStr + toConcant;
 	}
 
 	public static String concatStrings(String value, String... inValues) {
-		if (inValues == null)
+
+		if (inValues == null) {
 			return value;
+		}
 
 		for (String str : inValues) {
 			value = concatStringsWithSeparator(value, str, "");
@@ -82,12 +90,16 @@ public class FuncoesGenericas {
 	 * @return
 	 */
 	public static boolean isStringIn(String value, String... inValues) {
-		if (inValues == null || value == null)
+
+		if (inValues == null || value == null) {
 			return false;
+		}
 
 		for (String str : inValues) {
-			if (value.equals(str))
+
+			if (value.equals(str)) {
 				return true;
+			}
 		}
 
 		return false;
@@ -111,13 +123,15 @@ public class FuncoesGenericas {
 	}
 
 	public static Object[] setParam(Object[] paramsCorrentes, Object[] paramAAdicionar) {
+		Object[] objects;
+		int i = 0;
+
 		if (paramAAdicionar == null) {
 			return paramsCorrentes;
 		}
 
-		Object[] objects = new Object[paramsCorrentes.length + paramAAdicionar.length];
+		objects = new Object[paramsCorrentes.length + paramAAdicionar.length];
 
-		int i = 0;
 		for (i = 0; i < paramsCorrentes.length; i++) {
 			objects[i] = paramsCorrentes[i];
 		}
@@ -131,8 +145,10 @@ public class FuncoesGenericas {
 	}
 
 	public static void printParams(Object[] params) {
-		if (params == null)
+
+		if (params == null) {
 			return;
+		}
 
 		for (int i = 0; i < params.length; i++) {
 			LOG.info("Param [" + i + "]=" + params[i]);
@@ -140,6 +156,7 @@ public class FuncoesGenericas {
 	}
 
 	public static String[] trimAll(String[] params) {
+
 		for (int i = 0; i < params.length; i++) {
 			params[i] = params[i].trim();
 		}
@@ -148,6 +165,7 @@ public class FuncoesGenericas {
 	}
 
 	public static void printParams(List<?> params) {
+
 		for (int i = 0; i < params.size(); i++) {
 			LOG.info("Param [" + i + "]=" + params.get(i));
 		}
@@ -162,6 +180,7 @@ public class FuncoesGenericas {
 	public static String removeFirstEmptyCharacter(String text) {
 
 		int i;
+
 		for (i = 0; i < text.length() && text.charAt(i) == ' '; i++)
 			;
 
@@ -175,13 +194,15 @@ public class FuncoesGenericas {
 	 * @return
 	 */
 	public static String removeDuplicatedEmptySpace(String text) {
-		if (!stringHasValue(text))
-			return "";
-
 		String monoSpacedText = "";
-
 		int i;
+
+		if (!stringHasValue(text)) {
+			return "";
+		}
+
 		for (i = 0; i < text.length() - 1; i++) {
+
 			if (text.charAt(i) == ' ' && text.charAt(i + 1) == ' ') {
 			} else if (text.charAt(i) == '\t' && text.charAt(i + 1) == '\t') {
 			} else if (text.charAt(i) == '\t') {
@@ -189,8 +210,9 @@ public class FuncoesGenericas {
 			} else if (text.charAt(i) == '\n' && text.charAt(i + 1) == '\n') {
 			} else if (text.charAt(i) == '\n') {
 				monoSpacedText = monoSpacedText + ' ';
-			} else
+			} else {
 				monoSpacedText = monoSpacedText + text.charAt(i);
+			}
 		}
 
 		monoSpacedText = monoSpacedText + text.charAt(text.length() - 1);
@@ -205,13 +227,15 @@ public class FuncoesGenericas {
 	 * @return
 	 */
 	public static String removeAllEmptySpace(String text) {
-		if (!stringHasValue(text))
-			return "";
-
 		String notSpaced = "";
-
 		int i;
+
+		if (!stringHasValue(text)) {
+			return "";
+		}
+
 		for (i = 0; i < text.length(); i++) {
+
 			if (text.charAt(i) != ' ') {
 				notSpaced += text.charAt(i);
 			}
@@ -227,13 +251,15 @@ public class FuncoesGenericas {
 	 * @return
 	 */
 	public static String replaceAllEmptySpace(String text, char replacement) {
-		if (!stringHasValue(text))
-			return "";
-
 		String notSpaced = "";
-
 		int i;
+
+		if (!stringHasValue(text)) {
+			return "";
+		}
+
 		for (i = 0; i < text.length(); i++) {
+
 			if (text.charAt(i) != ' ') {
 				notSpaced += text.charAt(i);
 			} else {
@@ -248,18 +274,22 @@ public class FuncoesGenericas {
 
 		try {
 			long[] tokens = splitDoubleNumber(numero);
+			long parteInteira;
+			double parteFracionaria;
 
-			if (tokens == null)
+			if (tokens == null) {
 				return 0;
+			}
 
-			long parteInteira = tokens[0];
+			parteInteira = tokens[0];
 
-			double parteFracionaria = Double.parseDouble("0." + tokens[1]);
+			parteFracionaria = Double.parseDouble("0." + tokens[1]);
 
-			if (parteFracionaria >= 0.5)
+			if (parteFracionaria >= 0.5) {
 				return parteInteira + 1;
-			else
+			} else {
 				return parteInteira;
+			}
 
 		} catch (Exception e) {
 			return 0;
@@ -276,12 +306,15 @@ public class FuncoesGenericas {
 
 		try {
 			long[] tokens = splitDoubleNumber(numero);
+			long parteInteira;
+			long parteFracionaria;
 
-			if (tokens == null)
+			if (tokens == null) {
 				return 0;
+			}
 
-			long parteInteira = tokens[0];
-			long parteFracionaria = tokens[1];
+			parteInteira = tokens[0];
+			parteFracionaria = tokens[1];
 
 			return parteFracionaria != 0 ? parteInteira + 1 : parteInteira;
 		} catch (Exception e) {
@@ -299,11 +332,13 @@ public class FuncoesGenericas {
 
 		try {
 			long[] tokens = splitDoubleNumber(numero);
+			long parteInteira;
 
-			if (tokens == null)
+			if (tokens == null) {
 				return 0;
+			}
 
-			long parteInteira = tokens[0];
+			parteInteira = tokens[0];
 
 			return parteInteira;
 		} catch (Exception e) {
@@ -327,14 +362,18 @@ public class FuncoesGenericas {
 	 * @return
 	 */
 	public static long[] splitDoubleNumber(String numero) {
-		if (numero == null || numero.equals(""))
-			return null;
 		String parteInteira = "";
 		String parteDecimal = "";
 		int i = 0;
 		/*
 		 * Identificacao da parte inteira
 		 */
+		int pInt = 0;
+		long pDec = 0;
+
+		if (numero == null || numero.equals("")) {
+			return null;
+		}
 
 		while (i < numero.length() && (numero.charAt(i) != '.' && numero.charAt(i) != ',')) {
 			parteInteira = parteInteira + numero.charAt(i);
@@ -344,13 +383,11 @@ public class FuncoesGenericas {
 		for (int j = i + 1; j < numero.length(); j++)
 			parteDecimal = parteDecimal + numero.charAt(j);
 
-		int pInt = 0;
 		try {
 			pInt = Integer.parseInt(parteInteira);
 		} catch (NumberFormatException e) {
 		}
 
-		long pDec = 0;
 		try {
 			pDec = Long.parseLong(parteDecimal);
 		} catch (NumberFormatException e) {
@@ -392,14 +429,16 @@ public class FuncoesGenericas {
 	public static boolean isValidSelfId(long selfId, int qtdDigitos, long reparicaoId) {
 		String str = "" + selfId;
 
-		if (str.length() != qtdDigitos)
+		if (str.length() != qtdDigitos) {
 			return false;
+		}
 
 		try {
 			String pref = str.substring(0, ("" + reparicaoId).length());
 
-			if (Long.parseLong(pref) != reparicaoId)
+			if (Long.parseLong(pref) != reparicaoId) {
 				return false;
+			}
 		} catch (NumberFormatException e) {
 		}
 
@@ -417,8 +456,9 @@ public class FuncoesGenericas {
 	public static boolean isValidSelfId(long selfId, int qtdDigitos) {
 		String str = "" + selfId;
 
-		if (str.length() != qtdDigitos)
+		if (str.length() != qtdDigitos) {
 			return false;
+		}
 
 		return true;
 	}
@@ -433,11 +473,11 @@ public class FuncoesGenericas {
 	 */
 	public static String parseStringToArgArray(String strToParse) {
 		String[] tokens = strToParse.split("\\.");
-
-		if (!(tokens != null && tokens.length > 0))
-			return "[" + strToParse + "]";
-
 		String parsed = "";
+
+		if (!(tokens != null && tokens.length > 0)) {
+			return "[" + strToParse + "]";
+		}
 
 		for (int i = 0; i < tokens.length; i++) {
 			parsed = parsed + "[" + tokens[i] + "]";
@@ -460,6 +500,7 @@ public class FuncoesGenericas {
 		double[] parsed = new double[tokens.length];
 
 		if ((tokens != null && tokens.length > 0)) {
+
 			for (int i = 0; i < tokens.length; i++) {
 				parsed[i] = Double.valueOf(tokens[i]);
 			}
@@ -480,8 +521,10 @@ public class FuncoesGenericas {
 	}
 
 	public static String addAtributeToValidationString(String currentString, String field) {
-		if (currentString == null || currentString.isEmpty())
+
+		if (currentString == null || currentString.isEmpty()) {
 			return field;
+		}
 
 		return currentString + ", " + field;
 	}
@@ -494,10 +537,13 @@ public class FuncoesGenericas {
 	 */
 	@SafeVarargs
 	public static <T> List<T> parseToList(T... obj) {
-		if (obj == null || obj.length == 0)
-			return null;
+		List<T> list;
 
-		List<T> list = new ArrayList<T>();
+		if (obj == null || obj.length == 0) {
+			return null;
+		}
+
+		list = new ArrayList<T>();
 
 		for (T o : obj)
 			list.add(o);
@@ -523,12 +569,15 @@ public class FuncoesGenericas {
 	 * @return registo recuperado
 	 */
 	public static <T> T findOnArray(List<T> list, Object toFind) {
-		if (list == null || toFind == null)
+
+		if (list == null || toFind == null) {
 			return null;
+		}
 
 		for (T current : list)
-			if (toFind.equals(current))
+			if (toFind.equals(current)) {
 				return current;
+			}
 
 		return null;
 	}
@@ -541,33 +590,41 @@ public class FuncoesGenericas {
 	 * @return registo recuperado
 	 */
 	public static <T> T findOnArray(T[] list, Object toFind) {
-		if (list == null || toFind == null)
+
+		if (list == null || toFind == null) {
 			return null;
+		}
 
 		for (T current : list)
-			if (toFind.equals(current))
+			if (toFind.equals(current)) {
 				return current;
+			}
 
 		return null;
 	}
 
 	public static <T> int countQtdOcorrenciaDoRegistoOnList(List<T> list, T obj) {
-		if (!arrayHasElement(list))
-			return 0;
-
 		int qtdOcorrencias = 0;
 
+		if (!arrayHasElement(list)) {
+			return 0;
+		}
+
 		for (int i = 0; i < list.size(); i++) {
-			if (obj.equals(list.get(i)))
+
+			if (obj.equals(list.get(i))) {
 				qtdOcorrencias++;
+			}
 		}
 
 		return qtdOcorrencias;
 	}
 
 	public static int arraySize(List<?> list) {
-		if (list != null)
+
+		if (list != null) {
 			return list.size();
+		}
 
 		return 0;
 	}
@@ -623,13 +680,17 @@ public class FuncoesGenericas {
 	 *         condi��o
 	 */
 	public static String concatCondition(String condition, String otherCondition) {
+
 		if (stringHasValue(condition)) {
-			if (stringHasValue(otherCondition))
+
+			if (stringHasValue(otherCondition)) {
 				return condition + " AND " + otherCondition;
-			else
+			} else {
 				return condition;
-		} else
+			}
+		} else {
 			return otherCondition;
+		}
 	}
 
 	/**
@@ -643,12 +704,15 @@ public class FuncoesGenericas {
 	public static String concatCondition(String condition, String otherCondition, String connector) {
 
 		if (stringHasValue(condition)) {
-			if (stringHasValue(otherCondition))
+
+			if (stringHasValue(otherCondition)) {
 				return condition + " " + connector + " " + otherCondition;
-			else
+			} else {
 				return condition;
-		} else
+			}
+		} else {
 			return otherCondition;
+		}
 	}
 
 	/**
@@ -658,6 +722,7 @@ public class FuncoesGenericas {
 	 * @return
 	 */
 	public static boolean isNumeric(String str) {
+
 		try {
 			Double.parseDouble(str);
 			return true;
@@ -674,10 +739,12 @@ public class FuncoesGenericas {
 	 * @return
 	 */
 	public static String displayNumberOnStringFormat(double number) {
-		if (number == 0)
+
+		if (number == 0) {
 			return "";
-		else
+		} else {
 			return "" + number;
+		}
 	}
 
 	/**
@@ -686,12 +753,16 @@ public class FuncoesGenericas {
 	 * @return
 	 */
 	public static String generateCommaSeparetedNumber(double number) {
-		if (number == 0)
+		BigDecimal valueToFormat;
+		NumberFormat franceFormat;
+
+		if (number == 0) {
 			return "0";
+		}
 
-		BigDecimal valueToFormat = new BigDecimal(number);
+		valueToFormat = new BigDecimal(number);
 
-		NumberFormat franceFormat = NumberFormat.getInstance();
+		franceFormat = NumberFormat.getInstance();
 
 		return franceFormat.format(valueToFormat);
 	}
@@ -710,6 +781,7 @@ public class FuncoesGenericas {
 	}
 
 	public static double dateDiff(String dataMaior, String dataMenor, String format) throws ParseException {
+
 		try {
 			Date dataMenorAux = DateAndTimeUtilities.createDate(dataMenor, "dd-MM-yyyy");
 			Date dataMaiorAux = DateAndTimeUtilities.createDate(dataMaior, "dd-MM-yyyy");
@@ -752,9 +824,12 @@ public class FuncoesGenericas {
 	}
 
 	public static <T> int getPosOnArray(T[] array, T toFind) {
+
 		for (int i = 0; i < array.length; i++) {
-			if (array[i].equals(toFind))
+
+			if (array[i].equals(toFind)) {
 				return i;
+			}
 		}
 
 		throw new RuntimeException("Not found object [" + toFind + "]");
@@ -784,22 +859,28 @@ public class FuncoesGenericas {
 			dinheiro = (inteiro == 1 ? " Metical " : " Meticais ");
 
 			decomp = (long) Math.floor(inteiro / 1000000);
+
 			if (decomp > 0) {
 				b1 = buildSpell(decomp);
 				extenso = (decomp > 1 ? b1 + " Milhoes " : b1 + "Milhao");
 				inteiro -= decomp * 1000000;
-				if (inteiro == 0)
+
+				if (inteiro == 0) {
 					dinheiro = " de Meticais";
+				}
 			}
 			decomp = (long) Math.floor(inteiro / 1000);
+
 			if (decomp > 0) {
 				b1 = buildSpell(decomp);
 				extenso += b1 + " Mil";
 				inteiro -= decomp * 1000;
 
 				if (inteiro > 0) {
-					if (inteiro <= 900)
+
+					if (inteiro <= 900) {
 						extenso += " e";
+					}
 				}
 			}
 			b1 = buildSpell(inteiro);
@@ -816,8 +897,10 @@ public class FuncoesGenericas {
 		ArrayList<String> list = new ArrayList<String>();
 
 		for (String str : array) {
-			if (stringHasValue(str))
+
+			if (stringHasValue(str)) {
 				list.add(str);
+			}
 		}
 
 		return list;
@@ -839,65 +922,85 @@ public class FuncoesGenericas {
 		inteiro = inteiro - (parte * 100);
 
 		if (parte > 0) {
+
 			switch ((int) parte) {
 			case 1:
 				a1 = (inteiro == 0 ? " Cem " : " Cento ");
 				break;
+
 			case 2:
 				a1 = " Duzentos ";
 				break;
+
 			case 3:
 				a1 = " Trezentos ";
 				break;
+
 			case 4:
 				a1 = " Quatrocentos ";
 				break;
+
 			case 5:
 				a1 = " Quinhentos ";
 				break;
+
 			case 6:
 				a1 = " Seiscentos ";
 				break;
+
 			case 7:
 				a1 = " Setecentos ";
 				break;
+
 			case 8:
 				a1 = " Oitocentos ";
 				break;
+
 			case 9:
 				a1 = " Novecentos ";
 				break;
 			}
-			if (inteiro > 0)
+
+			if (inteiro > 0) {
 				a2 = " e ";
+			}
 		}
 
 		if (inteiro > 10 && inteiro < 20) {
+
 			switch ((int) inteiro) {
 			case 11:
 				a3 = " Onze ";
 				break;
+
 			case 12:
 				a3 = " Doze ";
 				break;
+
 			case 13:
 				a3 = " Treze ";
 				break;
+
 			case 14:
 				a3 = " Catorze ";
 				break;
+
 			case 15:
 				a3 = " Quinze ";
 				break;
+
 			case 16:
 				a3 = " Dezasseis ";
 				break;
+
 			case 17:
 				a3 = " Dezassete ";
 				break;
+
 			case 18:
 				a3 = " Dezoito ";
 				break;
+
 			case 19:
 				a3 = " Dezanove ";
 				break;
@@ -905,65 +1008,87 @@ public class FuncoesGenericas {
 		} else if (inteiro > 0) {
 			parte = (long) Math.floor(inteiro / 10);
 			inteiro = inteiro - (parte * 10);
+
 			if (parte > 0) {
+
 				switch ((int) parte) {
 				case 1:
 					a3 = " Dez ";
 					break;
+
 				case 2:
 					a3 = " Vinte ";
 					break;
+
 				case 3:
 					a3 = " Trinta ";
 					break;
+
 				case 4:
 					a3 = " Quarenta ";
 					break;
+
 				case 5:
 					a3 = " Cinqueta ";
 					break;
+
 				case 6:
 					a3 = " Sessenta ";
 					break;
+
 				case 7:
 					a3 = " Setenta ";
 					break;
+
 				case 8:
 					a3 = " Oitenta ";
 					break;
+
 				case 9:
 					a3 = " Noventa ";
 					break;
 				}
-				if (inteiro > 0)
+
+				if (inteiro > 0) {
 					a4 = " e ";
+				}
 			}
+
 			if (inteiro > 0) {
+
 				switch ((int) inteiro) {
 				case 1:
 					a5 = " Um ";
 					break;
+
 				case 2:
 					a5 = " Dois ";
 					break;
+
 				case 3:
 					a5 = " Tr�s ";
 					break;
+
 				case 4:
 					a5 = " Quatro ";
 					break;
+
 				case 5:
 					a5 = " Cinco ";
 					break;
+
 				case 6:
 					a5 = " Seis ";
 					break;
+
 				case 7:
 					a5 = " Sete ";
 					break;
+
 				case 8:
 					a5 = " Oito ";
 					break;
+
 				case 9:
 					a5 = " Nove ";
 					break;
@@ -987,100 +1112,134 @@ public class FuncoesGenericas {
 		case 0:
 			extenso = "";
 			break;
+
 		case 1:
 			extenso = "Um";
 			break;
+
 		case 2:
 			extenso = "Dois";
 			break;
+
 		case 3:
 			extenso = "Tr�s";
 			break;
+
 		case 4:
 			extenso = "Quatro";
 			break;
+
 		case 5:
 			extenso = "Cinco";
 			break;
+
 		case 6:
 			extenso = "Seis";
 			break;
+
 		case 7:
 			extenso = "Sete";
 			break;
+
 		case 8:
 			extenso = "Oito";
 			break;
+
 		case 9:
 			extenso = "Nove";
 			break;
 		}
-		if (dezenas == 0)
-			if (unidades != 1)
+
+		if (dezenas == 0) {
+
+			if (unidades != 1) {
 				extenso += " Centavos";
-			else
+			} else {
 				extenso += " Centavo";
+			}
+		}
 
 		if (dezenas > 0) {
-			if (unidades > 0)
+
+			if (unidades > 0) {
 				extenso = "e " + extenso;
+			}
+
 			switch (dezenas) {
 			case 1: {
+
 				switch (unidades) {
 				case 0:
 					extenso = "Dez Centavos";
 					break;
+
 				case 1:
 					extenso = "Onze Centavos";
 					break;
+
 				case 2:
 					extenso = "Doze Centavos";
 					break;
+
 				case 3:
 					extenso = "Treze Centavos";
 					break;
+
 				case 4:
 					extenso = "Catorze Centavos";
 					break;
+
 				case 5:
 					extenso = "Quinze Centavos";
 					break;
+
 				case 6:
 					extenso = "Dezasseis Centavos";
 					break;
+
 				case 7:
 					extenso = "Dezassete Centavos";
 					break;
+
 				case 8:
 					extenso = "Dezoito Centavos";
 					break;
+
 				case 9:
 					extenso = "Dezanove Centavos";
 					break;
 				}
 			}
 				break;
+
 			case 2:
 				extenso = "Vinte " + extenso + " Centavos";
 				break;
+
 			case 3:
 				extenso = "Trinta " + extenso + " Centavos";
 				break;
+
 			case 4:
 				extenso = "Quarenta " + extenso + " Centavos";
 				break;
+
 			case 5:
 				extenso = "Cinqueta " + extenso + " Centavos";
 				break;
+
 			case 6:
 				extenso = "Sessenta " + extenso + " Centavos";
 				break;
+
 			case 7:
 				extenso = "Setenta " + extenso + " Centavos";
 				break;
+
 			case 8:
 				extenso = "Oitenta " + extenso + " Centavos";
 				break;
+
 			case 9:
 				extenso = "Noventa " + extenso + " Centavos";
 				break;
@@ -1104,6 +1263,7 @@ public class FuncoesGenericas {
 			final BufferedReader br = new BufferedReader(reader);
 
 			int b;
+
 			while (-1 != (b = br.read())) {
 				sb.append((char) b);
 			}
@@ -1126,6 +1286,7 @@ public class FuncoesGenericas {
 	 */
 	public static Clob convertStringToClob(String data, Connection conn) throws RuntimeException, SQLException {
 		Clob c = conn.createNClob();
+
 		c.setString(1, data);
 
 		return c;
@@ -1146,8 +1307,10 @@ public class FuncoesGenericas {
 	}
 
 	public static boolean isStringStartWithAlphabeticalChar(String str) {
-		if (!stringHasValue(str))
+
+		if (!stringHasValue(str)) {
 			return false;
+		}
 
 		return isBetween(str.toUpperCase().charAt(0), 65, 90);
 	}
@@ -1191,8 +1354,10 @@ public class FuncoesGenericas {
 		double max = num[0];
 
 		for (double n : num) {
-			if (max < n)
+
+			if (max < n) {
 				max = n;
+			}
 		}
 
 		return max;
@@ -1202,8 +1367,10 @@ public class FuncoesGenericas {
 		double min = num[0];
 
 		for (double n : num) {
-			if (min > n)
+
+			if (min > n) {
 				min = n;
+			}
 		}
 
 		return min;

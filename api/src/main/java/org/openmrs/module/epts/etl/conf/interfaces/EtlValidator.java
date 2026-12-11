@@ -29,6 +29,16 @@ import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
  */
 public interface EtlValidator {
 
+	String getName();
+
+	ValidationPhase getPhase();
+
+	ActionOnEtlIssue getBehavior();
+
+	String getMessage();
+
+	boolean isDisabled();
+
 	/**
 	 * Executes the validation logic.
 	 *
@@ -38,15 +48,5 @@ public interface EtlValidator {
 			List<EtlDatabaseObject> additionalSrcObjects, Connection srcConn, Connection dstConn)
 			throws EtlExceptionImpl, DBException;
 
-	String getName();
-
-	ValidationPhase getPhase();
-
-	ActionOnEtlIssue getBehavior();
-
-	String getMessage();
-
 	void init(EtlDataConfiguration relatedEtlConfig, Connection conn) throws EtlExceptionImpl, DBException;
-
-	boolean isDisabled();
 }

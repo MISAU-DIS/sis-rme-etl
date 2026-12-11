@@ -30,8 +30,7 @@ public class EptsEtlManageController {
 		model.addAttribute("user", Context.getAuthenticatedUser());
 	}
 
-	
 	public static void main(String[] args) {
-		//System.out.println(DigestUtils.md5Hex("Qwerty123"));
+		// System.out.println(DigestUtils.md5Hex("Qwerty123"));
 	}
 }

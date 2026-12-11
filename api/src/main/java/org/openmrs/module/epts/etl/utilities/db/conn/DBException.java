@@ -20,15 +20,6 @@ public class DBException extends SQLException implements EtlException {
 
 	public static final CommonUtilities utilities = CommonUtilities.getInstance();
 
-	/**
-	 * Os atributos abaixo só se aplicam no caso de
-	 */
-	private int SQLCodeError;
-
-	private String SQLState;
-
-	private String dataBaseName;
-
 	public static final int ORACLE_UNIQUE_CONSTRAINTS_VIOLATED_COD = 1;
 
 	public static final int ORACLE_NAME_IS_ALREADY_USED_BY_AN_EXISTING_OBJECT = 17081;
@@ -49,6 +40,15 @@ public class DBException extends SQLException implements EtlException {
 
 	public static final int MYSQL_CHECK_CONSTRAINT_VIOLATION = 3819;
 
+	/**
+	 * Os atributos abaixo só se aplicam no caso de
+	 */
+	private int SQLCodeError;
+
+	private String SQLState;
+
+	private String dataBaseName;
+
 	private EtlDatabaseObject etlObject;
 
 	public DBException(String errorMessage, SQLException e) {
@@ -68,76 +68,46 @@ public class DBException extends SQLException implements EtlException {
 		 */
 	}
 
-	@Override
-	public Throwable getException() {
-		return this;
-	}
-
 	public DBException(SQLException e) {
 		this(e.getMessage(), e);
 	}
 
-	public int getSQLCodeError() {
-		return SQLCodeError;
-	}
-
-	public void setSQLCodeError(int codeError) {
-		SQLCodeError = codeError;
-	}
-
-	public String getSQLState() {
-		return SQLState;
-	}
-
-	public void setSQLState(String state) {
-		SQLState = state;
-	}
-
-	public static long getSerialVersionUID() {
-		return serialVersionUID;
-	}
-
 	public String getDataBaseName() {
-		return dataBaseName;
+		return this.dataBaseName;
 	}
 
 	public void setDataBaseName(String dataBaseName) {
 		this.dataBaseName = dataBaseName;
 	}
 
-	/**
-	 * Determina se o erro foi causado pela tentativa de duplicação de dados num
-	 * campo chave ATENCAO: Este método é limitado, apenas retorna resultados se a
-	 * base de dados for ORACLE, MYSQL, POSTGRES ou SQL Server
-	 * 
-	 * @author JPBOANE. 17/12/2012, Updated 10/08/2022
-	 * @return
-	 * @throws DBException
-	 */
-	public boolean isDuplicatePrimaryOrUniqueKeyException() throws DBException {
-		if (this.dataBaseName == null || this.dataBaseName.isEmpty())
-			throw new ForbiddenOperationException(
-					"Impossivel determinar o tipo de erro pois o nome da base de dados nao foi definido");
+	@Override
+	public EtlObject getEtlObject() {
+		return this.etlObject;
+	}
 
-		if (isOracleDatabase()) {
-			return this.SQLCodeError == ORACLE_UNIQUE_CONSTRAINTS_VIOLATED_COD;
-		}
+	public void setEtlObject(EtlDatabaseObject etlObject) {
+		this.etlObject = etlObject;
+	}
 
-		if (isMysqlDatabase()) {
-			return this.SQLCodeError == MYSQL_UNIQUE_CONSTRAINTS_VIOLATED_COD;
-		}
+	@Override
+	public Throwable getException() {
+		return this;
+	}
 
-		if (isSqlServerDatabase()) {
-			return utilities.isStringIn("" + this.SQLCodeError, "" + SQLSERVER_PRIMARY_KEY_CONSTRAINTS_VIOLATED_COD,
-					"" + SQLSERVER_UNIQUE_CONSTRAINTS_VIOLATED_COD);
-		}
+	public int getSQLCodeError() {
+		return this.SQLCodeError;
+	}
 
-		if (isPostgresSqlDatabase()) {
-			return this.getMessage().contains("duplicate");
-		}
+	public void setSQLCodeError(int codeError) {
+		this.SQLCodeError = codeError;
+	}
 
-		return false;
+	public String getSQLState() {
+		return this.SQLState;
+	}
 
+	public void setSQLState(String state) {
+		this.SQLState = state;
 	}
 
 	public boolean isMysqlDatabase() {
@@ -156,15 +126,72 @@ public class DBException extends SQLException implements EtlException {
 		return this.dataBaseName.equals(DBUtilities.SQLSERVER_DATABASE);
 	}
 
+	public boolean isTemporaryDBErrr() throws DBException {
+		return this.isDeadLock() || this.isLockWaitTimeExceded();
+	}
+
+	public boolean isConnectionClosedException() {
+		return super.getMessage().contains("The connection is closed");
+	}
+
+	@Override
+	public ActionOnEtlIssue getAction() {
+		return ActionOnEtlIssue.ABORT_PROCESS;
+	}
+
+	@Override
+	public String getSuperLocalizedMessage() {
+		return this.getLocalizedMessage();
+	}
+
+	/**
+	 * Determina se o erro foi causado pela tentativa de duplicação de dados num
+	 * campo chave ATENCAO: Este método é limitado, apenas retorna resultados se a
+	 * base de dados for ORACLE, MYSQL, POSTGRES ou SQL Server
+	 * 
+	 * @author JPBOANE. 17/12/2012, Updated 10/08/2022
+	 * @return
+	 * @throws DBException
+	 */
+	public boolean isDuplicatePrimaryOrUniqueKeyException() throws DBException {
+
+		if (this.dataBaseName == null || this.dataBaseName.isEmpty()) {
+			throw new ForbiddenOperationException(
+					"Impossivel determinar o tipo de erro pois o nome da base de dados nao foi definido");
+		}
+
+		if (this.isOracleDatabase()) {
+			return this.SQLCodeError == ORACLE_UNIQUE_CONSTRAINTS_VIOLATED_COD;
+		}
+
+		if (this.isMysqlDatabase()) {
+			return this.SQLCodeError == MYSQL_UNIQUE_CONSTRAINTS_VIOLATED_COD;
+		}
+
+		if (this.isSqlServerDatabase()) {
+			return utilities.isStringIn("" + this.SQLCodeError, "" + SQLSERVER_PRIMARY_KEY_CONSTRAINTS_VIOLATED_COD,
+					"" + SQLSERVER_UNIQUE_CONSTRAINTS_VIOLATED_COD);
+		}
+
+		if (this.isPostgresSqlDatabase()) {
+			return this.getMessage().contains("duplicate");
+		}
+
+		return false;
+
+	}
+
 	/**
 	 * @author JPBOANE. 10/08/2022
 	 * @return
 	 * @throws DBException
 	 */
 	public boolean isIntegrityConstraintViolationException() throws DBException {
-		if (this.dataBaseName == null || this.dataBaseName.isEmpty())
+
+		if (this.dataBaseName == null || this.dataBaseName.isEmpty()) {
 			throw new ForbiddenOperationException(
 					"Impossivel determinar o tipo de erro pois o nome da base de dados nao foi definido");
+		}
 
 		if (this.dataBaseName.equals(DBUtilities.ORACLE_DATABASE)) {
 			return this.SQLCodeError == ORACLE_INTEGRITY_CONSTRAINT_VIOLATION;
@@ -190,9 +217,11 @@ public class DBException extends SQLException implements EtlException {
 	 * @throws DBException
 	 */
 	public boolean isAlredyExistTableException() throws DBException {
-		if (this.dataBaseName == null || this.dataBaseName.isEmpty())
+
+		if (this.dataBaseName == null || this.dataBaseName.isEmpty()) {
 			throw new ForbiddenOperationException(
 					"Impossivel determinar o tipo de erro pois o nome da base de dados nao foi definido");
+		}
 
 		if (this.dataBaseName.equals(DBUtilities.ORACLE_DATABASE)) {
 			return this.SQLCodeError == ORACLE_NAME_IS_ALREADY_USED_BY_AN_EXISTING_OBJECT;
@@ -211,9 +240,11 @@ public class DBException extends SQLException implements EtlException {
 	 * @throws DBException
 	 */
 	public boolean isTableOrViewDoesNotExistException() throws DBException {
-		if (this.dataBaseName == null || this.dataBaseName.isEmpty())
+
+		if (this.dataBaseName == null || this.dataBaseName.isEmpty()) {
 			throw new ForbiddenOperationException(
 					"Impossivel determinar o tipo de erro pois o nome da base de dados nao foi definido");
+		}
 
 		if (this.dataBaseName.equals(DBUtilities.ORACLE_DATABASE)) {
 			return this.SQLCodeError == ORACLE_TABLE_OR_VIEW_DOES_NOT_EXIST;
@@ -229,44 +260,29 @@ public class DBException extends SQLException implements EtlException {
 		return false;
 	}
 
-	public boolean isTemporaryDBErrr() throws DBException {
-		return isDeadLock() || isLockWaitTimeExceded();
-	}
-
 	public boolean isDeadLock() throws DBException {
-		if (!CommonUtilities.getInstance().stringHasValue(getMessage()))
-			return false;
 
-		if (getMessage().contains("ORA-00060")) {
-			return true;
-		} else if (getMessage().toLowerCase().contains("deadlock")) {
-			return true;
-		} else
+		if (!CommonUtilities.getInstance().stringHasValue(super.getMessage())) {
 			return false;
-	}
+		}
 
-	public boolean isConnectionClosedException() {
-		return getMessage().contains("The connection is closed");
+		if (super.getMessage().contains("ORA-00060")) {
+			return true;
+		} else if (super.getMessage().toLowerCase().contains("deadlock")) {
+			return true;
+		} else {
+			return false;
+		}
 	}
 
 	public boolean isLockWaitTimeExceded() throws DBException {
 
-		if (!CommonUtilities.getInstance().stringHasValue(getMessage()))
+		if (!CommonUtilities.getInstance().stringHasValue(super.getMessage())) {
 			return false;
-
-		if (getMessage().toLowerCase().contains("lock wait timeout exceeded")) {
-			return true;
 		}
 
-		return false;
-	}
-
-	public static boolean checkIfExceptionContainsMessage(Throwable e, String msg) {
-
-		if (e.getLocalizedMessage() != null && e.getLocalizedMessage().contains(msg)) {
+		if (super.getMessage().toLowerCase().contains("lock wait timeout exceeded")) {
 			return true;
-		} else if (e.getCause() != null) {
-			return checkIfExceptionContainsMessage(e.getCause(), msg);
 		}
 
 		return false;
@@ -276,24 +292,12 @@ public class DBException extends SQLException implements EtlException {
 		return new RuntimeException(this);
 	}
 
-	@Override
-	public ActionOnEtlIssue getAction() {
-		return ActionOnEtlIssue.ABORT_PROCESS;
-	}
-
-	@Override
-	public EtlObject getEtlObject() {
-		return this.etlObject;
-	}
-
-	public void setEtlObject(EtlDatabaseObject etlObject) {
-		this.etlObject = etlObject;
-	}
-
 	public boolean isInconsistentDataException() {
-		if (this.dataBaseName == null || this.dataBaseName.isEmpty())
+
+		if (this.dataBaseName == null || this.dataBaseName.isEmpty()) {
 			throw new ForbiddenOperationException(
 					"Impossivel determinar o tipo de erro pois o nome da base de dados nao foi definido");
+		}
 
 		if (this.dataBaseName.equals(DBUtilities.ORACLE_DATABASE)) {
 			return this.SQLCodeError == ORACLE_CHECK_CONSTRAINT_VIOLATION
@@ -313,21 +317,24 @@ public class DBException extends SQLException implements EtlException {
 	public boolean isEtlStageAreaIssue(EtlDatabaseObject object) throws DBException {
 
 		if (object instanceof EtlStageAreaObject) {
-			return messageContains("stage_record_id", "cannot be null") || messageContains("dst_stage_dst_unique_keys");
+			return this.messageContains("stage_record_id", "cannot be null")
+					|| this.messageContains("dst_stage_dst_unique_keys");
 		} else {
 			return false;
 		}
 	}
 
 	public boolean messageContains(String... msg) {
-		if (this.getLocalizedMessage() == null)
+
+		if (this.getLocalizedMessage() == null) {
 			return false;
+		}
 
 		if (msg != null && msg.length > 0) {
 
 			for (String m : msg) {
 
-				if (!getLocalizedMessage().contains(m)) {
+				if (!super.getLocalizedMessage().contains(m)) {
 					return false;
 				}
 			}
@@ -339,8 +346,18 @@ public class DBException extends SQLException implements EtlException {
 
 	}
 
-	@Override
-	public String getSuperLocalizedMessage() {
-		return this.getLocalizedMessage();
+	public static long getSerialVersionUID() {
+		return serialVersionUID;
+	}
+
+	public static boolean checkIfExceptionContainsMessage(Throwable e, String msg) {
+
+		if (e.getLocalizedMessage() != null && e.getLocalizedMessage().contains(msg)) {
+			return true;
+		} else if (e.getCause() != null) {
+			return checkIfExceptionContainsMessage(e.getCause(), msg);
+		}
+
+		return false;
 	}
 }

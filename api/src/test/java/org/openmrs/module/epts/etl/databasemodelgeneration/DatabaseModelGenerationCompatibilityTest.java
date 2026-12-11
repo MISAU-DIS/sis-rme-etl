@@ -11,6 +11,7 @@ public class DatabaseModelGenerationCompatibilityTest {
 	@Test
 	public void shouldRecognizeCanonicalOperationName() {
 		EtlOperationConfig operation = new EtlOperationConfig();
+
 		operation.setOperationType(EtlOperationType.DATABASE_MODEL_GENERATION);
 
 		assertTrue(operation.isDatabaseModelGeneration());

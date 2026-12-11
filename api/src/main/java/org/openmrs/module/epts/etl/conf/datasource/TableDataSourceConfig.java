@@ -55,17 +55,36 @@ public class TableDataSourceConfig extends AbstractTableConfiguration
 		this.joinType = JoinType.LEFT;
 	}
 
-	@Override
-	public void init(EtlDataConfiguration relatedParent, EtlDatabaseObject etlSchemaObject, Connection srcConn,
-			Connection dstConn) throws DBException {
+	public List<FieldsMapping> getJoinFields() {
+		return this.joinFields;
+	}
 
-		super.init(relatedParent, etlSchemaObject, srcConn, dstConn);
+	public void setJoinFields(List<FieldsMapping> joinFields) {
+		this.joinFields = joinFields;
+	}
 
-		if (this.auxExtractTable != null) {
-			for (AuxExtractTable aux : this.auxExtractTable) {
-				aux.init(this, etlSchemaObject, srcConn, dstConn);
-			}
-		}
+	public String getJoinExtraCondition() {
+		return this.joinExtraCondition;
+	}
+
+	public void setJoinExtraCondition(String joinExtraCondition) {
+		this.joinExtraCondition = joinExtraCondition;
+	}
+
+	public List<AuxExtractTable> getAuxExtractTable() {
+		return this.auxExtractTable;
+	}
+
+	public void setAuxExtractTable(List<AuxExtractTable> auxExtractTable) {
+		this.auxExtractTable = auxExtractTable;
+	}
+
+	public JoinType getJoinType() {
+		return this.joinType;
+	}
+
+	public void setJoinType(JoinType joinType) {
+		this.joinType = joinType;
 	}
 
 	@Override
@@ -79,11 +98,6 @@ public class TableDataSourceConfig extends AbstractTableConfiguration
 	}
 
 	@Override
-	public Boolean doNotUseAsDatasource() {
-		return Boolean.FALSE;
-	}
-
-	@Override
 	public List<? extends JoinableEntity> getJoiningTable() {
 		return this.getAuxExtractTable();
 	}
@@ -91,55 +105,12 @@ public class TableDataSourceConfig extends AbstractTableConfiguration
 	@Override
 	@SuppressWarnings("unchecked")
 	public void setJoiningTable(List<? extends JoinableEntity> joiningTable) {
-		setAuxExtractTable((List<AuxExtractTable>) joiningTable);
-	}
-
-	public List<AuxExtractTable> getAuxExtractTable() {
-		return this.auxExtractTable;
-	}
-
-	public void setAuxExtractTable(List<AuxExtractTable> auxExtractTable) {
-		this.auxExtractTable = auxExtractTable;
-	}
-
-	public JoinType getJoinType() {
-		return joinType;
-	}
-
-	public void setJoinType(JoinType joinType) {
-		this.joinType = joinType;
+		this.setAuxExtractTable((List<AuxExtractTable>) joiningTable);
 	}
 
 	@Override
 	public Boolean isRequired() {
 		return this.joinType.isInnerJoin();
-	}
-
-	@Override
-	public synchronized void fullLoad(Connection conn) throws DBException {
-		if (isFullLoaded()) {
-			return;
-		}
-
-		this.tryToGenerateTableAlias(getRelatedEtlConf());
-
-		super.fullLoad(conn);
-	}
-
-	public String getJoinExtraCondition() {
-		return joinExtraCondition;
-	}
-
-	public void setJoinExtraCondition(String joinExtraCondition) {
-		this.joinExtraCondition = joinExtraCondition;
-	}
-
-	public List<FieldsMapping> getJoinFields() {
-		return joinFields;
-	}
-
-	public void setJoinFields(List<FieldsMapping> joinFields) {
-		this.joinFields = joinFields;
 	}
 
 	@Override
@@ -149,18 +120,12 @@ public class TableDataSourceConfig extends AbstractTableConfiguration
 
 	@Override
 	public void setRelatedPrimaryDataSource(PrimaryDataSourceConfiguration primaryDataSource) {
-		setParentConf(primaryDataSource);
-	}
-
-	@Override
-	public String getQuery() {
-		String condition = super.generateConditionsFields(null, this.joinFields, this.joinExtraCondition);
-
-		return this.generateSelectFromQuery() + " WHERE " + condition;
+		super.setParentConf(primaryDataSource);
 	}
 
 	@Override
 	public EtlConfiguration getRelatedEtlConf() {
+
 		try {
 			return this.getParentConf().getRelatedEtlConf();
 		} catch (Exception e) {
@@ -170,38 +135,11 @@ public class TableDataSourceConfig extends AbstractTableConfiguration
 
 	@Override
 	public void setExtraConditionForExtract(String extraConditionForExtract) {
-		if (extraConditionForExtract != null)
+
+		if (extraConditionForExtract != null) {
 			throw new ForbiddenOperationException(
 					"Forbiden method for auxExtractTable(" + this + ") please use joinExtraCondition parameter!!!");
-	}
-
-	@Override
-	public EtlDatabaseObject loadRelatedSrcObject(EtlProcessor processor, EtlDatabaseObject srcObject,
-			EtlDatabaseObject dstObject, List<EtlDatabaseObject> avaliableSrcObjects, ConnectorRecordReader<?> reader)
-			throws DBException {
-		Connection srcConn = reader.unwrap(Connection.class);
-
-		if (!this.isPrepared()) {
-			this.prepare(avaliableSrcObjects, srcConn);
 		}
-
-		List<EtlDatabaseObject> list = this.getDefaultPreparedQuery().query(this.getRelatedEtlConf(), processor,
-				srcObject, dstObject, avaliableSrcObjects, srcConn);
-
-		if (utilities.listHasNoElement(list)) {
-			return null;
-		}
-
-		if (utilities.arrayHasMoreThanOneElements(list)) {
-			logWarn("The datasource (" + this.getName() + ") returned more than one src objects for src: " + srcObject);
-		}
-
-		return list.get(0);
-	}
-
-	public String generateJoinCondition() {
-		return super.generateJoinCondition(this.getRelatedPrimaryDataSource().requireJdbc(), this.joinFields,
-				this.joinExtraCondition);
 	}
 
 	@Override
@@ -220,28 +158,18 @@ public class TableDataSourceConfig extends AbstractTableConfiguration
 	}
 
 	@Override
-	public void loadOwnElements(EtlDatabaseObject schemaInfo, Connection conn) throws DBException {
-		super.loadOwnElements(schemaInfo, conn);
-
-		this.loadJoinElements(schemaInfo, DataSourceSide.OTHER_IS_DATA_SOURCE, conn);
-		this.loadAlias();
-
-		this.tryToLoadAuxExtraJoinTable(schemaInfo, conn);
-	}
-
-	@Override
 	public TableConfiguration getJoiningEntity() {
-		return getRelatedPrimaryDataSource().requireJdbc();
-	}
-
-	@Override
-	public void setMainExtractTable(MainJoiningEntity mainJoiningTable) {
-		this.setParentConf(mainJoiningTable);
+		return this.getRelatedPrimaryDataSource().requireJdbc();
 	}
 
 	@Override
 	public MainJoiningEntity getMainExtractTable() {
 		return this.getRelatedPrimaryDataSource().requireJdbc();
+	}
+
+	@Override
+	public void setMainExtractTable(MainJoiningEntity mainJoiningTable) {
+		this.setParentConf(mainJoiningTable);
 	}
 
 	@Override
@@ -255,6 +183,90 @@ public class TableDataSourceConfig extends AbstractTableConfiguration
 	}
 
 	@Override
+	public String getCondition() {
+		return null;
+	}
+
+	@Override
+	public void init(EtlDataConfiguration relatedParent, EtlDatabaseObject etlSchemaObject, Connection srcConn,
+			Connection dstConn) throws DBException {
+
+		super.init(relatedParent, etlSchemaObject, srcConn, dstConn);
+
+		if (this.auxExtractTable != null) {
+
+			for (AuxExtractTable aux : this.auxExtractTable) {
+				aux.init(this, etlSchemaObject, srcConn, dstConn);
+			}
+		}
+	}
+
+	@Override
+	public Boolean doNotUseAsDatasource() {
+		return Boolean.FALSE;
+	}
+
+	@Override
+	public synchronized void fullLoad(Connection conn) throws DBException {
+
+		if (super.isFullLoaded()) {
+			return;
+		}
+
+		this.tryToGenerateTableAlias(this.getRelatedEtlConf());
+
+		super.fullLoad(conn);
+	}
+
+	@Override
+	public String getQuery() {
+		String condition = super.generateConditionsFields(null, this.joinFields, this.joinExtraCondition);
+
+		return this.generateSelectFromQuery() + " WHERE " + condition;
+	}
+
+	@Override
+	public EtlDatabaseObject loadRelatedSrcObject(EtlProcessor processor, EtlDatabaseObject srcObject,
+			EtlDatabaseObject dstObject, List<EtlDatabaseObject> avaliableSrcObjects, ConnectorRecordReader<?> reader)
+			throws DBException {
+		Connection srcConn = reader.unwrap(Connection.class);
+		List<EtlDatabaseObject> list;
+
+		if (!this.isPrepared()) {
+			this.prepare(avaliableSrcObjects, srcConn);
+		}
+
+		list = this.getDefaultPreparedQuery().query(this.getRelatedEtlConf(), processor, srcObject, dstObject,
+				avaliableSrcObjects, srcConn);
+
+		if (utilities.listHasNoElement(list)) {
+			return null;
+		}
+
+		if (utilities.arrayHasMoreThanOneElements(list)) {
+			this.logWarn(
+					"The datasource (" + this.getName() + ") returned more than one src objects for src: " + srcObject);
+		}
+
+		return list.get(0);
+	}
+
+	public String generateJoinCondition() {
+		return super.generateJoinCondition(this.getRelatedPrimaryDataSource().requireJdbc(), this.joinFields,
+				this.joinExtraCondition);
+	}
+
+	@Override
+	public void loadOwnElements(EtlDatabaseObject schemaInfo, Connection conn) throws DBException {
+		super.loadOwnElements(schemaInfo, conn);
+
+		this.loadJoinElements(schemaInfo, DataSourceSide.OTHER_IS_DATA_SOURCE, conn);
+		this.loadAlias();
+
+		this.tryToLoadAuxExtraJoinTable(schemaInfo, conn);
+	}
+
+	@Override
 	public MainJoiningEntity parseToJoining() throws ForbiddenOperationException {
 		return this;
 	}
@@ -264,27 +276,8 @@ public class TableDataSourceConfig extends AbstractTableConfiguration
 		return this;
 	}
 
-	public static List<TableDataSourceConfig> cloneAll(List<TableDataSourceConfig> allToCloneFrom,
-			PrimaryDataSourceConfiguration relatedPrimaryDataSource, EtlDatabaseObject schemaInfoSrc, Connection conn) throws DBException {
-
-		List<TableDataSourceConfig> allCloned = null;
-
-		if (utilities.listHasElement(allToCloneFrom)) {
-			allCloned = new ArrayList<>(allToCloneFrom.size());
-
-			for (TableDataSourceConfig aux : allToCloneFrom) {
-				TableDataSourceConfig cloned = new TableDataSourceConfig();
-				cloned.clone(aux, relatedPrimaryDataSource, schemaInfoSrc, conn);
-
-				allCloned.add(cloned);
-			}
-		}
-
-		return allCloned;
-	}
-
-	public void clone(TableDataSourceConfig toCloneFrom, PrimaryDataSourceConfiguration relatedPrimaryDataSource, EtlDatabaseObject schemaInfoSrc,
-			Connection conn) throws DBException {
+	public void clone(TableDataSourceConfig toCloneFrom, PrimaryDataSourceConfiguration relatedPrimaryDataSource,
+			EtlDatabaseObject schemaInfoSrc, Connection conn) throws DBException {
 		super.clone(toCloneFrom, relatedPrimaryDataSource, schemaInfoSrc, conn);
 
 		this.setJoinFields(toCloneFrom.getJoinFields());
@@ -307,26 +300,18 @@ public class TableDataSourceConfig extends AbstractTableConfiguration
 		super.tryToLoadSchemaInfo(schemaInfoSrc, conn);
 
 		if (this.hasAuxExtractTable()) {
+
 			for (AuxExtractTable tab : this.getAuxExtractTable()) {
 				tab.tryToLoadSchemaInfo(schemaInfoSrc, conn);
 			}
 		}
 	}
 
-	public static void tryToReplacePlaceholders(List<TableDataSourceConfig> extraTableDataSource,
-			EtlDatabaseObject schemaInfoSrc) {
-		if (utilities.listHasElement(extraTableDataSource)) {
-			for (TableDataSourceConfig a : extraTableDataSource) {
-				a.tryToReplacePlaceholders(schemaInfoSrc);
-			}
-		}
-	}
-
 	@Override
 	public void tryToReplacePlaceholdersOnOwnElements(EtlDatabaseObject schemaInfoSrc) {
-		FieldsMapping.tryToReplacePlaceholders(getJoinFields(), schemaInfoSrc);
+		FieldsMapping.tryToReplacePlaceholders(this.getJoinFields(), schemaInfoSrc);
 
-		setJoinExtraCondition(utilities.tryToReplacePlaceholders(getJoinExtraCondition(), schemaInfoSrc));
+		this.setJoinExtraCondition(utilities.tryToReplacePlaceholders(this.getJoinExtraCondition(), schemaInfoSrc));
 
 		AuxExtractTable.tryToReplacePlaceholders(this.getAuxExtractTable(), schemaInfoSrc);
 
@@ -338,11 +323,6 @@ public class TableDataSourceConfig extends AbstractTableConfiguration
 	}
 
 	@Override
-	public String getCondition() {
-		return null;
-	}
-
-	@Override
 	public boolean joinFieldsAlredyLoaded() {
 		return isTrue(this.joinFieldsAlredyLoaded);
 	}
@@ -350,5 +330,37 @@ public class TableDataSourceConfig extends AbstractTableConfiguration
 	@Override
 	public void markJoinFieldAsLoaded() {
 		this.joinFieldsAlredyLoaded = true;
+	}
+
+	public static List<TableDataSourceConfig> cloneAll(List<TableDataSourceConfig> allToCloneFrom,
+			PrimaryDataSourceConfiguration relatedPrimaryDataSource, EtlDatabaseObject schemaInfoSrc, Connection conn)
+			throws DBException {
+
+		List<TableDataSourceConfig> allCloned = null;
+
+		if (utilities.listHasElement(allToCloneFrom)) {
+			allCloned = new ArrayList<>(allToCloneFrom.size());
+
+			for (TableDataSourceConfig aux : allToCloneFrom) {
+				TableDataSourceConfig cloned = new TableDataSourceConfig();
+
+				cloned.clone(aux, relatedPrimaryDataSource, schemaInfoSrc, conn);
+
+				allCloned.add(cloned);
+			}
+		}
+
+		return allCloned;
+	}
+
+	public static void tryToReplacePlaceholders(List<TableDataSourceConfig> extraTableDataSource,
+			EtlDatabaseObject schemaInfoSrc) {
+
+		if (utilities.listHasElement(extraTableDataSource)) {
+
+			for (TableDataSourceConfig a : extraTableDataSource) {
+				a.tryToReplacePlaceholders(schemaInfoSrc);
+			}
+		}
 	}
 }

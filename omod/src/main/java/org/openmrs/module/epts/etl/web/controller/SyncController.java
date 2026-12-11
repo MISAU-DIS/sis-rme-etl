@@ -26,7 +26,7 @@ import org.springframework.web.servlet.ModelAndView;
 @SessionAttributes({ "syncVm" })
 public class SyncController {
 	public static final String CONTROLLER_NAME = "epts.etl.syncController";
-	
+
 	@SuppressWarnings("unused")
 	private static final Logger LOGGER = LoggerFactory.getLogger(SyncController.class);
 
@@ -41,54 +41,55 @@ public class SyncController {
 	@RequestMapping(value = "/module/epts/etl/initSync", method = RequestMethod.GET)
 	public ModelAndView initSync(ModelMap model, HttpServletRequest request) throws DBException, IOException {
 		SyncVM syncVm = (SyncVM) request.getSession().getAttribute("syncVm");
-		
+
 		try {
+
 			if (syncVm == null) {
 				syncVm = SyncVM.getInstance();
-				
+
 				request.getSession().setAttribute("syncVm", syncVm);
-			}
-			else {
+			} else {
+
 				if (syncVm.getActiveConfiguration().getRelatedController() != null) {
 					return new ModelAndView("redirect:syncStatus.form");
 				}
 			}
-		} 
-		finally {
+		} finally {
 			model.addAttribute("syncVm", syncVm);
 		}
-		
+
 		return new ModelAndView();
 	}
-	
+
 	@RequestMapping(value = "/module/epts/etl/startSync", method = RequestMethod.GET)
-	public ModelAndView startSync(Model model, HttpServletRequest request, @RequestParam String selectedConfiguration) throws IOException, DBException {
+	public ModelAndView startSync(Model model, HttpServletRequest request, @RequestParam String selectedConfiguration)
+			throws IOException, DBException {
 		SyncVM syncVm = (SyncVM) request.getSession().getAttribute("syncVm");
-		
+
 		syncVm.startSync(selectedConfiguration);
-		
+
 		return new ModelAndView("redirect:syncStatus.form");
 	}
-	
+
 	@RequestMapping(value = "/module/epts/etl/syncStatus", method = RequestMethod.GET)
 	public void showSyncStatus(ModelMap model) throws DBException, IOException {
 		System.out.println("");
 	}
-	   
-   @RequestMapping(value="/module/epts/etl/refreshStatus", method=RequestMethod.GET)
-   @ResponseBody
-   public String refreshStatus(@ModelAttribute("syncVm") SyncVM syncVm) {
-	   return syncVm.getActiveOperationController().getProgressInfo().parseToJSON();
-   }
-   
+
+	@RequestMapping(value = "/module/epts/etl/refreshStatus", method = RequestMethod.GET)
+	@ResponseBody
+	public String refreshStatus(@ModelAttribute("syncVm") SyncVM syncVm) {
+		return syncVm.getActiveOperationController().getProgressInfo().parseToJSON();
+	}
+
 	@RequestMapping(value = "/module/epts/etl/activeteOperationTab", method = RequestMethod.GET)
-	public ModelAndView activateTab(Model model, HttpServletRequest request, @RequestParam String tab) throws IOException {
+	public ModelAndView activateTab(Model model, HttpServletRequest request, @RequestParam String tab)
+			throws IOException {
 		SyncVM syncVm = (SyncVM) request.getSession().getAttribute("syncVm");
-		
+
 		syncVm.activateTab(tab);
-		
+
 		return new ModelAndView("redirect:syncStatus.form");
 	}
-	
 
 }

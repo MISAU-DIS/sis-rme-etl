@@ -23,6 +23,38 @@ public interface PrimaryDataSourceConfiguration extends EtlDataSource, EtlSrcCon
 	/** Configures the logical identity used by mappings and data-source lookup. */
 	void setAlias(String alias);
 
+	EtlSourceConfiguration getParentSource();
+
+	void setParentSource(EtlSourceConfiguration parentSource);
+
+	default List<EtlField> getEtlFields() {
+		return EtlField.converteFromDataSourceFields(this, true);
+	}
+
+	default List<UniqueKeyInfo> getUniqueKeys() {
+		return Collections.emptyList();
+	}
+
+	default String getResourceName() {
+		return this.getName();
+	}
+
+	default Map<String, Object> getResourceProperties() {
+		return Collections.emptyMap();
+	}
+
+	default String getName() {
+		return this.getObjectName();
+	}
+
+	default EtlItemConfiguration getParentItemConfiguration() {
+		return this.getParentSource() == null ? null : (EtlItemConfiguration) this.getParentSource().getParentConf();
+	}
+
+	default boolean isJdbc() {
+		return this instanceof JdbcTablePrimaryDataSourceConfiguration;
+	}
+
 	/**
 	 * Searches records through the reader bound to this primary data source.
 	 * Connector-specific implementations adapt the reader to their native search
@@ -32,35 +64,27 @@ public interface PrimaryDataSourceConfiguration extends EtlDataSource, EtlSrcCon
 			EtlDatabaseObject parentSrcObject, List<EtlDatabaseObject> auxiliarySourceObjects,
 			ConnectorRecordReader<?> reader) throws DBException {
 		throw new UnsupportedOperationException(
-				"Record search is not implemented for primary data source '" + getObjectName() + "'");
+				"Record search is not implemented for primary data source '" + this.getObjectName() + "'");
 	}
-
-	EtlSourceConfiguration getParentSource();
-
-	void setParentSource(EtlSourceConfiguration parentSource);
 
 	default Boolean doNotUseAsDatasource() {
 		return Boolean.FALSE;
 	}
 
-	default List<EtlField> getEtlFields() {
-		return EtlField.converteFromDataSourceFields(this, true);
-	}
-
 	default EtlField getEtlField(String fieldName, List<EtlDataSource> preferredDataSources, Boolean deepCheck) {
 
-		for (EtlField field : getEtlFields()) {
+		for (EtlField field : this.getEtlFields()) {
 
 			if ((field.getName().equals(fieldName)
 					|| field.hasSrcField() && field.getSrcField().getName().equals(fieldName))
-					&& matchesPreferredDataSource(field, preferredDataSources)) {
+					&& this.matchesPreferredDataSource(field, preferredDataSources)) {
 				return field;
 			}
 		}
 
-		if (Boolean.TRUE.equals(deepCheck) && getParentSource() != null) {
+		if (Boolean.TRUE.equals(deepCheck) && this.getParentSource() != null) {
 
-			for (EtlDataSource dataSource : getParentSource().getAvailableAdditionalDataSources()) {
+			for (EtlDataSource dataSource : this.getParentSource().getAvailableAdditionalDataSources()) {
 
 				if (dataSource.containsField(fieldName) && (preferredDataSources == null
 						|| preferredDataSources.isEmpty() || preferredDataSources.contains(dataSource))) {
@@ -87,34 +111,10 @@ public interface PrimaryDataSourceConfiguration extends EtlDataSource, EtlSrcCon
 		return false;
 	}
 
-	default List<UniqueKeyInfo> getUniqueKeys() {
-		return Collections.emptyList();
-	}
-
-	default String getResourceName() {
-		return getName();
-	}
-
-	default Map<String, Object> getResourceProperties() {
-		return Collections.emptyMap();
-	}
-
-	default String getName() {
-		return getObjectName();
-	}
-
-	default EtlItemConfiguration getParentItemConfiguration() {
-		return getParentSource() == null ? null : (EtlItemConfiguration) getParentSource().getParentConf();
-	}
-
-	default boolean isJdbc() {
-		return this instanceof JdbcTablePrimaryDataSourceConfiguration;
-	}
-
 	default JdbcTablePrimaryDataSourceConfiguration requireJdbc() throws RequireJdbcException {
 
 		if (!(this instanceof JdbcTablePrimaryDataSourceConfiguration)) {
-			throw new RequireJdbcException("Primary data source '" + getObjectName() + "' is not JDBC-backed");
+			throw new RequireJdbcException("Primary data source '" + this.getObjectName() + "' is not JDBC-backed");
 		}
 
 		return (JdbcTablePrimaryDataSourceConfiguration) this;

@@ -87,9 +87,132 @@ public abstract class AbstractDatabaseObject extends BaseVO implements EtlDataba
 	}
 
 	@Override
+	public Oid getObjectId() {
+		return this.objectId;
+	}
+
+	public void setObjectId(Oid objectId) {
+		this.objectId = objectId;
+
+		if (objectId != null) {
+
+			for (Key key : objectId.getFields()) {
+
+				String originalName = key.getName();
+				String camelName = utilities.parseToCamelCase(originalName);
+				String snakeName = utilities.parsetoSnakeCase(originalName);
+
+				try {
+					this.setFieldValue(originalName, key.getValue());
+				} catch (ForbiddenOperationException e) {
+
+					try {
+						this.setFieldValue(camelName, key.getValue());
+					} catch (ForbiddenOperationException e1) {
+						this.setFieldValue(snakeName, key.getValue());
+					}
+				}
+			}
+		}
+
+	}
+
+	@Override
+	public String getUuid() {
+		return this.uuid;
+	}
+
+	@Override
+	public void setUuid(String uuid) {
+		this.uuid = uuid;
+
+		try {
+			this.setFieldValue("uuid", uuid);
+		} catch (ForbiddenOperationException e) {
+		}
+	}
+
+	@Override
+	@JsonIgnore
+	public EtlStageRecordVO getRelatedSyncInfo() {
+		return this.relatedSyncInfo;
+	}
+
+	@Override
+	public void setRelatedSyncInfo(EtlStageRecordVO relatedSyncInfo) {
+		this.relatedSyncInfo = relatedSyncInfo;
+	}
+
+	@Override
+	@JsonIgnore
+	public List<EtlDatabaseObjectUniqueKeyInfo> getUniqueKeysInfo() {
+		return this.uniqueKeysInfo;
+	}
+
+	@Override
+	public void setUniqueKeysInfo(List<EtlDatabaseObjectUniqueKeyInfo> uniqueKeysInfo) {
+		this.uniqueKeysInfo = uniqueKeysInfo;
+
+		if (utilities.listHasElement(this.uniqueKeysInfo)) {
+
+			for (UniqueKeyInfo uk : this.uniqueKeysInfo) {
+				uk.loadValuesToFields(this);
+			}
+		}
+	}
+
+	@Override
+	public List<EtlDatabaseObject> getChildObjects() {
+		return this.childObjects;
+	}
+
+	@Override
+	public void setChildObjects(List<EtlDatabaseObject> childObjects) {
+		this.childObjects = childObjects;
+	}
+
+	@Override
+	public List<EtlDatabaseObject> getDestinationObjects() {
+		return this.destinationObjects;
+	}
+
+	@Override
+	public void setDestinationObjects(List<EtlDatabaseObject> destinationObjects) {
+		this.destinationObjects = destinationObjects;
+	}
+
+	@Override
+	public EtlStageObjectInfo getEtlStageObjectInfo() {
+		return this.etlStageObjectInfo;
+	}
+
+	@Override
+	public void setEtlStageObjectInfo(EtlStageObjectInfo etlStageObjectInfo) {
+		this.etlStageObjectInfo = etlStageObjectInfo;
+	}
+
+	@Override
+	public EtlInfo getEtlInfo() {
+		return this.etlInfo;
+	}
+
+	@Override
+	public void setEtlInfo(EtlInfo info) {
+		this.etlInfo = info;
+	}
+
+	public Boolean getCollactable() {
+		return this.collactable;
+	}
+
+	public void setCollactable(Boolean collactable) {
+		this.collactable = collactable;
+	}
+
+	@Override
 	@JsonIgnore
 	public EtlDatabaseObject getSharedPkObj() {
-		return sharedPkObj;
+		return this.sharedPkObj;
 	}
 
 	@Override
@@ -99,7 +222,7 @@ public abstract class AbstractDatabaseObject extends BaseVO implements EtlDataba
 
 	@Override
 	public List<EtlDatabaseObject> getAuxLoadObject() {
-		return auxLoadObject;
+		return this.auxLoadObject;
 	}
 
 	@Override
@@ -107,16 +230,17 @@ public abstract class AbstractDatabaseObject extends BaseVO implements EtlDataba
 		this.auxLoadObject = auxLoadObjects;
 	}
 
-	public Boolean getCollactable() {
-		return collactable;
-	}
+	@Override
+	public void setParentToNull(ParentTableImpl refInfo) {
 
-	public void setCollactable(Boolean collactable) {
-		this.collactable = collactable;
+		for (RefMapping map : refInfo.getRefMapping()) {
+			this.setFieldValue(map.getChildFieldNameAsAttClass(), null);
+		}
 	}
 
 	@Override
 	public void tryToReplaceFieldValueWithKeyValue(Key k) {
+
 		if (this.hasFields()) {
 			Field f = this.getField(k.getName());
 
@@ -126,32 +250,12 @@ public abstract class AbstractDatabaseObject extends BaseVO implements EtlDataba
 
 	@Override
 	public void markAsNotCollactable() {
-		setCollactable(false);
+		this.setCollactable(false);
 	}
 
 	@Override
 	public boolean collactable() {
 		return this.collactable != null && this.collactable;
-	}
-
-	@Override
-	public EtlStageObjectInfo getEtlStageObjectInfo() {
-		return etlStageObjectInfo;
-	}
-
-	@Override
-	public void setEtlStageObjectInfo(EtlStageObjectInfo etlStageObjectInfo) {
-		this.etlStageObjectInfo = etlStageObjectInfo;
-	}
-
-	@Override
-	public List<EtlDatabaseObject> getChildObjects() {
-		return childObjects;
-	}
-
-	@Override
-	public void setChildObjects(List<EtlDatabaseObject> childObjects) {
-		this.childObjects = childObjects;
 	}
 
 	public void load(ResultSet rs) throws SQLException {
@@ -168,35 +272,6 @@ public abstract class AbstractDatabaseObject extends BaseVO implements EtlDataba
 
 		} catch (SQLException e) {
 		}
-	}
-
-	@Override
-	public Oid getObjectId() {
-		return this.objectId;
-	}
-
-	public void setObjectId(Oid objectId) {
-		this.objectId = objectId;
-
-		if (objectId != null) {
-			for (Key key : objectId.getFields()) {
-
-				String originalName = key.getName();
-				String camelName = utilities.parseToCamelCase(originalName);
-				String snakeName = utilities.parsetoSnakeCase(originalName);
-
-				try {
-					setFieldValue(originalName, key.getValue());
-				} catch (ForbiddenOperationException e) {
-					try {
-						setFieldValue(camelName, key.getValue());
-					} catch (ForbiddenOperationException e1) {
-						setFieldValue(snakeName, key.getValue());
-					}
-				}
-			}
-		}
-
 	}
 
 	/**
@@ -217,10 +292,11 @@ public abstract class AbstractDatabaseObject extends BaseVO implements EtlDataba
 	public EtlDatabaseObject retrieveParentInDestination(Integer parentId, String recordOriginLocationCode,
 			TableConfiguration parentTableConfiguration, boolean ignorable, Connection conn)
 			throws ParentNotYetMigratedException, DBException {
-		if (parentId == null)
-			return null;
-
 		EtlDatabaseObject parentOnDestination;
+
+		if (parentId == null) {
+			return null;
+		}
 
 		try {
 			parentOnDestination = DatabaseObjectDAO.thinGetByRecordOrigin(parentId, recordOriginLocationCode,
@@ -248,7 +324,8 @@ public abstract class AbstractDatabaseObject extends BaseVO implements EtlDataba
 
 	@Override
 	public boolean hasExactilyTheSameDataWith(EtlDatabaseObject srcObj) {
-		for (Field field : getFields()) {
+
+		for (Field field : this.getFields()) {
 			Object thisValue = this.getFieldValue(field.getNameAsClassAtt());
 			Object otherValue = srcObj.getFieldValue(field.getNameAsClassAtt());
 
@@ -268,37 +345,49 @@ public abstract class AbstractDatabaseObject extends BaseVO implements EtlDataba
 	@Override
 	public List<Field> getFields() {
 		List<Field> generatedFields = new ArrayList<>();
+		EtlObjectConfiguration configuration;
 
-		for (java.lang.reflect.Field instanceField : getInstanceFields()) {
-			if (!Field.class.isAssignableFrom(instanceField.getType()))
+		for (java.lang.reflect.Field instanceField : super.getInstanceFields()) {
+
+			if (!Field.class.isAssignableFrom(instanceField.getType())) {
 				continue;
+			}
+
 			try {
 				Field field = (Field) instanceField.get(this);
 
-				if (field != null)
+				if (field != null) {
 					generatedFields.add(field);
+				}
 			} catch (IllegalAccessException exception) {
 				throw new RuntimeException(exception);
 			}
 		}
 
-		EtlObjectConfiguration configuration = getRelatedConfiguration();
+		configuration = this.getRelatedConfiguration();
 
 		if (configuration != null && configuration.getFields() != null) {
+
 			for (Field configured : configuration.getFields()) {
 				boolean present = generatedFields.stream()
 						.anyMatch(field -> utilities.equalsFieldsName(field.getName(), configured.getName()));
-				if (present)
+				String key;
+				Field contextual;
+
+				if (present) {
 					continue;
-				String key = normalizeFieldName(configured.getName());
-				Field contextual = inheritedFieldWrappers.get(key);
+				}
+				key = this.normalizeFieldName(configured.getName());
+				contextual = this.inheritedFieldWrappers.get(key);
+
 				if (contextual == null) {
 					contextual = new Field();
 					contextual.copyFrom(configured);
-					inheritedFieldWrappers.put(key, contextual);
+					this.inheritedFieldWrappers.put(key, contextual);
 				}
+
 				try {
-					contextual.setValue(getFieldValue(configured.getName()));
+					contextual.setValue(this.getFieldValue(configured.getName()));
 				} catch (ForbiddenOperationException ignored) {
 					// The configuration may expose a contextual field not represented by this
 					// class.
@@ -306,8 +395,10 @@ public abstract class AbstractDatabaseObject extends BaseVO implements EtlDataba
 				generatedFields.add(contextual);
 			}
 		}
-		if (generatedFields.isEmpty())
+
+		if (generatedFields.isEmpty()) {
 			return super.getFields();
+		}
 
 		return generatedFields;
 	}
@@ -320,19 +411,28 @@ public abstract class AbstractDatabaseObject extends BaseVO implements EtlDataba
 	 * Enriches generated field wrappers with the complete runtime table metadata.
 	 */
 	protected void enrichGeneratedFields(EtlObjectConfiguration configuration) {
-		if (configuration == null || configuration.getFields() == null)
+
+		if (configuration == null || configuration.getFields() == null) {
 			return;
+		}
+
 		for (Field configured : configuration.getFields()) {
 			boolean generatedFieldFound = false;
-			for (java.lang.reflect.Field instanceField : getInstanceFields()) {
+
+			for (java.lang.reflect.Field instanceField : super.getInstanceFields()) {
+
 				if (!Field.class.isAssignableFrom(instanceField.getType())
-						|| !utilities.equalsFieldsName(instanceField.getName(), configured.getName()))
+						|| !utilities.equalsFieldsName(instanceField.getName(), configured.getName())) {
 					continue;
+				}
+
 				try {
 					Field generated = (Field) instanceField.get(this);
 					Object value = generated == null ? null : generated.getValue();
-					if (generated == null)
+
+					if (generated == null) {
 						generated = new Field();
+					}
 					generated.copyFrom(configured);
 					generated.setValue(value);
 					instanceField.set(this, generated);
@@ -342,41 +442,43 @@ public abstract class AbstractDatabaseObject extends BaseVO implements EtlDataba
 				}
 				break;
 			}
+
 			if (!generatedFieldFound) {
-				String key = normalizeFieldName(configured.getName());
-				Field contextual = inheritedFieldWrappers.get(key);
+				String key = this.normalizeFieldName(configured.getName());
+				Field contextual = this.inheritedFieldWrappers.get(key);
+				Object value;
+
 				if (contextual == null) {
 					contextual = new Field();
-					inheritedFieldWrappers.put(key, contextual);
+					this.inheritedFieldWrappers.put(key, contextual);
 				}
-				Object value = contextual.getValue();
+				value = contextual.getValue();
 				contextual.copyFrom(configured);
 				contextual.setValue(value);
 			}
 		}
 	}
 
-	protected static Field copyGeneratedField(Field source) {
-		if (source == null)
-			return null;
-		Field copy = new Field();
-		copy.copyFrom(source);
-		return copy;
-	}
-
 	@Override
 	public void setFieldValue(String fieldName, Object value) {
+
 		try {
 
-			for (java.lang.reflect.Field field : getInstanceFields()) {
+			for (java.lang.reflect.Field field : super.getInstanceFields()) {
+
 				if (utilities.equalsFieldsName(field.getName(), fieldName)) {
+					Field inheritedWrapper;
+
 					if (Field.class.isAssignableFrom(field.getType())) {
 						Field generated = (Field) field.get(this);
+
 						if (value instanceof Field) {
 							field.set(this, value);
 						} else {
-							if (generated == null)
+
+							if (generated == null) {
 								generated = Field.fastCreateField(fieldName);
+							}
 							generated.setValue(value);
 							field.set(this, generated);
 						}
@@ -407,7 +509,8 @@ public abstract class AbstractDatabaseObject extends BaseVO implements EtlDataba
 						field.set(this, value);
 					}
 
-					Field inheritedWrapper = inheritedFieldWrappers.get(normalizeFieldName(fieldName));
+					inheritedWrapper = this.inheritedFieldWrappers.get(this.normalizeFieldName(fieldName));
+
 					if (!Field.class.isAssignableFrom(field.getType()) && inheritedWrapper != null) {
 						inheritedWrapper.setValue(value instanceof Field ? ((Field) value).getValue() : value);
 					}
@@ -427,50 +530,8 @@ public abstract class AbstractDatabaseObject extends BaseVO implements EtlDataba
 	@Override
 	public Object getFieldValue(String fieldsName) throws ForbiddenOperationException {
 		Object value = utilities.getFieldValue(this, fieldsName);
+
 		return value instanceof Field ? ((Field) value).getValue() : value;
-	}
-
-	@Override
-	@JsonIgnore
-	public List<EtlDatabaseObjectUniqueKeyInfo> getUniqueKeysInfo() {
-		return this.uniqueKeysInfo;
-	}
-
-	@Override
-	public void setUniqueKeysInfo(List<EtlDatabaseObjectUniqueKeyInfo> uniqueKeysInfo) {
-		this.uniqueKeysInfo = uniqueKeysInfo;
-
-		if (utilities.listHasElement(this.uniqueKeysInfo)) {
-			for (UniqueKeyInfo uk : this.uniqueKeysInfo) {
-				uk.loadValuesToFields(this);
-			}
-		}
-	}
-
-	@Override
-	@JsonIgnore
-	public EtlStageRecordVO getRelatedSyncInfo() {
-		return relatedSyncInfo;
-	}
-
-	@Override
-	public void setRelatedSyncInfo(EtlStageRecordVO relatedSyncInfo) {
-		this.relatedSyncInfo = relatedSyncInfo;
-	}
-
-	@Override
-	public void setUuid(String uuid) {
-		this.uuid = uuid;
-
-		try {
-			setFieldValue("uuid", uuid);
-		} catch (ForbiddenOperationException e) {
-		}
-	}
-
-	@Override
-	public String getUuid() {
-		return this.uuid;
 	}
 
 	@Override
@@ -485,6 +546,7 @@ public abstract class AbstractDatabaseObject extends BaseVO implements EtlDataba
 			if (e instanceof DBException) {
 				rootException = (DBException) e;
 			} else {
+
 				if (((EtlExceptionImpl) e).getCause() instanceof DBException) {
 					rootException = (DBException) ((EtlExceptionImpl) e).getCause();
 				}
@@ -494,38 +556,40 @@ public abstract class AbstractDatabaseObject extends BaseVO implements EtlDataba
 				DBUtilities.handlePostgresExceptionIssue(conn);
 
 				if (rootException.isDuplicatePrimaryOrUniqueKeyException()) {
+
 					if (onConflict == null && this instanceof EtlStageAreaObject) {
 						onConflict = ConflictResolutionType.UPDATE_EXISTING;
 					}
 
 					if (onConflict != null) {
-						resolveConflictWithExistingRecord(tableConfiguration, onConflict, rootException, conn);
+						this.resolveConflictWithExistingRecord(tableConfiguration, onConflict, rootException, conn);
 					} else {
-						resolveConflictWithExistingRecord(tableConfiguration, ConflictResolutionType.REJECT,
+						this.resolveConflictWithExistingRecord(tableConfiguration, ConflictResolutionType.REJECT,
 								rootException, conn);
 					}
 				} else if (rootException.isEtlStageAreaIssue(this)
 						&& tableConfiguration.getRelatedEtlConf().getStageRecordIssueBehavior().ignore()) {
 
-					logError(tableConfiguration, rootException);
+					this.logError(tableConfiguration, rootException);
 				} else if (rootException.isInconsistentDataException()) {
+
 					if (tableConfiguration.inconsistencyBehavior().logging()) {
 						this.getEtlInfo().setExceptionOnEtl(e);
 
-						warnError(tableConfiguration, rootException);
+						this.warnError(tableConfiguration, rootException);
 					} else {
-						logError(tableConfiguration, rootException);
+						this.logError(tableConfiguration, rootException);
 
 						throw e;
 					}
 
 				} else {
-					logError(tableConfiguration, rootException);
+					this.logError(tableConfiguration, rootException);
 
 					throw e;
 				}
 			} else {
-				logError(tableConfiguration, rootException);
+				this.logError(tableConfiguration, rootException);
 
 				throw e;
 			}
@@ -550,8 +614,9 @@ public abstract class AbstractDatabaseObject extends BaseVO implements EtlDataba
 
 	@Override
 	public void save(TableConfiguration tableConfiguration, Connection conn) throws DBException {
+
 		try {
-			save(tableConfiguration, tableConfiguration.onConflict(), conn);
+			this.save(tableConfiguration, tableConfiguration.onConflict(), conn);
 		} catch (Exception e) {
 			tableConfiguration.logWarn("Error happened while persisting record {}", this);
 
@@ -561,6 +626,7 @@ public abstract class AbstractDatabaseObject extends BaseVO implements EtlDataba
 
 	@Override
 	public void update(TableConfiguration syncTableInfo, Connection conn) throws DBException {
+
 		try {
 			DatabaseObjectDAO.update(this, conn);
 		} catch (DBException e) {
@@ -581,6 +647,7 @@ public abstract class AbstractDatabaseObject extends BaseVO implements EtlDataba
 	@SuppressWarnings("unused")
 	private void resolveMetadataCollision(EtlDatabaseObject recordInConflict, TableConfiguration tableConfig,
 			Connection conn) throws DBException {
+
 		// Object Id Collision
 		if (this.getObjectId() == recordInConflict.getObjectId()) {
 			recordInConflict.changeObjectId(tableConfig, conn);
@@ -590,13 +657,15 @@ public abstract class AbstractDatabaseObject extends BaseVO implements EtlDataba
 			// In case of uuid collision it is assumed that the records are same then the
 			// old dstRecord must be changed to the new one
 
+			EtlDatabaseObject recOnDBById;
+
 			// 1. Change existing dstRecord Uuid
 			recordInConflict.setUuid(recordInConflict.getUuid() + "_");
 
 			DatabaseObjectDAO.update(recordInConflict, conn);
 
 			// 2. Check if the new object id is avaliable
-			EtlDatabaseObject recOnDBById = DatabaseObjectDAO.getByOid(tableConfig, this.getObjectId(), conn);
+			recOnDBById = DatabaseObjectDAO.getByOid(tableConfig, this.getObjectId(), conn);
 
 			if (recOnDBById == null) {
 				// 3. Save the new dstRecord
@@ -615,16 +684,19 @@ public abstract class AbstractDatabaseObject extends BaseVO implements EtlDataba
 
 	@Override
 	public void changeObjectId(TableConfiguration syncTableInfo, Connection conn) throws DBException {
+		GenericDatabaseObject oldRecod;
+		Integer avaliableId;
+
 		if (syncTableInfo.getPrimaryKey().isCompositeKey()) {
 			throw new ForbiddenOperationException("The related table (" + syncTableInfo.getTableName()
 					+ ") has composite pk. YOu cannot change the object Id!");
 		}
 
 		// 1. backup the old dstRecord
-		GenericDatabaseObject oldRecod = GenericDatabaseObject.fastCreate(getRelatedSyncInfo(), syncTableInfo);
+		oldRecod = GenericDatabaseObject.fastCreate(this.getRelatedSyncInfo(), syncTableInfo);
 
 		// 2. Retrieve any avaliable id for old dstRecord
-		Integer avaliableId = DatabaseObjectDAO.getAvaliableObjectId(syncTableInfo, 999999999, conn);
+		avaliableId = DatabaseObjectDAO.getAvaliableObjectId(syncTableInfo, 999999999, conn);
 
 		this.getObjectId().retrieveSimpleKey().setValue(avaliableId);
 		this.setUuid("tmp" + avaliableId);
@@ -673,6 +745,7 @@ public abstract class AbstractDatabaseObject extends BaseVO implements EtlDataba
 	@Override
 	public void refreshLastSyncDateOnOrigin(TableConfiguration tableConfiguration, String recordOriginLocationCode,
 			Connection conn) {
+
 		try {
 			DatabaseObjectDAO.refreshLastSyncDateOnOrigin(this, tableConfiguration, recordOriginLocationCode, conn);
 		} catch (DBException e) {
@@ -683,6 +756,7 @@ public abstract class AbstractDatabaseObject extends BaseVO implements EtlDataba
 	@Override
 	public void refreshLastSyncDateOnDestination(TableConfiguration tableConfiguration, String recordOriginLocationCode,
 			Connection conn) {
+
 		try {
 			DatabaseObjectDAO.refreshLastSyncDateOnDestination(this, tableConfiguration, recordOriginLocationCode,
 					conn);
@@ -694,18 +768,22 @@ public abstract class AbstractDatabaseObject extends BaseVO implements EtlDataba
 	@Override
 	public void resolveInconsistence(TableConfiguration tableConfiguration, Connection conn)
 			throws InconsistentStateException, DBException {
-		if (!tableConfiguration.isFullLoaded())
+		Map<ParentTableImpl, Integer> missingParents;
+		int qtyInconsistence;
+
+		if (!tableConfiguration.isFullLoaded()) {
 			tableConfiguration.fullLoad();
+		}
 
 		// this.generateRelatedSyncInfo(tableConfiguration,
 		// tableConfiguration.getOriginAppLocationCode(), conn);
 
-		Map<ParentTableImpl, Integer> missingParents = loadMissingParents(tableConfiguration, conn);
+		missingParents = this.loadMissingParents(tableConfiguration, conn);
 
-		int qtyInconsistence = missingParents.size();
+		qtyInconsistence = missingParents.size();
 
 		if (qtyInconsistence == 0) {
-			getRelatedSyncInfo().setConsistent(EtlDatabaseObject.CONSISTENCE_STATUS);
+			this.getRelatedSyncInfo().setConsistent(EtlDatabaseObject.CONSISTENCE_STATUS);
 		} else {
 			boolean solvedCurrentInconsistency = true;
 
@@ -735,33 +813,34 @@ public abstract class AbstractDatabaseObject extends BaseVO implements EtlDataba
 					solvedCurrentInconsistency = false;
 				}
 
-				saveInconsistence(tableConfiguration, entry, solvedCurrentInconsistency,
-						getRelatedSyncInfo().getRecordOriginLocationCode(), conn);
+				this.saveInconsistence(tableConfiguration, entry, solvedCurrentInconsistency,
+						this.getRelatedSyncInfo().getRecordOriginLocationCode(), conn);
 			}
 
 			if (qtyInconsistence == 0) {
-				getRelatedSyncInfo().setConsistent(EtlDatabaseObject.CONSISTENCE_STATUS);
+				this.getRelatedSyncInfo().setConsistent(EtlDatabaseObject.CONSISTENCE_STATUS);
 			} else {
-				getRelatedSyncInfo().setLastSyncTryErr(generateMissingInfo(missingParents));
+				this.getRelatedSyncInfo().setLastSyncTryErr(this.generateMissingInfo(missingParents));
 				this.remove(conn);
-				resolveChildrenInconsistences(tableConfiguration, missingParents, conn);
+				this.resolveChildrenInconsistences(tableConfiguration, missingParents, conn);
 			}
 		}
 
-		getRelatedSyncInfo().save(tableConfiguration, conn);
+		this.getRelatedSyncInfo().save(tableConfiguration, conn);
 	}
 
 	private void saveInconsistence(TableConfiguration tableConfiguration,
 			Entry<ParentTableImpl, Integer> inconsistenceInfoSource, boolean inconsistenceResoloved,
 			String recordOriginLocationCode, Connection conn) throws DBException {
 
+		InconsistenceInfo info;
+
 		if (tableConfiguration.getPrimaryKey().isCompositeKey()) {
 			throw new ForbiddenOperationException("The related table (" + tableConfiguration.getTableName()
 					+ ") has composite pk. You cannot performe the request action!");
 		}
 
-		InconsistenceInfo info = InconsistenceInfo.generate(this, inconsistenceInfoSource.getKey(),
-				recordOriginLocationCode);
+		info = InconsistenceInfo.generate(this, inconsistenceInfoSource.getKey(), recordOriginLocationCode);
 		info.save(tableConfiguration, conn);
 	}
 
@@ -783,16 +862,6 @@ public abstract class AbstractDatabaseObject extends BaseVO implements EtlDataba
 	@Override
 	public void consolidateData(TableConfiguration tableConfiguration, Connection conn) throws DBException {
 		utilities.throwReviewMethodException();
-	}
-
-	@Override
-	public List<EtlDatabaseObject> getDestinationObjects() {
-		return this.destinationObjects;
-	}
-
-	@Override
-	public void setDestinationObjects(List<EtlDatabaseObject> destinationObjects) {
-		this.destinationObjects = destinationObjects;
 	}
 
 	@Override
@@ -829,26 +898,32 @@ public abstract class AbstractDatabaseObject extends BaseVO implements EtlDataba
 
 	@Override
 	public boolean equals(Object obj) {
+		AbstractDatabaseObject objAsOpenMrs;
+
 		if (this == obj) {
 			return true;
 		}
 
-		if (obj == null)
+		if (obj == null) {
 			return false;
+		}
 
-		if (!obj.getClass().equals(this.getClass()))
+		if (!obj.getClass().equals(this.getClass())) {
 			return false;
+		}
 
-		AbstractDatabaseObject objAsOpenMrs = (AbstractDatabaseObject) obj;
+		objAsOpenMrs = (AbstractDatabaseObject) obj;
 
-		if (this.getObjectId().equals(objAsOpenMrs.getObjectId()))
+		if (this.getObjectId().equals(objAsOpenMrs.getObjectId())) {
 			return this.getObjectId() == objAsOpenMrs.getObjectId();
+		}
 
 		if (utilities.stringHasValue(this.getUuid()) && utilities.stringHasValue(objAsOpenMrs.getUuid())) {
 			return this.getUuid().equals(objAsOpenMrs.getUuid());
 		}
 
 		if (this.hasUniqueKeys()) {
+
 			for (UniqueKeyInfo key : this.getUniqueKeysInfo()) {
 
 				UniqueKeyInfo otherKey = objAsOpenMrs.getUniqueKeyInfo(key);
@@ -890,6 +965,7 @@ public abstract class AbstractDatabaseObject extends BaseVO implements EtlDataba
 
 	@SuppressWarnings("unchecked")
 	public Class<EtlDatabaseObject> tryToGetExistingCLass(File targetDirectory, String fullClassName) {
+
 		try {
 			URLClassLoader loader = URLClassLoader.newInstance(new URL[] { targetDirectory.toURI().toURL() });
 
@@ -918,16 +994,21 @@ public abstract class AbstractDatabaseObject extends BaseVO implements EtlDataba
 		TableConfiguration relatedTable = this.getRelatedConfiguration() != null
 				? this.getRelatedConfiguration().retrieveRelatedTableConf()
 				: null;
+		StringBuilder uniqueKeysDesc;
+		StringBuilder fieldsDesc;
+		StringBuilder description;
+
 		if (relatedTable != null) {
 			objectName = relatedTable.getTableAlias();
 		} else {
 			objectName = this.getObjectName();
 		}
 
-		StringBuilder uniqueKeysDesc = new StringBuilder();
+		uniqueKeysDesc = new StringBuilder();
 
-		if (utilities.listHasElement(getUniqueKeysInfo())) {
-			for (UniqueKeyInfo uniqueKey : getUniqueKeysInfo()) {
+		if (utilities.listHasElement(this.getUniqueKeysInfo())) {
+
+			for (UniqueKeyInfo uniqueKey : this.getUniqueKeysInfo()) {
 				uniqueKey.loadValuesToFields(this);
 
 				if (uniqueKeysDesc.length() > 0) {
@@ -938,11 +1019,13 @@ public abstract class AbstractDatabaseObject extends BaseVO implements EtlDataba
 			}
 		}
 
-		StringBuilder fieldsDesc = new StringBuilder();
+		fieldsDesc = new StringBuilder();
 
-		if (utilities.listHasElement(getFields())) {
-			for (Field field : getFields()) {
-				if (getRelatedConfiguration().fieldIsExcludedFromObjectDesc(field)) {
+		if (utilities.listHasElement(this.getFields())) {
+
+			for (Field field : this.getFields()) {
+
+				if (this.getRelatedConfiguration().fieldIsExcludedFromObjectDesc(field)) {
 					continue;
 				}
 
@@ -955,7 +1038,7 @@ public abstract class AbstractDatabaseObject extends BaseVO implements EtlDataba
 			}
 		}
 
-		StringBuilder description = new StringBuilder(objectName + "[");
+		description = new StringBuilder(objectName + "[");
 
 		description.append(objectId);
 
@@ -977,34 +1060,31 @@ public abstract class AbstractDatabaseObject extends BaseVO implements EtlDataba
 		Oid oid = new Oid();
 
 		Key k = new Key();
+
 		k.setValue(i);
 
 		oid.addKey(k);
 	}
 
 	@Override
-	public void setParentToNull(ParentTableImpl refInfo) {
-		for (RefMapping map : refInfo.getRefMapping()) {
-			setFieldValue(map.getChildFieldNameAsAttClass(), null);
-		}
-	}
-
-	@Override
 	public void changeParentValue(ParentTable refInfo, EtlDatabaseObject newParent) {
+
 		for (RefMapping map : refInfo.getRefMapping()) {
 			Object parentValue = newParent.getFieldValue(map.getParentFieldNameAsAttClass());
+
 			this.setFieldValue(map.getChildFieldNameAsAttClass(), parentValue);
 		}
 	}
 
-	@Override
-	public EtlInfo getEtlInfo() {
-		return this.etlInfo;
-	}
+	protected static Field copyGeneratedField(Field source) {
+		Field copy;
 
-	@Override
-	public void setEtlInfo(EtlInfo info) {
-		this.etlInfo = info;
+		if (source == null) {
+			return null;
+		}
+		copy = new Field();
+		copy.copyFrom(source);
+		return copy;
 	}
 
 }

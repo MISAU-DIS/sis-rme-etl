@@ -31,17 +31,12 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
  */
 public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 
-	public EtlSourceConfiguration() {
-	}
-
-	public EtlSourceConfiguration(EtlItemConfiguration parentItem) {
-		this.parentItem = parentItem;
-	}
-
 	private String connector;
 
 	private SourceResourceConfiguration resource;
+
 	private transient boolean flatResourceConfigured;
+
 	private transient boolean nestedResourceConfigured;
 
 	private JdbcTablePrimaryDataSourceConfiguration tableDataSource;
@@ -79,96 +74,41 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 
 	private ActionOnEtlIssue missingRequiredObjectBehavior;
 
-	@com.fasterxml.jackson.annotation.JsonProperty(value = "name", access = com.fasterxml.jackson.annotation.JsonProperty.Access.WRITE_ONLY)
-	public void setName(String name) {
-		flatResource().setName(name);
+	public EtlSourceConfiguration() {
 	}
 
-	@com.fasterxml.jackson.annotation.JsonProperty(value = "alias", access = com.fasterxml.jackson.annotation.JsonProperty.Access.WRITE_ONLY)
-	public void setAlias(String alias) {
-		flatResource().setAlias(alias);
-	}
-
-	@com.fasterxml.jackson.annotation.JsonProperty(value = "connectorProperties", access = com.fasterxml.jackson.annotation.JsonProperty.Access.WRITE_ONLY)
-	public void setConnectorProperties(java.util.Map<String, Object> properties) {
-		flatResource().setProperties(properties);
-	}
-
-	@com.fasterxml.jackson.annotation.JsonProperty(value = "layout", access = com.fasterxml.jackson.annotation.JsonProperty.Access.WRITE_ONLY)
-	public void setLayout(JsonRecordLayout layout) {
-		flatResource().setLayout(layout);
-	}
-
-	@com.fasterxml.jackson.annotation.JsonProperty(value = "recordPath", access = com.fasterxml.jackson.annotation.JsonProperty.Access.WRITE_ONLY)
-	public void setRecordPath(String path) {
-		flatResource().setRecordPath(path);
-	}
-
-	private SourceResourceConfiguration flatResource() {
-
-		if (nestedResourceConfigured) {
-			throw new EtlConfException("Do not mix source.resource with root resource fields");
-		}
-		flatResourceConfigured = true;
-
-		if (resource == null) {
-			resource = new SourceResourceConfiguration();
-			resource.setConnector(connector);
-			connector = null;
-		}
-		return resource;
-	}
-
-	public ActionOnEtlIssue getMissingRequiredObjectBehavior() {
-		return missingRequiredObjectBehavior;
-	}
-
-	public void setMissingRequiredObjectBehavior(ActionOnEtlIssue missingRequiredObjectBehavior) {
-		this.missingRequiredObjectBehavior = missingRequiredObjectBehavior;
-	}
-
-	public ActionOnEtlIssue missingRequiredObjectBehavior() {
-
-		if (processingPolicy != null && processingPolicy.getMissingRequiredObjectBehavior() != null) {
-			return processingPolicy.getMissingRequiredObjectBehavior();
-		}
-
-		if (missingRequiredObjectBehavior != null) {
-			return missingRequiredObjectBehavior;
-		}
-		return primaryDataSource instanceof JdbcTablePrimaryDataSourceConfiguration
-				? ((JdbcTablePrimaryDataSourceConfiguration) primaryDataSource).getMissingRequiredObjectBehavior()
-				: null;
+	public EtlSourceConfiguration(EtlItemConfiguration parentItem) {
+		this.parentItem = parentItem;
 	}
 
 	public String getConnector() {
-		return flatResourceConfigured && resource != null ? resource.getConnector() : connector;
+		return this.flatResourceConfigured && this.resource != null ? this.resource.getConnector() : this.connector;
 	}
 
 	public void setConnector(String connector) {
 
-		if (flatResourceConfigured) {
-			resource.setConnector(connector);
+		if (this.flatResourceConfigured) {
+			this.resource.setConnector(connector);
 		} else {
 			this.connector = connector;
 		}
 	}
 
 	public SourceResourceConfiguration getResource() {
-		return resource;
+		return this.resource;
 	}
 
 	public void setResource(SourceResourceConfiguration resource) {
 
-		if (resource != null && flatResourceConfigured) {
+		if (resource != null && this.flatResourceConfigured) {
 			throw new EtlConfException("Do not mix source.resource with root resource fields");
 		}
-		nestedResourceConfigured = resource != null;
+		this.nestedResourceConfigured = resource != null;
 		this.resource = resource;
 	}
 
 	public JdbcTablePrimaryDataSourceConfiguration getTableDataSource() {
-		return tableDataSource;
+		return this.tableDataSource;
 	}
 
 	public void setTableDataSource(JdbcTablePrimaryDataSourceConfiguration tableDataSource) {
@@ -176,7 +116,7 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 	}
 
 	public JsonPrimaryDataSourceConfiguration getJsonDataSource() {
-		return jsonDataSource;
+		return this.jsonDataSource;
 	}
 
 	public void setJsonDataSource(JsonPrimaryDataSourceConfiguration jsonDataSource) {
@@ -184,7 +124,7 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 	}
 
 	public CsvPrimaryDataSourceConfiguration getCsvDataSource() {
-		return csvDataSource;
+		return this.csvDataSource;
 	}
 
 	public void setCsvDataSource(CsvPrimaryDataSourceConfiguration csvDataSource) {
@@ -192,7 +132,7 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 	}
 
 	public List<TableDataSourceConfig> getExtraTableDataSource() {
-		return extraTableDataSource;
+		return this.extraTableDataSource;
 	}
 
 	public void setExtraTableDataSource(List<TableDataSourceConfig> extraTableDataSource) {
@@ -200,7 +140,7 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 	}
 
 	public List<QueryDataSourceConfig> getExtraQueryDataSource() {
-		return extraQueryDataSource;
+		return this.extraQueryDataSource;
 	}
 
 	public void setExtraQueryDataSource(List<QueryDataSourceConfig> extraQueryDataSource) {
@@ -208,7 +148,7 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 	}
 
 	public List<TransformableDataSource> getExtraObjectDataSource() {
-		return extraObjectDataSource;
+		return this.extraObjectDataSource;
 	}
 
 	public void setExtraObjectDataSource(List<TransformableDataSource> extraObjectDataSource) {
@@ -216,7 +156,7 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 	}
 
 	public List<JsonDataSource> getExtraJsonDataSource() {
-		return extraJsonDataSource;
+		return this.extraJsonDataSource;
 	}
 
 	public void setExtraJsonDataSource(List<JsonDataSource> extraJsonDataSource) {
@@ -224,8 +164,9 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 	}
 
 	public List<JsonRecordDataSourceConfiguration> getExtraJsonRecordDataSource() {
-		return extraJsonRecordDataSource == null ? java.util.Collections.<JsonRecordDataSourceConfiguration>emptyList()
-				: extraJsonRecordDataSource;
+		return this.extraJsonRecordDataSource == null
+				? java.util.Collections.<JsonRecordDataSourceConfiguration>emptyList()
+				: this.extraJsonRecordDataSource;
 	}
 
 	public void setExtraJsonRecordDataSource(List<JsonRecordDataSourceConfiguration> extraJsonRecordDataSource) {
@@ -233,7 +174,7 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 	}
 
 	public SourceProcessingPolicy getProcessingPolicy() {
-		return processingPolicy;
+		return this.processingPolicy;
 	}
 
 	public void setProcessingPolicy(SourceProcessingPolicy processingPolicy) {
@@ -243,15 +184,15 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 	@JsonIgnore
 	public PrimaryDataSourceConfiguration getPrimaryDataSource() {
 
-		if (primaryDataSource == null) {
+		if (this.primaryDataSource == null) {
 			throw new IllegalStateException("Primary data source has not been resolved; initialize source first");
 		}
-		return primaryDataSource;
+		return this.primaryDataSource;
 	}
 
 	@JsonIgnore
 	public ConnectorResource getResolvedResource() {
-		return resolvedResource;
+		return this.resolvedResource;
 	}
 
 	@JsonIgnore
@@ -259,19 +200,96 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 		this.resolvedResource = resolvedResource;
 	}
 
+	@JsonIgnore
+	public boolean isFullLoaded() {
+		return this.fullLoaded;
+	}
+
+	public ActionOnEtlIssue getMissingRequiredObjectBehavior() {
+		return this.missingRequiredObjectBehavior;
+	}
+
+	public void setMissingRequiredObjectBehavior(ActionOnEtlIssue missingRequiredObjectBehavior) {
+		this.missingRequiredObjectBehavior = missingRequiredObjectBehavior;
+	}
+
+	@com.fasterxml.jackson.annotation.JsonProperty(value = "name", access = com.fasterxml.jackson.annotation.JsonProperty.Access.WRITE_ONLY)
+	public void setName(String name) {
+		this.flatResource().setName(name);
+	}
+
+	@com.fasterxml.jackson.annotation.JsonProperty(value = "alias", access = com.fasterxml.jackson.annotation.JsonProperty.Access.WRITE_ONLY)
+	public void setAlias(String alias) {
+		this.flatResource().setAlias(alias);
+	}
+
+	@com.fasterxml.jackson.annotation.JsonProperty(value = "connectorProperties", access = com.fasterxml.jackson.annotation.JsonProperty.Access.WRITE_ONLY)
+	public void setConnectorProperties(java.util.Map<String, Object> properties) {
+		this.flatResource().setProperties(properties);
+	}
+
+	@com.fasterxml.jackson.annotation.JsonProperty(value = "layout", access = com.fasterxml.jackson.annotation.JsonProperty.Access.WRITE_ONLY)
+	public void setLayout(JsonRecordLayout layout) {
+		this.flatResource().setLayout(layout);
+	}
+
+	@com.fasterxml.jackson.annotation.JsonProperty(value = "recordPath", access = com.fasterxml.jackson.annotation.JsonProperty.Access.WRITE_ONLY)
+	public void setRecordPath(String path) {
+		this.flatResource().setRecordPath(path);
+	}
+
+	@Override
+	public EtlConfiguration getRelatedEtlConf() {
+		return this.parentItem == null ? null : this.parentItem.getRelatedEtlConf();
+	}
+
+	@Override
+	public EtlDataConfiguration getParentConf() {
+		return this.parentItem;
+	}
+
+	private SourceResourceConfiguration flatResource() {
+
+		if (this.nestedResourceConfigured) {
+			throw new EtlConfException("Do not mix source.resource with root resource fields");
+		}
+		this.flatResourceConfigured = true;
+
+		if (this.resource == null) {
+			this.resource = new SourceResourceConfiguration();
+			this.resource.setConnector(this.connector);
+			this.connector = null;
+		}
+		return this.resource;
+	}
+
+	public ActionOnEtlIssue missingRequiredObjectBehavior() {
+
+		if (this.processingPolicy != null && this.processingPolicy.getMissingRequiredObjectBehavior() != null) {
+			return this.processingPolicy.getMissingRequiredObjectBehavior();
+		}
+
+		if (this.missingRequiredObjectBehavior != null) {
+			return this.missingRequiredObjectBehavior;
+		}
+		return this.primaryDataSource instanceof JdbcTablePrimaryDataSourceConfiguration
+				? ((JdbcTablePrimaryDataSourceConfiguration) this.primaryDataSource).getMissingRequiredObjectBehavior()
+				: null;
+	}
+
 	public void initialize(EtlItemConfiguration parentItem) {
 
-		if (isInitialized()) {
+		if (super.isInitialized()) {
 			return;
 		}
 
 		this.parentItem = parentItem;
 
-		tryToLoadFromTemplate();
-		applyIncludes();
-		resolvePrimaryDataSource();
-		primaryDataSource.setEtlSide(EtlSide.SRC);
-		markAsInitialized();
+		this.tryToLoadFromTemplate();
+		this.applyIncludes();
+		this.resolvePrimaryDataSource();
+		this.primaryDataSource.setEtlSide(EtlSide.SRC);
+		super.markAsInitialized();
 	}
 
 	public synchronized void initializeDataSources() throws DBException {
@@ -310,10 +328,12 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 	}
 
 	private void initAdditionalDataSource(EtlAdditionalDataSource additional) throws DBException {
-		additional.setEtlSide(EtlSide.SRC);
-		additional.setRelatedPrimaryDataSource(primaryDataSource);
 		Connection connection = null;
 		org.openmrs.module.epts.etl.utilities.db.conn.OpenConnection ownedConnection = null;
+		TableConfiguration table;
+
+		additional.setEtlSide(EtlSide.SRC);
+		additional.setRelatedPrimaryDataSource(this.primaryDataSource);
 
 		try {
 
@@ -321,7 +341,7 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 				ownedConnection = additional.openConnection(additional);
 				connection = ownedConnection;
 			}
-			additional.init(primaryDataSource, parentItem.getRelatedEtlSchemaObject(), connection, null);
+			additional.init(this.primaryDataSource, this.parentItem.getRelatedEtlSchemaObject(), connection, null);
 
 			if (ownedConnection != null) {
 				ownedConnection.markAsSuccessifullyTerminated();
@@ -333,24 +353,24 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 			}
 		}
 
-		TableConfiguration table = additional.retrieveRelatedTableConf();
+		table = additional.retrieveRelatedTableConf();
 
 		if (table != null) {
 
 			if (table.hasAlias()) {
 				table.setUsingManualDefinedAlias(true);
-				getRelatedEtlConf().tryToAddToBusyTableAliasName(table.getTableAlias());
+				this.getRelatedEtlConf().tryToAddToBusyTableAliasName(table.getTableAlias());
 			} else {
-				table.tryToGenerateTableAlias(getRelatedEtlConf());
+				table.tryToGenerateTableAlias(this.getRelatedEtlConf());
 			}
 
-			getRelatedEtlConf().addConfiguredTable((AbstractTableConfiguration) additional);
+			this.getRelatedEtlConf().addConfiguredTable((AbstractTableConfiguration) additional);
 		}
 	}
 
 	public synchronized void fullLoad() throws DBException {
 
-		if (fullLoaded) {
+		if (this.fullLoaded) {
 			return;
 		}
 
@@ -361,7 +381,7 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 		this.loadAdditionalDataSources(null);
 
 		if (this.primaryDataSource instanceof JdbcTablePrimaryDataSourceConfiguration) {
-			this.loadEtlFields((JdbcTablePrimaryDataSourceConfiguration) primaryDataSource);
+			this.loadEtlFields((JdbcTablePrimaryDataSourceConfiguration) this.primaryDataSource);
 		}
 
 		this.fullLoaded = true;
@@ -369,33 +389,35 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 
 	private void loadAdditionalDataSources(EtlDatabaseObject schemaInfo) throws DBException {
 
-		if (!hasAdditionalDataSource()) {
+		JdbcTablePrimaryDataSourceConfiguration jdbcSource;
+
+		if (!this.hasAdditionalDataSource()) {
 			return;
 		}
 
-		JdbcTablePrimaryDataSourceConfiguration jdbcSource = primaryDataSource instanceof JdbcTablePrimaryDataSourceConfiguration
-				? (JdbcTablePrimaryDataSourceConfiguration) primaryDataSource
+		jdbcSource = this.primaryDataSource instanceof JdbcTablePrimaryDataSourceConfiguration
+				? (JdbcTablePrimaryDataSourceConfiguration) this.primaryDataSource
 				: null;
 
-		if (hasExtraTableDataSourceConfig()) {
+		if (this.hasExtraTableDataSourceConfig()) {
 
-			for (TableDataSourceConfig table : extraTableDataSource) {
+			for (TableDataSourceConfig table : this.extraTableDataSource) {
 				TableConfiguration loaded = jdbcSource == null ? null
 						: jdbcSource.findFullConfiguredConfInAllRelatedTable(table.getFullTableName(),
 								new ArrayList<>());
 
-				table.tryToGenerateTableAlias(getRelatedEtlConf());
+				table.tryToGenerateTableAlias(this.getRelatedEtlConf());
 
 				if (loaded != null) {
-					table.clone(loaded, primaryDataSource, null, null);
+					table.clone(loaded, this.primaryDataSource, null, null);
 				} else {
 					table.fullLoad();
 				}
 
-				table.setRelatedPrimaryDataSource(primaryDataSource);
+				table.setRelatedPrimaryDataSource(this.primaryDataSource);
 
 				if (table.useSharedPKKey()) {
-					table.getSharedKeyRefInfo(null).tryToGenerateTableAlias(getRelatedEtlConf());
+					table.getSharedKeyRefInfo(null).tryToGenerateTableAlias(this.getRelatedEtlConf());
 
 					loaded = jdbcSource == null ? null
 							: jdbcSource.findFullConfiguredConfInAllRelatedTable(
@@ -410,18 +432,18 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 			}
 		}
 
-		if (hasExtraQueryDataSourceConfig()) {
+		if (this.hasExtraQueryDataSourceConfig()) {
 
-			for (QueryDataSourceConfig query : extraQueryDataSource) {
-				query.setRelatedPrimaryDataSource(primaryDataSource);
+			for (QueryDataSourceConfig query : this.extraQueryDataSource) {
+				query.setRelatedPrimaryDataSource(this.primaryDataSource);
 				query.fullLoad();
 			}
 		}
 
-		if (hasExtraObjectDataSourceConfig()) {
+		if (this.hasExtraObjectDataSourceConfig()) {
 
-			for (TransformableDataSource dataSource : extraObjectDataSource) {
-				dataSource.setRelatedPrimaryDataSource(primaryDataSource);
+			for (TransformableDataSource dataSource : this.extraObjectDataSource) {
+				dataSource.setRelatedPrimaryDataSource(this.primaryDataSource);
 
 				if (dataSource.hasObjectFields()) {
 
@@ -439,33 +461,35 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 			}
 		}
 
-		if (hasExtraJsonSourceConfig()) {
+		if (this.hasExtraJsonSourceConfig()) {
 
-			for (JsonDataSource dataSource : extraJsonDataSource) {
-				dataSource.setRelatedPrimaryDataSource(primaryDataSource);
+			for (JsonDataSource dataSource : this.extraJsonDataSource) {
+				dataSource.setRelatedPrimaryDataSource(this.primaryDataSource);
 				dataSource.fullLoad();
 			}
 		}
 
-		if (hasExtraJsonRecordDataSourceConfig()) {
+		if (this.hasExtraJsonRecordDataSourceConfig()) {
 
-			for (JsonRecordDataSourceConfiguration dataSource : getExtraJsonRecordDataSource()) {
-				dataSource.setRelatedPrimaryDataSource(primaryDataSource);
+			for (JsonRecordDataSourceConfiguration dataSource : this.getExtraJsonRecordDataSource()) {
+				dataSource.setRelatedPrimaryDataSource(this.primaryDataSource);
 				dataSource.fullLoad();
 			}
 		}
 	}
 
 	private void loadEtlFields(JdbcTablePrimaryDataSourceConfiguration jdbcSource) {
+		boolean preserveOriginalNames;
+
 		jdbcSource.setEtlFields(new ArrayList<>());
 
-		boolean preserveOriginalNames = !hasAdditionalDataSource() && !jdbcSource.hasAuxExtractTable();
+		preserveOriginalNames = !this.hasAdditionalDataSource() && !jdbcSource.hasAuxExtractTable();
 
 		jdbcSource.loadOwnFieldsToEtlFields(jdbcSource.getEtlFields(), preserveOriginalNames);
 
 		if (!preserveOriginalNames) {
 
-			for (EtlDataSource dataSource : getAvailableAdditionalDataSources()) {
+			for (EtlDataSource dataSource : this.getAvailableAdditionalDataSources()) {
 				dataSource.loadOwnFieldsToEtlFields(jdbcSource.getEtlFields(), false);
 			}
 		}
@@ -475,17 +499,17 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 	public List<EtlAdditionalDataSource> getAvailableAdditionalDataSources() {
 		List<EtlAdditionalDataSource> dataSources = new ArrayList<>();
 
-		if (primaryDataSource instanceof JdbcTablePrimaryDataSourceConfiguration) {
-			JdbcTablePrimaryDataSourceConfiguration jdbcSource = (JdbcTablePrimaryDataSourceConfiguration) primaryDataSource;
+		if (this.primaryDataSource instanceof JdbcTablePrimaryDataSourceConfiguration) {
+			JdbcTablePrimaryDataSourceConfiguration jdbcSource = (JdbcTablePrimaryDataSourceConfiguration) this.primaryDataSource;
 
 			if (jdbcSource.useSharedPKKey() && jdbcSource.isFullLoaded()) {
 				dataSources.add((EtlAdditionalDataSource) jdbcSource.getSharedKeyRefInfo(null));
 			}
 		}
 
-		if (hasExtraJsonSourceConfig()) {
+		if (this.hasExtraJsonSourceConfig()) {
 
-			for (JsonDataSource jsonSource : extraJsonDataSource) {
+			for (JsonDataSource jsonSource : this.extraJsonDataSource) {
 				dataSources.add(jsonSource.getOutputDataSource());
 
 				if (jsonSource.getOutputDataSource().hasParents()) {
@@ -494,24 +518,24 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 			}
 		}
 
-		if (hasExtraTableDataSourceConfig()) {
-			dataSources.addAll(extraTableDataSource);
+		if (this.hasExtraTableDataSourceConfig()) {
+			dataSources.addAll(this.extraTableDataSource);
 		}
 
-		if (hasExtraQueryDataSourceConfig()) {
-			dataSources.addAll(extraQueryDataSource);
+		if (this.hasExtraQueryDataSourceConfig()) {
+			dataSources.addAll(this.extraQueryDataSource);
 		}
 
-		if (hasExtraObjectDataSourceConfig()) {
-			dataSources.addAll(extraObjectDataSource);
+		if (this.hasExtraObjectDataSourceConfig()) {
+			dataSources.addAll(this.extraObjectDataSource);
 		}
 
-		if (hasExtraJsonRecordDataSourceConfig()) {
-			dataSources.addAll(getExtraJsonRecordDataSource());
+		if (this.hasExtraJsonRecordDataSourceConfig()) {
+			dataSources.addAll(this.getExtraJsonRecordDataSource());
 		}
 
-		if (parentItem instanceof EtlChildItemConfiguration) {
-			EtlItemConfiguration parent = ((EtlChildItemConfiguration) parentItem).getParentItemConf();
+		if (this.parentItem instanceof EtlChildItemConfiguration) {
+			EtlItemConfiguration parent = ((EtlChildItemConfiguration) this.parentItem).getParentItemConf();
 
 			if (parent != null && parent.getSource() != null) {
 				dataSources.addAll(parent.getSource().getAvailableAdditionalDataSources());
@@ -525,65 +549,60 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 	public List<EtlAdditionalDataSource> getConfiguredAdditionalDataSources() {
 		List<EtlAdditionalDataSource> configured = new ArrayList<>();
 
-		if (hasExtraTableDataSourceConfig()) {
-			configured.addAll(extraTableDataSource);
+		if (this.hasExtraTableDataSourceConfig()) {
+			configured.addAll(this.extraTableDataSource);
 		}
 
-		if (hasExtraQueryDataSourceConfig()) {
-			configured.addAll(extraQueryDataSource);
+		if (this.hasExtraQueryDataSourceConfig()) {
+			configured.addAll(this.extraQueryDataSource);
 		}
 
-		if (hasExtraObjectDataSourceConfig()) {
-			configured.addAll(extraObjectDataSource);
+		if (this.hasExtraObjectDataSourceConfig()) {
+			configured.addAll(this.extraObjectDataSource);
 		}
 
-		if (hasExtraJsonSourceConfig()) {
-			configured.addAll(extraJsonDataSource);
+		if (this.hasExtraJsonSourceConfig()) {
+			configured.addAll(this.extraJsonDataSource);
 		}
 
-		if (hasExtraJsonRecordDataSourceConfig()) {
-			configured.addAll(getExtraJsonRecordDataSource());
+		if (this.hasExtraJsonRecordDataSourceConfig()) {
+			configured.addAll(this.getExtraJsonRecordDataSource());
 		}
 		return configured;
 	}
 
 	public boolean hasExtraJsonRecordDataSourceConfig() {
-		return utilities.listHasElement(extraJsonRecordDataSource);
+		return utilities.listHasElement(this.extraJsonRecordDataSource);
 	}
 
 	public boolean hasExtraTableDataSourceConfig() {
-		return utilities.listHasElement(extraTableDataSource);
+		return utilities.listHasElement(this.extraTableDataSource);
 	}
 
 	public boolean hasExtraQueryDataSourceConfig() {
-		return utilities.listHasElement(extraQueryDataSource);
+		return utilities.listHasElement(this.extraQueryDataSource);
 	}
 
 	public boolean hasExtraObjectDataSourceConfig() {
-		return utilities.listHasElement(extraObjectDataSource);
+		return utilities.listHasElement(this.extraObjectDataSource);
 	}
 
 	public boolean hasExtraJsonSourceConfig() {
-		return utilities.listHasElement(extraJsonDataSource);
+		return utilities.listHasElement(this.extraJsonDataSource);
 	}
 
 	public boolean hasAdditionalDataSource() {
-		return utilities.listHasElement(getConfiguredAdditionalDataSources());
-	}
-
-	@JsonIgnore
-	public boolean isFullLoaded() {
-		return fullLoaded;
+		return utilities.listHasElement(this.getConfiguredAdditionalDataSources());
 	}
 
 	public List<Field> generateAllAvailableFields() {
 		List<Field> fields = new ArrayList<>();
 
-		if (primaryDataSource.getFields() != null) {
-			fields.addAll(primaryDataSource.getFields());
+		if (this.primaryDataSource.getFields() != null) {
+			fields.addAll(this.primaryDataSource.getFields());
 		}
 
-		for (TableDataSourceConfig table : hasExtraTableDataSourceConfig() ? extraTableDataSource
+		for (TableDataSourceConfig table : this.hasExtraTableDataSourceConfig() ? this.extraTableDataSource
 				: java.util.Collections.<TableDataSourceConfig>emptyList()) {
 
 			for (Field field : table.getFields()) {
@@ -599,18 +618,20 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 	private void resolvePrimaryDataSource() {
 		List<PrimaryDataSourceConfiguration> configured = new ArrayList<>();
 		List<String> names = new ArrayList<>();
-		add(configured, names, "tableDataSource", tableDataSource);
-		add(configured, names, "jsonDataSource", jsonDataSource);
-		add(configured, names, "csvDataSource", csvDataSource);
+		PrimaryDataSourceConfiguration resolvedPrimary;
+
+		this.add(configured, names, "tableDataSource", this.tableDataSource);
+		this.add(configured, names, "jsonDataSource", this.jsonDataSource);
+		this.add(configured, names, "csvDataSource", this.csvDataSource);
 
 		if (configured.size() != 1) {
 			throw new EtlConfException(
 					"source must define exactly one of [tableDataSource, jsonDataSource, csvDataSource]; configured: "
 							+ names);
 		}
-		PrimaryDataSourceConfiguration resolvedPrimary = configured.get(0);
-		validatePrimaryDataSource(resolvedPrimary);
-		applyResourceNameToTableDataSource(resolvedPrimary);
+		resolvedPrimary = configured.get(0);
+		this.validatePrimaryDataSource(resolvedPrimary);
+		this.applyResourceNameToTableDataSource(resolvedPrimary);
 		this.primaryDataSource = resolvedPrimary;
 		this.primaryDataSource.setParentSource(this);
 	}
@@ -621,72 +642,75 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 	 */
 	private void applyResourceNameToTableDataSource(PrimaryDataSourceConfiguration resolvedPrimary) {
 
-		if (resolvedPrimary != tableDataSource || resource == null || !utilities.stringHasValue(resource.getName())) {
+		if (resolvedPrimary != this.tableDataSource || this.resource == null
+				|| !utilities.stringHasValue(this.resource.getName())) {
 			return;
 		}
 
-		if (!utilities.stringHasValue(tableDataSource.getTableName())) {
-			tableDataSource.setTableName(resource.getName());
+		if (!utilities.stringHasValue(this.tableDataSource.getTableName())) {
+			this.tableDataSource.setTableName(this.resource.getName());
 		}
 
-		if (!utilities.stringHasValue(tableDataSource.getTableAlias())
-				&& utilities.stringHasValue(resource.getAlias())) {
-			tableDataSource.setTableAlias(resource.getAlias());
+		if (!utilities.stringHasValue(this.tableDataSource.getTableAlias())
+				&& utilities.stringHasValue(this.resource.getAlias())) {
+			this.tableDataSource.setTableAlias(this.resource.getAlias());
 		}
 	}
 
 	private void validatePrimaryDataSource(PrimaryDataSourceConfiguration resolvedPrimary) {
 
-		if (resolvedPrimary == tableDataSource && tableDataSource.getResource() != null) {
+		if (resolvedPrimary == this.tableDataSource && this.tableDataSource.getResource() != null) {
 			throw new EtlConfException(
 					"source.tableDataSource.resource is not allowed; configure source.resource instead");
 		}
 
-		if (resource != null && utilities.stringHasValue(resource.getConnector())) {
+		if (this.resource != null && utilities.stringHasValue(this.resource.getConnector())) {
 
-			if (!flatResourceConfigured && utilities.stringHasValue(connector)
-					&& !connector.equals(resource.getConnector())) {
+			if (!this.flatResourceConfigured && utilities.stringHasValue(this.connector)
+					&& !this.connector.equals(this.resource.getConnector())) {
 				throw new EtlConfException("source.connector differs from source.resource.connector");
 			}
 
-			if (!flatResourceConfigured) {
-				connector = resource.getConnector();
+			if (!this.flatResourceConfigured) {
+				this.connector = this.resource.getConnector();
 			}
 		}
 
-		if (resolvedPrimary != tableDataSource && resource == null) {
+		if (resolvedPrimary != this.tableDataSource && this.resource == null) {
 			throw new EtlConfException("source.resource is required for non-JDBC primary data sources");
 		}
 
-		if (resolvedPrimary != tableDataSource && !utilities.stringHasValue(resolvedPrimary.getName())) {
+		if (resolvedPrimary != this.tableDataSource && !utilities.stringHasValue(resolvedPrimary.getName())) {
 			throw new EtlConfException("The logical primary data source name is required");
 		}
 
-		if (resource != null && !utilities.stringHasValue(resource.getName())) {
+		if (this.resource != null && !utilities.stringHasValue(this.resource.getName())) {
 			throw new EtlConfException("source.resource.name is required");
 		}
 
-		if (resolvedPrimary != tableDataSource
+		if (resolvedPrimary != this.tableDataSource
 				&& (resolvedPrimary.getFields() == null || resolvedPrimary.getFields().isEmpty())) {
-			throw new EtlConfException("source."
-					+ (resolvedPrimary == jsonDataSource ? "jsonDataSource" : "csvDataSource") + ".fields is required");
+			throw new EtlConfException(
+					"source." + (resolvedPrimary == this.jsonDataSource ? "jsonDataSource" : "csvDataSource")
+							+ ".fields is required");
 		}
 
-		if (resolvedPrimary == jsonDataSource) {
-			validateJsonDataSources();
+		if (resolvedPrimary == this.jsonDataSource) {
+			this.validateJsonDataSources();
 		}
 	}
 
 	private void validateJsonDataSources() {
-		String recordPath = resource.normalizedRecordPath();
+		String recordPath = this.resource.normalizedRecordPath();
+		Set<String> names;
 
 		if (!"/".equals(recordPath) && !recordPath.startsWith("/")) {
 			throw new EtlConfException("source.resource.recordPath must use JSON Pointer syntax");
 		}
-		Set<String> names = new java.util.HashSet<>();
-		names.add(jsonDataSource.getName().trim().toLowerCase(java.util.Locale.ROOT));
+		names = new java.util.HashSet<>();
+		names.add(this.jsonDataSource.getName().trim().toLowerCase(java.util.Locale.ROOT));
 
-		for (JsonRecordDataSourceConfiguration extra : getExtraJsonRecordDataSource()) {
+		for (JsonRecordDataSourceConfiguration extra : this.getExtraJsonRecordDataSource()) {
 
 			if (extra == null || !utilities.stringHasValue(extra.getName())) {
 				throw new EtlConfException("Every extraJsonRecordDataSource must have a name");
@@ -715,16 +739,6 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 			configured.add(candidate);
 			names.add(name);
 		}
-	}
-
-	@Override
-	public EtlConfiguration getRelatedEtlConf() {
-		return parentItem == null ? null : parentItem.getRelatedEtlConf();
-	}
-
-	@Override
-	public EtlDataConfiguration getParentConf() {
-		return parentItem;
 	}
 
 	@Override

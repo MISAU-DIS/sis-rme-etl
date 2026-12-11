@@ -57,11 +57,6 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfiguration implements MainJoiningEntity,
 		JoinableEntity, EtlSrcConf, EtlItemConfigurationComponent, PrimaryDataSourceConfiguration {
 
-	@Override
-	public void setAlias(String alias) {
-		setTableAlias(alias);
-	}
-
 	private static final String[] TRACKING_FIELDS = { "processing_status", "processing_date", "processing_error",
 			"retry_count" };
 
@@ -84,16 +79,6 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 	private Map<String, Object> resourceProperties;
 
 	private String joinExtraCondition;
-
-	@Override
-	public Map<String, Object> getResourceProperties() {
-		return resourceProperties == null ? java.util.Collections.emptyMap()
-				: java.util.Collections.unmodifiableMap(resourceProperties);
-	}
-
-	public void setResourceProperties(Map<String, Object> resourceProperties) {
-		this.resourceProperties = resourceProperties == null ? null : new HashMap<>(resourceProperties);
-	}
 
 	private Boolean limitToOneResult;
 
@@ -128,6 +113,7 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 	private Boolean trackProcessingState;
 
 	private ExpansionQueryDataSource expansionQueryDataSource;
+
 	private ExpansionTableDataSource expansionTableDataSource;
 
 	private ActionOnEtlIssue missingRequiredObjectBehavior;
@@ -148,41 +134,276 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 		this.limitToOneResult = false;
 	}
 
+	public List<AuxExtractTable> getAuxExtractTable() {
+		return this.auxExtractTable;
+	}
+
+	public void setAuxExtractTable(List<AuxExtractTable> auxExtractTable) {
+		this.auxExtractTable = auxExtractTable;
+	}
+
+	public EtlDstType getDstType() {
+		return this.dstType;
+	}
+
+	public void setDstType(EtlDstType dstType) {
+		this.dstType = dstType;
+	}
+
+	@Override
+	public List<FieldsMapping> getJoinFields() {
+		return this.joinFields;
+	}
+
+	@Override
+	public void setJoinFields(List<FieldsMapping> joinFields) {
+		this.joinFields = joinFields;
+	}
+
+	@Override
+	public ConditionClauseScope getJoinExtraConditionScope() {
+		return this.joinExtraConditionScope;
+	}
+
+	@Override
+	public void setJoinExtraConditionScope(ConditionClauseScope joinExtraConditionScope) {
+		this.joinExtraConditionScope = joinExtraConditionScope;
+	}
+
+	@Override
+	public List<EtlField> getEtlFields() {
+		return this.etlFields;
+	}
+
+	public void setEtlFields(List<EtlField> etlFields) {
+		this.etlFields = etlFields;
+	}
+
+	@Override
+	public Map<String, Object> getResourceProperties() {
+		return this.resourceProperties == null ? java.util.Collections.emptyMap()
+				: java.util.Collections.unmodifiableMap(this.resourceProperties);
+	}
+
+	public void setResourceProperties(Map<String, Object> resourceProperties) {
+		this.resourceProperties = resourceProperties == null ? null : new HashMap<>(resourceProperties);
+	}
+
+	@Override
+	public String getJoinExtraCondition() {
+		return this.joinExtraCondition;
+	}
+
+	@Override
+	public void setJoinExtraCondition(String joinExtraCondition) {
+		this.joinExtraCondition = joinExtraCondition;
+	}
+
+	public Boolean getLimitToOneResult() {
+		return this.limitToOneResult;
+	}
+
+	public void setLimitToOneResult(Boolean limitToOneResult) {
+		this.limitToOneResult = limitToOneResult;
+	}
+
+	public Boolean getDoNotUseAsDatasource() {
+		return this.doNotUseAsDatasource;
+	}
+
+	public void setDoNotUseAsDatasource(Boolean doNotUseAsDatasource) {
+		this.doNotUseAsDatasource = doNotUseAsDatasource;
+	}
+
+	public Boolean getTrackProcessingState() {
+		return this.trackProcessingState;
+	}
+
+	public void setTrackProcessingState(Boolean trackProcessingState) {
+		this.trackProcessingState = trackProcessingState;
+	}
+
+	public ExpansionQueryDataSource getExpansionQueryDataSource() {
+		return this.expansionQueryDataSource;
+	}
+
+	public void setExpansionQueryDataSource(ExpansionQueryDataSource expansionQueryDataSource) {
+		this.expansionQueryDataSource = expansionQueryDataSource;
+	}
+
+	public ExpansionTableDataSource getExpansionTableDataSource() {
+		return this.expansionTableDataSource;
+	}
+
+	public void setExpansionTableDataSource(ExpansionTableDataSource expansionTableDataSource) {
+		this.expansionTableDataSource = expansionTableDataSource;
+	}
+
+	public ActionOnEtlIssue getMissingRequiredObjectBehavior() {
+		return this.missingRequiredObjectBehavior;
+	}
+
+	public void setMissingRequiredObjectBehavior(ActionOnEtlIssue missingRequiredObjectBehavior) {
+		this.missingRequiredObjectBehavior = missingRequiredObjectBehavior;
+	}
+
+	public Boolean getDoNotLoadJoiningFields() {
+		return this.doNotLoadJoiningFields;
+	}
+
+	public void setDoNotLoadJoiningFields(Boolean doNotLoadJoiningFields) {
+		this.doNotLoadJoiningFields = doNotLoadJoiningFields;
+	}
+
 	@Override
 	public EtlSourceConfiguration getParentSource() {
-		return parentSource;
+		return this.parentSource;
 	}
 
 	@Override
 	public void setParentSource(EtlSourceConfiguration parentSource) {
 
-		if (parentSource != null && detachedLegacySource != null) {
-			transferLegacyAdditionalDataSources(parentSource);
+		if (parentSource != null && this.detachedLegacySource != null) {
+			this.transferLegacyAdditionalDataSources(parentSource);
 		}
 		this.parentSource = parentSource;
 		this.detachedLegacySource = null;
 	}
 
+	@Override
+	public void setAlias(String alias) {
+		super.setTableAlias(alias);
+	}
+
+	public EtlExpansionDataSource getExpansionDataSource() {
+		return this.getExpansionQueryDataSource() != null ? this.getExpansionQueryDataSource()
+				: this.getExpansionTableDataSource();
+	}
+
+	public List<JsonDataSource> getExtraJsonDataSource() {
+		return this.additionalDataSourcesOwner().getExtraJsonDataSource();
+	}
+
+	public void setExtraJsonDataSource(List<JsonDataSource> extraJsonDataSOurce) {
+		this.additionalDataSourcesOwner().setExtraJsonDataSource(extraJsonDataSOurce);
+	}
+
+	public List<TransformableDataSource> getExtraObjectDataSource() {
+		return this.additionalDataSourcesOwner().getExtraObjectDataSource();
+	}
+
+	public void setExtraObjectDataSource(List<TransformableDataSource> extraObjectDataSource) {
+		this.additionalDataSourcesOwner().setExtraObjectDataSource(extraObjectDataSource);
+	}
+
+	@Override
+	public List<? extends JoinableEntity> getJoiningTable() {
+		return this.getAuxExtractTable();
+	}
+
+	@Override
+	@SuppressWarnings("unchecked")
+	public void setJoiningTable(List<? extends JoinableEntity> joiningTable) {
+		this.setAuxExtractTable((List<AuxExtractTable>) joiningTable);
+	}
+
+	public List<QueryDataSourceConfig> getExtraQueryDataSource() {
+		return this.additionalDataSourcesOwner().getExtraQueryDataSource();
+	}
+
+	public void setExtraQueryDataSource(List<QueryDataSourceConfig> extraQueryDataSource) {
+		this.additionalDataSourcesOwner().setExtraQueryDataSource(extraQueryDataSource);
+	}
+
+	public List<TableDataSourceConfig> getExtraTableDataSource() {
+		return this.additionalDataSourcesOwner().getExtraTableDataSource();
+	}
+
+	public void setExtraTableDataSource(List<TableDataSourceConfig> extraTableDataSource) {
+		this.additionalDataSourcesOwner().setExtraTableDataSource(extraTableDataSource);
+	}
+
+	@Override
+	public String getName() {
+		return super.getTableName();
+	}
+
+	@Override
+	public Boolean isGeneric() {
+		return false;
+	}
+
+	@Override
+	public EtlItemConfiguration getParentConf() {
+		return this.getParentEtlItemConf();
+	}
+
+	@Override
+	public void setParentConf(EtlDataConfiguration parent) {
+		/*
+		 * if (!(parent instanceof EtlItemConfiguration)) throw new
+		 * ForbiddenOperationException("Only 'EtlItemConfiguration' is allowed to be a parent of an SrcConf"
+		 * );
+		 */
+		super.setParentConf(parent);
+	}
+
+	public Boolean isComplex() {
+		return this.hasRequiredExtraDataSource();
+	}
+
+	@Override
+	public Boolean isJoinable() {
+		return this.hasParentItemConf();
+	}
+
+	@Override
+	public JoinType getJoinType() {
+		return JoinType.INNER;
+	}
+
+	@Override
+	public void setJoinType(JoinType joinType) {
+	}
+
+	@Override
+	public void setMainExtractTable(MainJoiningEntity mainJoiningTable) {
+	}
+
+	@Override
+	public Boolean isMainJoiningEntity() {
+		return !this.isJoinable();
+	}
+
+	@Override
+	public EtlItemConfiguration getParentEtlItemConf() {
+		return (EtlItemConfiguration) this.getParentSource().getParentConf();
+	}
+
+	public boolean isTrackabled() {
+		return this.containsAllFields(Field.parseFromNames(TRACKING_FIELDS));
+	}
+
 	private EtlSourceConfiguration additionalDataSourcesOwner() {
 
-		if (parentSource != null) {
-			return parentSource;
+		if (this.parentSource != null) {
+			return this.parentSource;
 		}
 
-		if (detachedLegacySource == null) {
-			detachedLegacySource = new EtlSourceConfiguration();
+		if (this.detachedLegacySource == null) {
+			this.detachedLegacySource = new EtlSourceConfiguration();
 		}
-		return detachedLegacySource;
+		return this.detachedLegacySource;
 	}
 
 	private void transferLegacyAdditionalDataSources(EtlSourceConfiguration target) {
-		mergeLegacy("extraTableDataSource", detachedLegacySource.getExtraTableDataSource(),
+		this.mergeLegacy("extraTableDataSource", this.detachedLegacySource.getExtraTableDataSource(),
 				target.getExtraTableDataSource(), target::setExtraTableDataSource);
-		mergeLegacy("extraQueryDataSource", detachedLegacySource.getExtraQueryDataSource(),
+		this.mergeLegacy("extraQueryDataSource", this.detachedLegacySource.getExtraQueryDataSource(),
 				target.getExtraQueryDataSource(), target::setExtraQueryDataSource);
-		mergeLegacy("extraObjectDataSource", detachedLegacySource.getExtraObjectDataSource(),
+		this.mergeLegacy("extraObjectDataSource", this.detachedLegacySource.getExtraObjectDataSource(),
 				target.getExtraObjectDataSource(), target::setExtraObjectDataSource);
-		mergeLegacy("extraJsonDataSource", detachedLegacySource.getExtraJsonDataSource(),
+		this.mergeLegacy("extraJsonDataSource", this.detachedLegacySource.getExtraJsonDataSource(),
 				target.getExtraJsonDataSource(), target::setExtraJsonDataSource);
 	}
 
@@ -200,81 +421,20 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 		setter.accept(legacy);
 	}
 
-	public Boolean getDoNotLoadJoiningFields() {
-		return doNotLoadJoiningFields;
-	}
-
-	public void setDoNotLoadJoiningFields(Boolean doNotLoadJoiningFields) {
-		this.doNotLoadJoiningFields = doNotLoadJoiningFields;
-	}
-
 	public Boolean doNotLoadJoiningFields() {
-		return isTrue(doNotLoadJoiningFields);
-	}
-
-	public ActionOnEtlIssue getMissingRequiredObjectBehavior() {
-		return missingRequiredObjectBehavior;
-	}
-
-	public void setMissingRequiredObjectBehavior(ActionOnEtlIssue missingRequiredObjectBehavior) {
-		this.missingRequiredObjectBehavior = missingRequiredObjectBehavior;
+		return isTrue(this.doNotLoadJoiningFields);
 	}
 
 	public ActionOnEtlIssue missingRequiredObjectBehavior() {
 		return this.missingRequiredObjectBehavior;
 	}
 
-	public Boolean getTrackProcessingState() {
-		return trackProcessingState;
-	}
-
 	public Boolean trackProcessingState() {
 		return isTrue(this.getTrackProcessingState());
 	}
 
-	public void setTrackProcessingState(Boolean trackProcessingState) {
-		this.trackProcessingState = trackProcessingState;
-	}
-
-	public Boolean getLimitToOneResult() {
-		return limitToOneResult;
-	}
-
-	public void setLimitToOneResult(Boolean limitToOneResult) {
-		this.limitToOneResult = limitToOneResult;
-	}
-
 	public Boolean limitToOneResult() {
 		return isTrue(this.getLimitToOneResult());
-	}
-
-	public Boolean getDoNotUseAsDatasource() {
-		return doNotUseAsDatasource;
-	}
-
-	public void setDoNotUseAsDatasource(Boolean doNotUseAsDatasource) {
-		this.doNotUseAsDatasource = doNotUseAsDatasource;
-	}
-
-	public ExpansionQueryDataSource getExpansionQueryDataSource() {
-		return expansionQueryDataSource;
-	}
-
-	public void setExpansionQueryDataSource(ExpansionQueryDataSource expansionQueryDataSource) {
-		this.expansionQueryDataSource = expansionQueryDataSource;
-	}
-
-	public ExpansionTableDataSource getExpansionTableDataSource() {
-		return expansionTableDataSource;
-	}
-
-	public void setExpansionTableDataSource(ExpansionTableDataSource expansionTableDataSource) {
-		this.expansionTableDataSource = expansionTableDataSource;
-	}
-
-	public EtlExpansionDataSource getExpansionDataSource() {
-		return this.getExpansionQueryDataSource() != null ? getExpansionQueryDataSource()
-				: getExpansionTableDataSource();
 	}
 
 	public boolean hasExpansionDs() {
@@ -283,7 +443,7 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 
 	public void init(EtlItemConfiguration relatedItemConf, Connection srcConn, Connection dstConn) throws DBException {
 
-		if (isInitialized()) {
+		if (super.isInitialized()) {
 			return;
 		}
 
@@ -291,12 +451,12 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 
 		this.setParentConf(relatedItemConf);
 
-		super.init(this.getParentConf(), getParentConf().getRelatedEtlSchemaObject(), srcConn, dstConn);
+		super.init(this.getParentConf(), this.getParentConf().getRelatedEtlSchemaObject(), srcConn, dstConn);
 
 		if (!this.hasDstType()) {
 			// We start with the first operation dst type. Eventual this should be changed
 			// if the nested operation has different dstType
-			this.setDstType(getRelatedEtlConf().getOperations().get(0).getDstType());
+			this.setDstType(this.getRelatedEtlConf().getOperations().get(0).getDstType());
 		}
 
 		if (this.hasExpansionDs()) {
@@ -305,12 +465,12 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 
 		if (this.hasAlias()) {
 			this.setUsingManualDefinedAlias(true);
-			getRelatedEtlConf().tryToAddToBusyTableAliasName(this.getTableAlias());
+			this.getRelatedEtlConf().tryToAddToBusyTableAliasName(this.getTableAlias());
 		} else {
-			tryToGenerateTableAlias(getRelatedEtlConf());
+			this.tryToGenerateTableAlias(this.getRelatedEtlConf());
 		}
 
-		if (getExpansionQueryDataSource() != null && getExpansionTableDataSource() != null) {
+		if (this.getExpansionQueryDataSource() != null && this.getExpansionTableDataSource() != null) {
 			throw new EtlConfException(
 					"Invalid tableDataSource configuration. Only one expansion data source may be configured. "
 							+ "Choose either 'expansionQueryDataSource' or 'expansionTableDataSource', "
@@ -322,89 +482,11 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 
 	@Override
 	public Boolean doNotUseAsDatasource() {
-		return isTrue(doNotUseAsDatasource);
-	}
-
-	public List<JsonDataSource> getExtraJsonDataSource() {
-		return additionalDataSourcesOwner().getExtraJsonDataSource();
-	}
-
-	public void setExtraJsonDataSource(List<JsonDataSource> extraJsonDataSOurce) {
-		additionalDataSourcesOwner().setExtraJsonDataSource(extraJsonDataSOurce);
-	}
-
-	public List<TransformableDataSource> getExtraObjectDataSource() {
-		return additionalDataSourcesOwner().getExtraObjectDataSource();
-	}
-
-	public void setExtraObjectDataSource(List<TransformableDataSource> extraObjectDataSource) {
-		additionalDataSourcesOwner().setExtraObjectDataSource(extraObjectDataSource);
-	}
-
-	@Override
-	public List<EtlField> getEtlFields() {
-		return etlFields;
-	}
-
-	public void setEtlFields(List<EtlField> etlFields) {
-		this.etlFields = etlFields;
-	}
-
-	public EtlDstType getDstType() {
-		return dstType;
-	}
-
-	public void setDstType(EtlDstType dstType) {
-		this.dstType = dstType;
-	}
-
-	public List<AuxExtractTable> getAuxExtractTable() {
-		return auxExtractTable;
-	}
-
-	public void setAuxExtractTable(List<AuxExtractTable> auxExtractTable) {
-		this.auxExtractTable = auxExtractTable;
-	}
-
-	@Override
-	public List<? extends JoinableEntity> getJoiningTable() {
-		return this.getAuxExtractTable();
-	}
-
-	@Override
-	@SuppressWarnings("unchecked")
-	public void setJoiningTable(List<? extends JoinableEntity> joiningTable) {
-		setAuxExtractTable((List<AuxExtractTable>) joiningTable);
-	}
-
-	public List<QueryDataSourceConfig> getExtraQueryDataSource() {
-		return additionalDataSourcesOwner().getExtraQueryDataSource();
-	}
-
-	public void setExtraQueryDataSource(List<QueryDataSourceConfig> extraQueryDataSource) {
-		additionalDataSourcesOwner().setExtraQueryDataSource(extraQueryDataSource);
-	}
-
-	public List<TableDataSourceConfig> getExtraTableDataSource() {
-		return additionalDataSourcesOwner().getExtraTableDataSource();
-	}
-
-	public void setExtraTableDataSource(List<TableDataSourceConfig> extraTableDataSource) {
-		additionalDataSourcesOwner().setExtraTableDataSource(extraTableDataSource);
-	}
-
-	@Override
-	public String getName() {
-		return getTableName();
-	}
-
-	@Override
-	public Boolean isGeneric() {
-		return false;
+		return isTrue(this.doNotUseAsDatasource);
 	}
 
 	public Boolean hasDstType() {
-		return getDstType() != null;
+		return this.getDstType() != null;
 	}
 
 	@Override
@@ -422,7 +504,7 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 	public void loadParents(Connection conn) throws DBException {
 		super.loadParents(conn);
 
-		if (useSharedPKKey()) {
+		if (this.useSharedPKKey()) {
 
 			ParentTable shrd = this.getSharedKeyRefInfo(conn);
 
@@ -439,7 +521,7 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 
 		super.loadOwnElements(schemaInfo, conn);
 
-		if (hasJoinExtraCondition()) {
+		if (this.hasJoinExtraCondition()) {
 			this.tryToLoadDumpScriptContentToFieldAndValidate("joinExtraCondition",
 					this.retrieveAllAvailableTemplateParameters(), conn);
 
@@ -454,7 +536,7 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 
 		this.setFullLoaded(true);
 
-		if (isJoinable() && !doNotLoadJoiningFields()) {
+		if (this.isJoinable() && !this.doNotLoadJoiningFields()) {
 			this.loadJoinElements(schemaInfo, DataSourceSide.OTHER_IS_DATA_SOURCE, conn);
 		}
 
@@ -462,7 +544,7 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 			this.setMissingRequiredObjectBehavior(this.getRelatedEtlConf().getDefaultMissingRequiredObjectBehavior());
 		}
 
-		if (trackProcessingState() && !isTrackabled()) {
+		if (this.trackProcessingState() && !this.isTrackabled()) {
 			throw new EtlConfException(
 					"Table " + this + "is configured to 'trackProcessingState' but miss one or more of traking field "
 							+ TRACKING_FIELDS);
@@ -479,12 +561,15 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 
 			if (this.hasParentItemConf()
 					&& this.getPrimaryKey().equals(this.getParentJdbcPrimaryDataSource().getPrimaryKey())) {
+				String srcField;
+				EtlTransformTarget target;
+
 				this.setJoinFields(new ArrayList<>());
 
-				String srcField = this.getParentJdbcPrimaryDataSource().getTableAlias() + "."
+				srcField = this.getParentJdbcPrimaryDataSource().getTableAlias() + "."
 						+ this.getPrimaryKey().asSimpleKey().getName();
 
-				EtlTransformTarget target = FastEtlTransformingTarget.fastCreate(this.getRelatedEtlConf(), null, conn);
+				target = FastEtlTransformingTarget.fastCreate(this.getRelatedEtlConf(), null, conn);
 
 				this.getJoinFields().add(FieldsMapping.fastCreate(target, srcField, conn));
 			}
@@ -493,7 +578,7 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 
 	public JdbcTablePrimaryDataSourceConfiguration getParentJdbcPrimaryDataSource() {
 
-		if (hasParentItemConf()) {
+		if (this.hasParentItemConf()) {
 			return ((EtlChildItemConfiguration) this.getParentConf()).getParentItemConf()
 					.requireJdbcPrimaryDataSource();
 		}
@@ -514,10 +599,10 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 		if (this.hasParentRefInfo()) {
 
 			for (ParentTable ref : this.getParentRefInfo()) {
-				TableConfiguration fullLoadedTab = findFullConfiguredConfInAllRelatedTable(ref.getFullTableName(),
+				TableConfiguration fullLoadedTab = this.findFullConfiguredConfInAllRelatedTable(ref.getFullTableName(),
 						new ArrayList<>());
 
-				ref.tryToGenerateTableAlias(getRelatedEtlConf());
+				ref.tryToGenerateTableAlias(this.getRelatedEtlConf());
 
 				if (fullLoadedTab != null) {
 					ref.clone(fullLoadedTab, this, null, conn);
@@ -526,11 +611,11 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 				}
 
 				if (ref.useSharedPKKey()) {
-					fullLoadedTab = findFullConfiguredConfInAllRelatedTable(
+					fullLoadedTab = this.findFullConfiguredConfInAllRelatedTable(
 							ref.getSharedKeyRefInfo(conn).getFullTableName(), new ArrayList<>());
 
 					if (!ref.getSharedKeyRefInfo(conn).hasAlias()) {
-						ref.getSharedKeyRefInfo(conn).tryToGenerateTableAlias(getRelatedEtlConf());
+						ref.getSharedKeyRefInfo(conn).tryToGenerateTableAlias(this.getRelatedEtlConf());
 					}
 
 					if (fullLoadedTab != null) {
@@ -544,50 +629,17 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 		}
 	}
 
-	public static JdbcTablePrimaryDataSourceConfiguration fastCreate(AbstractTableConfiguration tableConfig,
-			EtlItemConfiguration itemConf, Connection conn) throws DBException {
-		JdbcTablePrimaryDataSourceConfiguration src = new JdbcTablePrimaryDataSourceConfiguration();
-
-		EtlSourceConfiguration source = itemConf.getSource();
-		if (source == null) {
-			source = new EtlSourceConfiguration(itemConf);
-			source.setTableDataSource(src);
-			itemConf.setSource(source);
-		}
-		src.setParentSource(source);
-		src.setEtlSide(EtlSide.SRC);
-		if (conn instanceof OpenConnection) {
-			src.setResolvedResource(new JdbcTableResource(src, EtlSide.SRC, ((OpenConnection) conn).getDbConnInfo()));
-		} else if (source.getResolvedResource() != null
-				&& source.getResolvedResource().getEndpoint().getType() == ConnectorType.JDBC) {
-			src.setResolvedResource(new JdbcTableResource(src, EtlSide.SRC, source.getResolvedResource().getEndpoint()));
-		}
-		src.copyFromOther(tableConfig, null, itemConf, conn);
-
-		return src;
-	}
-
-	@Override
-	public void setParentConf(EtlDataConfiguration parent) {
-		/*
-		 * if (!(parent instanceof EtlItemConfiguration)) throw new
-		 * ForbiddenOperationException("Only 'EtlItemConfiguration' is allowed to be a parent of an SrcConf"
-		 * );
-		 */
-		super.setParentConf(parent);
-	}
-
 	@Override
 	public DBConnectionInfo getRelatedConnInfo() {
-		ConnectorResource resource = getResolvedResource();
+		ConnectorResource resource = super.getResolvedResource();
 
 		if (resource == null || resource.getEndpoint() == null) {
 			throw new RequireJdbcException(
-					"The connector resource is not initialized for primary data source '" + getObjectName() + "'");
+					"The connector resource is not initialized for primary data source '" + this.getObjectName() + "'");
 		}
 
 		if (resource.getEndpoint().getType() != ConnectorType.JDBC) {
-			throw new RequireJdbcException("Primary data source '" + getObjectName() + "' is not JDBC-backed");
+			throw new RequireJdbcException("Primary data source '" + this.getObjectName() + "' is not JDBC-backed");
 		}
 
 		return resource.getEndpoint().unwrap(DBConnectionInfo.class);
@@ -596,27 +648,29 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 	@JsonIgnore
 	public List<EtlAdditionalDataSource> getAvaliableExtraDataSource() {
 
+		List<EtlAdditionalDataSource> ds;
+
 		if (this.doNotUseAsDatasource()) {
 			return null;
 		}
 
-		if (parentSource != null) {
-			return parentSource.getAvailableAdditionalDataSources();
+		if (this.parentSource != null) {
+			return this.parentSource.getAvailableAdditionalDataSources();
 		}
 
 		if (!this.isInitialized()) {
 			throw new EtlExceptionImpl("The JDBC primary data source is not yet initialized!! ");
 		}
 
-		List<EtlAdditionalDataSource> ds = new ArrayList<>();
+		ds = new ArrayList<>();
 
-		if (useSharedPKKey() && isFullLoaded()) {
-			ds.add((EtlAdditionalDataSource) getSharedKeyRefInfo(null));
+		if (this.useSharedPKKey() && super.isFullLoaded()) {
+			ds.add((EtlAdditionalDataSource) this.getSharedKeyRefInfo(null));
 		}
 
 		// We intentional give the jsonDatasource high priority because usual them do
 		// not depends on other datasources
-		if (hasExtraJsonSourceConfig()) {
+		if (this.hasExtraJsonSourceConfig()) {
 
 			for (JsonDataSource d : this.getExtraJsonDataSource()) {
 				ds.add(d.getOutputDataSource());
@@ -627,19 +681,19 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 			}
 		}
 
-		if (hasExtraTableDataSourceConfig()) {
+		if (this.hasExtraTableDataSourceConfig()) {
 			ds.addAll(this.getExtraTableDataSource());
 		}
 
-		if (hasExtraQueryDataSourceConfig()) {
+		if (this.hasExtraQueryDataSourceConfig()) {
 			ds.addAll(this.getExtraQueryDataSource());
 		}
 
-		if (hasExtraObjectDataSourceConfig()) {
+		if (this.hasExtraObjectDataSourceConfig()) {
 			ds.addAll(this.getExtraObjectDataSource());
 		}
 
-		if (hasParentItemConf()) {
+		if (this.hasParentItemConf()) {
 			List<EtlAdditionalDataSource> allP = this.getParentJdbcPrimaryDataSource().getAvaliableExtraDataSource();
 
 			if (allP != null) {
@@ -660,16 +714,18 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 	 */
 	public List<Field> generateAllAvaliableFields() {
 
-		if (parentSource != null) {
-			return parentSource.generateAllAvailableFields();
+		List<Field> fields;
+
+		if (this.parentSource != null) {
+			return this.parentSource.generateAllAvailableFields();
 		}
-		List<Field> fields = new ArrayList<>();
+		fields = new ArrayList<>();
 
 		for (Field f : this.getFields()) {
 			fields.add(f);
 		}
 
-		if (hasExtraTableDataSourceConfig()) {
+		if (this.hasExtraTableDataSourceConfig()) {
 
 			for (EtlAdditionalDataSource ds : this.getExtraTableDataSource()) {
 
@@ -705,11 +761,11 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 
 	public Boolean hasRequiredExtraDataSource() {
 
-		if (hasExtraDataSource()) {
+		if (this.hasExtraDataSource()) {
 			return false;
 		} else {
 
-			for (EtlAdditionalDataSource ds : getAvaliableExtraDataSource()) {
+			for (EtlAdditionalDataSource ds : this.getAvaliableExtraDataSource()) {
 
 				if (ds.isRequired()) {
 					return true;
@@ -730,14 +786,14 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 		if (utilities.listHasElement(preferredDataSource)) {
 
 			for (EtlDataSource ds : preferredDataSource) {
-				EtlField f = getEtlField(fieldName, deepCheck, ds);
+				EtlField f = this.getEtlField(fieldName, deepCheck, ds);
 
 				if (f != null) {
 					return f;
 				}
 			}
 		} else {
-			return getEtlField(fieldName, deepCheck, null);
+			return this.getEtlField(fieldName, deepCheck, null);
 		}
 
 		return null;
@@ -803,10 +859,6 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 		return utilities.listHasElement(this.getAvaliableExtraDataSource());
 	}
 
-	public Boolean isComplex() {
-		return hasRequiredExtraDataSource();
-	}
-
 	public void copyFromOther(TableConfiguration toClone, EtlDatabaseObject schemaInfoSrc,
 			EtlItemConfiguration relatedItemConf, Connection conn) throws DBException {
 
@@ -863,7 +915,7 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 				this.setExtraObjectDataSource(
 						TransformableDataSource.cloneAll(toCloneFrom.getExtraObjectDataSource(), this, conn));
 
-				if (hasExtraObjectDataSourceConfig()) {
+				if (this.hasExtraObjectDataSourceConfig()) {
 
 					for (TransformableDataSource query : this.getExtraObjectDataSource()) {
 						query.setRelatedPrimaryDataSource(this);
@@ -901,31 +953,21 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 	@Override
 	public void tryToReplacePlaceholdersOnOwnElements(EtlDatabaseObject schemaInfoSrc) {
 
-		if (hasAuxExtractTable()) {
+		if (this.hasAuxExtractTable()) {
 			AuxExtractTable.tryToReplacePlaceholders(this.getAuxExtractTable(), schemaInfoSrc);
 		}
 
-		if (hasExtraTableDataSourceConfig()) {
+		if (this.hasExtraTableDataSourceConfig()) {
 			TableDataSourceConfig.tryToReplacePlaceholders(this.getExtraTableDataSource(), schemaInfoSrc);
 		}
 
-		if (hasExtraQueryDataSourceConfig()) {
+		if (this.hasExtraQueryDataSourceConfig()) {
 			QueryDataSourceConfig.tryToReplacePlaceholders(this.getExtraQueryDataSource(), schemaInfoSrc);
 		}
 
-		if (hasExtraObjectDataSourceConfig()) {
+		if (this.hasExtraObjectDataSourceConfig()) {
 			TransformableDataSource.tryToReplacePlaceholders(this.getExtraObjectDataSource(), schemaInfoSrc);
 		}
-	}
-
-	@Override
-	public EtlItemConfiguration getParentConf() {
-		return this.getParentEtlItemConf();
-	}
-
-	@Override
-	public Boolean isJoinable() {
-		return hasParentItemConf();
 	}
 
 	@Override
@@ -934,62 +976,14 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 	}
 
 	@Override
-	public List<FieldsMapping> getJoinFields() {
-		return this.joinFields;
-	}
-
-	@Override
 	public TableConfiguration getJoiningEntity() {
 
-		if (!isJoinable()) {
+		if (!this.isJoinable()) {
 			throw new ForbiddenOperationException(
 					"Only a JDBC primary data source belonging to a child ETL item can have a joining entity");
 		}
 
 		return ((EtlChildItemConfiguration) this.getParentConf()).getParentItemConf().requireJdbcPrimaryDataSource();
-	}
-
-	@Override
-	public String getJoinExtraCondition() {
-		return this.joinExtraCondition;
-	}
-
-	@Override
-	public JoinType getJoinType() {
-		return JoinType.INNER;
-	}
-
-	@Override
-	public ConditionClauseScope getJoinExtraConditionScope() {
-		return this.joinExtraConditionScope;
-	}
-
-	@Override
-	public void setJoinExtraConditionScope(ConditionClauseScope joinExtraConditionScope) {
-		this.joinExtraConditionScope = joinExtraConditionScope;
-	}
-
-	@Override
-	public void setJoinFields(List<FieldsMapping> joinFields) {
-		this.joinFields = joinFields;
-	}
-
-	@Override
-	public void setJoinType(JoinType joinType) {
-	}
-
-	@Override
-	public void setJoinExtraCondition(String joinExtraCondition) {
-		this.joinExtraCondition = joinExtraCondition;
-	}
-
-	@Override
-	public void setMainExtractTable(MainJoiningEntity mainJoiningTable) {
-	}
-
-	@Override
-	public Boolean isMainJoiningEntity() {
-		return !isJoinable();
 	}
 
 	@Override
@@ -1000,12 +994,12 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 	@Override
 	public MainJoiningEntity getMainExtractTable() {
 
-		if (!isJoinable()) {
+		if (!this.isJoinable()) {
 			throw new ForbiddenOperationException(
 					"Only a JDBC primary data source belonging to a child ETL item can have a mainExtractTable");
 		}
 
-		return ((EtlChildItemConfiguration) getParentConf()).getParentItemConf().requireJdbcPrimaryDataSource();
+		return ((EtlChildItemConfiguration) this.getParentConf()).getParentItemConf().requireJdbcPrimaryDataSource();
 	}
 
 	@Override
@@ -1016,6 +1010,8 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 	}
 
 	public EtlDataSource findDataSourceOnAllAvaliabeDatasources(String dsName) throws DatabaseResourceDoesNotExists {
+
+		List<EtlAdditionalDataSource> avaliableDataSources;
 
 		if (dsName.equals(this.getName()) || dsName.equals(this.getTableAlias())) {
 			return this;
@@ -1051,7 +1047,7 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 			}
 		}
 
-		List<EtlAdditionalDataSource> avaliableDataSources = getAvaliableExtraDataSource();
+		avaliableDataSources = this.getAvaliableExtraDataSource();
 
 		if (utilities.listHasElement(avaliableDataSources)) {
 
@@ -1071,13 +1067,16 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 			EtlDatabaseObject parentSrcObject, List<EtlDatabaseObject> auxDataSourceObjects,
 			ConnectorRecordReader<?> reader) throws DBException {
 
+		Connection srcConn;
+		EtlDatabaseObjectSearchParams searchParams;
+
 		if (reader == null) {
 			throw new IllegalArgumentException("reader cannot be null");
 		}
 
-		Connection srcConn = reader.unwrap(Connection.class);
+		srcConn = reader.unwrap(Connection.class);
 
-		EtlDatabaseObjectSearchParams searchParams = new EtlDatabaseObjectSearchParams(this, null);
+		searchParams = new EtlDatabaseObjectSearchParams(this, null);
 
 		return searchParams.search(null, parentSrcObject, auxDataSourceObjects, srcConn, srcConn);
 	}
@@ -1105,21 +1104,17 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 	}
 
 	@Override
-	public EtlItemConfiguration getParentEtlItemConf() {
-		return (EtlItemConfiguration) this.getParentSource().getParentConf();
-	}
-
-	@Override
 	public Map<String, Object> retrieveAllAvailableTemplateParameters() {
 		Map<String, Object> joined = new HashMap<>();
 
-		Map<String, Object> p2 = getParentConf().retrieveAllAvailableTemplateParameters();
+		Map<String, Object> p2 = this.getParentConf().retrieveAllAvailableTemplateParameters();
+		Map<String, Object> p;
 
 		if (p2 != null) {
 			joined.putAll(p2);
 		}
 
-		Map<String, Object> p = EtlItemConfigurationComponent.super.retrieveAllAvailableTemplateParameters();
+		p = EtlItemConfigurationComponent.super.retrieveAllAvailableTemplateParameters();
 
 		if (p != null) {
 			joined.putAll(p);
@@ -1128,13 +1123,9 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 		return joined;
 	}
 
-	public boolean isTrackabled() {
-		return this.containsAllFields(Field.parseFromNames(TRACKING_FIELDS));
-	}
-
 	public void fillTrackingFields(EtlDatabaseObject toTrack, EtlStageAreaObject processedRec, Connection srcConn) {
 
-		if (!isTrackabled()) {
+		if (!this.isTrackabled()) {
 			throw new ForbiddenOperationException("The table " + this + " is not trackable!");
 		}
 
@@ -1154,7 +1145,7 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 
 	public void changeObjectStatus(EtlDatabaseObject obj, EtlLoadStatus status, Connection srcConn) {
 
-		if (!isTrackabled()) {
+		if (!this.isTrackabled()) {
 			throw new ForbiddenOperationException("The table " + this + " is not trackable!");
 		}
 
@@ -1169,5 +1160,31 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 	@Override
 	public void markJoinFieldAsLoaded() {
 		this.joinFieldsAlredyLoaded = true;
+	}
+
+	public static JdbcTablePrimaryDataSourceConfiguration fastCreate(AbstractTableConfiguration tableConfig,
+			EtlItemConfiguration itemConf, Connection conn) throws DBException {
+		JdbcTablePrimaryDataSourceConfiguration src = new JdbcTablePrimaryDataSourceConfiguration();
+
+		EtlSourceConfiguration source = itemConf.getSource();
+
+		if (source == null) {
+			source = new EtlSourceConfiguration(itemConf);
+			source.setTableDataSource(src);
+			itemConf.setSource(source);
+		}
+		src.setParentSource(source);
+		src.setEtlSide(EtlSide.SRC);
+
+		if (conn instanceof OpenConnection) {
+			src.setResolvedResource(new JdbcTableResource(src, EtlSide.SRC, ((OpenConnection) conn).getDbConnInfo()));
+		} else if (source.getResolvedResource() != null
+				&& source.getResolvedResource().getEndpoint().getType() == ConnectorType.JDBC) {
+			src.setResolvedResource(
+					new JdbcTableResource(src, EtlSide.SRC, source.getResolvedResource().getEndpoint()));
+		}
+		src.copyFromOther(tableConfig, null, itemConf, conn);
+
+		return src;
 	}
 }

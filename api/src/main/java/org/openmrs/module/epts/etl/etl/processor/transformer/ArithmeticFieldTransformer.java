@@ -64,15 +64,6 @@ public class ArithmeticFieldTransformer extends AbstractEtlFieldTransformer {
 		super(parameters, relatedEtlTargedConf, field);
 	}
 
-	public static ArithmeticFieldTransformer getInstance(List<Object> parameters,
-			EtlTransformTarget relatedEtlTargedConf, TransformableField field) {
-
-		String key = buildCacheKey(relatedEtlTargedConf, field, parameters);
-
-		return INSTANCES.computeIfAbsent(key,
-				k -> new ArithmeticFieldTransformer(parameters, relatedEtlTargedConf, field));
-	}
-
 	@Override
 	public FieldTransformingInfo transform(EtlProcessor processor, EtlDatabaseObject srcObject,
 			EtlDatabaseObject transformedRecord, List<EtlDatabaseObject> additionalSrcObjects, TransformableField field,
@@ -80,24 +71,27 @@ public class ArithmeticFieldTransformer extends AbstractEtlFieldTransformer {
 			org.openmrs.module.epts.etl.connector.capability.ConnectorRecordWriter<?> writer)
 			throws DBException, EtlTransformationException {
 
-		traceTransformationInitialization(field);
+		String srcValueWithParamsReplaced;
+
+		super.traceTransformationInitialization(field);
 
 		if (additionalSrcObjects == null || additionalSrcObjects.isEmpty()) {
 			throw new EtlExceptionImpl("ArithmeticFieldTransformer requires at least one source object.");
 		}
+
 		if (field.getValueToTransform() == null) {
 			throw new EtlTransformationException("Source value must be provided for arithmetic transformation.",
 					srcObject, ActionOnEtlIssue.ABORT_PROCESS);
 		}
 
-		String srcValueWithParamsReplaced = EtlFieldTransformer
+		srcValueWithParamsReplaced = EtlFieldTransformer
 				.tryToReplaceParametersOnSrcValue(field.getTransformationTargetObject().getRelatedEtlConf(),
 						additionalSrcObjects, field.getValueToTransform())
 				.toString();
 
 		try {
 
-			Double result = evaluateExpression(srcValueWithParamsReplaced);
+			Double result = this.evaluateExpression(srcValueWithParamsReplaced);
 
 			FieldTransformingInfo transformingInfo = new FieldTransformingInfo(field, result, null);
 
@@ -111,7 +105,7 @@ public class ArithmeticFieldTransformer extends AbstractEtlFieldTransformer {
 					"Failed to evaluate arithmetic expression: " + field.getValueToTransform(), e, srcObject,
 					ActionOnEtlIssue.ABORT_PROCESS);
 		} finally {
-			traceTransformationFinalization(field);
+			super.traceTransformationFinalization(field);
 		}
 	}
 
@@ -120,6 +114,15 @@ public class ArithmeticFieldTransformer extends AbstractEtlFieldTransformer {
 		Expression expr = CACHE.computeIfAbsent(expression, e -> new ExpressionBuilder(e).build());
 
 		return expr.evaluate();
+	}
+
+	public static ArithmeticFieldTransformer getInstance(List<Object> parameters,
+			EtlTransformTarget relatedEtlTargedConf, TransformableField field) {
+
+		String key = buildCacheKey(relatedEtlTargedConf, field, parameters);
+
+		return INSTANCES.computeIfAbsent(key,
+				k -> new ArithmeticFieldTransformer(parameters, relatedEtlTargedConf, field));
 	}
 
 }

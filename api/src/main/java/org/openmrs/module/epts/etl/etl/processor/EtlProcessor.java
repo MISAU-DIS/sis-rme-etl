@@ -50,19 +50,39 @@ public class EtlProcessor extends TaskProcessor<EtlDatabaseObject> {
 	}
 
 	@Override
+	public AbstractEtlSearchParams<EtlDatabaseObject> getSearchParams() {
+		return super.getSearchParams();
+	}
+
+	public DBConnectionInfo getDstConnInfo() {
+		return this.getRelatedOperationController().getDstConnInfo();
+	}
+
+	@Override
+	public DBConnectionInfo getSrcConnInfo() {
+		return this.getRelatedOperationController().getSrcConnInfo();
+	}
+
+	@Override
+	public EtlController getRelatedOperationController() {
+		return (EtlController) super.getRelatedOperationController();
+	}
+
+	@Override
 	public void transformAndLoad(List<EtlDatabaseObject> etlObjects, ConnectorRecordReadersAggregator readers,
 			ConnectorRecordWritersAggregator writers) throws DBException {
 
 		try {
-			performTransformation(getEtlItemConfiguration(), etlObjects, null, LoadingType.PRINCIPAL, readers, writers);
+			this.performTransformation(super.getEtlItemConfiguration(), etlObjects, null, LoadingType.PRINCIPAL,
+					readers, writers);
 
-			load(etlObjects, readers, writers);
+			this.load(etlObjects, readers, writers);
 		} catch (Exception e) {
-			logWarn("Error ocurred on thread {} On Records {} [{}]", getProcessorId(), getLimits());
+			super.logWarn("Error ocurred on thread {} On Records {} [{}]", super.getProcessorId(), super.getLimits());
 
-			logError(e.getLocalizedMessage(), e);
+			super.logError(e.getLocalizedMessage(), e);
 
-			getTaskResultInfo().setFatalException(e);
+			super.getTaskResultInfo().setFatalException(e);
 		}
 	}
 
@@ -70,21 +90,24 @@ public class EtlProcessor extends TaskProcessor<EtlDatabaseObject> {
 	public void transform(List<EtlDatabaseObject> etlObjects, ConnectorRecordReadersAggregator readers,
 			ConnectorRecordWritersAggregator writers) throws DBException {
 
-		performTransformation(getEtlItemConfiguration(), etlObjects, null, LoadingType.PRINCIPAL, readers, writers);
+		this.performTransformation(super.getEtlItemConfiguration(), etlObjects, null, LoadingType.PRINCIPAL, readers,
+				writers);
 	}
 
 	@Override
 	public void load(List<EtlDatabaseObject> etlObjects, ConnectorRecordReadersAggregator readers,
 			ConnectorRecordWritersAggregator writers) throws DBException {
 
-		performLoading(getEtlItemConfiguration(), etlObjects, LoadingType.PRINCIPAL, readers, writers);
+		EtlActionType action;
 
-		EtlActionType action = getRelatedEtlOperationConfig().getAfterEtlActionType();
+		this.performLoading(super.getEtlItemConfiguration(), etlObjects, LoadingType.PRINCIPAL, readers, writers);
+
+		action = super.getRelatedEtlOperationConfig().getAfterEtlActionType();
 
 		if (action != null && !action.isUndefined()) {
 
 			for (EtlDatabaseObject obj : etlObjects) {
-				applyAfterEtlAction(obj, action, readers, writers);
+				this.applyAfterEtlAction(obj, action, readers, writers);
 			}
 		}
 	}
@@ -95,7 +118,7 @@ public class EtlProcessor extends TaskProcessor<EtlDatabaseObject> {
 
 		this.performTransformation(etlItemConf, etlObjects, parentMigratedRec, loadingType, readers, writers);
 
-		return performLoading(etlItemConf, etlObjects, loadingType, readers, writers);
+		return this.performLoading(etlItemConf, etlObjects, loadingType, readers, writers);
 	}
 
 	/**
@@ -112,7 +135,7 @@ public class EtlProcessor extends TaskProcessor<EtlDatabaseObject> {
 		this.performTransformation(etlItemConf, destination, etlObjects, parentMigratedRec, loadingType, readers,
 				writers);
 
-		return performLoading(etlItemConf, etlObjects, loadingType, readers, writers);
+		return this.performLoading(etlItemConf, etlObjects, loadingType, readers, writers);
 	}
 
 	EtlLoadHelper performTransformationAndLoadingJdbc(EtlItemConfiguration etlItemConf,
@@ -141,7 +164,7 @@ public class EtlProcessor extends TaskProcessor<EtlDatabaseObject> {
 	private void performTransformation(EtlItemConfiguration etlItemConf, List<EtlDatabaseObject> etlObjects,
 			EtlDatabaseObject parentMigratedRec, LoadingType loadingType, ConnectorRecordReadersAggregator readers,
 			ConnectorRecordWritersAggregator writers) throws DBException {
-		performTransformation(etlItemConf, null, etlObjects, parentMigratedRec, loadingType, readers, writers);
+		this.performTransformation(etlItemConf, null, etlObjects, parentMigratedRec, loadingType, readers, writers);
 	}
 
 	private void performTransformation(EtlItemConfiguration etlItemConf,
@@ -153,21 +176,22 @@ public class EtlProcessor extends TaskProcessor<EtlDatabaseObject> {
 		ConnectorRecordReader<?> primaryReader = loadingType == LoadingType.CHILD ? readers.get(primarySource)
 				: readers.getPrimary();
 		Connection srcConn = primaryReader.unwrap(Connection.class);
+		List<ConnectionKeepAlive> keepAlives;
 
 		this.debug("Starting transformation of {} {}", etlObjects.size(), primarySource.getAlias());
 
-		List<ConnectionKeepAlive> keepAlives = registerDestinationKeepAlives(writers);
+		keepAlives = this.registerDestinationKeepAlives(writers);
 
 		try {
 
 			if (etlItemConf.canQuickTransform(this)) {
-				logWarn("Performing quick tranformation of {} {}", etlObjects.size(), primarySource.getAlias());
+				super.logWarn("Performing quick tranformation of {} {}", etlObjects.size(), primarySource.getAlias());
 
 				for (EtlDatabaseObject srcRecord : etlObjects) {
 					this.quickTransformRecord(srcRecord);
 				}
 
-				logWarn("Quick tranformation done on {} {}", etlObjects.size(), primarySource.getAlias());
+				super.logWarn("Quick tranformation done on {} {}", etlObjects.size(), primarySource.getAlias());
 
 			} else {
 
@@ -180,37 +204,40 @@ public class EtlProcessor extends TaskProcessor<EtlDatabaseObject> {
 					 */
 
 					TableConfiguration primaryTable = primarySource.retrieveRelatedTableConf();
+					List<EtlDatabaseObject> avaliableSrcDs;
 
 					if (primaryTable != null && (!(primarySource instanceof JdbcTablePrimaryDataSourceConfiguration)
 							|| !((JdbcTablePrimaryDataSourceConfiguration) primarySource).doNotUseAsDatasource())) {
 						srcRecord.loadObjectIdData(primaryTable);
 					}
 
-					List<EtlDatabaseObject> avaliableSrcDs = parentMigratedRec != null
+					avaliableSrcDs = parentMigratedRec != null
 							? new ArrayList<>(parentMigratedRec.collectAllAvaliableSrcObjects())
 							: new ArrayList<>();
 
 					for (EtlDestinationConfiguration dstConf : etlItemConf.getDestinations()) {
+
+						ConnectorRecordWriter<?> writer;
+						List<EtlDatabaseObject> expansion = null;
+						JdbcTablePrimaryDataSourceConfiguration srcConf;
 
 						if (selectedDestination != null && dstConf != selectedDestination) {
 							continue;
 						}
 
 						if (dstConf.isDisabled()) {
-							logTrace("Skiping transformation of dstConf {} as it is disabled", dstConf);
+							super.logTrace("Skiping transformation of dstConf {} as it is disabled", dstConf);
 
 							continue;
 						}
 
-						ConnectorRecordWriter<?> writer = writers.get(dstConf);
-						List<EtlDatabaseObject> expansion = null;
-
-						JdbcTablePrimaryDataSourceConfiguration srcConf = primarySource instanceof JdbcTablePrimaryDataSourceConfiguration
+						writer = writers.get(dstConf);
+						srcConf = primarySource instanceof JdbcTablePrimaryDataSourceConfiguration
 								? (JdbcTablePrimaryDataSourceConfiguration) primarySource
 								: null;
 
 						if (srcConf != null && srcConf.hasExpansionDs()) {
-							logTrace("Starting expation of record {} within the dstConf {}", srcRecord, dstConf);
+							super.logTrace("Starting expation of record {} within the dstConf {}", srcRecord, dstConf);
 
 							expansion = srcConf.getExpansionDataSource().expand(this, srcRecord, avaliableSrcDs, null,
 									srcConn);
@@ -223,11 +250,11 @@ public class EtlProcessor extends TaskProcessor<EtlDatabaseObject> {
 							for (EtlDatabaseObject expanded : expansion) {
 
 								if (srcConf != null && srcConf.hasExpansionDs()) {
-									logTrace(
+									super.logTrace(
 											"Starting the transformation of record {} with expanstion {} within the dstConf {}",
 											srcRecord, expanded, dstConf);
 								} else {
-									logTrace("Starting the transformation of record {} within the dstConf {}",
+									super.logTrace("Starting the transformation of record {} within the dstConf {}",
 											srcRecord, dstConf);
 								}
 
@@ -235,28 +262,28 @@ public class EtlProcessor extends TaskProcessor<EtlDatabaseObject> {
 										writer);
 
 								if (srcConf != null && srcConf.hasExpansionDs()) {
-									logTrace(
+									super.logTrace(
 											"Finished transformation of record {} with expanstion {} within the dstConf {}. Current transformed objects within the srcObject {}",
 											srcRecord, expanded, dstConf, srcRecord);
 								} else {
-									logTrace(
+									super.logTrace(
 											"Finished transformation of record {} within the dstConf {}. Current transformed objects within the srcObject {}",
 											srcRecord, dstConf, srcRecord);
 								}
 							}
 						} else {
 
-							if (!getRelatedEtlConf().doNotWarnOnNoDstObjectFound()) {
-								logWarn("Expansion of record result on empty list:" + srcRecord);
+							if (!super.getRelatedEtlConf().doNotWarnOnNoDstObjectFound()) {
+								super.logWarn("Expansion of record result on empty list:" + srcRecord);
 							} else {
-								logDebug("Expansion of record result on empty list:" + srcRecord);
+								super.logDebug("Expansion of record result on empty list:" + srcRecord);
 							}
 						}
 					}
 				}
 			}
 		} finally {
-			closeKeepAlives(keepAlives);
+			this.closeKeepAlives(keepAlives);
 		}
 
 		this.debug("Finished transformation of {} {}", etlObjects.size(), primarySource.getAlias());
@@ -266,7 +293,7 @@ public class EtlProcessor extends TaskProcessor<EtlDatabaseObject> {
 		List<ConnectionKeepAlive> keepAlives = new ArrayList<>();
 
 		for (Connection connection : writers.unwrapAll(Connection.class)) {
-			keepAlives.add(keepAliveManager.register(connection, new ReentrantLock(), this));
+			keepAlives.add(this.keepAliveManager.register(connection, new ReentrantLock(), this));
 		}
 		return keepAlives;
 	}
@@ -290,6 +317,7 @@ public class EtlProcessor extends TaskProcessor<EtlDatabaseObject> {
 
 	private Connection firstJdbcDestinationConnection(ConnectorRecordWritersAggregator writers) {
 		List<Connection> connections = writers.unwrapAll(Connection.class);
+
 		return connections.isEmpty() ? null : connections.get(0);
 	}
 
@@ -301,30 +329,33 @@ public class EtlProcessor extends TaskProcessor<EtlDatabaseObject> {
 		try {
 			loadHelper = new EtlLoadHelper(this, etlItemConf, etlObjects, loadingType, etlItemConf.ignoreNoDstIssue());
 		} catch (NoDstForGivenSrcException e) {
-			tryToLogOrThrowNoDstForGivenSrcException(etlObjects, e, readers, firstJdbcDestinationConnection(writers));
+			this.tryToLogOrThrowNoDstForGivenSrcException(etlObjects, e, readers,
+					this.firstJdbcDestinationConnection(writers));
 		}
 
 		if (loadHelper != null && loadHelper.hasDstConf()) {
 			loadHelper.load(readers, writers);
-			tryToPerfomeEtlOnChild(etlItemConf, loadHelper, readers, writers);
-			logInfo("ETL OPERATION [" + etlItemConf.getConfigCode() + "] DONE ON " + etlObjects.size() + "' RECORDS");
+			this.tryToPerfomeEtlOnChild(etlItemConf, loadHelper, readers, writers);
+			super.logInfo(
+					"ETL OPERATION [" + etlItemConf.getConfigCode() + "] DONE ON " + etlObjects.size() + "' RECORDS");
 		} else {
 			String msg = "NO DST OBJECT WAS FOUND FOR ETL[" + etlItemConf.getConfigCode() + "] ON '" + etlObjects.size()
 					+ "' RECORDS";
 
-			if (!getRelatedEtlConf().doNotWarnOnNoDstObjectFound()) {
-				logWarn(msg);
+			if (!super.getRelatedEtlConf().doNotWarnOnNoDstObjectFound()) {
+				super.logWarn(msg);
 			} else {
-				logDebug(msg);
+				super.logDebug(msg);
 			}
 
-			// Children must only run for parents which produced a destination record. The src
+			// Children must only run for parents which produced a destination record. The
+			// src
 			// records are passed down only when the item has no enabled destination at all.
-			if (hasEnabledDestination(etlItemConf)) {
-				logDebug("Skipping child items of {} as no parent dst record was produced",
+			if (this.hasEnabledDestination(etlItemConf)) {
+				super.logDebug("Skipping child items of {} as no parent dst record was produced",
 						etlItemConf.getConfigCode());
 			} else {
-				tryToPerfomeEtlOnChild(etlItemConf, etlObjects, readers, writers);
+				this.tryToPerfomeEtlOnChild(etlItemConf, etlObjects, readers, writers);
 			}
 		}
 		return loadHelper;
@@ -364,24 +395,26 @@ public class EtlProcessor extends TaskProcessor<EtlDatabaseObject> {
 			ConnectorRecordWriter<?> writer) throws DBException {
 
 		try {
-			logDebug("Initializing the transformation process of record {} ", srcRecord);
+			EtlDatabaseObject transitionalTransformedObject;
+			Set<EtlDatabaseObject> avaliableSrcObjects;
+			EtlDatabaseObject dstObject = null;
 
-			EtlDatabaseObject transitionalTransformedObject = dstConf.createRecordInstance();
+			super.logDebug("Initializing the transformation process of record {} ", srcRecord);
+
+			transitionalTransformedObject = dstConf.createRecordInstance();
 
 			transitionalTransformedObject.markAsNotCollactable();
 
 			transitionalTransformedObject
 					.setEtlInfo(EtlInfo.initEtlRecord(this, srcRecord, transitionalTransformedObject));
 
-			Set<EtlDatabaseObject> avaliableSrcObjects = dstConf.getTransformerInstance().collectSourceObjects(this,
-					srcRecord, srcRecordExpansion, transitionalTransformedObject, parentMigratedRec, dstConf,
+			avaliableSrcObjects = dstConf.getTransformerInstance().collectSourceObjects(this, srcRecord,
+					srcRecordExpansion, transitionalTransformedObject, parentMigratedRec, dstConf,
 					TransformationType.PRINCIPAL, reader, writer);
 
 			if (transitionalTransformedObject.getEtlDefaultEtlException() != null) {
 				throw (EtlExceptionImpl) transitionalTransformedObject.getEtlDefaultEtlException();
 			}
-
-			EtlDatabaseObject dstObject = null;
 
 			if (utilities.setHasElement(avaliableSrcObjects) || dstConf.isDoNotUseSrcConfAsDataSource()) {
 
@@ -393,21 +426,21 @@ public class EtlProcessor extends TaskProcessor<EtlDatabaseObject> {
 					if (dstObject != null) {
 						srcRecord.addDestinationRecord(dstObject);
 
-						logTrace("dstRecord " + srcRecord + " transforming to " + dstObject);
+						super.logTrace("dstRecord " + srcRecord + " transforming to " + dstObject);
 					} else {
 						throw new EtlTransformationException("The srcObject could not be transformed", dstObject,
-								getGeneralBehaviourOnEtlException());
+								super.getGeneralBehaviourOnEtlException());
 					}
 				}
 			}
 
-			logDebug("Transformation process of record {} is finalized! Transformed record -> {}", srcRecord,
+			super.logDebug("Transformation process of record {} is finalized! Transformed record -> {}", srcRecord,
 					dstObject);
 
 		} catch (MissingRequiredTransformationObject e) {
-			tryToLogOrThrowException(srcRecord, dstConf, e);
+			this.tryToLogOrThrowException(srcRecord, dstConf, e);
 		} catch (EtlTransformationException e) {
-			tryToLogOrThrowException(srcRecord, dstConf, e);
+			this.tryToLogOrThrowException(srcRecord, dstConf, e);
 		}
 	}
 
@@ -415,23 +448,25 @@ public class EtlProcessor extends TaskProcessor<EtlDatabaseObject> {
 			ConnectorRecordReadersAggregator readers, Connection dstConn) throws DBException {
 
 		ActionOnEtlIssue behavior = this.getRelatedEtlConf().resolveExceptionBehavior(e.getAction());
+		Connection srcConn;
 
 		if (behavior.abort()) {
 			throw e;
 		}
 
 		if (behavior.ignore()) {
-			logWarn("Ignoring records with no destination {} \n\t -> {}", e, records, e.getLocalizedMessage());
+			super.logWarn("Ignoring records with no destination {} \n\t -> {}", e, records, e.getLocalizedMessage());
 
 			return;
 		}
 
-		logWarn("Records with no destination {} \n\t -> {}", e, records, e.getLocalizedMessage());
+		super.logWarn("Records with no destination {} \n\t -> {}", e, records, e.getLocalizedMessage());
 
-		Connection srcConn = readers.getEtlSrcConn();
+		srcConn = readers.getEtlSrcConn();
 
 		for (EtlDatabaseObject record : records) {
 			EtlStageAreaObject r = record.generateSrcStageRecord(srcConn, dstConn);
+
 			r.setFieldValue("last_sync_try_err", utilities.garantirXCaracteres(e.getLocalizedMessage(), 499));
 			r.save(r.getStageTableConfiguration(), srcConn);
 		}
@@ -440,27 +475,28 @@ public class EtlProcessor extends TaskProcessor<EtlDatabaseObject> {
 	/**
 	 * Handles an exception raised while transforming a record, applying
 	 * {@link org.openmrs.module.epts.etl.conf.EtlConfiguration#resolveExceptionBehavior(ActionOnEtlIssue)}:
-	 * forceExceptionBehavior, then the behavior carried by the exception, then defaultExceptionBehavior.
+	 * forceExceptionBehavior, then the behavior carried by the exception, then
+	 * defaultExceptionBehavior.
 	 */
 	private void tryToLogOrThrowException(EtlDatabaseObject record, EtlDestinationConfiguration mappingInfo,
 			EtlTransformationException e) {
 		ActionOnEtlIssue behavior = mappingInfo.getRelatedEtlConf().resolveExceptionBehavior(e.getAction());
 
 		if (behavior.abort()) {
-			logError("Error Happen while processing record {} \n\t -> {}", e, record, e.getLocalizedMessage());
+			super.logError("Error Happen while processing record {} \n\t -> {}", e, record, e.getLocalizedMessage());
 
 			throw e;
 		}
 
 		if (behavior.ignore()) {
-			logWarn("Ignoring error while processing record {} \n\t -> {}", e, record, e.getLocalizedMessage());
+			super.logWarn("Ignoring error while processing record {} \n\t -> {}", e, record, e.getLocalizedMessage());
 
 			return;
 		}
 
-		logWarn("Error Happen while processing record {} \n\t -> {}", e, record, e.getLocalizedMessage());
+		super.logWarn("Error Happen while processing record {} \n\t -> {}", e, record, e.getLocalizedMessage());
 
-		createDefaultFailedDstObject(record, mappingInfo, e);
+		this.createDefaultFailedDstObject(record, mappingInfo, e);
 	}
 
 	/**
@@ -471,12 +507,14 @@ public class EtlProcessor extends TaskProcessor<EtlDatabaseObject> {
 	private void createDefaultFailedDstObject(EtlDatabaseObject record, EtlDestinationConfiguration mappingInfo,
 			EtlTransformationException e) {
 
-		if (!getRelatedEtlConf().doNotWarnOnNoDstObjectFound()) {
-			logWarn("Issues found when transforming record " + record + ". The issue will be logged: "
+		EtlDatabaseObject dstObject;
+
+		if (!super.getRelatedEtlConf().doNotWarnOnNoDstObjectFound()) {
+			super.logWarn("Issues found when transforming record " + record + ". The issue will be logged: "
 					+ e.getLocalizedMessage());
 		}
 
-		EtlDatabaseObject dstObject = mappingInfo.createRecordInstance();
+		dstObject = mappingInfo.createRecordInstance();
 
 		dstObject.setEtlInfo(EtlInfo.initEtlRecord(this, record, dstObject));
 
@@ -488,7 +526,7 @@ public class EtlProcessor extends TaskProcessor<EtlDatabaseObject> {
 	private void tryToPerfomeEtlOnChild(EtlItemConfiguration itemConf, EtlLoadHelper loadHelper,
 			ConnectorRecordReadersAggregator readers, ConnectorRecordWritersAggregator writers) throws DBException {
 
-		tryToPerfomeEtlOnChild(itemConf,
+		this.tryToPerfomeEtlOnChild(itemConf,
 				childItemConf -> loadHelper.getAllSuccedTransformedObjects(childItemConf.getRelatedParentDstConf()),
 				readers, writers);
 	}
@@ -501,19 +539,21 @@ public class EtlProcessor extends TaskProcessor<EtlDatabaseObject> {
 			return;
 		}
 
-		logDebug("Starting the load of child within the conf: " + itemConf.getConfigCode());
+		super.logDebug("Starting the load of child within the conf: " + itemConf.getConfigCode());
 
 		for (EtlChildItemConfiguration childItemConf : itemConf.getChildItemConf()) {
+			List<EtlDatabaseObject> records;
+
 			childItemConf.fullLoad(this.getRelatedEtlOperationConfig());
 
-			List<EtlDatabaseObject> records = objectsProvider.apply(childItemConf);
+			records = objectsProvider.apply(childItemConf);
 
 			if (records == null || records.isEmpty()) {
 				continue;
 			}
 
 			for (EtlDatabaseObject rec : records) {
-				performeEtlOnChildItem(childItemConf, rec, readers, writers);
+				this.performeEtlOnChildItem(childItemConf, rec, readers, writers);
 			}
 		}
 	}
@@ -521,7 +561,7 @@ public class EtlProcessor extends TaskProcessor<EtlDatabaseObject> {
 	private void tryToPerfomeEtlOnChild(EtlItemConfiguration etlItemConf, List<EtlDatabaseObject> etlObjects,
 			ConnectorRecordReadersAggregator readers, ConnectorRecordWritersAggregator writers) throws DBException {
 
-		tryToPerfomeEtlOnChild(etlItemConf, childItemConf -> etlObjects, readers, writers);
+		this.tryToPerfomeEtlOnChild(etlItemConf, childItemConf -> etlObjects, readers, writers);
 	}
 
 	private void performeEtlOnChildItem(EtlChildItemConfiguration itemConf, EtlDatabaseObject transformedParent,
@@ -535,9 +575,9 @@ public class EtlProcessor extends TaskProcessor<EtlDatabaseObject> {
 						: null;
 
 		Connection parentDstConn = parentDestination != null && parentDestination.isJdbcDestination()
-				? destinationConnection(writers, parentDestination)
+				? this.destinationConnection(writers, parentDestination)
 				: null;
-		ConnectorRecordWriter<?> childWriter = firstDestinationWriter(itemConf, writers);
+		ConnectorRecordWriter<?> childWriter = this.firstDestinationWriter(itemConf, writers);
 
 		try {
 			EtlDatabaseObject srcObject = transformedParent.isSrcObject() ? transformedParent
@@ -545,12 +585,12 @@ public class EtlProcessor extends TaskProcessor<EtlDatabaseObject> {
 
 			transformedParent.loadObjectIdData();
 
-			if (getRelatedEtlConf().verifyRecordAfterCreate()) {
-				logWarn("Verifying the existence of parent record {} on destination db", transformedParent);
+			if (super.getRelatedEtlConf().verifyRecordAfterCreate()) {
+				super.logWarn("Verifying the existence of parent record {} on destination db", transformedParent);
 
 				transformedParent.validateIfRecordExistsOnDB(parentDstConn);
 
-				logDebug("The existence of parent record {} on db was confirmed", transformedParent);
+				super.logDebug("The existence of parent record {} on db was confirmed", transformedParent);
 			}
 
 			if (itemConf.shouldBeProcessed(srcObject, null, childPrimaryReader, childWriter)) {
@@ -568,11 +608,11 @@ public class EtlProcessor extends TaskProcessor<EtlDatabaseObject> {
 					}
 
 					try {
-						performTransformationAndLoading(itemConf, etlObjects,
+						this.performTransformationAndLoading(itemConf, etlObjects,
 								transformedParent.isDstObject() ? transformedParent : null, LoadingType.CHILD, readers,
 								writers);
 					} catch (Exception e) {
-						logWarn("Error happened while perfoming etl within child {} with dstConf {}", itemConf,
+						super.logWarn("Error happened while perfoming etl within child {} with dstConf {}", itemConf,
 								itemConf.getDestinations());
 
 						throw e;
@@ -580,7 +620,7 @@ public class EtlProcessor extends TaskProcessor<EtlDatabaseObject> {
 				}
 			}
 		} catch (Exception e) {
-			logWarn("Error happened while perfoming etl within child {} with dstConf {}", itemConf,
+			super.logWarn("Error happened while perfoming etl within child {} with dstConf {}", itemConf,
 					itemConf.getDestinations());
 
 			throw e;
@@ -608,49 +648,31 @@ public class EtlProcessor extends TaskProcessor<EtlDatabaseObject> {
 		return null;
 	}
 
-	@Override
-	public AbstractEtlSearchParams<EtlDatabaseObject> getSearchParams() {
-		return super.getSearchParams();
-	}
-
-	public DBConnectionInfo getDstConnInfo() {
-		return this.getRelatedOperationController().getDstConnInfo();
-	}
-
-	@Override
-	public DBConnectionInfo getSrcConnInfo() {
-		return this.getRelatedOperationController().getSrcConnInfo();
-	}
-
-	@Override
-	public EtlController getRelatedOperationController() {
-		return (EtlController) super.getRelatedOperationController();
-	}
-
 	private void applyAfterEtlAction(EtlDatabaseObject obj, EtlActionType action,
 			ConnectorRecordReadersAggregator readers, ConnectorRecordWritersAggregator writers) throws DBException {
 
 		Connection srcConn = readers.getEtlSrcConn();
-		Connection dstConn = firstJdbcDestinationConnection(writers);
+		Connection dstConn = this.firstJdbcDestinationConnection(writers);
+		EtlStageAreaObject stageRecord;
 
 		if (action.isDelete()) {
 			DatabaseObjectDAO.remove(obj, srcConn);
 			return;
 		}
 
-		EtlStageAreaObject stageRecord = obj.generateProcessedRecord(srcConn, dstConn);
+		stageRecord = obj.generateProcessedRecord(srcConn, dstConn);
 
 		if (action.moveToStageArea()) {
-			moveToStageArea(obj, stageRecord, srcConn);
+			this.moveToStageArea(obj, stageRecord, srcConn);
 			return;
 		}
 
 		if (action.moveToStageAreaOnSuccess()) {
 
 			if (stageRecord.isLoadedSuccessifuly()) {
-				moveToStageArea(obj, stageRecord, srcConn);
+				this.moveToStageArea(obj, stageRecord, srcConn);
 			} else {
-				trackFailedProcessingIfConfigured(obj, stageRecord, srcConn);
+				this.trackFailedProcessingIfConfigured(obj, stageRecord, srcConn);
 			}
 			return;
 		}
@@ -658,9 +680,9 @@ public class EtlProcessor extends TaskProcessor<EtlDatabaseObject> {
 		if (action.moveToStageAreaOnNoError()) {
 
 			if (stageRecord.hasNoError()) {
-				moveToStageArea(obj, stageRecord, srcConn);
+				this.moveToStageArea(obj, stageRecord, srcConn);
 			} else {
-				trackFailedProcessingIfConfigured(obj, stageRecord, srcConn);
+				this.trackFailedProcessingIfConfigured(obj, stageRecord, srcConn);
 			}
 		}
 	}

@@ -62,16 +62,19 @@ public class DatabaseMergeFromJSONController extends SiteOperationController<Etl
 		OpenConnection conn = null;
 
 		try {
-			conn = openSrcConnection(this);
+			DataBaseMergeFromJSONSearchParams searchParams;
+			EtlStageRecordVO obj;
 
-			DataBaseMergeFromJSONSearchParams searchParams = new DataBaseMergeFromJSONSearchParams(
-					(Engine<EtlStageRecordVO>) engine, null);
+			conn = super.openSrcConnection(this);
+
+			searchParams = new DataBaseMergeFromJSONSearchParams((Engine<EtlStageRecordVO>) engine, null);
 			searchParams.setSyncStartDate(this.progressInfo.getStartTime());
 
-			EtlStageRecordVO obj = SyncImportInfoDAO.getFirstRecord(searchParams, conn);
+			obj = SyncImportInfoDAO.getFirstRecord(searchParams, conn);
 
-			if (obj != null)
+			if (obj != null) {
 				return obj.getId();
+			}
 
 			return 0;
 		} catch (DBException e) {
@@ -79,7 +82,7 @@ public class DatabaseMergeFromJSONController extends SiteOperationController<Etl
 
 			throw new RuntimeException(e);
 		} finally {
-			finalizeConnection(conn);
+			this.finalizeConnection(conn);
 		}
 	}
 
@@ -89,16 +92,19 @@ public class DatabaseMergeFromJSONController extends SiteOperationController<Etl
 		OpenConnection conn = null;
 
 		try {
-			conn = openSrcConnection(this);
+			DataBaseMergeFromJSONSearchParams searchParams;
+			EtlStageRecordVO obj;
 
-			DataBaseMergeFromJSONSearchParams searchParams = new DataBaseMergeFromJSONSearchParams(
-					(Engine<EtlStageRecordVO>) engine, null);
+			conn = super.openSrcConnection(this);
+
+			searchParams = new DataBaseMergeFromJSONSearchParams((Engine<EtlStageRecordVO>) engine, null);
 			searchParams.setSyncStartDate(this.progressInfo.getStartTime());
 
-			EtlStageRecordVO obj = SyncImportInfoDAO.getLastRecord(searchParams, conn);
+			obj = SyncImportInfoDAO.getLastRecord(searchParams, conn);
 
-			if (obj != null)
+			if (obj != null) {
 				return obj.getId();
+			}
 
 			return 0;
 		} catch (DBException e) {
@@ -106,13 +112,13 @@ public class DatabaseMergeFromJSONController extends SiteOperationController<Etl
 
 			throw new RuntimeException(e);
 		} finally {
-			finalizeConnection(conn);
+			this.finalizeConnection(conn);
 		}
 	}
 
 	@Override
 	public boolean mustRestartInTheEnd() {
-		return hasNestedController() ? false : true;
+		return super.hasNestedController() ? false : true;
 	}
 
 	@Override

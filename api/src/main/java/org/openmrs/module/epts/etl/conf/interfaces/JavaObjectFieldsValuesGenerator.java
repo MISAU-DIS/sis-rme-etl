@@ -12,9 +12,10 @@ import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
 
 public interface JavaObjectFieldsValuesGenerator {
-	
+
 	Map<String, FieldTransformingInfo> generateObjectFields(EtlProcessor processor, EtlDatabaseObject srcObject,
-	        EtlDatabaseObject dstObject, TransformableDataSource dataSource, List<EtlDatabaseObject> avaliableSrcObjects,
-	        Connection srcConn, Connection dstConn) throws DBException, ForbiddenOperationException;
-	
+			EtlDatabaseObject dstObject, TransformableDataSource dataSource,
+			List<EtlDatabaseObject> avaliableSrcObjects, Connection srcConn, Connection dstConn)
+			throws DBException, ForbiddenOperationException;
+
 }

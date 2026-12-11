@@ -76,33 +76,36 @@ public class MonitorController {
 	@RequestMapping(value = "/module/epts/etl/monitorData.json", method = RequestMethod.GET, produces = "application/json")
 	@ResponseBody
 	public ResponseEntity<String> monitorData() {
-		if (!monitorRequestInProgress.compareAndSet(false, true)) {
+
+		if (!this.monitorRequestInProgress.compareAndSet(false, true)) {
 			return ResponseEntity.noContent().build();
 		}
 
 		try {
 
+			MonitorInfoDTO response;
+
 			LOGGER.debug("[ETL-MONITOR] Getting ETL monitor");
 
-			MonitorInfoDTO response = monitorService.retrieveMonitor();
+			response = this.monitorService.retrieveMonitor();
 
 			if (response == null) {
 
 				LOGGER.warn("[ETL-MONITOR] No monitor available");
 
-				return ResponseEntity.ok(createErrorResponse("No ETL monitor available"));
+				return ResponseEntity.ok(this.createErrorResponse("No ETL monitor available"));
 			}
 
-			return ResponseEntity.ok(objectMapper.writeValueAsString(response));
+			return ResponseEntity.ok(this.objectMapper.writeValueAsString(response));
 
 		} catch (Exception e) {
 
 			LOGGER.error("[ETL-MONITOR] Error getting ETL monitor", e);
 
-			return ResponseEntity.ok(createErrorResponse("Unable to get ETL monitor: "
+			return ResponseEntity.ok(this.createErrorResponse("Unable to get ETL monitor: "
 					+ (e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName())));
 		} finally {
-			monitorRequestInProgress.set(false);
+			this.monitorRequestInProgress.set(false);
 		}
 	}
 
@@ -123,24 +126,24 @@ public class MonitorController {
 
 			LOGGER.info("[ETL-START] Starting ETL...");
 
-			processService.start();
+			this.processService.start();
 
 			LOGGER.info("[ETL-START] ETL started");
 
-			return createOperationResponse("STARTED", "ETL iniciado com sucesso");
+			return this.createOperationResponse("STARTED", "ETL iniciado com sucesso");
 
 		} catch (Exception e) {
 
 			LOGGER.error("[ETL-START] Error starting ETL", e);
 
-			return createOperationErrorResponse("Não foi possível iniciar o ETL: "
+			return this.createOperationErrorResponse("Não foi possível iniciar o ETL: "
 					+ (e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName()));
 		}
 	}
 
 	// =========================================================
-// STOP
-// =========================================================
+	// STOP
+	// =========================================================
 
 	/**
 	 * Requests the current ETL process to stop.
@@ -155,17 +158,17 @@ public class MonitorController {
 
 			LOGGER.info("[ETL-STOP] Stopping ETL...");
 
-			processService.stop();
+			this.processService.stop();
 
 			LOGGER.info("[ETL-STOP] Stop requested");
 
-			return createOperationResponse("STOP_REQUESTED", "ETL stop requested successfully");
+			return this.createOperationResponse("STOP_REQUESTED", "ETL stop requested successfully");
 
 		} catch (Exception e) {
 
 			LOGGER.error("[ETL-STOP] Error stopping ETL", e);
 
-			return createOperationErrorResponse("Não foi possível parar o ETL: "
+			return this.createOperationErrorResponse("Não foi possível parar o ETL: "
 					+ (e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName()));
 		}
 	}
@@ -179,56 +182,56 @@ public class MonitorController {
 	 * <p>
 	 * URL: POST /module/epts/etl/restart.form
 	 */
-//    @RequestMapping(
-//            value = "/module/epts/etl/restart.form",
-//            method = RequestMethod.POST,
-//            produces = "application/json"
-//    )
-//    @ResponseBody
-//    public String restart() {
-//
-//        try {
-//
-//            LOGGER.info(
-//                    "[ETL-RESTART] Restarting ETL..."
-//            );
-//
-//            ProcessController controller =
-//                    processService.restart();
-//
-//            String operationId =
-//                    controller != null
-//                            ? controller.getControllerId()
-//                            : null;
-//
-//            LOGGER.info(
-//                    "[ETL-RESTART] ETL restarted: {}",
-//                    operationId
-//            );
-//
-//            return createOperationResponse(
-//                    "RESTARTED",
-//                    "ETL reiniciado com sucesso",
-//                    operationId
-//            );
-//
-//        } catch (Exception e) {
-//
-//            LOGGER.error(
-//                    "[ETL-RESTART] Error restarting ETL",
-//                    e
-//            );
-//
-//            return createOperationErrorResponse(
-//                    "Não foi possível reiniciar o ETL: "
-//                            + (
-//                            e.getMessage() != null
-//                                    ? e.getMessage()
-//                                    : e.getClass().getSimpleName()
-//                    )
-//            );
-//        }
-//    }
+	// @RequestMapping(
+	// value = "/module/epts/etl/restart.form",
+	// method = RequestMethod.POST,
+	// produces = "application/json"
+	// )
+	// @ResponseBody
+	// public String restart() {
+	//
+	// try {
+	//
+	// LOGGER.info(
+	// "[ETL-RESTART] Restarting ETL..."
+	// );
+	//
+	// ProcessController controller =
+	// processService.restart();
+	//
+	// String operationId =
+	// controller != null
+	// ? controller.getControllerId()
+	// : null;
+	//
+	// LOGGER.info(
+	// "[ETL-RESTART] ETL restarted: {}",
+	// operationId
+	// );
+	//
+	// return createOperationResponse(
+	// "RESTARTED",
+	// "ETL reiniciado com sucesso",
+	// operationId
+	// );
+	//
+	// } catch (Exception e) {
+	//
+	// LOGGER.error(
+	// "[ETL-RESTART] Error restarting ETL",
+	// e
+	// );
+	//
+	// return createOperationErrorResponse(
+	// "Não foi possível reiniciar o ETL: "
+	// + (
+	// e.getMessage() != null
+	// ? e.getMessage()
+	// : e.getClass().getSimpleName()
+	// )
+	// );
+	// }
+	// }
 
 	// =========================================================
 	// RESPONSES
@@ -245,7 +248,7 @@ public class MonitorController {
 
 			response.setStatus("ERROR");
 			response.setMessage(message);
-			return objectMapper.writeValueAsString(response);
+			return this.objectMapper.writeValueAsString(response);
 
 		} catch (Exception e) {
 
@@ -268,7 +271,7 @@ public class MonitorController {
 			response.put("success", true);
 			response.put("message", message);
 
-			return objectMapper.writeValueAsString(response);
+			return this.objectMapper.writeValueAsString(response);
 
 		} catch (Exception e) {
 
@@ -292,7 +295,7 @@ public class MonitorController {
 			response.put("message", message);
 			response.put("operationId", null);
 
-			return objectMapper.writeValueAsString(response);
+			return this.objectMapper.writeValueAsString(response);
 
 		} catch (Exception e) {
 

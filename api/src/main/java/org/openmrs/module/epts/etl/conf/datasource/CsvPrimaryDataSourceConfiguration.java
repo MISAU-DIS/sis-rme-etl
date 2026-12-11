@@ -21,7 +21,7 @@ public class CsvPrimaryDataSourceConfiguration extends AbstractRecordPrimaryData
 	private List<Field> fields;
 
 	public String getDelimiter() {
-		return delimiter;
+		return this.delimiter;
 	}
 
 	public void setDelimiter(String delimiter) {
@@ -29,7 +29,7 @@ public class CsvPrimaryDataSourceConfiguration extends AbstractRecordPrimaryData
 	}
 
 	public Boolean getHasHeader() {
-		return hasHeader;
+		return this.hasHeader;
 	}
 
 	public void setHasHeader(Boolean hasHeader) {
@@ -37,7 +37,7 @@ public class CsvPrimaryDataSourceConfiguration extends AbstractRecordPrimaryData
 	}
 
 	public String getCharset() {
-		return charset;
+		return this.charset;
 	}
 
 	public void setCharset(String charset) {
@@ -45,7 +45,7 @@ public class CsvPrimaryDataSourceConfiguration extends AbstractRecordPrimaryData
 	}
 
 	public String getQuote() {
-		return quote;
+		return this.quote;
 	}
 
 	public void setQuote(String quote) {
@@ -53,7 +53,7 @@ public class CsvPrimaryDataSourceConfiguration extends AbstractRecordPrimaryData
 	}
 
 	public String getEscape() {
-		return escape;
+		return this.escape;
 	}
 
 	public void setEscape(String escape) {
@@ -62,7 +62,7 @@ public class CsvPrimaryDataSourceConfiguration extends AbstractRecordPrimaryData
 
 	@Override
 	public List<Field> getFields() {
-		return fields;
+		return this.fields;
 	}
 
 	@Override

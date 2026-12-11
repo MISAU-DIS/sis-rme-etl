@@ -35,36 +35,46 @@ public final class FileDatabaseModelManifestRepository {
 	}
 
 	public void record(DatabaseModelManifest.Entry entry) throws IOException {
-		synchronized (manifestLock) {
+
+		synchronized (this.manifestLock) {
 			List<DatabaseModelManifest.Entry> entries = new ArrayList<>();
-			if (Files.isRegularFile(manifestFile)) {
-				DatabaseModelManifest current = mapper.readValue(manifestFile.toFile(), DatabaseModelManifest.class);
+
+			if (Files.isRegularFile(this.manifestFile)) {
+				DatabaseModelManifest current = this.mapper.readValue(this.manifestFile.toFile(),
+						DatabaseModelManifest.class);
+
 				entries.addAll(current.getEntries());
 			}
 			entries.removeIf(existing -> existing.getMetadataKey().equals(entry.getMetadataKey()));
 			entries.add(entry);
 			entries.sort((left, right) -> left.getMetadataKey().compareTo(right.getMetadataKey()));
-			writeAtomically(new DatabaseModelManifest(entries));
+			this.writeAtomically(new DatabaseModelManifest(entries));
 		}
 	}
 
 	public DatabaseModelManifest read() throws IOException {
-		synchronized (manifestLock) {
-			DatabaseModelManifest manifest = mapper.readValue(manifestFile.toFile(), DatabaseModelManifest.class);
+
+		synchronized (this.manifestLock) {
+			DatabaseModelManifest manifest = this.mapper.readValue(this.manifestFile.toFile(),
+					DatabaseModelManifest.class);
+
 			if (manifest.getFormatVersion() != DatabaseModelManifest.CURRENT_FORMAT_VERSION) {
-				throw new IOException("Unsupported database model manifest format version " + manifest.getFormatVersion()
-						+ " in " + manifestFile);
+				throw new IOException("Unsupported database model manifest format version "
+						+ manifest.getFormatVersion() + " in " + this.manifestFile);
 			}
 			return manifest;
 		}
 	}
 
 	private void writeAtomically(DatabaseModelManifest manifest) throws IOException {
-		Files.createDirectories(manifestFile.getParent());
-		Path temporary = Files.createTempFile(manifestFile.getParent(), "manifest", ".tmp");
+		Path temporary;
+
+		Files.createDirectories(this.manifestFile.getParent());
+		temporary = Files.createTempFile(this.manifestFile.getParent(), "manifest", ".tmp");
+
 		try {
-			mapper.writeValue(temporary.toFile(), manifest);
-			moveReplacingWithRetry(temporary);
+			this.mapper.writeValue(temporary.toFile(), manifest);
+			this.moveReplacingWithRetry(temporary);
 		} finally {
 			Files.deleteIfExists(temporary);
 		}
@@ -75,32 +85,38 @@ public final class FileDatabaseModelManifestRepository {
 		int deniedAttempts = 0;
 
 		while (true) {
+
 			try {
+
 				if (useAtomicMove) {
-					Files.move(temporary, manifestFile, StandardCopyOption.ATOMIC_MOVE,
+					Files.move(temporary, this.manifestFile, StandardCopyOption.ATOMIC_MOVE,
 							StandardCopyOption.REPLACE_EXISTING);
 				} else {
-					Files.move(temporary, manifestFile, StandardCopyOption.REPLACE_EXISTING);
+					Files.move(temporary, this.manifestFile, StandardCopyOption.REPLACE_EXISTING);
 				}
 				return;
 			} catch (AtomicMoveNotSupportedException exception) {
 				useAtomicMove = false;
 			} catch (AccessDeniedException exception) {
 				deniedAttempts++;
-				if (deniedAttempts >= MOVE_ATTEMPTS)
+
+				if (deniedAttempts >= MOVE_ATTEMPTS) {
 					throw exception;
-				waitBeforeRetry(deniedAttempts);
+				}
+				this.waitBeforeRetry(deniedAttempts);
 			}
 		}
 	}
 
 	private void waitBeforeRetry(int attempt) throws InterruptedIOException {
+
 		try {
 			Thread.sleep(INITIAL_RETRY_DELAY_MILLIS * attempt);
 		} catch (InterruptedException exception) {
+			InterruptedIOException interrupted;
+
 			Thread.currentThread().interrupt();
-			InterruptedIOException interrupted = new InterruptedIOException(
-					"Interrupted while waiting to replace " + manifestFile);
+			interrupted = new InterruptedIOException("Interrupted while waiting to replace " + this.manifestFile);
 			interrupted.initCause(exception);
 			throw interrupted;
 		}

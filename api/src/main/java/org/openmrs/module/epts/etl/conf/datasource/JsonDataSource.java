@@ -43,28 +43,6 @@ public class JsonDataSource extends AbstractEtlDataConfiguration
 
 	private transient ConnectorResource resolvedResource;
 
-	@Override
-	public ConnectorResourceConfiguration getResource() {
-		return resource;
-	}
-
-	@Override
-	public void setResource(ConnectorResourceConfiguration resource) {
-		this.resource = resource;
-	}
-
-	@Override
-	@JsonIgnore
-	public ConnectorResource getResolvedResource() {
-		return resolvedResource;
-	}
-
-	@Override
-	@JsonIgnore
-	public void setResolvedResource(ConnectorResource resolvedResource) {
-		this.resolvedResource = resolvedResource;
-	}
-
 	private final Object LOCK = new Object();
 
 	private String name;
@@ -98,32 +76,38 @@ public class JsonDataSource extends AbstractEtlDataConfiguration
 	}
 
 	@Override
-	public List<String> getExcludedFieldsFromObjectDesc() {
-		return this.excludedFieldsFromObjectDesc;
+	public ConnectorResourceConfiguration getResource() {
+		return this.resource;
 	}
 
-	public void setExcludedFieldsFromObjectDesc(List<String> excludedFieldsFromObjectDesc) {
-		this.excludedFieldsFromObjectDesc = excludedFieldsFromObjectDesc;
+	@Override
+	public void setResource(ConnectorResourceConfiguration resource) {
+		this.resource = resource;
 	}
 
-	public JsonMainOutputDataSource getOutputDataSource() {
-		return outputDataSource;
+	@Override
+	@JsonIgnore
+	public ConnectorResource getResolvedResource() {
+		return this.resolvedResource;
 	}
 
-	public void setOutputDataSource(JsonMainOutputDataSource outputDataSource) {
-		this.outputDataSource = outputDataSource;
+	@Override
+	@JsonIgnore
+	public void setResolvedResource(ConnectorResource resolvedResource) {
+		this.resolvedResource = resolvedResource;
+	}
+
+	@Override
+	public String getName() {
+		return this.name;
 	}
 
 	public void setName(String name) {
 		this.name = name;
 	}
 
-	public void setFullLoaded(Boolean fullLoaded) {
-		this.fullLoaded = fullLoaded;
-	}
-
 	public String getPayload() {
-		return payload;
+		return this.payload;
 	}
 
 	public void setPayload(String payload) {
@@ -131,8 +115,91 @@ public class JsonDataSource extends AbstractEtlDataConfiguration
 	}
 
 	@Override
-	public String getName() {
-		return this.name;
+	public PrimaryDataSourceConfiguration getRelatedPrimaryDataSource() {
+		return this.relatedPrimaryDataSource;
+	}
+
+	@Override
+	public void setRelatedPrimaryDataSource(PrimaryDataSourceConfiguration primaryDataSource) {
+		this.relatedPrimaryDataSource = primaryDataSource;
+	}
+
+	@Override
+	public Boolean isFullLoaded() {
+		return isTrue(this.fullLoaded);
+	}
+
+	public void setFullLoaded(Boolean fullLoaded) {
+		this.fullLoaded = fullLoaded;
+	}
+
+	public JsonMainOutputDataSource getOutputDataSource() {
+		return this.outputDataSource;
+	}
+
+	public void setOutputDataSource(JsonMainOutputDataSource outputDataSource) {
+		this.outputDataSource = outputDataSource;
+	}
+
+	public List<String> getPrefferredDataSource() {
+		return this.prefferredDataSource;
+	}
+
+	public void setPrefferredDataSource(List<String> prefferredDataSource) {
+		this.prefferredDataSource = prefferredDataSource;
+	}
+
+	@Override
+	public List<EtlDataSource> getAllAvaliableDataSource() {
+		return this.allAvaliableDataSource;
+	}
+
+	@Override
+	public void setAllAvaliableDataSource(List<EtlDataSource> allAvaliableDataSource) {
+		this.allAvaliableDataSource = allAvaliableDataSource;
+	}
+
+	@Override
+	public List<EtlDataSource> getAllNotPrefferredDataSource() {
+		return this.allNotPrefferredDataSource;
+	}
+
+	@Override
+	public void setAllNotPrefferredDataSource(List<EtlDataSource> allNotPrefferredDataSource) {
+		this.allNotPrefferredDataSource = allNotPrefferredDataSource;
+	}
+
+	@Override
+	public List<EtlDataSource> getAllPrefferredDataSource() {
+		return this.allPrefferredDataSource;
+	}
+
+	@Override
+	public void setAllPrefferredDataSource(List<EtlDataSource> allPrefferredDataSource) {
+		this.allPrefferredDataSource = allPrefferredDataSource;
+	}
+
+	@Override
+	public Boolean isLoadedDataSourceInfo() {
+		return isTrue(this.loadedDataSourceInfo);
+	}
+
+	@Override
+	public String getCondition() {
+		return this.condition;
+	}
+
+	public void setCondition(String condition) {
+		this.condition = condition;
+	}
+
+	@Override
+	public List<String> getExcludedFieldsFromObjectDesc() {
+		return this.excludedFieldsFromObjectDesc;
+	}
+
+	public void setExcludedFieldsFromObjectDesc(List<String> excludedFieldsFromObjectDesc) {
+		this.excludedFieldsFromObjectDesc = excludedFieldsFromObjectDesc;
 	}
 
 	@Override
@@ -151,6 +218,11 @@ public class JsonDataSource extends AbstractEtlDataConfiguration
 	}
 
 	@Override
+	public PrimaryDataSourceConfiguration getParentConf() {
+		return this.relatedPrimaryDataSource;
+	}
+
+	@Override
 	public void setParentConf(EtlDataConfiguration relatedParent) {
 
 		if (relatedParent instanceof PrimaryDataSourceConfiguration) {
@@ -161,18 +233,116 @@ public class JsonDataSource extends AbstractEtlDataConfiguration
 	}
 
 	@Override
+	public String getObjectName() {
+		return this.getName();
+	}
+
+	@Override
+	public <T extends Field> List<T> getFields() {
+		return this.outputDataSource.getFields();
+	}
+
+	@Override
+	public UniqueKeyInfo getPrimaryKey() {
+		return null;
+	}
+
+	@Override
+	public String getSharePkWith() {
+		return null;
+	}
+
+	@Override
+	public Boolean isMetadata() {
+		return false;
+	}
+
+	@Override
+	public DBConnectionInfo getRelatedConnInfo() {
+		return this.relatedPrimaryDataSource.getRelatedConnInfo();
+	}
+
+	@Override
+	public void setEtlRecordClass(Class<? extends EtlDatabaseObject> syncRecordClass) {
+	}
+
+	@Override
+	public Boolean isDestinationInstallationType() {
+		return null;
+	}
+
+	@Override
+	public List<ParentTable> getParentRefInfo() {
+		return null;
+	}
+
+	@Override
+	public List<ChildTable> getChildRefInfo() {
+		return null;
+	}
+
+	@Override
+	public DatabaseObjectLoaderHelper getLoadHealper() {
+		return null;
+	}
+
+	@Override
+	public Boolean isMustLoadChildrenInfo() {
+		return null;
+	}
+
+	@Override
+	public String getAlias() {
+		return this.getName();
+	}
+
+	@Override
+	public PrimaryDataSourceConfiguration getPrimaryDataSource() {
+		return this.relatedPrimaryDataSource;
+	}
+
+	@Override
+	public List<FieldsMapping> getAllMapping() {
+		return null;
+	}
+
+	@Override
+	public void setAllMapping(List<FieldsMapping> allMapping) {
+	}
+
+	@Override
+	public void setMapping(List<FieldsMapping> mapping) {
+	}
+
+	@Override
+	public Boolean isAutoIncrementId() {
+		return false;
+	}
+
+	@Override
+	public Boolean isRequired() {
+		return true;
+	}
+
+	@Override
+	public ActionOnEtlIssue getIncompleteMappingBehavior() {
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+	@Override
+	public List<String> getIgnorableFields() {
+		return null;
+	}
+
+	@Override
 	public void tryToLoadSchemaInfo(EtlDatabaseObject schemaInfoSrc, Connection conn)
 			throws DBException, ForbiddenOperationException, DatabaseResourceDoesNotExists {
 	}
 
 	@Override
-	public Boolean isFullLoaded() {
-		return isTrue(this.fullLoaded);
-	}
-
-	@Override
 	public void fullLoad() throws DBException {
-		fullLoad(null);
+		this.fullLoad(null);
 	}
 
 	private void ensurePayloadFieldInfoIsLoaded(Connection conn)
@@ -188,7 +358,7 @@ public class JsonDataSource extends AbstractEtlDataConfiguration
 			return;
 		}
 
-		synchronized (LOCK) {
+		synchronized (this.LOCK) {
 
 			if (this.isFullLoaded()) {
 				return;
@@ -206,9 +376,9 @@ public class JsonDataSource extends AbstractEtlDataConfiguration
 
 			this.getOutputDataSource().fullLoad(conn);
 
-			loadDataSourceInfo(conn);
+			this.loadDataSourceInfo(conn);
 
-			ensurePayloadFieldInfoIsLoaded(conn);
+			this.ensurePayloadFieldInfoIsLoaded(conn);
 
 			this.setFullLoaded(true);
 		}
@@ -238,31 +408,6 @@ public class JsonDataSource extends AbstractEtlDataConfiguration
 	}
 
 	@Override
-	public PrimaryDataSourceConfiguration getParentConf() {
-		return this.relatedPrimaryDataSource;
-	}
-
-	@Override
-	public String getObjectName() {
-		return this.getName();
-	}
-
-	@Override
-	public <T extends Field> List<T> getFields() {
-		return this.outputDataSource.getFields();
-	}
-
-	@Override
-	public UniqueKeyInfo getPrimaryKey() {
-		return null;
-	}
-
-	@Override
-	public String getSharePkWith() {
-		return null;
-	}
-
-	@Override
 	public Boolean hasPK() {
 		return null;
 	}
@@ -273,51 +418,7 @@ public class JsonDataSource extends AbstractEtlDataConfiguration
 	}
 
 	@Override
-	public Boolean isMetadata() {
-		return false;
-	}
-
-	@Override
-	public DBConnectionInfo getRelatedConnInfo() {
-		return this.relatedPrimaryDataSource.getRelatedConnInfo();
-	}
-
-	@Override
-	public void setEtlRecordClass(Class<? extends EtlDatabaseObject> syncRecordClass) {
-	}
-
-	@Override
-	public Boolean isDestinationInstallationType() {
-		return null;
-	}
-
-	@Override
 	public void generateRelatedPojoClass(EtlSide connInfo, Boolean fullClass) {
-	}
-
-	@Override
-	public List<ParentTable> getParentRefInfo() {
-		return null;
-	}
-
-	@Override
-	public List<ChildTable> getChildRefInfo() {
-		return null;
-	}
-
-	@Override
-	public DatabaseObjectLoaderHelper getLoadHealper() {
-		return null;
-	}
-
-	@Override
-	public Boolean isMustLoadChildrenInfo() {
-		return null;
-	}
-
-	@Override
-	public String getAlias() {
-		return this.getName();
 	}
 
 	@Override
@@ -336,16 +437,20 @@ public class JsonDataSource extends AbstractEtlDataConfiguration
 
 	@Override
 	public void loadDataSourceInfo(Connection conn) throws DBException {
-		if (isLoadedDataSourceInfo())
+
+		if (this.isLoadedDataSourceInfo()) {
 			return;
+		}
 
-		synchronized (LOCK) {
-			if (isLoadedDataSourceInfo())
+		synchronized (this.LOCK) {
+
+			if (this.isLoadedDataSourceInfo()) {
 				return;
+			}
 
-			this.addToAvaliableDataSource((EtlDataSource) relatedPrimaryDataSource);
+			this.addToAvaliableDataSource((EtlDataSource) this.relatedPrimaryDataSource);
 			this.addAllToAvaliableDataSource(
-					relatedPrimaryDataSource.getParentSource().getAvailableAdditionalDataSources());
+					this.relatedPrimaryDataSource.getParentSource().getAvailableAdditionalDataSources());
 
 			this.setAllNotPrefferredDataSource(this.getAllAvaliableDataSource());
 
@@ -354,84 +459,8 @@ public class JsonDataSource extends AbstractEtlDataConfiguration
 	}
 
 	@Override
-	public Boolean isLoadedDataSourceInfo() {
-		return isTrue(this.loadedDataSourceInfo);
-	}
-
-	public List<String> getPrefferredDataSource() {
-		return prefferredDataSource;
-	}
-
-	public void setPrefferredDataSource(List<String> prefferredDataSource) {
-		this.prefferredDataSource = prefferredDataSource;
-	}
-
-	@Override
-	public List<EtlDataSource> getAllAvaliableDataSource() {
-		return allAvaliableDataSource;
-	}
-
-	@Override
-	public void setAllAvaliableDataSource(List<EtlDataSource> allAvaliableDataSource) {
-		this.allAvaliableDataSource = allAvaliableDataSource;
-	}
-
-	@Override
-	public List<EtlDataSource> getAllNotPrefferredDataSource() {
-		return allNotPrefferredDataSource;
-	}
-
-	@Override
-	public void setAllNotPrefferredDataSource(List<EtlDataSource> allNotPrefferredDataSource) {
-		this.allNotPrefferredDataSource = allNotPrefferredDataSource;
-	}
-
-	@Override
-	public List<EtlDataSource> getAllPrefferredDataSource() {
-		return allPrefferredDataSource;
-	}
-
-	@Override
-	public void setAllPrefferredDataSource(List<EtlDataSource> allPrefferredDataSource) {
-		this.allPrefferredDataSource = allPrefferredDataSource;
-	}
-
-	@Override
 	public ActionOnEtlIssue onMultipleDataSourceForSameMapping() {
 		return ActionOnEtlIssue.ABORT_PROCESS;
-	}
-
-	@Override
-	public PrimaryDataSourceConfiguration getPrimaryDataSource() {
-		return this.relatedPrimaryDataSource;
-	}
-
-	@Override
-	public List<FieldsMapping> getAllMapping() {
-		return null;
-	}
-
-	@Override
-	public void setMapping(List<FieldsMapping> mapping) {
-	}
-
-	@Override
-	public void setAllMapping(List<FieldsMapping> allMapping) {
-	}
-
-	@Override
-	public Boolean isAutoIncrementId() {
-		return false;
-	}
-
-	@Override
-	public PrimaryDataSourceConfiguration getRelatedPrimaryDataSource() {
-		return relatedPrimaryDataSource;
-	}
-
-	@Override
-	public void setRelatedPrimaryDataSource(PrimaryDataSourceConfiguration primaryDataSource) {
-		this.relatedPrimaryDataSource = primaryDataSource;
 	}
 
 	@Override
@@ -440,8 +469,8 @@ public class JsonDataSource extends AbstractEtlDataConfiguration
 			throws DBException {
 		Connection conn = reader.unwrap(Connection.class);
 
-		FieldTransformingInfo fi = payloadFieldsMap.getTransformerInstance().transform(processor, srcObject, dstObject,
-				avaliableSrcObjects, payloadFieldsMap, reader,
+		FieldTransformingInfo fi = this.payloadFieldsMap.getTransformerInstance().transform(processor, srcObject,
+				dstObject, avaliableSrcObjects, this.payloadFieldsMap, reader,
 				org.openmrs.module.epts.etl.connector.jdbc.JdbcConnectorRuntimeAdapters.writer(conn));
 
 		String json = fi.getTransformedValue().toString();
@@ -449,11 +478,6 @@ public class JsonDataSource extends AbstractEtlDataConfiguration
 		JsonEtlObject mainObj = JsonEtlMainObject.convert(this, json, conn, conn);
 
 		return mainObj;
-	}
-
-	@Override
-	public Boolean isRequired() {
-		return true;
 	}
 
 	@Override
@@ -472,28 +496,8 @@ public class JsonDataSource extends AbstractEtlDataConfiguration
 	}
 
 	@Override
-	public String getCondition() {
-		return this.condition;
-	}
-
-	public void setCondition(String condition) {
-		this.condition = condition;
-	}
-
-	@Override
-	public ActionOnEtlIssue getIncompleteMappingBehavior() {
-		// TODO Auto-generated method stub
-		return null;
-	}
-
-	@Override
 	public TableConfiguration retrieveRelatedTableConf() {
 		// TODO Auto-generated method stub
-		return null;
-	}
-
-	@Override
-	public List<String> getIgnorableFields() {
 		return null;
 	}
 }

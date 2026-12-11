@@ -14,29 +14,11 @@ public class ZipUtilities {
 	List<String> fileList;
 
 	String OUTPUT_ZIP_FILE;
+
 	String SOURCE_FOLDER;
 
 	private ZipUtilities() {
-		fileList = new ArrayList<String>();
-	}
-
-	public static List<String> unZip(String zipFile, String outPutFolder) {
-		ZipUtilities appZip = new ZipUtilities();
-		appZip.unZipIt(zipFile, outPutFolder);
-
-		return appZip.fileList;
-	}
-
-	public static void zip(String pathToDirectory, String pathToGeneratedZip) {
-		ZipUtilities appZip = new ZipUtilities();
-
-		appZip.SOURCE_FOLDER = pathToDirectory;
-		appZip.OUTPUT_ZIP_FILE = pathToGeneratedZip;
-
-		appZip.generateFileList(new File(pathToDirectory));
-
-		appZip.zip();
-
+		this.fileList = new ArrayList<String>();
 	}
 
 	/**
@@ -54,13 +36,16 @@ public class ZipUtilities {
 
 			for (String file : this.fileList) {
 
+				ZipEntry ze;
+				FileInputStream in;
+				int len;
+
 				System.out.println("File Added : " + file);
-				ZipEntry ze = new ZipEntry(file);
+				ze = new ZipEntry(file);
 				zos.putNextEntry(ze);
 
-				FileInputStream in = new FileInputStream(SOURCE_FOLDER + File.separator + file);
+				in = new FileInputStream(this.SOURCE_FOLDER + File.separator + file);
 
-				int len;
 				while ((len = in.read(buffer)) > 0) {
 					zos.write(buffer, 0, len);
 				}
@@ -81,15 +66,16 @@ public class ZipUtilities {
 	 * @param node file or directory
 	 */
 	private void generateFileList(File node) {
+
 		if (node.isFile()) {
-			fileList.add(generateZipEntry(node.getAbsoluteFile().toString()));
+			this.fileList.add(this.generateZipEntry(node.getAbsoluteFile().toString()));
 		}
 
 		if (node.isDirectory()) {
 			String[] subNote = node.list();
 
 			for (String filename : subNote) {
-				generateFileList(new File(node, filename));
+				this.generateFileList(new File(node, filename));
 			}
 		}
 	}
@@ -101,7 +87,7 @@ public class ZipUtilities {
 	 * @return Formatted file path
 	 */
 	private String generateZipEntry(String file) {
-		return file.substring(SOURCE_FOLDER.length() + 1, file.length());
+		return file.substring(this.SOURCE_FOLDER.length() + 1, file.length());
 	}
 
 	/**
@@ -116,24 +102,30 @@ public class ZipUtilities {
 
 		try {
 
+			File folder;
+			ZipInputStream zis;
+			ZipEntry ze;
+
 			this.fileList = new ArrayList<String>();
 
 			// create output directory is not exists
-			File folder = new File(outputFolder);
+			folder = new File(outputFolder);
 
 			if (!folder.exists()) {
 				folder.mkdir();
 			}
 
 			// get the zip file content
-			ZipInputStream zis = new ZipInputStream(new FileInputStream(zipFile));
+			zis = new ZipInputStream(new FileInputStream(zipFile));
 			// get the zipped file list entry
-			ZipEntry ze = zis.getNextEntry();
+			ze = zis.getNextEntry();
 
 			while (ze != null) {
 
 				String fileName = ze.getName();
 				File newFile = new File(outputFolder + File.separator + fileName);
+				FileOutputStream fos;
+				int len;
 
 				System.out.println("file unzip : " + newFile.getAbsoluteFile());
 
@@ -141,9 +133,8 @@ public class ZipUtilities {
 
 				new File(newFile.getParent()).mkdirs();
 
-				FileOutputStream fos = new FileOutputStream(newFile);
+				fos = new FileOutputStream(newFile);
 
-				int len;
 				while ((len = zis.read(buffer)) > 0) {
 					fos.write(buffer, 0, len);
 				}
@@ -159,5 +150,25 @@ public class ZipUtilities {
 		} catch (IOException ex) {
 			ex.printStackTrace();
 		}
+	}
+
+	public static List<String> unZip(String zipFile, String outPutFolder) {
+		ZipUtilities appZip = new ZipUtilities();
+
+		appZip.unZipIt(zipFile, outPutFolder);
+
+		return appZip.fileList;
+	}
+
+	public static void zip(String pathToDirectory, String pathToGeneratedZip) {
+		ZipUtilities appZip = new ZipUtilities();
+
+		appZip.SOURCE_FOLDER = pathToDirectory;
+		appZip.OUTPUT_ZIP_FILE = pathToGeneratedZip;
+
+		appZip.generateFileList(new File(pathToDirectory));
+
+		appZip.zip();
+
 	}
 }

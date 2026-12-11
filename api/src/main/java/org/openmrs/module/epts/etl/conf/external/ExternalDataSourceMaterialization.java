@@ -9,35 +9,38 @@ import org.openmrs.module.epts.etl.conf.types.ExternalDataSourceStructure;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
 /**
- * Defines where and how an external data source is copied (materialized) on a local database, so the
- * ETL items can reference it on plain SQL as any other local table.
+ * Defines where and how an external data source is copied (materialized) on a
+ * local database, so the ETL items can reference it on plain SQL as any other
+ * local table.
  */
 public class ExternalDataSourceMaterialization {
 
 	public static final int DEFAULT_BATCH_SIZE = 1000;
 
 	/**
-	 * The JDBC connector where the local table is created. When omitted the source connection of the
-	 * ETL (srcConnInfo / defaultSourceConnector) is used.
+	 * The JDBC connector where the local table is created. When omitted the source
+	 * connection of the ETL (srcConnInfo / defaultSourceConnector) is used.
 	 */
 	private String connector;
 
 	/**
-	 * The local table. May be qualified with the schema (ex: ${etlMgtDb}.ext_dst_person). When not
-	 * qualified the schema of the connector is used.
+	 * The local table. May be qualified with the schema (ex:
+	 * ${etlMgtDb}.ext_dst_person). When not qualified the schema of the connector
+	 * is used.
 	 */
 	private String table;
 
 	private ExternalDataSourceStructure structure;
 
 	/**
-	 * The primary key of the local table (only for {@link ExternalDataSourceStructure#FROM_RESULTSET})
+	 * The primary key of the local table (only for
+	 * {@link ExternalDataSourceStructure#FROM_RESULTSET})
 	 */
 	private List<String> primaryKey;
 
 	/**
-	 * The indexes to create on the local table. Each entry is a comma separated list of columns. Ex:
-	 * ["concept_id", "name, voided"]
+	 * The indexes to create on the local table. Each entry is a comma separated
+	 * list of columns. Ex: ["concept_id", "name, voided"]
 	 */
 	private List<String> indexes;
 
@@ -55,7 +58,7 @@ public class ExternalDataSourceMaterialization {
 	private Boolean dropOnFinish;
 
 	public String getConnector() {
-		return connector;
+		return this.connector;
 	}
 
 	public void setConnector(String connector) {
@@ -63,7 +66,7 @@ public class ExternalDataSourceMaterialization {
 	}
 
 	public String getTable() {
-		return table;
+		return this.table;
 	}
 
 	public void setTable(String table) {
@@ -71,7 +74,7 @@ public class ExternalDataSourceMaterialization {
 	}
 
 	public ExternalDataSourceStructure getStructure() {
-		return structure;
+		return this.structure;
 	}
 
 	public void setStructure(ExternalDataSourceStructure structure) {
@@ -79,7 +82,7 @@ public class ExternalDataSourceMaterialization {
 	}
 
 	public List<String> getPrimaryKey() {
-		return primaryKey;
+		return this.primaryKey;
 	}
 
 	public void setPrimaryKey(List<String> primaryKey) {
@@ -87,7 +90,7 @@ public class ExternalDataSourceMaterialization {
 	}
 
 	public List<String> getIndexes() {
-		return indexes;
+		return this.indexes;
 	}
 
 	public void setIndexes(List<String> indexes) {
@@ -95,7 +98,7 @@ public class ExternalDataSourceMaterialization {
 	}
 
 	public Integer getBatchSize() {
-		return batchSize;
+		return this.batchSize;
 	}
 
 	public void setBatchSize(Integer batchSize) {
@@ -103,7 +106,7 @@ public class ExternalDataSourceMaterialization {
 	}
 
 	public ExternalDataSourceRefreshStrategy getRefreshStrategy() {
-		return refreshStrategy;
+		return this.refreshStrategy;
 	}
 
 	public void setRefreshStrategy(ExternalDataSourceRefreshStrategy refreshStrategy) {
@@ -111,7 +114,7 @@ public class ExternalDataSourceMaterialization {
 	}
 
 	public Integer getMaxAgeSeconds() {
-		return maxAgeSeconds;
+		return this.maxAgeSeconds;
 	}
 
 	public void setMaxAgeSeconds(Integer maxAgeSeconds) {
@@ -119,7 +122,7 @@ public class ExternalDataSourceMaterialization {
 	}
 
 	public ExternalDataSourceRefreshMode getRefreshMode() {
-		return refreshMode;
+		return this.refreshMode;
 	}
 
 	public void setRefreshMode(ExternalDataSourceRefreshMode refreshMode) {
@@ -127,7 +130,7 @@ public class ExternalDataSourceMaterialization {
 	}
 
 	public Boolean getDropOnFinish() {
-		return dropOnFinish;
+		return this.dropOnFinish;
 	}
 
 	public void setDropOnFinish(Boolean dropOnFinish) {

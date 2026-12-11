@@ -28,7 +28,9 @@ public final class EtlConfParamsAsDataSource extends AbstractEtlDataConfiguratio
 	private final Object LOCK = new Object();
 
 	private List<Field> fields;
+
 	private Boolean fullLoaded;
+
 	private EtlConfiguration relatedEtlConf;
 
 	public EtlConfParamsAsDataSource(EtlConfiguration relatedEtlConf) {
@@ -41,14 +43,132 @@ public final class EtlConfParamsAsDataSource extends AbstractEtlDataConfiguratio
 		this.relatedEtlConf = relatedEtlConf;
 	}
 
+	@SuppressWarnings("unchecked")
 	@Override
-	public EtlConfiguration getRelatedEtlConf() {
-		return relatedEtlConf;
+	public <T extends Field> List<T> getFields() {
+		return (List<T>) this.fields;
 	}
 
 	@Override
 	public Boolean isFullLoaded() {
 		return this.fullLoaded;
+	}
+
+	@Override
+	public EtlConfiguration getRelatedEtlConf() {
+		return this.relatedEtlConf;
+	}
+
+	@Override
+	public EtlDataConfiguration getParentConf() {
+		return this.getRelatedEtlConf();
+	}
+
+	@Override
+	public void setParentConf(EtlDataConfiguration relatedParent) {
+		this.relatedEtlConf = (EtlConfiguration) relatedParent;
+	}
+
+	@Override
+	public String getObjectName() {
+		return this.getName();
+	}
+
+	@Override
+	public UniqueKeyInfo getPrimaryKey() {
+		return null;
+	}
+
+	@Override
+	public String getSharePkWith() {
+		return null;
+	}
+
+	@Override
+	public Boolean isMetadata() {
+		return false;
+	}
+
+	@Override
+	public DBConnectionInfo getRelatedConnInfo() {
+		return this.getRelatedEtlConf().getSrcConnInfo();
+	}
+
+	@Override
+	public void setEtlRecordClass(Class<? extends EtlDatabaseObject> syncRecordClass) {
+	}
+
+	@Override
+	public Boolean isDestinationInstallationType() {
+		return false;
+	}
+
+	@Override
+	public List<ParentTable> getParentRefInfo() {
+		return null;
+	}
+
+	@Override
+	public List<ChildTable> getChildRefInfo() {
+		return null;
+	}
+
+	@Override
+	public DatabaseObjectLoaderHelper getLoadHealper() {
+		return null;
+	}
+
+	@Override
+	public String getAlias() {
+		return this.getName();
+	}
+
+	@Override
+	public List<String> getExcludedFieldsFromObjectDesc() {
+		return null;
+	}
+
+	@Override
+	public Boolean isMustLoadChildrenInfo() {
+		return false;
+	}
+
+	@Override
+	public String getName() {
+		return "etl_params_src_ds";
+	}
+
+	@Override
+	public PreparedQuery getDefaultPreparedQuery() {
+		throw new ForbiddenOperationException("Forbiden Method");
+	}
+
+	@Override
+	public void setDefaultPreparedQuery(PreparedQuery defaultPreparedQuery) {
+		throw new ForbiddenOperationException("Forbiden Method");
+	}
+
+	@Override
+	public String getQuery() {
+		return null;
+	}
+
+	@Override
+	public ConnectorResourceConfiguration getResource() {
+		return null;
+	}
+
+	@Override
+	public void setResource(ConnectorResourceConfiguration resource) {
+	}
+
+	@Override
+	public void setResolvedResource(ConnectorResource resource) {
+	}
+
+	@Override
+	public List<String> getIgnorableFields() {
+		return null;
 	}
 
 	@Override
@@ -58,7 +178,7 @@ public final class EtlConfParamsAsDataSource extends AbstractEtlDataConfiguratio
 			return;
 		}
 
-		synchronized (LOCK) {
+		synchronized (this.LOCK) {
 
 			if (this.isFullLoaded()) {
 				return;
@@ -96,32 +216,6 @@ public final class EtlConfParamsAsDataSource extends AbstractEtlDataConfiguratio
 	}
 
 	@Override
-	public EtlDataConfiguration getParentConf() {
-		return this.getRelatedEtlConf();
-	}
-
-	@Override
-	public String getObjectName() {
-		return this.getName();
-	}
-
-	@SuppressWarnings("unchecked")
-	@Override
-	public <T extends Field> List<T> getFields() {
-		return (List<T>) this.fields;
-	}
-
-	@Override
-	public UniqueKeyInfo getPrimaryKey() {
-		return null;
-	}
-
-	@Override
-	public String getSharePkWith() {
-		return null;
-	}
-
-	@Override
 	public Boolean hasPK() {
 		return false;
 	}
@@ -132,46 +226,7 @@ public final class EtlConfParamsAsDataSource extends AbstractEtlDataConfiguratio
 	}
 
 	@Override
-	public Boolean isMetadata() {
-		return false;
-	}
-
-	@Override
-	public DBConnectionInfo getRelatedConnInfo() {
-		return this.getRelatedEtlConf().getSrcConnInfo();
-	}
-
-	@Override
-	public void setEtlRecordClass(Class<? extends EtlDatabaseObject> syncRecordClass) {
-	}
-
-	@Override
-	public Boolean isDestinationInstallationType() {
-		return false;
-	}
-
-	@Override
 	public void generateRelatedPojoClass(EtlSide connInfo, Boolean fullClass) {
-	}
-
-	@Override
-	public List<ParentTable> getParentRefInfo() {
-		return null;
-	}
-
-	@Override
-	public List<ChildTable> getChildRefInfo() {
-		return null;
-	}
-
-	@Override
-	public DatabaseObjectLoaderHelper getLoadHealper() {
-		return null;
-	}
-
-	@Override
-	public String getAlias() {
-		return this.getName();
 	}
 
 	@Override
@@ -180,42 +235,7 @@ public final class EtlConfParamsAsDataSource extends AbstractEtlDataConfiguratio
 	}
 
 	@Override
-	public List<String> getExcludedFieldsFromObjectDesc() {
-		return null;
-	}
-
-	@Override
-	public Boolean isMustLoadChildrenInfo() {
-		return false;
-	}
-
-	@Override
 	public void tryToReplacePlaceholders(EtlDatabaseObject schemaInfoSrc) {
-	}
-
-	@Override
-	public String getName() {
-		return "etl_params_src_ds";
-	}
-
-	@Override
-	public PreparedQuery getDefaultPreparedQuery() {
-		throw new ForbiddenOperationException("Forbiden Method");
-	}
-
-	@Override
-	public void setDefaultPreparedQuery(PreparedQuery defaultPreparedQuery) {
-		throw new ForbiddenOperationException("Forbiden Method");
-	}
-
-	@Override
-	public String getQuery() {
-		return null;
-	}
-
-	@Override
-	public void setParentConf(EtlDataConfiguration relatedParent) {
-		this.relatedEtlConf = (EtlConfiguration) relatedParent;
 	}
 
 	@Override
@@ -240,26 +260,8 @@ public final class EtlConfParamsAsDataSource extends AbstractEtlDataConfiguratio
 	}
 
 	@Override
-	public ConnectorResourceConfiguration getResource() {
-		return null;
-	}
-
-	@Override
-	public void setResource(ConnectorResourceConfiguration resource) {
-	}
-
-	@Override
-	public void setResolvedResource(ConnectorResource resource) {
-	}
-
-	@Override
 	public TableConfiguration retrieveRelatedTableConf() {
 		// TODO Auto-generated method stub
-		return null;
-	}
-
-	@Override
-	public List<String> getIgnorableFields() {
 		return null;
 	}
 

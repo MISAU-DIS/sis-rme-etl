@@ -14,38 +14,85 @@ import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
 import org.openmrs.module.epts.etl.utilities.db.conn.*;
 
 class AuxiliaryJoinContextTest {
-	@Test void shouldBindAuxiliaryAndNestedJoinBeforeSchemaAndMetadataLoading() throws Exception {
-		verifyContext(EtlSide.SRC);
+	@Test
+	void shouldBindAuxiliaryAndNestedJoinBeforeSchemaAndMetadataLoading() throws Exception {
+		this.verifyContext(EtlSide.SRC);
 	}
 
-	@Test void shouldInheritTheOwningSideInsteadOfHardCodingSource() throws Exception {
-		verifyContext(EtlSide.DST);
+	@Test
+	void shouldInheritTheOwningSideInsteadOfHardCodingSource() throws Exception {
+		this.verifyContext(EtlSide.DST);
 	}
 
 	private void verifyContext(EtlSide side) throws Exception {
 		EtlConfiguration conf = new EtlConfiguration();
 		JdbcTablePrimaryDataSourceConfiguration source = new JdbcTablePrimaryDataSourceConfiguration() {
-			@Override public EtlConfiguration getRelatedEtlConf() { return conf; }
-			@Override public OpenConnection openConnection(BaseConfiguration owner) { return connection(owner); }
-			@Override public TableConfiguration findFullConfiguredConfInAllRelatedTable(String name, List<Integer> visited) { return null; }
+			@Override
+			public EtlConfiguration getRelatedEtlConf() {
+				return conf;
+			}
+
+			@Override
+			public OpenConnection openConnection(BaseConfiguration owner) {
+				return connection(owner);
+			}
+
+			@Override
+			public TableConfiguration findFullConfiguredConfInAllRelatedTable(String name, List<Integer> visited) {
+				return null;
+			}
 		};
+		InnerAuxExtractTable inner;
+
 		source.setTableName("person");
 		source.setEtlSide(side);
 		source.setResolvedResource(new JdbcTableResource(source, side, new DBConnectionInfo()));
 		boolean[] loaded = new boolean[2];
 		AuxExtractTable patient = new AuxExtractTable() {
-			@Override public void tryToLoadSchemaInfo(EtlDatabaseObject schema, Connection conn) { context(this, source); }
-			@Override public void fullLoad(Connection conn) { context(this, source); loaded[0] = true; }
-			@Override public OpenConnection openConnection(BaseConfiguration owner) { return connection(owner); }
-			@Override public TableConfiguration findFullConfiguredConfInAllRelatedTable(String name, List<Integer> visited) { return null; }
-			@Override public void loadJoinElements(EtlDatabaseObject schema, DataSourceSide side, Connection conn) { context(this, source); }
+			@Override
+			public void tryToLoadSchemaInfo(EtlDatabaseObject schema, Connection conn) {
+				context(this, source);
+			}
+
+			@Override
+			public void fullLoad(Connection conn) {
+				context(this, source);
+				loaded[0] = true;
+			}
+
+			@Override
+			public OpenConnection openConnection(BaseConfiguration owner) {
+				return connection(owner);
+			}
+
+			@Override
+			public TableConfiguration findFullConfiguredConfInAllRelatedTable(String name, List<Integer> visited) {
+				return null;
+			}
+
+			@Override
+			public void loadJoinElements(EtlDatabaseObject schema, DataSourceSide side, Connection conn) {
+				context(this, source);
+			}
 		};
 		patient.setTableName("patient");
 		patient.setTableAlias("missing_patient_src_ds");
-		InnerAuxExtractTable inner = new InnerAuxExtractTable() {
-			@Override public void tryToLoadSchemaInfo(EtlDatabaseObject schema, Connection conn) { context(this, patient); }
-			@Override public void fullLoad(Connection conn) { context(this, patient); loaded[1] = true; }
-			@Override public void loadJoinElements(EtlDatabaseObject schema, DataSourceSide side, Connection conn) { context(this, patient); }
+		inner = new InnerAuxExtractTable() {
+			@Override
+			public void tryToLoadSchemaInfo(EtlDatabaseObject schema, Connection conn) {
+				context(this, patient);
+			}
+
+			@Override
+			public void fullLoad(Connection conn) {
+				context(this, patient);
+				loaded[1] = true;
+			}
+
+			@Override
+			public void loadJoinElements(EtlDatabaseObject schema, DataSourceSide side, Connection conn) {
+				context(this, patient);
+			}
 		};
 		inner.setTableName("patient_identifier");
 		inner.setTableAlias("identifier_aux");

@@ -37,59 +37,70 @@ public class PrecompiledSchemaFullLoadTest {
 
 	@Test
 	public void shouldFullLoadFromFilesWithoutJdbcMetadataIntrospection() throws Exception {
-		assertFullLoadFromFilesWithoutJdbcMetadataIntrospection(SchemaMetadataMode.PRECOMPILED);
+		this.assertFullLoadFromFilesWithoutJdbcMetadataIntrospection(SchemaMetadataMode.PRECOMPILED);
 	}
 
 	@Test
 	public void shouldUseExistingFilesWithoutJdbcMetadataIntrospectionInFallbackMode() throws Exception {
-		assertFullLoadFromFilesWithoutJdbcMetadataIntrospection(SchemaMetadataMode.PRECOMPILED_WITH_FALLBACK);
+		this.assertFullLoadFromFilesWithoutJdbcMetadataIntrospection(SchemaMetadataMode.PRECOMPILED_WITH_FALLBACK);
 	}
 
 	private void assertFullLoadFromFilesWithoutJdbcMetadataIntrospection(SchemaMetadataMode mode) throws Exception {
 		RecordingEtlConfiguration etl = new RecordingEtlConfiguration();
-		etl.setEtlRootDirectory(temporaryFolder.getRoot().getAbsolutePath());
+		DBConnectionInfo connectionInfo;
+		PhysicalTableKey key;
+		PhysicalColumnMetadata id;
+		PhysicalColumnMetadata locationId;
+		PhysicalColumnMetadata uuid;
+		PhysicalColumnMetadata dateCreated;
+		PhysicalColumnMetadata dateVoided;
+		PhysicalKeyMetadata primaryKey;
+		PhysicalKeyMetadata uniqueKey;
+		PhysicalForeignKeyMetadata parent;
+		PhysicalForeignKeyMetadata sharedPrimaryKeyParent;
+		PhysicalExportedForeignKeyMetadata child;
+		PhysicalTableMetadata metadata;
+		TestTable table;
+		ParentTableImpl configuredLocation;
+		RefMapping configuredMapping;
+
+		etl.setEtlRootDirectory(this.temporaryFolder.getRoot().getAbsolutePath());
 		etl.setSchemaMetadataMode(mode);
 		etl.getDataModel().setSrcPojoPackageName("source_openmrs");
-		DBConnectionInfo connectionInfo = new DBConnectionInfo();
+		connectionInfo = new DBConnectionInfo();
 		connectionInfo.setConnectionURI("jdbc:mysql://unused/openmrs");
 		connectionInfo.setDataBaseUserName("etl");
 		connectionInfo.setSchema("openmrs");
 		etl.setSrcConnInfo(connectionInfo);
 
-		PhysicalTableKey key = new PhysicalTableKey("source_openmrs", "mysql", "openmrs", "openmrs", "person");
-		PhysicalColumnMetadata id = new PhysicalColumnMetadata("person_id", "int", 11, 0, false, true, false);
-		PhysicalColumnMetadata locationId = new PhysicalColumnMetadata("location_id", "int", 11, 0, false, false,
-				false);
-		PhysicalColumnMetadata uuid = new PhysicalColumnMetadata("uuid", "varchar", 38, 0, false, false, false);
-		PhysicalColumnMetadata dateCreated = new PhysicalColumnMetadata("date_created", "datetime", null, null, true,
-				false, false);
-		PhysicalColumnMetadata dateVoided = new PhysicalColumnMetadata("date_voided", "datetime", null, null, true,
-				false, false);
-		PhysicalKeyMetadata primaryKey = new PhysicalKeyMetadata("PRIMARY",
+		key = new PhysicalTableKey("source_openmrs", "mysql", "openmrs", "openmrs", "person");
+		id = new PhysicalColumnMetadata("person_id", "int", 11, 0, false, true, false);
+		locationId = new PhysicalColumnMetadata("location_id", "int", 11, 0, false, false, false);
+		uuid = new PhysicalColumnMetadata("uuid", "varchar", 38, 0, false, false, false);
+		dateCreated = new PhysicalColumnMetadata("date_created", "datetime", null, null, true, false, false);
+		dateVoided = new PhysicalColumnMetadata("date_voided", "datetime", null, null, true, false, false);
+		primaryKey = new PhysicalKeyMetadata("PRIMARY",
 				Arrays.asList(new PhysicalKeyMetadata.PhysicalKeyColumnMetadata("person_id", "int")), false);
-		PhysicalKeyMetadata uniqueKey = new PhysicalKeyMetadata("uk_person_location",
+		uniqueKey = new PhysicalKeyMetadata("uk_person_location",
 				Arrays.asList(new PhysicalKeyMetadata.PhysicalKeyColumnMetadata("location_id", "int")), false);
-		PhysicalForeignKeyMetadata parent = new PhysicalForeignKeyMetadata("fk_person_location", "openmrs", "openmrs",
-				"location",
+		parent = new PhysicalForeignKeyMetadata("fk_person_location", "openmrs", "openmrs", "location",
 				Arrays.asList(new PhysicalForeignKeyMetadata.PhysicalForeignKeyMapping("location_id", "location_id")));
-		PhysicalForeignKeyMetadata sharedPrimaryKeyParent = new PhysicalForeignKeyMetadata("fk_person_base", "openmrs",
-				"openmrs", "base_person",
+		sharedPrimaryKeyParent = new PhysicalForeignKeyMetadata("fk_person_base", "openmrs", "openmrs", "base_person",
 				Arrays.asList(new PhysicalForeignKeyMetadata.PhysicalForeignKeyMapping("person_id", "person_id")));
-		PhysicalExportedForeignKeyMetadata child = new PhysicalExportedForeignKeyMetadata("fk_obs_person", "openmrs",
-				"openmrs", "obs",
+		child = new PhysicalExportedForeignKeyMetadata("fk_obs_person", "openmrs", "openmrs", "obs",
 				Arrays.asList(new PhysicalForeignKeyMetadata.PhysicalForeignKeyMapping("person_id", "person_id")));
-		PhysicalTableMetadata metadata = new PhysicalTableMetadata(key,
-				Arrays.asList(id, locationId, uuid, dateCreated, dateVoided), primaryKey, Arrays.asList(uniqueKey),
-				Arrays.asList(parent, sharedPrimaryKeyParent), Arrays.asList(child));
+		metadata = new PhysicalTableMetadata(key, Arrays.asList(id, locationId, uuid, dateCreated, dateVoided),
+				primaryKey, Arrays.asList(uniqueKey), Arrays.asList(parent, sharedPrimaryKeyParent),
+				Arrays.asList(child));
 		new FilePhysicalTableMetadataRepository(etl.getSchemaMetadataDirectory()).save(metadata);
 
-		TestTable table = new TestTable(etl, connectionInfo);
+		table = new TestTable(etl, connectionInfo);
 		table.setParentConf(etl);
 		table.setTableName("person");
 		table.setSchema("openmrs");
 		table.setMustLoadChildrenInfo(true);
-		ParentTableImpl configuredLocation = new ParentTableImpl("location", "fk_person_location");
-		RefMapping configuredMapping = RefMapping.fastCreate("location_id", "location_id");
+		configuredLocation = new ParentTableImpl("location", "fk_person_location");
+		configuredMapping = RefMapping.fastCreate("location_id", "location_id");
 		configuredMapping.setIgnorable(true);
 		configuredMapping.setDefaultValueDueInconsistency(99);
 		configuredLocation.setRefMapping(Arrays.asList(configuredMapping));
@@ -97,7 +108,7 @@ public class PrecompiledSchemaFullLoadTest {
 		new FileDatabaseModelManifestRepository(etl.getSchemaMetadataDirectory())
 				.record(new DatabaseModelManifest.Entry(key.toString(), table.generateFullClassName(EtlSide.SRC),
 						PhysicalTableMetadataFingerprint.sha256(metadata)));
-		table.fullLoad(connectionRejectingMetadataCalls());
+		table.fullLoad(this.connectionRejectingMetadataCalls());
 
 		assertTrue(table.isFullLoaded());
 		assertEquals(SchemaMetadataLoadSource.STATIC_DATA, table.getSchemaMetadataLoadSource());
@@ -116,6 +127,15 @@ public class PrecompiledSchemaFullLoadTest {
 		assertEquals(Arrays.asList("DEBUG:Full load done using existing static data for table {}"), etl.messages);
 
 		if (mode == SchemaMetadataMode.PRECOMPILED) {
+			Class<? extends EtlDatabaseObject> generatedClass;
+			EtlDatabaseObject generated;
+			Field generatedLocation;
+			Field generatedId;
+			List<String> generatedFieldNames;
+			Field inheritedDateVoided;
+			Date dateVoidedValue;
+			EtlDatabaseObject copy;
+
 			// This fixture validates compilation of one isolated generated class. Its
 			// synthetic shared-PK target has no corresponding metadata/POJO fixture;
 			// structural shared-PK generation is validated with complete model graphs.
@@ -124,37 +144,40 @@ public class PrecompiledSchemaFullLoadTest {
 			// Resolves the POJO source/compiled directories under the temporary ETL root.
 			etl.getDataModel().init(etl);
 			table.generateRelatedPojoClass(EtlSide.SRC, true);
-			Class<? extends EtlDatabaseObject> generatedClass = table.getEtlRecordClass();
+			generatedClass = table.getEtlRecordClass();
 			assertSame(generatedClass,
 					DatabaseEntityPOJOGenerator.tryToGetExistingCLass(table.generateFullClassName(EtlSide.SRC), etl));
 			assertSame(generatedClass,
 					DatabaseEntityPOJOGenerator.tryToGetExistingCLass(table.generateFullClassName(EtlSide.SRC), etl));
-			EtlDatabaseObject generated = table.getEtlRecordClass().getConstructor().newInstance();
+			generated = table.getEtlRecordClass().getConstructor().newInstance();
 			generated.setRelatedConfiguration(table);
-			Field generatedLocation = (Field) generated.getClass().getMethod("getLocationId").invoke(generated);
+			generatedLocation = (Field) generated.getClass().getMethod("getLocationId").invoke(generated);
 			assertEquals("location_id", generatedLocation.getName());
 			assertEquals("int", generatedLocation.getDataType());
-			Field generatedId = (Field) generated.getClass().getMethod("getPersonId").invoke(generated);
+			generatedId = (Field) generated.getClass().getMethod("getPersonId").invoke(generated);
 			assertTrue(generatedId.isAutoIncrement());
 			generated.setFieldValue("location_id", 27);
 			generated.setFieldValue("person_id", 7);
 			assertEquals(27, generated.getFieldValue("locationId"));
 			assertTrue(Arrays.asList(generated.getInsertParamsWithObjectId()).contains(27));
 			// Generated objects always expose the four audit fields inherited from BaseVO
-			// (date_created, date_changed, date_voided, uuid), even when the table lacks some of them.
-			List<String> generatedFieldNames = new ArrayList<>();
+			// (date_created, date_changed, date_voided, uuid), even when the table lacks
+			// some of them.
+			generatedFieldNames = new ArrayList<>();
+
 			for (Field generatedField : generated.getFields()) {
 				generatedFieldNames.add(generatedField.getName());
 			}
-			assertEquals(new java.util.TreeSet<>(Arrays.asList("date_created", "date_changed", "date_voided", "uuid",
-					"person_id", "location_id")), new java.util.TreeSet<>(generatedFieldNames));
-			Field inheritedDateVoided = generated.getField("date_voided");
+			assertEquals(new java.util.TreeSet<>(
+					Arrays.asList("date_created", "date_changed", "date_voided", "uuid", "person_id", "location_id")),
+					new java.util.TreeSet<>(generatedFieldNames));
+			inheritedDateVoided = generated.getField("date_voided");
 			assertSame(inheritedDateVoided, generated.getField("dateVoided"));
-			Date dateVoidedValue = new Date();
+			dateVoidedValue = new Date();
 			generated.setFieldValue("date_voided", dateVoidedValue);
 			assertSame(inheritedDateVoided, generated.getField("date_voided"));
 			assertSame(dateVoidedValue, inheritedDateVoided.getValue());
-			EtlDatabaseObject copy = generated.createACopy();
+			copy = generated.createACopy();
 			assertEquals(27, copy.getFieldValue("location_id"));
 			assertNotSame(generated.getField("location_id"), copy.getField("location_id"));
 		}
@@ -164,16 +187,24 @@ public class PrecompiledSchemaFullLoadTest {
 		return (Connection) Proxy.newProxyInstance(Connection.class.getClassLoader(),
 				new Class<?>[] { Connection.class }, (proxy, method, arguments) -> {
 
+					Class<?> type;
+
 					if ("getMetaData".equals(method.getName())) {
 						throw new AssertionError("JDBC DatabaseMetaData must not be used in PRECOMPILED mode");
 					}
-					Class<?> type = method.getReturnType();
-					if (type == boolean.class)
+					type = method.getReturnType();
+
+					if (type == boolean.class) {
 						return false;
-					if (type == int.class)
+					}
+
+					if (type == int.class) {
 						return 0;
-					if (type == long.class)
+					}
+
+					if (type == long.class) {
 						return 0L;
+					}
 					return null;
 				});
 	}
@@ -189,17 +220,17 @@ public class PrecompiledSchemaFullLoadTest {
 
 		@Override
 		public EtlConfiguration getRelatedEtlConf() {
-			return etl;
+			return this.etl;
 		}
 
 		@Override
 		public DBConnectionInfo getRelatedConnInfo() {
-			return connectionInfo;
+			return this.connectionInfo;
 		}
 
 		@Override
 		public List<File> getClassPath() {
-			return etl.getClassPathAsFiles();
+			return this.etl.getClassPathAsFiles();
 		}
 	}
 
@@ -208,42 +239,42 @@ public class PrecompiledSchemaFullLoadTest {
 
 		@Override
 		public void info(String message) {
-			messages.add("INFO:" + message);
+			this.messages.add("INFO:" + message);
 		}
 
 		@Override
 		public void debug(String message) {
-			messages.add("DEBUG:" + message);
+			this.messages.add("DEBUG:" + message);
 		}
 
 		@Override
 		public void debug(String message, Object... arguments) {
-			messages.add("DEBUG:" + message);
+			this.messages.add("DEBUG:" + message);
 		}
 
 		@Override
 		public void info(String message, Object... arguments) {
-			messages.add("INFO:" + message);
+			this.messages.add("INFO:" + message);
 		}
 
 		@Override
 		public void trace(String message) {
-			messages.add("TRACE:" + message);
+			this.messages.add("TRACE:" + message);
 		}
 
 		@Override
 		public void trace(String message, Object... arguments) {
-			messages.add("TRACE:" + message);
+			this.messages.add("TRACE:" + message);
 		}
 
 		@Override
 		public void warn(String message) {
-			messages.add("WARN:" + message);
+			this.messages.add("WARN:" + message);
 		}
 
 		@Override
 		public void warn(String message, Object... arguments) {
-			messages.add("WARN:" + message);
+			this.messages.add("WARN:" + message);
 		}
 	}
 }

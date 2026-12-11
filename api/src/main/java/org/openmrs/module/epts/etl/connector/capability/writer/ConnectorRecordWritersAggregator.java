@@ -28,12 +28,16 @@ public final class ConnectorRecordWritersAggregator implements ConnectorRecordCa
 			Map<EtlDestinationConfiguration, ConnectorResource> resourcesByConfiguration) {
 		this.writers = Collections.unmodifiableMap(new IdentityHashMap<>(writers));
 		this.resourcesByConfiguration = Collections.unmodifiableMap(new IdentityHashMap<>(resourcesByConfiguration));
-		loadAggregatorToAvaliableCapabilities();
+		this.loadAggregatorToAvaliableCapabilities();
+	}
+
+	public List<ConnectorRecordWriter<? extends EtlDatabaseObject>> getAll() {
+		return Collections.unmodifiableList(new ArrayList<>(this.writers.values()));
 	}
 
 	@SuppressWarnings("unchecked")
 	public <T extends EtlDatabaseObject> ConnectorRecordWriter<T> get(ConnectorResource resource) {
-		ConnectorRecordWriter<?> writer = writers.get(resource);
+		ConnectorRecordWriter<?> writer = this.writers.get(resource);
 
 		if (writer == null) {
 			throw new IllegalArgumentException("No writer registered for destination resource " + resource);
@@ -42,17 +46,17 @@ public final class ConnectorRecordWritersAggregator implements ConnectorRecordCa
 	}
 
 	public <T extends EtlDatabaseObject> ConnectorRecordWriter<T> get(EtlObjectConfiguration configuration) {
-		ConnectorResource resource = resourcesByConfiguration.get(configuration);
+		ConnectorResource resource = this.resourcesByConfiguration.get(configuration);
 
 		if (resource == null) {
 			throw new IllegalArgumentException("No destination resource registered for " + configuration);
 		}
 
-		return get(resource);
+		return this.get(resource);
 	}
 
 	public ConnectorResource getResource(EtlObjectConfiguration configuration) {
-		ConnectorResource resource = resourcesByConfiguration.get(configuration);
+		ConnectorResource resource = this.resourcesByConfiguration.get(configuration);
 
 		if (resource == null) {
 			throw new IllegalArgumentException("No destination resource registered for " + configuration);
@@ -60,19 +64,15 @@ public final class ConnectorRecordWritersAggregator implements ConnectorRecordCa
 		return resource;
 	}
 
-	public List<ConnectorRecordWriter<? extends EtlDatabaseObject>> getAll() {
-		return Collections.unmodifiableList(new ArrayList<>(writers.values()));
-	}
-
 	public <N> N unwrap(ConnectorResource resource, Class<N> nativeType) {
-		return get(resource).unwrap(nativeType);
+		return this.get(resource).unwrap(nativeType);
 	}
 
 	/** Returns the native value only when all writers share that same instance. */
 	public <N> N unwrapShared(Class<N> nativeType) {
 		N shared = null;
 
-		for (ConnectorRecordWriter<?> writer : writers.values()) {
+		for (ConnectorRecordWriter<?> writer : this.writers.values()) {
 			N value;
 
 			try {
@@ -92,7 +92,7 @@ public final class ConnectorRecordWritersAggregator implements ConnectorRecordCa
 	public <N> List<N> unwrapAll(Class<N> nativeType) {
 		List<N> values = new ArrayList<>();
 
-		for (ConnectorRecordWriter<?> writer : writers.values()) {
+		for (ConnectorRecordWriter<?> writer : this.writers.values()) {
 			N value;
 
 			try {
@@ -101,7 +101,7 @@ public final class ConnectorRecordWritersAggregator implements ConnectorRecordCa
 				continue;
 			}
 
-			if (!containsIdentity(values, value)) {
+			if (!this.containsIdentity(values, value)) {
 				values.add(value);
 			}
 		}
@@ -121,6 +121,6 @@ public final class ConnectorRecordWritersAggregator implements ConnectorRecordCa
 
 	@Override
 	public List<ConnectorCapabilityProvider<?>> collectAvaliableCapabilities() {
-		return new ArrayList<ConnectorCapabilityProvider<?>>(writers.values());
+		return new ArrayList<ConnectorCapabilityProvider<?>>(this.writers.values());
 	}
 }

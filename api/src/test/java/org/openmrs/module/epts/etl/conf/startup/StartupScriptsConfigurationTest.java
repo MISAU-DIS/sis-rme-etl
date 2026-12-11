@@ -19,24 +19,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 public class StartupScriptsConfigurationTest {
 
-	private static File startupDir() throws Exception {
-		File dir = Files.createTempDirectory("startup").toFile();
-		new File(dir, "src").mkdirs();
-		Files.write(new File(dir, "src/a.sql").toPath(), "select 1;".getBytes());
-		Files.write(new File(dir, "src/b.sql").toPath(), "select 2;".getBytes());
-		dir.deleteOnExit();
-		return dir;
-	}
-
-	private static StartupScriptsConfiguration list(String name, String... scripts) {
-		StartupScriptsConfiguration l = new StartupScriptsConfiguration();
-		l.setName(name);
-		l.setConnector("migr-src");
-		l.setDatabase("sesp");
-		l.setScripts(Arrays.asList(scripts));
-		return l;
-	}
-
 	@Test
 	public void validListHasNoIssues() throws Exception {
 		File dir = startupDir();
@@ -53,12 +35,14 @@ public class StartupScriptsConfigurationTest {
 		File dir = startupDir();
 
 		StartupScriptsConfiguration l = list("src", "src/a.sql", "src/missing.sql", "src/a.sql");
+		StartupScriptsConfiguration empty;
+
 		l.setDatabase(null);
 		l.setConnector(" ");
 
 		assertEquals(l.validate(dir).toString(), 4, l.validate(dir).size());
 
-		StartupScriptsConfiguration empty = list("x");
+		empty = list("x");
 		empty.setScripts(Collections.emptyList());
 		assertTrue(empty.validate(dir).isEmpty());
 		assertTrue(empty.hasNoScripts());
@@ -71,8 +55,7 @@ public class StartupScriptsConfigurationTest {
 		try {
 			StartupScriptsExecutor.validate(Arrays.asList(list("a", "src/a.sql"), list("A", "src/b.sql")), dir);
 			fail();
-		}
-		catch (EtlConfException e) {
+		} catch (EtlConfException e) {
 			assertTrue(e.getMessage().contains("duplicated"));
 		}
 	}
@@ -88,28 +71,33 @@ public class StartupScriptsConfigurationTest {
 		ObjectMapper mapper = new ObjectMapper();
 
 		StartupScriptsConfiguration fromString = mapper.readValue(
-				"{\"name\":\"a\",\"scripts\":\" migr/src/a.sql; migr/src/b.sql ,\"}", StartupScriptsConfiguration.class);
+				"{\"name\":\"a\",\"scripts\":\" migr/src/a.sql; migr/src/b.sql ,\"}",
+				StartupScriptsConfiguration.class);
+		StartupScriptsConfiguration mixed;
+		StartupScriptsConfiguration empty;
+
 		assertEquals(Arrays.asList("migr/src/a.sql", "migr/src/b.sql"), fromString.getScripts());
 
-		StartupScriptsConfiguration mixed = mapper.readValue(
-				"{\"name\":\"a\",\"scripts\":[\"x.sql\",\"y.sql;z.sql\",\"\"]}", StartupScriptsConfiguration.class);
+		mixed = mapper.readValue("{\"name\":\"a\",\"scripts\":[\"x.sql\",\"y.sql;z.sql\",\"\"]}",
+				StartupScriptsConfiguration.class);
 		assertEquals(Arrays.asList("x.sql", "y.sql", "z.sql"), mixed.getScripts());
 
-		StartupScriptsConfiguration empty = mapper.readValue("{\"name\":\"a\",\"scripts\":\"\"}",
-				StartupScriptsConfiguration.class);
+		empty = mapper.readValue("{\"name\":\"a\",\"scripts\":\"\"}", StartupScriptsConfiguration.class);
 		assertTrue(empty.hasNoScripts());
 	}
 
 	@Test
 	public void absoluteAndRelativePathsAreResolved() throws Exception {
 		File dir = startupDir();
+		File abs;
+		StartupScriptsConfiguration l;
 
 		assertEquals(new File(dir, "src/a.sql"), StartupScriptsConfiguration.resolveScriptFile(dir, "src/a.sql"));
 
-		File abs = new File(dir, "src/b.sql").getAbsoluteFile();
+		abs = new File(dir, "src/b.sql").getAbsoluteFile();
 		assertEquals(abs, StartupScriptsConfiguration.resolveScriptFile(new File("/other"), abs.getPath()));
 
-		StartupScriptsConfiguration l = list("abs", abs.getPath());
+		l = list("abs", abs.getPath());
 		assertTrue(l.validate(new File("/other")).isEmpty());
 	}
 
@@ -118,8 +106,7 @@ public class StartupScriptsConfigurationTest {
 		String json = "{\"name\":\"dst\",\"connector\":\"migr-dst\",\"database\":\"sisrme\","
 				+ "\"scripts\":[\"dst/prepare_schema.sql\"],\"validators\":[{\"name\":\"loc\","
 				+ "\"comparison\":{\"leftOperand\":\"SQL(select 1)\",\"operator\":\"=\",\"rightOperand\":1},"
-				+ "\"behavior\":\"IGNORE\"}],"
-				+ "\"runPolicy\":\"ON_CHANGE\",\"disabled\":true}";
+				+ "\"behavior\":\"IGNORE\"}]," + "\"runPolicy\":\"ON_CHANGE\",\"disabled\":true}";
 
 		StartupScriptsConfiguration l = new ObjectMapper().readValue(json, StartupScriptsConfiguration.class);
 
@@ -134,5 +121,25 @@ public class StartupScriptsConfigurationTest {
 
 		l.getValidators().get(0).setComparison(null);
 		assertEquals(3, l.validate(new File("/nowhere")).size());
+	}
+
+	private static File startupDir() throws Exception {
+		File dir = Files.createTempDirectory("startup").toFile();
+
+		new File(dir, "src").mkdirs();
+		Files.write(new File(dir, "src/a.sql").toPath(), "select 1;".getBytes());
+		Files.write(new File(dir, "src/b.sql").toPath(), "select 2;".getBytes());
+		dir.deleteOnExit();
+		return dir;
+	}
+
+	private static StartupScriptsConfiguration list(String name, String... scripts) {
+		StartupScriptsConfiguration l = new StartupScriptsConfiguration();
+
+		l.setName(name);
+		l.setConnector("migr-src");
+		l.setDatabase("sesp");
+		l.setScripts(Arrays.asList(scripts));
+		return l;
 	}
 }

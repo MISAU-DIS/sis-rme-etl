@@ -27,20 +27,20 @@ public abstract class JdbcTaskProcessor<T extends EtlDatabaseObject> extends Tas
 	@Override
 	public void transformAndLoad(List<T> records, ConnectorRecordReadersAggregator readers,
 			ConnectorRecordWritersAggregator writers) throws DBException {
-		transformAndLoad(records, readers.getPrimary().unwrap(Connection.class),
+		this.transformAndLoad(records, readers.getPrimary().unwrap(Connection.class),
 				writers.unwrapShared(Connection.class));
 	}
 
 	@Override
 	public void transform(List<EtlDatabaseObject> records, ConnectorRecordReadersAggregator readers,
 			ConnectorRecordWritersAggregator writers) throws DBException {
-		transform(records, readers.getPrimary().unwrap(Connection.class), writers.unwrapShared(Connection.class));
+		this.transform(records, readers.getPrimary().unwrap(Connection.class), writers.unwrapShared(Connection.class));
 	}
 
 	@Override
 	public void load(List<EtlDatabaseObject> records, ConnectorRecordReadersAggregator readers,
 			ConnectorRecordWritersAggregator writers) throws DBException {
-		load(records, readers.getPrimary().unwrap(Connection.class), writers.unwrapShared(Connection.class));
+		this.load(records, readers.getPrimary().unwrap(Connection.class), writers.unwrapShared(Connection.class));
 	}
 
 	public abstract void transformAndLoad(List<T> records, Connection srcConn, Connection dstConn) throws DBException;

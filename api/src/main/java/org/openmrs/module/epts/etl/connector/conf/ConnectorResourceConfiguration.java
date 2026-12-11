@@ -13,7 +13,7 @@ public class ConnectorResourceConfiguration {
 	private Map<String, Object> properties;
 
 	public String getConnector() {
-		return connector;
+		return this.connector;
 	}
 
 	public void setConnector(String connector) {
@@ -21,7 +21,7 @@ public class ConnectorResourceConfiguration {
 	}
 
 	public String getName() {
-		return name;
+		return this.name;
 	}
 
 	public void setName(String name) {
@@ -29,7 +29,7 @@ public class ConnectorResourceConfiguration {
 	}
 
 	public String getAlias() {
-		return alias;
+		return this.alias;
 	}
 
 	public void setAlias(String alias) {
@@ -37,7 +37,7 @@ public class ConnectorResourceConfiguration {
 	}
 
 	public Map<String, Object> getProperties() {
-		return properties == null ? Collections.emptyMap() : Collections.unmodifiableMap(properties);
+		return this.properties == null ? Collections.emptyMap() : Collections.unmodifiableMap(this.properties);
 	}
 
 	public void setProperties(Map<String, Object> properties) {
@@ -46,18 +46,17 @@ public class ConnectorResourceConfiguration {
 
 	public ConnectorResourceConfiguration copy() {
 		ConnectorResourceConfiguration copy = new ConnectorResourceConfiguration();
-		copy.setConnector(connector);
-		copy.setName(name);
-		copy.setAlias(alias);
-		copy.setProperties(properties);
+
+		copy.setConnector(this.connector);
+		copy.setName(this.name);
+		copy.setAlias(this.alias);
+		copy.setProperties(this.properties);
 		return copy;
 	}
 
 	@Override
 	public String toString() {
-		return "ConnectorResourceConfiguration[connector=" + connector + ", name=" + name + ", alias=" + alias
-				+ ", properties="
-				+ getProperties().keySet() + "]";
+		return "ConnectorResourceConfiguration[connector=" + this.connector + ", name=" + this.name + ", alias="
+				+ this.alias + ", properties=" + this.getProperties().keySet() + "]";
 	}
 }
-

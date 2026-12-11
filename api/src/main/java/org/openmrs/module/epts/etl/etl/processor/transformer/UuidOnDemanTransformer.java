@@ -98,11 +98,12 @@ import org.openmrs.module.epts.etl.utilities.db.conn.OpenConnection;
  * </p>
  */
 public class UuidOnDemanTransformer extends AbstractEtlFieldTransformer {
-	protected final Object lock = new Object();
-
 	protected static final Map<String, UuidOnDemanTransformer> INSTANCES = new ConcurrentHashMap<>();
 
+	protected final Object lock = new Object();
+
 	private String tableName;
+
 	private String tableAlias;
 
 	private String onDemandCheckCondition;
@@ -118,13 +119,39 @@ public class UuidOnDemanTransformer extends AbstractEtlFieldTransformer {
 
 		super(parameters, relatedEtlTransformTarget, field);
 
-		init();
+		this.init();
+	}
+
+	public String getOnDemandCheckCondition() {
+		return this.onDemandCheckCondition;
+	}
+
+	public TableConfiguration getTableConf() {
+		return this.tableConf;
+	}
+
+	public JdbcTablePrimaryDataSourceConfiguration getDefaultSrcConf() {
+		return this.defaultSrcConf;
+	}
+
+	@Override
+	public EtlDestinationConfiguration getRelatedEtlTransformTarget() {
+		return (EtlDestinationConfiguration) super.getRelatedEtlTransformTarget();
+	}
+
+	public String getTable() {
+		return this.tableName;
 	}
 
 	@SuppressWarnings({ "unchecked", "rawtypes" })
 	public void init() throws FieldAvaliableInMultipleDataSources, DBException {
 
-		if (parameters == null || parameters.size() < 2) {
+		String previousParam = null;
+		Object previousValue = null;
+		Map<String, Object> params;
+		OpenConnection conn;
+
+		if (super.parameters == null || super.parameters.size() < 2) {
 			throw new ForbiddenOperationException("Error initializing transformer: " + this
 					+ "\nA UuidOnDemanTransformer needs at least 2 parameters.\n"
 					+ "UuidOnDemanTransformer(table:table_name,lookup_condition:sql_condition)");
@@ -132,15 +159,12 @@ public class UuidOnDemanTransformer extends AbstractEtlFieldTransformer {
 
 		this.placeholdersSrc = new HashMap<>();
 
-		String previousParam = null;
-		Object previousValue = null;
-
 		for (Object fieldData : this.getParameters()) {
 			String[] mapping = fieldData.toString().split(":", 2);
 
 			if (mapping.length != 2) {
 
-				if (isListOfStringParam(previousParam)) {
+				if (this.isListOfStringParam(previousParam)) {
 					// Use case: skip_relationship_resolution_for_fields:value_coded,concept_id
 
 					((List) previousValue).add(mapping[0]);
@@ -148,7 +172,7 @@ public class UuidOnDemanTransformer extends AbstractEtlFieldTransformer {
 					continue;
 				} else {
 					throw new EtlExceptionImpl(
-							"Wrong format for Param (" + fieldData + ") within the " + getTransformerDsc() + "\n"
+							"Wrong format for Param (" + fieldData + ") within the " + super.getTransformerDsc() + "\n"
 									+ "Each object param must be specified as filedName:srcFieldOrValue");
 				}
 			} else {
@@ -209,7 +233,7 @@ public class UuidOnDemanTransformer extends AbstractEtlFieldTransformer {
 			this.placeholdersSrc.put("table_alias", this.tableAlias);
 		}
 
-		Map<String, Object> params = relatedEtlTransformTarget.retrieveAllAvailableTemplateParameters();
+		params = super.relatedEtlTransformTarget.retrieveAllAvailableTemplateParameters();
 
 		if (params != null && !params.isEmpty()) {
 
@@ -218,44 +242,20 @@ public class UuidOnDemanTransformer extends AbstractEtlFieldTransformer {
 			}
 		}
 
-		OpenConnection conn = this.getRelatedEtlTransformTarget().openConnection(this);
+		conn = this.getRelatedEtlTransformTarget().openConnection(this);
 
 		try {
 			this.tryToLoadDumpScriptContentToFieldAndValidate("onDemandCheckCondition", this.placeholdersSrc, conn);
 		} finally {
 
 			if (conn != null) {
-				finalizeConnection(conn, this);
+				this.finalizeConnection(conn, this);
 			}
 		}
 	}
 
 	private boolean isListOfStringParam(String previusParam) {
 		return utilities.isStringIn(previusParam, "skip_relationship_resolution_for_fields");
-	}
-
-	@Override
-	public EtlDestinationConfiguration getRelatedEtlTransformTarget() {
-		return (EtlDestinationConfiguration) super.getRelatedEtlTransformTarget();
-	}
-
-	public static UuidOnDemanTransformer getInstance(List<Object> parameters,
-			EtlTransformTarget relatedEtlTransformTarget, TransformableField field) {
-
-		String key = buildCacheKey(relatedEtlTransformTarget, field, parameters);
-
-		return INSTANCES.computeIfAbsent(key, k -> {
-
-			try {
-				return new UuidOnDemanTransformer(parameters, relatedEtlTransformTarget, field);
-			} catch (DBException e) {
-				throw new EtlExceptionImpl(e);
-			}
-		});
-	}
-
-	public String getOnDemandCheckCondition() {
-		return onDemandCheckCondition;
 	}
 
 	@Override
@@ -267,7 +267,7 @@ public class UuidOnDemanTransformer extends AbstractEtlFieldTransformer {
 		Connection srcConn = reader.unwrap(Connection.class);
 		Connection dstConn = writer.unwrap(Connection.class);
 
-		traceTransformationInitialization(field);
+		super.traceTransformationInitialization(field);
 
 		try {
 			String uuid = this.retrieveExistingOnDemandUuid(processor, srcObject, additionalSrcObjects, reader, writer,
@@ -281,32 +281,22 @@ public class UuidOnDemanTransformer extends AbstractEtlFieldTransformer {
 		} catch (Exception e) {
 			throw new EtlConfException("Error happened while processing transformer " + this, e);
 		} finally {
-			traceTransformationFinalization(field);
+			super.traceTransformationFinalization(field);
 		}
 
-	}
-
-	public TableConfiguration getTableConf() {
-		return tableConf;
-	}
-
-	public String getTable() {
-		return tableName;
-	}
-
-	public JdbcTablePrimaryDataSourceConfiguration getDefaultSrcConf() {
-		return defaultSrcConf;
 	}
 
 	void ensureTableInitialized(Connection srcConn, Connection dstConn) throws DBException {
 
 		if (this.getTableConf() == null) {
 
-			synchronized (lock) {
+			synchronized (this.lock) {
 
 				if (this.getTableConf() == null) {
 
 					AbstractTableConfiguration defaultTable = new GenericTableConfiguration(this.getTable());
+					EtlItemConfiguration itemConf;
+					TableConfiguration conf;
 
 					try {
 						defaultTable.tryToLoadSchemaInfo(null, srcConn);
@@ -315,15 +305,16 @@ public class UuidOnDemanTransformer extends AbstractEtlFieldTransformer {
 						if (this.getRelatedEtlTransformTarget().getRelatedEtlConf().hasDefaultEtlTable()) {
 							defaultTable = new GenericTableConfiguration(
 									this.getRelatedEtlTransformTarget().getRelatedEtlConf().getDefaultSourceTable());
-						} else
+						} else {
 							throw new EtlConfException(
 									"The transformer failed while trying to create defaultSourceTable for ["
 											+ this.getTable()
 											+ "] and no defaultEtlTable was configred with the EtlConfiguration. Error when loading transformer: "
 											+ this);
+						}
 					}
 
-					EtlItemConfiguration itemConf = this.getRelatedEtlTransformTarget().getParentConf();
+					itemConf = this.getRelatedEtlTransformTarget().getParentConf();
 
 					this.defaultSrcConf = JdbcTablePrimaryDataSourceConfiguration.fastCreate(defaultTable, itemConf,
 							srcConn);
@@ -335,7 +326,7 @@ public class UuidOnDemanTransformer extends AbstractEtlFieldTransformer {
 
 					this.defaultSrcConf.fullLoad(srcConn);
 
-					TableConfiguration conf = new GenericTableConfiguration(this.getTable(),
+					conf = new GenericTableConfiguration(this.getTable(),
 							this.getRelatedEtlTransformTarget().requireRelatedTableConf());
 					conf.setEtlSide(EtlSide.DST);
 
@@ -361,22 +352,37 @@ public class UuidOnDemanTransformer extends AbstractEtlFieldTransformer {
 			org.openmrs.module.epts.etl.connector.capability.ConnectorRecordWriter<?> writer, Connection srcConn,
 			Connection dstConn) throws DBException, ForbiddenOperationException {
 
-		this.ensureTableInitialized(srcConn, dstConn);
-
-		List<EtlDatabaseObject> allObjs = srcObjects != null ? srcObjects
-				: (srcObject != null ? utilities.parseToList(srcObject) : null);
-
-		PreparedQueryInfo p = SQLUtilities.prepareQueryReplacingDataSourceElementsWithParams(
-				this.getOnDemandCheckCondition(), utilities.parseToList(this.getTableConf().getAlias()), allObjs,
-				getRelatedEtlConf(), reader, writer);
-
+		List<EtlDatabaseObject> allObjs;
+		PreparedQueryInfo p;
 		EtlDatabaseObject obj;
 
-		obj = getTableConf().find(p.getPreparedQuery(),
-				resolveDstValues(srcObject, p.getParameters(), getDefaultSrcConf(), getTableConf(), srcConn, dstConn),
-				dstConn);
+		this.ensureTableInitialized(srcConn, dstConn);
+
+		allObjs = srcObjects != null ? srcObjects : (srcObject != null ? utilities.parseToList(srcObject) : null);
+
+		p = SQLUtilities.prepareQueryReplacingDataSourceElementsWithParams(this.getOnDemandCheckCondition(),
+				utilities.parseToList(this.getTableConf().getAlias()), allObjs, super.getRelatedEtlConf(), reader,
+				writer);
+
+		obj = this.getTableConf().find(p.getPreparedQuery(), super.resolveDstValues(srcObject, p.getParameters(),
+				this.getDefaultSrcConf(), this.getTableConf(), srcConn, dstConn), dstConn);
 
 		return obj != null ? obj.getFieldValue("uuid").toString() : null;
+	}
+
+	public static UuidOnDemanTransformer getInstance(List<Object> parameters,
+			EtlTransformTarget relatedEtlTransformTarget, TransformableField field) {
+
+		String key = buildCacheKey(relatedEtlTransformTarget, field, parameters);
+
+		return INSTANCES.computeIfAbsent(key, k -> {
+
+			try {
+				return new UuidOnDemanTransformer(parameters, relatedEtlTransformTarget, field);
+			} catch (DBException e) {
+				throw new EtlExceptionImpl(e);
+			}
+		});
 	}
 
 }

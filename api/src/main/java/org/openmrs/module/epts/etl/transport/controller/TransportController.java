@@ -45,6 +45,7 @@ public class TransportController extends SiteOperationController<TransportRecord
 	public AbstractEtlSearchParams<TransportRecord> initMainSearchParams(
 			ThreadRecordIntervalsManager<TransportRecord> intervalsMgt, Engine<TransportRecord> engine) {
 		AbstractEtlSearchParams<TransportRecord> searchParams = new TransportSyncSearchParams(engine, intervalsMgt);
+
 		searchParams.setQtdRecordPerSelected(2500);
 
 		return searchParams;
@@ -53,20 +54,23 @@ public class TransportController extends SiteOperationController<TransportRecord
 	@SuppressWarnings("unchecked")
 	@Override
 	public long getMinRecordId(Engine<? extends EtlDatabaseObject> engine) {
-		File[] files = getSyncDirectory(engine.getJdbcPrimaryDataSource())
+		File[] files = this.getSyncDirectory(engine.getJdbcPrimaryDataSource())
 				.listFiles(new TransportSyncSearchParams((Engine<TransportRecord>) engine, null));
+		File firstFile;
+		String[] pats;
 
-		if (files == null || files.length == 0)
+		if (files == null || files.length == 0) {
 			return 0;
+		}
 
 		Arrays.sort(files);
 
-		File firstFile = files[0];
+		firstFile = files[0];
 
 		// THIS ASSUME THAT THE FILE NAME USE THIS PATHERN
 		// TABLENAME_MINRECORD_MAXRECORD.JSON
 
-		String[] pats = FileUtilities.generateFileNameFromRealPathWithoutExtension(firstFile.getName()).split("_");
+		pats = FileUtilities.generateFileNameFromRealPathWithoutExtension(firstFile.getName()).split("_");
 
 		return Long.parseLong(pats[pats.length - 2]);
 	}
@@ -74,20 +78,23 @@ public class TransportController extends SiteOperationController<TransportRecord
 	@SuppressWarnings("unchecked")
 	@Override
 	public long getMaxRecordId(Engine<? extends EtlDatabaseObject> engine) {
-		File[] files = getSyncDirectory(engine.getJdbcPrimaryDataSource())
+		File[] files = this.getSyncDirectory(engine.getJdbcPrimaryDataSource())
 				.listFiles(new TransportSyncSearchParams((Engine<TransportRecord>) engine, null));
+		File lastFile;
+		String[] pats;
 
-		if (files == null || files.length == 0)
+		if (files == null || files.length == 0) {
 			return 0;
+		}
 
 		Arrays.sort(files);
 
-		File lastFile = files[files.length - 1];
+		lastFile = files[files.length - 1];
 
 		// THIS ASSUME THAT THE FILE NAME USE THIS PATHERN
 		// TABLENAME_MINRECORD_MAXRECORD.JSON
 
-		String[] pats = FileUtilities.generateFileNameFromRealPathWithoutExtension(lastFile.getName()).split("_");
+		pats = FileUtilities.generateFileNameFromRealPathWithoutExtension(lastFile.getName()).split("_");
 
 		return Long.parseLong(pats[pats.length - 1]);
 	}
@@ -108,6 +115,7 @@ public class TransportController extends SiteOperationController<TransportRecord
 
 	public File getSyncBkpDirectory(AbstractTableConfiguration syncInfo) throws IOException {
 		String fileName = "";
+		File bkpDirectory;
 
 		fileName += syncInfo.getRelatedEtlConf().getEtlRootDirectory();
 		fileName += FileUtilities.getPathSeparator();
@@ -118,7 +126,7 @@ public class TransportController extends SiteOperationController<TransportRecord
 
 		fileName += syncInfo.getTableName();
 
-		File bkpDirectory = new File(fileName);
+		bkpDirectory = new File(fileName);
 
 		if (!bkpDirectory.exists()) {
 			FileUtilities.tryToCreateDirectoryStructure(bkpDirectory.getAbsolutePath());
@@ -129,6 +137,7 @@ public class TransportController extends SiteOperationController<TransportRecord
 
 	public File getSyncDestinationDirectory(AbstractTableConfiguration syncInfo) throws IOException {
 		String fileName = "";
+		File bkpDirectory;
 
 		fileName += syncInfo.getRelatedEtlConf().getEtlRootDirectory();
 		fileName += FileUtilities.getPathSeparator();
@@ -138,7 +147,7 @@ public class TransportController extends SiteOperationController<TransportRecord
 		fileName += FileUtilities.getPathSeparator();
 		fileName += syncInfo.getTableName();
 
-		File bkpDirectory = new File(fileName);
+		bkpDirectory = new File(fileName);
 
 		if (!bkpDirectory.exists()) {
 			FileUtilities.tryToCreateDirectoryStructure(bkpDirectory.getAbsolutePath());
@@ -149,7 +158,7 @@ public class TransportController extends SiteOperationController<TransportRecord
 
 	@Override
 	public boolean mustRestartInTheEnd() {
-		return hasNestedController() ? false : true;
+		return super.hasNestedController() ? false : true;
 	}
 
 	@Override

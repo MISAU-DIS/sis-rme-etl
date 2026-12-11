@@ -36,7 +36,13 @@ public class CentralAndRemoteDataReconciliationSearchParams extends AbstractEtlS
 	}
 
 	public Engine<EtlDatabaseObject> getRelatedEngine() {
-		return relatedEngine;
+		return this.relatedEngine;
+	}
+
+	@Override
+	protected VOLoaderHelper getLoaderHealper() {
+		// TODO Auto-generated method stub
+		return null;
 	}
 
 	@Override
@@ -134,25 +140,24 @@ public class CentralAndRemoteDataReconciliationSearchParams extends AbstractEtlS
 	@Override
 	public Class<EtlDatabaseObject> getRecordClass() {
 
-		if (type.isMissingRecordsDetector()) {
+		if (this.type.isMissingRecordsDetector()) {
 			return DatabaseEntityPOJOGenerator
 					.tryToGetExistingCLass("org.openmrs.module.epts.etl.model.pojo.generic.GenericDatabaseObject");
-		} else if (type.isOutdatedRecordsDetector()) {
-			return (Class<EtlDatabaseObject>) this.getJdbcPrimaryDataSource()
-					.generateEtlRecordClass(EtlSide.SRC);
+		} else if (this.type.isOutdatedRecordsDetector()) {
+			return (Class<EtlDatabaseObject>) this.getJdbcPrimaryDataSource().generateEtlRecordClass(EtlSide.SRC);
 
-		} else if (type.isPhantomRecordsDetector()) {
-			return (Class<EtlDatabaseObject>) this.getJdbcPrimaryDataSource()
-					.generateEtlRecordClass(EtlSide.SRC);
+		} else if (this.type.isPhantomRecordsDetector()) {
+			return (Class<EtlDatabaseObject>) this.getJdbcPrimaryDataSource().generateEtlRecordClass(EtlSide.SRC);
 		}
 
-		throw new ForbiddenOperationException("Unsupported operation type '" + type + "'");
+		throw new ForbiddenOperationException("Unsupported operation type '" + this.type + "'");
 	}
 
 	@Override
 	public int countAllRecords(OperationController<EtlDatabaseObject> controller, Connection conn) throws DBException {
 		CentralAndRemoteDataReconciliationSearchParams auxSearchParams = new CentralAndRemoteDataReconciliationSearchParams(
 				this.getRelatedEngine(), this.getThreadRecordIntervalsManager(), this.type);
+
 		auxSearchParams.selectAllRecords = true;
 
 		return SearchParamsDAO.countAll(auxSearchParams, null, conn);
@@ -162,20 +167,15 @@ public class CentralAndRemoteDataReconciliationSearchParams extends AbstractEtlS
 	public synchronized int countNotProcessedRecords(OperationController<EtlDatabaseObject> controller, Connection conn)
 			throws DBException {
 		ThreadRecordIntervalsManager<EtlDatabaseObject> bkpLimits = this.getThreadRecordIntervalsManager();
+		int count;
 
 		this.removeLimits();
 
-		int count = SearchParamsDAO.countAll(this, null, conn);
+		count = SearchParamsDAO.countAll(this, null, conn);
 
 		this.setThreadRecordIntervalsManager(bkpLimits);
 
 		return count;
-	}
-
-	@Override
-	protected VOLoaderHelper getLoaderHealper() {
-		// TODO Auto-generated method stub
-		return null;
 	}
 
 	@Override

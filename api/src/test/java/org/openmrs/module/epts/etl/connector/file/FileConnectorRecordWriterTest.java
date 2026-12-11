@@ -26,16 +26,18 @@ import org.openmrs.module.epts.etl.model.pojo.generic.GenericDatabaseObject;
 
 class FileConnectorRecordWriterTest {
 
-	@TempDir Path directory;
+	@TempDir
+	Path directory;
 
 	@Test
 	void shouldCreateJsonLinesDestinationWithoutJdbcConnection() throws Exception {
-		ConnectorResource resource = resource("patients.jsonl");
+		ConnectorResource resource = this.resource("patients.jsonl");
 		ConnectorRecordWriter<GenericDatabaseObject> writer = ConnectorRecordWriterFactory.create(resource, null);
+		Path output;
 
 		writer.write(new ConnectorWriteRequest<>(ConnectorWriteMode.INSERT, Collections.emptyList()));
 
-		Path output = directory.resolve("patients.jsonl");
+		output = this.directory.resolve("patients.jsonl");
 		assertTrue(Files.exists(output));
 		assertEquals(0L, Files.size(output));
 		assertEquals(output.toAbsolutePath(), writer.unwrap(Path.class));
@@ -43,42 +45,45 @@ class FileConnectorRecordWriterTest {
 
 	@Test
 	void shouldWriteOneCompactJsonDocumentPerRecord() throws Exception {
-		ConnectorRecordWriter<GenericDatabaseObject> writer = ConnectorRecordWriterFactory.create(
-				resource("records.jsonl"), null);
+		ConnectorRecordWriter<GenericDatabaseObject> writer = ConnectorRecordWriterFactory
+				.create(this.resource("records.jsonl"), null);
 		GenericDatabaseObject record = new GenericDatabaseObject();
 		Field id = new Field();
+		Field name;
+
 		id.setName("patient_id");
 		id.setValue(17);
-		Field name = new Field();
+		name = new Field();
 		name.setName("name");
 		name.setValue("Ana");
 		record.setFields(Arrays.asList(id, name));
 
-		writer.write(new ConnectorWriteRequest<>(ConnectorWriteMode.INSERT,
-				Collections.singletonList(record)));
+		writer.write(new ConnectorWriteRequest<>(ConnectorWriteMode.INSERT, Collections.singletonList(record)));
 
 		assertEquals(Collections.singletonList("{\"patient_id\":17,\"name\":\"Ana\"}"),
-				Files.readAllLines(directory.resolve("records.jsonl")));
+				Files.readAllLines(this.directory.resolve("records.jsonl")));
 	}
 
 	@Test
 	void shouldRejectUnsupportedMutationAndPathTraversal() {
-		ConnectorRecordWriter<GenericDatabaseObject> writer = ConnectorRecordWriterFactory.create(
-				resource("patients.jsonl"), null);
-		assertThrows(UnsupportedOperationException.class, () -> writer.write(
-				new ConnectorWriteRequest<>(ConnectorWriteMode.UPDATE, Collections.emptyList())));
+		ConnectorRecordWriter<GenericDatabaseObject> writer = ConnectorRecordWriterFactory
+				.create(this.resource("patients.jsonl"), null);
+
+		assertThrows(UnsupportedOperationException.class,
+				() -> writer.write(new ConnectorWriteRequest<>(ConnectorWriteMode.UPDATE, Collections.emptyList())));
 		assertThrows(IllegalArgumentException.class,
-				() -> ConnectorRecordWriterFactory.create(resource("../outside.jsonl"), null));
+				() -> ConnectorRecordWriterFactory.create(this.resource("../outside.jsonl"), null));
 	}
 
 	private ConnectorResource resource(String name) {
 		ConnectorEndpointConfiguration endpointConfiguration = new ConnectorEndpointConfiguration();
+		ConnectorResourceConfiguration resourceConfiguration;
+
 		endpointConfiguration.setType(ConnectorType.FILE);
-		endpointConfiguration.setUri(directory.toString());
-		ConnectorResourceConfiguration resourceConfiguration = new ConnectorResourceConfiguration();
+		endpointConfiguration.setUri(this.directory.toString());
+		resourceConfiguration = new ConnectorResourceConfiguration();
 		resourceConfiguration.setName(name);
-		return ConnectorConfigurationResolver.resolveResource(resourceConfiguration, null,
-				EtlSide.DST,
+		return ConnectorConfigurationResolver.resolveResource(resourceConfiguration, null, EtlSide.DST,
 				ConnectorConfigurationResolver.resolveEndpoint(endpointConfiguration, null));
 	}
 }

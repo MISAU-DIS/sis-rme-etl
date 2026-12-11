@@ -35,6 +35,10 @@ public interface EtlDataConfiguration extends BaseConfiguration {
 
 	Pattern PLACEHOLDER = Pattern.compile("\\$\\{([A-Za-z0-9_.-]+)}");
 	String ETL_GLOBAL_PROPERTY_PREFIX = "eptsetl.";
+	static String[] SAFE_FIELDS = { "joinExtraConditionScope", "useAsDataSource", "relatedEtlConf", "loadHealper",
+			"onMultipleDataSourceForSameMapping", "onMultipleDataSourceWithSameName", "limitToOneResult",
+			"relationshipResolutionStrategy", "nullValueBehavior", "manuallyConfigured", "possibleSrc",
+			"manuallyConfigured", "loadedDataSourceInfo", "schemaMetadataLoadSource" };
 
 	@Override
 	EtlConfiguration getRelatedEtlConf();
@@ -42,8 +46,6 @@ public interface EtlDataConfiguration extends BaseConfiguration {
 	EtlDataConfiguration getParentConf();
 
 	public List<DefaultEtlValidator> getValidators();
-
-	void tryToReplacePlaceholders(EtlDatabaseObject schemaInfoSrc);
 
 	ActionOnEtlIssue getGeneralBehaviourOnEtlException();
 
@@ -54,6 +56,16 @@ public interface EtlDataConfiguration extends BaseConfiguration {
 	List<String> getDynamicElements();
 
 	List<EtlFragmentInclude> getInclude();
+
+	default DBConnectionInfo getSrcConnInfo() {
+		return this.getRelatedEtlConf().getSrcConnInfo();
+	}
+
+	default String getTemplateName() {
+		return this.hasTemplate() ? this.getTemplate().getName() : null;
+	}
+
+	void tryToReplacePlaceholders(EtlDatabaseObject schemaInfoSrc);
 
 	default boolean hasInclude() {
 		return utilities.listHasElement(this.getInclude());
@@ -67,24 +79,18 @@ public interface EtlDataConfiguration extends BaseConfiguration {
 		return utilities.listHasElement(this.getValidators());
 	}
 
-	default DBConnectionInfo getSrcConnInfo() {
-		return this.getRelatedEtlConf().getSrcConnInfo();
-	}
-
-	default String getTemplateName() {
-		return hasTemplate() ? getTemplate().getName() : null;
-	}
-
 	default Map<String, Object> retrieveAllAvailableTemplateParameters() {
+
 		if (this instanceof org.openmrs.module.epts.etl.conf.AbstractEtlDataConfiguration) {
 			Map<String, Object> effective = ((org.openmrs.module.epts.etl.conf.AbstractEtlDataConfiguration) this)
 					.getEffectiveTemplateParameters();
+
 			if (effective != null) {
 				return new java.util.HashMap<>(effective);
 			}
 		}
 
-		if (hasTemplate()) {
+		if (this.hasTemplate()) {
 			return this.getTemplate().getAllAvailableParameters();
 		} else {
 			return null;
@@ -93,16 +99,18 @@ public interface EtlDataConfiguration extends BaseConfiguration {
 
 	default void tryToLoadDumpScriptContentToFieldAndValidate(String fieldName, Map<String, Object> templateParameters,
 			Connection conn) throws DBException {
-		loadSqlField(fieldName, templateParameters);
-		validateSqlField(fieldName, conn);
+		this.loadSqlField(fieldName, templateParameters);
+		this.validateSqlField(fieldName, conn);
 	}
 
 	default void loadSqlField(String fieldName, Map<String, Object> templateParameters) {
 		Object fieldValue = utilities.getFieldValue(this, fieldName);
+
 		if (fieldValue instanceof String && !fieldValue.toString().trim().isEmpty()) {
 			String script = fieldValue.toString();
-			if (getRelatedEtlConf().checkIfIsValidDumpScript(script)) {
-				script = getRelatedEtlConf().readDumpScriptContent(script);
+
+			if (this.getRelatedEtlConf().checkIfIsValidDumpScript(script)) {
+				script = this.getRelatedEtlConf().readDumpScriptContent(script);
 			}
 			utilities.setFieldValue(this, fieldName,
 					EtlDataConfiguration.resolvePlaceholders(script, null, templateParameters, false));
@@ -111,6 +119,7 @@ public interface EtlDataConfiguration extends BaseConfiguration {
 
 	default void validateSqlField(String fieldName, Connection conn) throws DBException {
 		Object fieldValue = utilities.getFieldValue(this, fieldName);
+
 		if (fieldValue instanceof String && !fieldValue.toString().trim().isEmpty()) {
 
 			String sqlType = "query";
@@ -136,11 +145,11 @@ public interface EtlDataConfiguration extends BaseConfiguration {
 		if (this.hasTemplate()) {
 			EtlTemplateConfiguration template = EtlTemplateConfiguration.findTemplate(this.getRelatedEtlConf(),
 					this.getTemplate().getName());
+			EtlDataConfiguration fromTemplate;
 
-			template.setRelatedEtlConf(getRelatedEtlConf());
+			template.setRelatedEtlConf(this.getRelatedEtlConf());
 
-			EtlDataConfiguration fromTemplate = template.parseToEtlDataConfiguration(this.getClass(),
-					this.getTemplate());
+			fromTemplate = template.parseToEtlDataConfiguration(this.getClass(), this.getTemplate());
 
 			this.copyFromTemplate(fromTemplate, this.getTemplate() != null ? this.getTemplate().getName() : null,
 					this.getTemplate());
@@ -155,26 +164,30 @@ public interface EtlDataConfiguration extends BaseConfiguration {
 	default void copyFromTemplate(EtlDataConfiguration toCopyFrom, String mainTemplateName,
 			EtlTemplateInfo templateInfo) {
 
+		String errorSufix;
+
 		if (toCopyFrom == null) {
 			return;
 		}
 
-		String errorSufix = "Error happened Within template: " + mainTemplateName;
+		errorSufix = "Error happened Within template: " + mainTemplateName;
 
 		if (!this.getClass().isAssignableFrom(toCopyFrom.getClass())
 				&& !toCopyFrom.getClass().isAssignableFrom(this.getClass())) {
 			throw new EtlExceptionImpl(errorSufix + "> Incompatible template type: " + toCopyFrom.getClass().getName());
 		}
 
-		copyFieldsFromTemplate(toCopyFrom, errorSufix);
+		this.copyFieldsFromTemplate(toCopyFrom, errorSufix);
+
 		if (this instanceof org.openmrs.module.epts.etl.conf.AbstractEtlDataConfiguration
 				&& toCopyFrom instanceof org.openmrs.module.epts.etl.conf.AbstractEtlDataConfiguration) {
-			org.openmrs.module.epts.etl.conf.AbstractEtlDataConfiguration target =
-					(org.openmrs.module.epts.etl.conf.AbstractEtlDataConfiguration) this;
+			org.openmrs.module.epts.etl.conf.AbstractEtlDataConfiguration target = (org.openmrs.module.epts.etl.conf.AbstractEtlDataConfiguration) this;
 			Map<String, Object> inherited = ((org.openmrs.module.epts.etl.conf.AbstractEtlDataConfiguration) toCopyFrom)
 					.getEffectiveTemplateParameters();
+
 			if (inherited != null) {
 				Map<String, Object> effective = new java.util.HashMap<>();
+
 				if (target.getEffectiveTemplateParameters() != null) {
 					effective.putAll(target.getEffectiveTemplateParameters());
 				}
@@ -188,7 +201,7 @@ public interface EtlDataConfiguration extends BaseConfiguration {
 
 	default void applyIncludes() {
 
-		if (hasInclude()) {
+		if (this.hasInclude()) {
 
 			for (EtlFragmentInclude i : this.getInclude()) {
 
@@ -213,20 +226,24 @@ public interface EtlDataConfiguration extends BaseConfiguration {
 
 				int modifiers = field.getModifiers();
 
-				if (Modifier.isStatic(modifiers) || Modifier.isFinal(modifiers) || Modifier.isTransient(modifiers) || "template".equals(field.getName())) {
+				if (Modifier.isStatic(modifiers) || Modifier.isFinal(modifiers) || Modifier.isTransient(modifiers)
+						|| "template".equals(field.getName())) {
 					continue;
 				}
 
 				try {
+					Object templateValue;
+					Object currentValue;
+
 					field.setAccessible(true);
 
-					Object templateValue = field.get(toCopyFrom);
+					templateValue = field.get(toCopyFrom);
 
 					if (templateValue == null) {
 						continue;
 					}
 
-					Object currentValue = field.get(this);
+					currentValue = field.get(this);
 
 					if (templateValue instanceof List<?>) {
 
@@ -236,6 +253,7 @@ public interface EtlDataConfiguration extends BaseConfiguration {
 							field.set(this, new ArrayList<>(templateList));
 						} else if (currentValue instanceof List<?>) {
 							List<Object> currentList = (List<Object>) currentValue;
+
 							currentList.addAll(templateList);
 						} else {
 							throw new EtlExceptionImpl(errorSufix + "> Field '" + field.getName()
@@ -284,9 +302,11 @@ public interface EtlDataConfiguration extends BaseConfiguration {
 			}
 
 			try {
+				Object value;
+
 				field.setAccessible(true);
 
-				Object value = field.get(target);
+				value = field.get(target);
 
 				if (value == null) {
 					continue;
@@ -318,9 +338,11 @@ public interface EtlDataConfiguration extends BaseConfiguration {
 		}
 
 		try {
+			Object currentValue;
+
 			dynamicField.setAccessible(true);
 
-			Object currentValue = dynamicField.get(target);
+			currentValue = dynamicField.get(target);
 
 			if (currentValue == null) {
 				dynamicField.set(target, new ArrayList<>(dynamicElements));
@@ -376,11 +398,6 @@ public interface EtlDataConfiguration extends BaseConfiguration {
 		return fields;
 	}
 
-	static String[] SAFE_FIELDS = { "joinExtraConditionScope", "useAsDataSource", "relatedEtlConf", "loadHealper",
-			"onMultipleDataSourceForSameMapping", "onMultipleDataSourceWithSameName", "limitToOneResult",
-			"relationshipResolutionStrategy", "nullValueBehavior", "manuallyConfigured", "possibleSrc",
-			"manuallyConfigured", "loadedDataSourceInfo", "schemaMetadataLoadSource" };
-
 	public static boolean canBeOverriten(Object value, Field field) {
 
 		Class<?> type = field.getType();
@@ -395,27 +412,35 @@ public interface EtlDataConfiguration extends BaseConfiguration {
 		}
 
 		if (type.isPrimitive()) {
+
 			if (type == boolean.class) {
 				return !(Boolean) value;
 			}
+
 			if (type == char.class) {
 				return ((Character) value) == '\u0000';
 			}
+
 			if (type == byte.class) {
 				return ((Byte) value) == 0;
 			}
+
 			if (type == short.class) {
 				return ((Short) value) == 0;
 			}
+
 			if (type == int.class) {
 				return ((Integer) value) == 0;
 			}
+
 			if (type == long.class) {
 				return ((Long) value) == 0L;
 			}
+
 			if (type == float.class) {
 				return ((Float) value) == 0f;
 			}
+
 			if (type == double.class) {
 				return ((Double) value) == 0d;
 			}
@@ -475,6 +500,8 @@ public interface EtlDataConfiguration extends BaseConfiguration {
 		Properties appProps = loadProperties(System.getProperty("etl.env.file"));
 		Properties javaProps = System.getProperties();
 		Properties sysProps = utilities.toProperties(System.getenv());
+		Matcher m;
+		StringBuffer sb;
 
 		if (openMrsProps == null) {
 			openMrsProps = new Properties();
@@ -484,13 +511,15 @@ public interface EtlDataConfiguration extends BaseConfiguration {
 			return text;
 		}
 
-		Matcher m = PLACEHOLDER.matcher(text);
+		m = PLACEHOLDER.matcher(text);
 
-		StringBuffer sb = new StringBuffer();
+		sb = new StringBuffer();
 
 		while (m.find()) {
 
 			String key = m.group(1);
+			Object value = null;
+			String replacement;
 
 			// whitelist
 			if (allowedPlaceholders != null && !allowedPlaceholders.isEmpty() && !allowedPlaceholders.contains(key)) {
@@ -498,8 +527,6 @@ public interface EtlDataConfiguration extends BaseConfiguration {
 
 				continue;
 			}
-
-			Object value = null;
 
 			value = prefProps.get(key);
 
@@ -524,7 +551,7 @@ public interface EtlDataConfiguration extends BaseConfiguration {
 						"Missing placeholder value for: " + key + " while preparing data:\t" + text);
 			}
 
-			String replacement = value.toString();
+			replacement = value.toString();
 
 			if (escapeJsonValues) {
 				replacement = escapeJsonString(replacement);
@@ -559,18 +586,26 @@ public interface EtlDataConfiguration extends BaseConfiguration {
 
 		try {
 			boolean sessionOpen = Boolean.TRUE.equals(contextClass.getMethod("isSessionOpen").invoke(null));
+			Properties loadedProperties;
+			Object administrationService;
+			ClassLoader openMrsClassLoader;
+			Class<?> administrationServiceClass;
+			Class<?> globalPropertyClass;
+			Object result;
+			Properties pps;
+
 			if (!sessionOpen) {
 				return properties;
 			}
 
-			Properties loadedProperties = new Properties();
+			loadedProperties = new Properties();
 
-			Object administrationService = contextClass.getMethod("getAdministrationService").invoke(null);
-			ClassLoader openMrsClassLoader = contextClass.getClassLoader();
-			Class<?> administrationServiceClass = Class.forName("org.openmrs.api.AdministrationService", false,
+			administrationService = contextClass.getMethod("getAdministrationService").invoke(null);
+			openMrsClassLoader = contextClass.getClassLoader();
+			administrationServiceClass = Class.forName("org.openmrs.api.AdministrationService", false,
 					openMrsClassLoader);
-			Class<?> globalPropertyClass = Class.forName("org.openmrs.GlobalProperty", false, openMrsClassLoader);
-			Object result = administrationServiceClass.getMethod("getGlobalPropertiesByPrefix", String.class)
+			globalPropertyClass = Class.forName("org.openmrs.GlobalProperty", false, openMrsClassLoader);
+			result = administrationServiceClass.getMethod("getGlobalPropertiesByPrefix", String.class)
 					.invoke(administrationService, ETL_GLOBAL_PROPERTY_PREFIX);
 
 			if (!(result instanceof Iterable<?>)) {
@@ -583,16 +618,18 @@ public interface EtlDataConfiguration extends BaseConfiguration {
 
 				if (name != null && name.startsWith(ETL_GLOBAL_PROPERTY_PREFIX) && value != null) {
 					String normalizedValue = stripWrappingQuotes(value);
+
 					loadedProperties.setProperty(name, normalizedValue);
 					loadedProperties.setProperty(name.substring(ETL_GLOBAL_PROPERTY_PREFIX.length()), normalizedValue);
 				}
 			}
 
 			OpenMrsGlobalPropertiesCache.properties = loadedProperties;
-			Properties pps = copyProperties(loadedProperties);
+			pps = copyProperties(loadedProperties);
 
 			return pps;
 		} catch (ReflectiveOperationException exception) {
+
 			if (!properties.isEmpty()) {
 				return properties;
 			}
@@ -606,13 +643,9 @@ public interface EtlDataConfiguration extends BaseConfiguration {
 
 	private static Properties copyProperties(Properties source) {
 		Properties copy = new Properties();
+
 		copy.putAll(source);
 		return copy;
-	}
-
-	class OpenMrsGlobalPropertiesCache {
-
-		private static volatile Properties properties = new Properties();
 	}
 
 	public static String escapeJsonString(String value) {
@@ -640,5 +673,10 @@ public interface EtlDataConfiguration extends BaseConfiguration {
 		} catch (IOException e) {
 			throw new EtlConfException(e);
 		}
+	}
+
+	class OpenMrsGlobalPropertiesCache {
+
+		private static volatile Properties properties = new Properties();
 	}
 }

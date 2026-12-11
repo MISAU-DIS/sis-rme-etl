@@ -19,17 +19,26 @@ public class IntervalExtremeRecord {
 
 	public IntervalExtremeRecord(long minRecordId, long maxRecordId) {
 
-		if (minRecordId > maxRecordId)
+		if (minRecordId > maxRecordId) {
 			throw new ForbiddenOperationException(
 					"The minRecordId cannot be greater that the maxRecordId [minRecordId: " + minRecordId
 							+ ", maxRecordId: " + maxRecordId);
+		}
 
 		this.minRecordId = minRecordId;
 		this.maxRecordId = maxRecordId;
 	}
 
+	public boolean isProcessed() {
+		return this.processed;
+	}
+
+	public void setProcessed(boolean processed) {
+		this.processed = processed;
+	}
+
 	public long getMinRecordId() {
-		return minRecordId;
+		return this.minRecordId;
 	}
 
 	public void setMinRecordId(long minRecordId) {
@@ -37,7 +46,7 @@ public class IntervalExtremeRecord {
 	}
 
 	public long getMaxRecordId() {
-		return maxRecordId;
+		return this.maxRecordId;
 	}
 
 	public void setMaxRecordId(long maxRecordId) {
@@ -45,32 +54,27 @@ public class IntervalExtremeRecord {
 	}
 
 	public void reset(long minRecordId, long maxRecordId) {
-		setMinRecordId(minRecordId);
-		setMaxRecordId(maxRecordId);
+		this.setMinRecordId(minRecordId);
+		this.setMaxRecordId(maxRecordId);
 	}
 
 	@Override
 	public String toString() {
-		return getMinRecordId() + " - " + getMaxRecordId();
+		return this.getMinRecordId() + " - " + this.getMaxRecordId();
 	}
 
 	@Override
 	public boolean equals(Object obj) {
-		if (!(obj instanceof IntervalExtremeRecord))
-			return false;
+		IntervalExtremeRecord intervalExtremeRecord;
 
-		IntervalExtremeRecord intervalExtremeRecord = (IntervalExtremeRecord) obj;
+		if (!(obj instanceof IntervalExtremeRecord)) {
+			return false;
+		}
+
+		intervalExtremeRecord = (IntervalExtremeRecord) obj;
 
 		return this.getMinRecordId() == intervalExtremeRecord.getMinRecordId()
 				&& this.getMaxRecordId() == intervalExtremeRecord.getMaxRecordId();
-	}
-
-	public boolean isProcessed() {
-		return processed;
-	}
-
-	public void setProcessed(boolean processed) {
-		this.processed = processed;
 	}
 
 	public void markAsProcessed() {
@@ -78,9 +82,9 @@ public class IntervalExtremeRecord {
 	}
 
 	public IntervalExtremeRecord cloneMe() {
-		IntervalExtremeRecord i = new IntervalExtremeRecord(minRecordId, maxRecordId);
+		IntervalExtremeRecord i = new IntervalExtremeRecord(this.minRecordId, this.maxRecordId);
 
-		i.setProcessed(processed);
+		i.setProcessed(this.processed);
 
 		return i;
 	}

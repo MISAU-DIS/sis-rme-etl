@@ -48,10 +48,10 @@ import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
 
 public class EtlInfo extends AbstractEtlDataConfiguration {
 
-	private static CommonUtilities utilities = CommonUtilities.getInstance();
-
 	private static final ThreadLocal<Set<EtlInfo>> ETL_INFO_BEING_DESCRIBED = ThreadLocal
 			.withInitial(() -> Collections.newSetFromMap(new IdentityHashMap<EtlInfo, Boolean>()));
+
+	private static CommonUtilities utilities = CommonUtilities.getInstance();
 
 	/*
 	 * Indicate if there where parents which have been ingored
@@ -101,20 +101,88 @@ public class EtlInfo extends AbstractEtlDataConfiguration {
 		this.resultItem = new EtlOperationItemResult<EtlDatabaseObject>(this.relatedSrcObject);
 	}
 
-	public EtlItemConfiguration getRelatedItemConf() {
-		return ((EtlDestinationConfiguration) this.transformedObject.getRelatedConfiguration()).getParentConf();
+	public boolean isHasIgnoredParent() {
+		return this.hasIgnoredParent;
 	}
 
-	public EtlInfo getParentEtlInfo() {
-		return parentEtlInfo;
+	public void setHasIgnoredParent(boolean hasIgnoredParent) {
+		this.hasIgnoredParent = hasIgnoredParent;
+	}
+
+	public EtlDatabaseObject getTransformedObject() {
+		return this.transformedObject;
+	}
+
+	public void setTransformedObject(EtlDatabaseObject transformedObject) {
+		this.transformedObject = transformedObject;
+	}
+
+	public EtlDatabaseObject getRelatedSrcObject() {
+		return this.relatedSrcObject;
+	}
+
+	public void setRelatedSrcObject(EtlDatabaseObject relatedSrcObject) {
+		this.relatedSrcObject = relatedSrcObject;
+	}
+
+	public EtlStatus getStatus() {
+		return this.status;
+	}
+
+	public void setStatus(EtlStatus status) {
+		this.status = status;
+	}
+
+	public EtlException getExceptionOnEtl() {
+		return this.exceptionOnEtl;
+	}
+
+	public void setExceptionOnEtl(EtlException exception) {
+		this.exceptionOnEtl = exception;
+	}
+
+	public ConflictResolutionType getConflictResolutionType() {
+		return this.conflictResolutionType;
+	}
+
+	public void setConflictResolutionType(ConflictResolutionType conflictResolutionType) {
+		this.conflictResolutionType = conflictResolutionType;
+	}
+
+	public List<ParentInfo> getParentsWithDefaultValues() {
+		return this.parentsWithDefaultValues;
+	}
+
+	public void setParentsWithDefaultValues(List<ParentInfo> parentsWithDefaultValues) {
+		this.parentsWithDefaultValues = parentsWithDefaultValues;
+	}
+
+	public Set<EtlDatabaseObject> getAvaliableSrcObjects() {
+		return this.avaliableSrcObjects;
+	}
+
+	public void setAvaliableSrcObjects(Set<EtlDatabaseObject> avaliableSrcObjects) {
+		this.avaliableSrcObjects = avaliableSrcObjects;
 	}
 
 	public EtlProcessor getProcessor() {
 		return this.processor;
 	}
 
+	public EtlOperationItemResult<EtlDatabaseObject> getResultItem() {
+		return this.resultItem;
+	}
+
+	public EtlInfo getParentEtlInfo() {
+		return this.parentEtlInfo;
+	}
+
 	public void setParentEtlInfo(EtlInfo parentRecord) {
 		this.parentEtlInfo = parentRecord;
+	}
+
+	public EtlItemConfiguration getRelatedItemConf() {
+		return ((EtlDestinationConfiguration) this.transformedObject.getRelatedConfiguration()).getParentConf();
 	}
 
 	public boolean isInReadyStatus() {
@@ -137,6 +205,64 @@ public class EtlInfo extends AbstractEtlDataConfiguration {
 		return this.getStatus().isUndefined();
 	}
 
+	public Engine<? extends EtlDatabaseObject> getEngine() {
+		return this.getProcessor().getEngine();
+	}
+
+	public EtlController getController() {
+		return (EtlController) this.getEngine().getRelatedOperationController();
+	}
+
+	public EtlOperationConfig getEtlOperationConfig() {
+		return this.getController().getOperationConfig();
+	}
+
+	public EtlProcessor getTaskProcessor() {
+		return this.processor;
+	}
+
+	public DBConnectionInfo getSrcConnInfo() {
+		return this.getTaskProcessor().getSrcConnInfo();
+	}
+
+	public DBConnectionInfo getDstConnInfo() {
+		return this.getTaskProcessor().getDstConnInfo();
+	}
+
+	public PrimaryDataSourceConfiguration getPrimaryDataSource() {
+		return (PrimaryDataSourceConfiguration) this.relatedSrcObject.getRelatedConfiguration();
+	}
+
+	public EtlConfiguration getEtlConfiguration() {
+		return this.getDstConf().getRelatedEtlConf();
+	}
+
+	public EtlDestinationConfiguration getDstConf() {
+		return (EtlDestinationConfiguration) this.transformedObject.getRelatedConfiguration();
+	}
+
+	public Set<EtlDatabaseObject> getTransformationSrcObject() {
+		return this.avaliableSrcObjects;
+	}
+
+	public void setTransformationSrcObject(Set<EtlDatabaseObject> avaliableSrcObjects) {
+		this.avaliableSrcObjects = avaliableSrcObjects;
+	}
+
+	public boolean isReady() {
+		return this.getStatus().isReady();
+	}
+
+	@Override
+	public EtlDataConfiguration getParentConf() {
+		return null;
+	}
+
+	@Override
+	public EtlConfiguration getRelatedEtlConf() {
+		return this.getDstConf().getRelatedEtlConf();
+	}
+
 	public void markAsFailed() {
 		this.setStatus(EtlStatus.FAIL);
 	}
@@ -147,50 +273,6 @@ public class EtlInfo extends AbstractEtlDataConfiguration {
 
 	public void markAsReady() {
 		this.setStatus(EtlStatus.READY);
-	}
-
-	public Engine<? extends EtlDatabaseObject> getEngine() {
-		return getProcessor().getEngine();
-	}
-
-	public EtlController getController() {
-		return (EtlController) getEngine().getRelatedOperationController();
-	}
-
-	public EtlOperationConfig getEtlOperationConfig() {
-		return getController().getOperationConfig();
-	}
-
-	public EtlOperationItemResult<EtlDatabaseObject> getResultItem() {
-		return resultItem;
-	}
-
-	public EtlProcessor getTaskProcessor() {
-		return processor;
-	}
-
-	public DBConnectionInfo getSrcConnInfo() {
-		return getTaskProcessor().getSrcConnInfo();
-	}
-
-	public DBConnectionInfo getDstConnInfo() {
-		return getTaskProcessor().getDstConnInfo();
-	}
-
-	public PrimaryDataSourceConfiguration getPrimaryDataSource() {
-		return (PrimaryDataSourceConfiguration) this.relatedSrcObject.getRelatedConfiguration();
-	}
-
-	public EtlConfiguration getEtlConfiguration() {
-		return getDstConf().getRelatedEtlConf();
-	}
-
-	public EtlDatabaseObject getTransformedObject() {
-		return transformedObject;
-	}
-
-	public EtlDestinationConfiguration getDstConf() {
-		return (EtlDestinationConfiguration) this.transformedObject.getRelatedConfiguration();
 	}
 
 	public void reloadParentsWithDefaultValues(Connection srcConn, Connection dstConn)
@@ -275,41 +357,46 @@ public class EtlInfo extends AbstractEtlDataConfiguration {
 	public void loadDstParentInfo(ConnectorRecordReadersAggregator readers, ConnectorRecordWritersAggregator writers)
 			throws ParentNotYetMigratedException, MissingParentException, DBException {
 
+		JdbcTableDestinationConfiguration tabConf;
+		PrimaryDataSourceConfiguration relationshipSource;
+		Connection srcConn;
+		Connection dstConn;
+
 		if (!(this.getDstConf().getDestinationDataConfiguration() instanceof JdbcTableDestinationConfiguration)) {
 			throw new ForbiddenOperationException(
 					"Currently only JdbcTableDestinationConfiguration is supported for dstParent loading..");
 		}
 
-		JdbcTableDestinationConfiguration tabConf = this.getDstConf().getTableDataDestination();
+		tabConf = this.getDstConf().getTableDataDestination();
 
 		if (!utilities.listHasElement(this.getDstConf().getParentRefInfo())) {
 			return;
 		}
 
 		if (this.relationshipResolutionStrategy().skip()) {
-			getRelatedEtlConf().debug("Skipping relationship resolution on object: {}", this.transformedObject);
+			this.getRelatedEtlConf().debug("Skipping relationship resolution on object: {}", this.transformedObject);
 
 			return;
 		}
 
-		getRelatedEtlConf().debug("Starting relationship resolution on object: {}", this.transformedObject);
+		this.getRelatedEtlConf().debug("Starting relationship resolution on object: {}", this.transformedObject);
 
 		// An on-demand record can carry the caller's source configuration.
-		PrimaryDataSourceConfiguration relationshipSource = getDstConf().getPrimaryDataSource();
-		Connection srcConn = readers.get(relationshipSource).unwrap(Connection.class);
+		relationshipSource = this.getDstConf().getPrimaryDataSource();
+		srcConn = readers.get(relationshipSource).unwrap(Connection.class);
 
-		Connection dstConn = ((ConnectorRecordWriter<EtlDatabaseObject>) writers.get(this.getDstConf()))
-				.unwrap(Connection.class);
+		dstConn = ((ConnectorRecordWriter<EtlDatabaseObject>) writers.get(this.getDstConf())).unwrap(Connection.class);
 
-		for (ParentTable refInfo : getDstConf().getParentRefInfo()) {
+		for (ParentTable refInfo : this.getDstConf().getParentRefInfo()) {
 
 			Field field = this.getTransformedObject().getField(refInfo);
+			FieldTransformingInfo tinfo;
 
 			if (!field.hasValue()) {
 				continue;
 			}
 
-			FieldTransformingInfo tinfo = field.getTransformingInfo();
+			tinfo = field.getTransformingInfo();
 
 			if (tinfo == null) {
 				throw new EtlExceptionImpl("DstField for parent does not have FieldTransformingInfo: " + refInfo);
@@ -317,15 +404,15 @@ public class EtlInfo extends AbstractEtlDataConfiguration {
 
 			if (this.relationshipResolutionStrategy().validateOnly()
 					|| tinfo.getSrcField().relationshipResolutionStrategy().validateOnly()
-					|| tinfo.isLoadedWithDstValue(getDstConf().getRelatedConnInfo())) {
+					|| tinfo.isLoadedWithDstValue(this.getDstConf().getRelatedConnInfo())) {
 
 				Oid prentOid = refInfo.generateParentOidFromChild(this.getTransformedObject());
 
 				EtlDatabaseObject parent = DatabaseObjectDAO.getByOid(refInfo, prentOid, dstConn);
 
 				if (parent == null) {
-					this.getResultItem().addInconsistence(InconsistenceInfo.generate(getTransformedObject(), refInfo,
-							this.getDstConf().getOriginAppLocationCode()));
+					this.getResultItem().addInconsistence(InconsistenceInfo.generate(this.getTransformedObject(),
+							refInfo, this.getDstConf().getOriginAppLocationCode()));
 				}
 			} else {
 
@@ -336,30 +423,31 @@ public class EtlInfo extends AbstractEtlDataConfiguration {
 
 				boolean skipDstParentLoad = false;
 
-				skipDstParentLoad = tinfo.skipRelationshipResolution(getDstConf().getRelatedConnInfo())
+				skipDstParentLoad = tinfo.skipRelationshipResolution(this.getDstConf().getRelatedConnInfo())
 						|| parentIsDstParentConf;
 
 				if (!skipDstParentLoad) {
+					EtlDatabaseObject parentInSrc;
+					EtlDatabaseObject parentInDst = null;
+
 					this.performeParentInfoInitialization(dstConn, refInfo);
 
-					if (!getTransformedObject().hasAllPerentFieldsFilled(refInfo)) {
+					if (!this.getTransformedObject().hasAllPerentFieldsFilled(refInfo)) {
 						continue;
 					}
 
 					if (refInfo.isMetadata()) {
-						tryToLoadMissingMetadataInfo(refInfo, srcConn, dstConn);
+						this.tryToLoadMissingMetadataInfo(refInfo, srcConn, dstConn);
 
 						continue;
 					}
 
-					if (!checkIfParentMustBeLoaded(refInfo)) {
+					if (!this.checkIfParentMustBeLoaded(refInfo)) {
 						continue;
 					}
 
-					EtlDatabaseObject parentInSrc = this.getTransformedObject()
-							.retrieveParentInSrcUsingDstParentInfo(refInfo, relationshipSource, srcConn);
-
-					EtlDatabaseObject parentInDst = null;
+					parentInSrc = this.getTransformedObject().retrieveParentInSrcUsingDstParentInfo(refInfo,
+							relationshipSource, srcConn);
 
 					if (parentInSrc != null) {
 						parentInDst = this.getTransformedObject().retrieveParentInDestination(refInfo, parentInSrc,
@@ -370,22 +458,24 @@ public class EtlInfo extends AbstractEtlDataConfiguration {
 
 							if (refInfo.hasDefaultValueDueInconsistency()) {
 
-								Oid key = refInfo.generateParentOidFromChild(getTransformedObject());
+								Oid key = refInfo.generateParentOidFromChild(this.getTransformedObject());
 
 								if (refInfo.useSimplePk()) {
 									key.asSimpleKey().setValue(refInfo.getDefaultValueDueInconsistency());
-								} else
+								} else {
 									throw new ForbiddenOperationException(
 											"There is a defaultValueDueInconsistency but the key is not simple on table "
 													+ refInfo.getTableName());
+								}
 
-								parentInDst = getTransformedObject().retrieveParentByOid(refInfo, dstConn);
+								parentInDst = this.getTransformedObject().retrieveParentByOid(refInfo, dstConn);
 							} else {
 								continue;
 							}
 						} finally {
-							this.getResultItem().addInconsistence(InconsistenceInfo.generate(getTransformedObject(),
-									refInfo, this.getDstConf().getOriginAppLocationCode()));
+							this.getResultItem()
+									.addInconsistence(InconsistenceInfo.generate(this.getTransformedObject(), refInfo,
+											this.getDstConf().getOriginAppLocationCode()));
 						}
 					}
 
@@ -395,7 +485,7 @@ public class EtlInfo extends AbstractEtlDataConfiguration {
 						if (parentInDst == null) {
 							parentInDst = refInfo.generateAndSaveDefaultObject(srcConn, dstConn);
 						} else {
-							getRelatedEtlConf().trace(
+							this.getRelatedEtlConf().trace(
 									"Parent In Destination For Record {} was successifuly resolved: {}",
 									this.getTransformedObject(), parentInDst);
 						}
@@ -407,12 +497,12 @@ public class EtlInfo extends AbstractEtlDataConfiguration {
 						}
 					}
 
-					getTransformedObject().changeParentValue(refInfo, parentInDst);
+					this.getTransformedObject().changeParentValue(refInfo, parentInDst);
 				}
 			}
 		}
 
-		getRelatedEtlConf().debug("Finished relationship resolution on object: {}", this.transformedObject);
+		this.getRelatedEtlConf().debug("Finished relationship resolution on object: {}", this.transformedObject);
 	}
 
 	private RelationshipResolutionStrategy relationshipResolutionStrategy() {
@@ -430,12 +520,15 @@ public class EtlInfo extends AbstractEtlDataConfiguration {
 
 		if (refInfo.hasConditionalFields()) {
 
+			Field conditionalField;
+			Object recordValue;
+
 			if (refInfo.hasMoreThanOneConditionalFields()) {
 				throw new ForbiddenOperationException("Currently not supported multiple conditional fields");
 			}
 
-			Field conditionalField = refInfo.getConditionalFields().get(0);
-			Object recordValue = getTransformedObject().getFieldValue(conditionalField.getName());
+			conditionalField = refInfo.getConditionalFields().get(0);
+			recordValue = this.getTransformedObject().getFieldValue(conditionalField.getName());
 
 			return refInfo.matchesConditionalFieldValue(conditionalField, recordValue);
 		} else {
@@ -453,8 +546,8 @@ public class EtlInfo extends AbstractEtlDataConfiguration {
 	private void tryToLoadMissingMetadataInfo(ParentTable refInfo, Connection srcConn, Connection dstConn)
 			throws DBException, ForbiddenOperationException {
 
-		EtlDatabaseObject parentInOrigin = getTransformedObject().retrieveParentInSrcUsingDstParentInfo(refInfo,
-				getDstConf().getPrimaryDataSource(), srcConn);
+		EtlDatabaseObject parentInOrigin = this.getTransformedObject().retrieveParentInSrcUsingDstParentInfo(refInfo,
+				this.getDstConf().getPrimaryDataSource(), srcConn);
 
 		EtlDatabaseObject parent = null;
 
@@ -462,17 +555,18 @@ public class EtlInfo extends AbstractEtlDataConfiguration {
 			parent = this.getTransformedObject().retrieveParentByOid(refInfo, dstConn);
 
 			if (parent == null) {
-				getTaskProcessor().logWarn("Missing metadata " + parentInOrigin
+				this.getTaskProcessor().logWarn("Missing metadata " + parentInOrigin
 						+ ". This issue will be documented on inconsitence_info table");
 
-				this.getResultItem().addInconsistence(InconsistenceInfo.generate(getTransformedObject(), refInfo,
+				this.getResultItem().addInconsistence(InconsistenceInfo.generate(this.getTransformedObject(), refInfo,
 						this.getDstConf().getOriginAppLocationCode()));
 			}
 		} else {
-			getTaskProcessor().logWarn("Missing metadata " + refInfo.generateParentOidFromChild(getTransformedObject())
-					+ ". This issue will be documented on inconsitence_info table");
+			this.getTaskProcessor()
+					.logWarn("Missing metadata " + refInfo.generateParentOidFromChild(this.getTransformedObject())
+							+ ". This issue will be documented on inconsitence_info table");
 
-			this.getResultItem().addInconsistence(InconsistenceInfo.generate(getTransformedObject(), refInfo,
+			this.getResultItem().addInconsistence(InconsistenceInfo.generate(this.getTransformedObject(), refInfo,
 					this.getDstConf().getOriginAppLocationCode()));
 		}
 	}
@@ -502,78 +596,49 @@ public class EtlInfo extends AbstractEtlDataConfiguration {
 
 	}
 
-	/**
-	 * @param EtlInfo
-	 * @param srcConn
-	 * @param destConn
-	 * @throws DBException
-	 * @throws ParentNotYetMigratedException
-	 * @throws SQLException
-	 */
-	public static void determineMissingMetadataParent(EtlInfo EtlInfo, Connection srcConn, Connection destConn)
-			throws MissingParentException, DBException {
-		TableConfiguration dstConf = EtlInfo.getDstConf().getTableDataDestination();
-
-		EtlDatabaseObject dstRecord = EtlInfo.getTransformedObject();
-
-		for (ParentTable refInfo : dstConf.getParentRefInfo()) {
-			if (!refInfo.isMetadata())
-				continue;
-
-			Object oParentId = dstRecord.getParentValue(refInfo.getChildFieldName());
-
-			if (oParentId != null) {
-				Integer parentId = (Integer) oParentId;
-
-				EtlDatabaseObject parent = DatabaseObjectDAO.getByOid(refInfo,
-						Oid.fastCreate(refInfo.getParentColumnOnSimpleMapping(), parentId), destConn);
-
-				if (parent == null)
-					throw new MissingParentException(dstRecord, parentId, refInfo.getTableName(),
-							EtlInfo.getDstConf().getOriginAppLocationCode(), refInfo, null);
-			}
-		}
-	}
-
 	public List<EtlDatabaseObject> retriveRecursiveRelationship(ParentTable refInfo, Connection srcConn,
 			Connection dstConn) throws DBException {
+
+		JdbcTableDestinationConfiguration tabConf;
+		List<EtlDatabaseObject> recursiveRelationship;
+		EtlDatabaseObject parentInOrigin;
+		EtlDatabaseObject parent;
 
 		if (!(this.getDstConf().getDestinationDataConfiguration() instanceof JdbcTableDestinationConfiguration)) {
 			throw new ForbiddenOperationException(
 					"Currently only JdbcTableDestinationConfiguration is supported for dstParent loading..");
 		}
 
-		JdbcTableDestinationConfiguration tabConf = this.getDstConf().getTableDataDestination();
+		tabConf = this.getDstConf().getTableDataDestination();
 
-		if (!utilities.listHasElement(getDstConf().getParentRefInfo())) {
+		if (!utilities.listHasElement(this.getDstConf().getParentRefInfo())) {
 			return null;
 		}
 
-		List<EtlDatabaseObject> recursiveRelationship = new ArrayList<>();
+		recursiveRelationship = new ArrayList<>();
 
 		if (refInfo.isMetadata()) {
 			return null;
 		}
 
-		performeParentInfoInitialization(dstConn, refInfo);
+		this.performeParentInfoInitialization(dstConn, refInfo);
 
-		if (!getTransformedObject().hasAllPerentFieldsFilled(refInfo)) {
+		if (!this.getTransformedObject().hasAllPerentFieldsFilled(refInfo)) {
 			return null;
 		}
 
-		EtlDatabaseObject parentInOrigin = this.getTransformedObject().retrieveParentInSrcUsingDstParentInfo(refInfo,
-				getPrimaryDataSource(), srcConn);
+		parentInOrigin = this.getTransformedObject().retrieveParentInSrcUsingDstParentInfo(refInfo,
+				this.getPrimaryDataSource(), srcConn);
 
 		if (parentInOrigin == null) {
 			return null;
 		}
 
-		EtlDatabaseObject parent;
-
-		if (getTaskProcessor().getRelatedEtlConfiguration().isDoNotTransformsPrimaryKeys()) {
+		if (this.getTaskProcessor().getRelatedEtlConfiguration().isDoNotTransformsPrimaryKeys()) {
 			parent = this.getTransformedObject().retrieveParentByOid(refInfo, dstConn);
 		} else {
 			EtlDatabaseObject recInDst = refInfo.createRecordInstance();
+
 			recInDst.setRelatedConfiguration(refInfo);
 			recInDst.copyFrom(parentInOrigin);
 			recInDst.loadUniqueKeyValues(refInfo);
@@ -634,14 +699,16 @@ public class EtlInfo extends AbstractEtlDataConfiguration {
 	public List<EtlDatabaseObject> retriveRecursiveRelationship(Connection srcConn, Connection dstConn)
 			throws DBException {
 
-		if (!utilities.listHasElement(getDstConf().getParentRefInfo())) {
+		List<EtlDatabaseObject> recursiveRelationship;
+
+		if (!utilities.listHasElement(this.getDstConf().getParentRefInfo())) {
 			return null;
 		}
 
-		List<EtlDatabaseObject> recursiveRelationship = new ArrayList<>();
+		recursiveRelationship = new ArrayList<>();
 
-		for (ParentTable refInfo : getDstConf().getParentRefInfo()) {
-			List<EtlDatabaseObject> recursiveInfo = retriveRecursiveRelationship(refInfo, srcConn, dstConn);
+		for (ParentTable refInfo : this.getDstConf().getParentRefInfo()) {
+			List<EtlDatabaseObject> recursiveInfo = this.retriveRecursiveRelationship(refInfo, srcConn, dstConn);
 
 			if (utilities.listHasElement(recursiveInfo)) {
 				recursiveRelationship.addAll(recursiveInfo);
@@ -658,7 +725,7 @@ public class EtlInfo extends AbstractEtlDataConfiguration {
 					this.getTransformedObject(), parentInfo.getParentRecordInOrigin(),
 					parentInfo.getParentTableConfInDst(), srcConn);
 
-			getProcessor().logDebug("Recursive relationship found reloading parents for record "
+			this.getProcessor().logDebug("Recursive relationship found reloading parents for record "
 					+ this.getTransformedObject() + " with parent: " + defaultParentInfo);
 
 			defaultParentInfo.save(defaultParentInfo.getRelatedConfiguration().requireRelatedTableConf(),
@@ -679,8 +746,8 @@ public class EtlInfo extends AbstractEtlDataConfiguration {
 		}
 
 		try {
-			return (this.getStatus() != null ? this.getStatus() + " " : "") + "Etl from [" + getRelatedSrcObject()
-					+ "] to " + getTransformedObject();
+			return (this.getStatus() != null ? this.getStatus() + " " : "") + "Etl from [" + this.getRelatedSrcObject()
+					+ "] to " + this.getTransformedObject();
 		} finally {
 			descriptionsInProgress.remove(this);
 
@@ -693,11 +760,13 @@ public class EtlInfo extends AbstractEtlDataConfiguration {
 	@Override
 	public boolean equals(Object obj) {
 
+		EtlInfo other;
+
 		if (!(obj instanceof EtlInfo)) {
 			return false;
 		}
 
-		EtlInfo other = (EtlInfo) obj;
+		other = (EtlInfo) obj;
 
 		return this.getRelatedSrcObject().equals(other.getRelatedSrcObject())
 				&& this.getDstConf().equals(other.getDstConf());
@@ -707,90 +776,12 @@ public class EtlInfo extends AbstractEtlDataConfiguration {
 		return this.getParentEtlInfo() != null;
 	}
 
-	public static EtlInfo initEtlRecord(EtlProcessor processor, EtlDatabaseObject srcObject,
-			EtlDatabaseObject destObject) {
-
-		return new EtlInfo(srcObject, destObject, processor);
-	}
-
-	public void setTransformedObject(EtlDatabaseObject transformedObject) {
-		this.transformedObject = transformedObject;
-	}
-
-	public List<ParentInfo> getParentsWithDefaultValues() {
-		return parentsWithDefaultValues;
-	}
-
-	public void setParentsWithDefaultValues(List<ParentInfo> parentsWithDefaultValues) {
-		this.parentsWithDefaultValues = parentsWithDefaultValues;
-	}
-
-	public Set<EtlDatabaseObject> getAvaliableSrcObjects() {
-		return avaliableSrcObjects;
-	}
-
-	public void setAvaliableSrcObjects(Set<EtlDatabaseObject> avaliableSrcObjects) {
-		this.avaliableSrcObjects = avaliableSrcObjects;
-	}
-
-	public EtlDatabaseObject getRelatedSrcObject() {
-		return relatedSrcObject;
-	}
-
-	public void setRelatedSrcObject(EtlDatabaseObject relatedSrcObject) {
-		this.relatedSrcObject = relatedSrcObject;
-	}
-
 	public boolean hasIgnoredParent() {
-		return hasIgnoredParent;
-	}
-
-	public boolean isHasIgnoredParent() {
-		return hasIgnoredParent;
-	}
-
-	public void setHasIgnoredParent(boolean hasIgnoredParent) {
-		this.hasIgnoredParent = hasIgnoredParent;
-	}
-
-	public EtlStatus getStatus() {
-		return status;
-	}
-
-	public void setStatus(EtlStatus status) {
-		this.status = status;
-	}
-
-	public EtlException getExceptionOnEtl() {
-		return this.exceptionOnEtl;
-	}
-
-	public void setExceptionOnEtl(EtlException exception) {
-		this.exceptionOnEtl = exception;
-	}
-
-	public ConflictResolutionType getConflictResolutionType() {
-		return conflictResolutionType;
-	}
-
-	public void setConflictResolutionType(ConflictResolutionType conflictResolutionType) {
-		this.conflictResolutionType = conflictResolutionType;
+		return this.hasIgnoredParent;
 	}
 
 	public boolean hasExceptionOnEtl() {
 		return this.getExceptionOnEtl() != null;
-	}
-
-	public Set<EtlDatabaseObject> getTransformationSrcObject() {
-		return this.avaliableSrcObjects;
-	}
-
-	public void setTransformationSrcObject(Set<EtlDatabaseObject> avaliableSrcObjects) {
-		this.avaliableSrcObjects = avaliableSrcObjects;
-	}
-
-	public boolean isReady() {
-		return this.getStatus().isReady();
 	}
 
 	public boolean hasParentsWithDefaultValues() {
@@ -798,17 +789,50 @@ public class EtlInfo extends AbstractEtlDataConfiguration {
 	}
 
 	@Override
-	public EtlDataConfiguration getParentConf() {
-		return null;
-	}
-
-	@Override
 	public void tryToReplacePlaceholders(EtlDatabaseObject schemaInfoSrc) {
 	}
 
-	@Override
-	public EtlConfiguration getRelatedEtlConf() {
-		return this.getDstConf().getRelatedEtlConf();
+	/**
+	 * @param EtlInfo
+	 * @param srcConn
+	 * @param destConn
+	 * @throws DBException
+	 * @throws ParentNotYetMigratedException
+	 * @throws SQLException
+	 */
+	public static void determineMissingMetadataParent(EtlInfo EtlInfo, Connection srcConn, Connection destConn)
+			throws MissingParentException, DBException {
+		TableConfiguration dstConf = EtlInfo.getDstConf().getTableDataDestination();
+
+		EtlDatabaseObject dstRecord = EtlInfo.getTransformedObject();
+
+		for (ParentTable refInfo : dstConf.getParentRefInfo()) {
+			Object oParentId;
+
+			if (!refInfo.isMetadata()) {
+				continue;
+			}
+
+			oParentId = dstRecord.getParentValue(refInfo.getChildFieldName());
+
+			if (oParentId != null) {
+				Integer parentId = (Integer) oParentId;
+
+				EtlDatabaseObject parent = DatabaseObjectDAO.getByOid(refInfo,
+						Oid.fastCreate(refInfo.getParentColumnOnSimpleMapping(), parentId), destConn);
+
+				if (parent == null) {
+					throw new MissingParentException(dstRecord, parentId, refInfo.getTableName(),
+							EtlInfo.getDstConf().getOriginAppLocationCode(), refInfo, null);
+				}
+			}
+		}
+	}
+
+	public static EtlInfo initEtlRecord(EtlProcessor processor, EtlDatabaseObject srcObject,
+			EtlDatabaseObject destObject) {
+
+		return new EtlInfo(srcObject, destObject, processor);
 	}
 
 	public static EtlInfo fastCreateForRecordAlradyLoadedWithDstData(EtlProcessor etlProcessor,

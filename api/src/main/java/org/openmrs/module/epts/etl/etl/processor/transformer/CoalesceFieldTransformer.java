@@ -78,6 +78,10 @@ public class CoalesceFieldTransformer extends AbstractEtlFieldTransformer {
 		super(parameters, transformTarget, field);
 	}
 
+	public List<FieldsMapping> getCoalesceFields() {
+		return this.coalesceFields;
+	}
+
 	@Override
 	protected void loadParameters()
 			throws InvalidDataSourceOnFieldDefifitionException, FieldAvaliableInMultipleDataSources, DBException {
@@ -86,11 +90,12 @@ public class CoalesceFieldTransformer extends AbstractEtlFieldTransformer {
 
 		this.coalesceFields = new ArrayList<>();
 
-		for (Object obj : parameters) {
+		for (Object obj : super.parameters) {
 			FieldsMapping fm;
 
 			if (isTransformerExpression(obj.toString())) {
-				fm = FieldsMapping.fastCreateWithTransformer(transformTarget, field.getDstField(), obj.toString());
+				fm = FieldsMapping.fastCreateWithTransformer(transformTarget, super.field.getDstField(),
+						obj.toString());
 			} else {
 
 				String[] fieldParts = obj.toString().split("\\.");
@@ -105,7 +110,7 @@ public class CoalesceFieldTransformer extends AbstractEtlFieldTransformer {
 					srcFieldName = fieldParts[0];
 				}
 
-				fm = FieldsMapping.fastCreate(transformTarget, srcFieldName, dataSourceName, field.getDstField());
+				fm = FieldsMapping.fastCreate(transformTarget, srcFieldName, dataSourceName, super.field.getDstField());
 
 				if (!fm.hasDataSourceName()) {
 					fm.setSrcValue(obj);
@@ -118,30 +123,6 @@ public class CoalesceFieldTransformer extends AbstractEtlFieldTransformer {
 		transformTarget.getRelatedEtlConf().trace("CoalesceFieldTransformer initialized");
 	}
 
-	public List<FieldsMapping> getCoalesceFields() {
-		return coalesceFields;
-	}
-
-	public static CoalesceFieldTransformer getInstance(List<Object> parameters, EtlTransformTarget EtlTransformTarget,
-			TransformableField field) {
-
-		if (parameters == null || parameters.size() < 2) {
-			throw new ForbiddenOperationException("A CoalesceFieldTransformer needs at least 2 parameters.\n"
-					+ "Eg: CoalesceFieldTransformer(field1, field2)");
-		}
-
-		String key = buildCacheKey(EtlTransformTarget, field, parameters);
-
-		return INSTANCES.computeIfAbsent(key, k -> {
-
-			try {
-				return new CoalesceFieldTransformer(parameters, EtlTransformTarget, field);
-			} catch (DBException e) {
-				throw new EtlExceptionImpl(e);
-			}
-		});
-	}
-
 	@Override
 	public FieldTransformingInfo transform(EtlProcessor processor, EtlDatabaseObject srcObject,
 			EtlDatabaseObject transformedRecord, List<EtlDatabaseObject> additionalSrcObjects, TransformableField field,
@@ -149,7 +130,7 @@ public class CoalesceFieldTransformer extends AbstractEtlFieldTransformer {
 			org.openmrs.module.epts.etl.connector.capability.ConnectorRecordWriter<?> writer)
 			throws DBException, EtlTransformationException {
 
-		traceTransformationInitialization(field);
+		super.traceTransformationInitialization(field);
 
 		try {
 
@@ -158,7 +139,8 @@ public class CoalesceFieldTransformer extends AbstractEtlFieldTransformer {
 				FieldTransformingInfo transformingInfo = null;
 
 				try {
-					logTrace("Retrieving coalesce data from field {} within objects {}", map, additionalSrcObjects);
+					super.logTrace("Retrieving coalesce data from field {} within objects {}", map,
+							additionalSrcObjects);
 
 					transformingInfo = map.getTransformerInstance().transform(processor, srcObject, transformedRecord,
 							additionalSrcObjects, map, reader, writer);
@@ -171,10 +153,32 @@ public class CoalesceFieldTransformer extends AbstractEtlFieldTransformer {
 				}
 			}
 		} finally {
-			traceTransformationFinalization(field);
+			super.traceTransformationFinalization(field);
 		}
 
-		return handleValueNotFound(srcObject, transformedRecord, field);
+		return super.handleValueNotFound(srcObject, transformedRecord, field);
+	}
+
+	public static CoalesceFieldTransformer getInstance(List<Object> parameters, EtlTransformTarget EtlTransformTarget,
+			TransformableField field) {
+
+		String key;
+
+		if (parameters == null || parameters.size() < 2) {
+			throw new ForbiddenOperationException("A CoalesceFieldTransformer needs at least 2 parameters.\n"
+					+ "Eg: CoalesceFieldTransformer(field1, field2)");
+		}
+
+		key = buildCacheKey(EtlTransformTarget, field, parameters);
+
+		return INSTANCES.computeIfAbsent(key, k -> {
+
+			try {
+				return new CoalesceFieldTransformer(parameters, EtlTransformTarget, field);
+			} catch (DBException e) {
+				throw new EtlExceptionImpl(e);
+			}
+		});
 	}
 
 }

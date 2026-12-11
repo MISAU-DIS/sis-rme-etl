@@ -40,10 +40,9 @@ class EtlDestinationConfigurationTest {
 
 	@Test
 	void shouldInferJdbcTableAsTheUniqueDestinationVariant() throws Exception {
-		EtlDestinationConfiguration destination = read("{"
-				+ "\"resource\":{\"connector\":\"destination-db\",\"name\":\"patient\"},"
-				+ "\"tableDataDestination\":{\"tableName\":\"patient\"}"
-				+ "}");
+		EtlDestinationConfiguration destination = this
+				.read("{" + "\"resource\":{\"connector\":\"destination-db\",\"name\":\"patient\"},"
+						+ "\"tableDataDestination\":{\"tableName\":\"patient\"}" + "}");
 
 		destination.initialize(new EtlItemConfiguration());
 
@@ -56,11 +55,10 @@ class EtlDestinationConfigurationTest {
 
 	@Test
 	void shouldExposeResourceAliasAndPropagateItToJdbcAdapter() throws Exception {
-		EtlDestinationConfiguration destination = read("{"
-				+ "\"resource\":{\"connector\":\"destination-db\",\"name\":\"patient\","
-				+ "\"alias\":\"destination_patient\"},"
-				+ "\"tableDataDestination\":{}"
-				+ "}");
+		EtlDestinationConfiguration destination = this
+				.read("{" + "\"resource\":{\"connector\":\"destination-db\",\"name\":\"patient\","
+						+ "\"alias\":\"destination_patient\"}," + "\"tableDataDestination\":{}" + "}");
+
 		destination.initialize(new EtlItemConfiguration());
 		destination.setResolvedResource(ConnectorConfigurationResolver.resolveResource(destination.getResource(), null,
 				EtlSide.DST, new JdbcConnectorEndpoint(new DBConnectionInfo())));
@@ -72,12 +70,13 @@ class EtlDestinationConfigurationTest {
 
 	@Test
 	void shouldPreserveJdbcGeneratedAliasWhenResourceAliasIsNotConfigured() throws Exception {
-		EtlDestinationConfiguration destination = read("{"
-				+ "\"resource\":{\"connector\":\"destination-db\",\"name\":\"patient\"},"
-				+ "\"tableDataDestination\":{}"
-				+ "}");
+		EtlDestinationConfiguration destination = this
+				.read("{" + "\"resource\":{\"connector\":\"destination-db\",\"name\":\"patient\"},"
+						+ "\"tableDataDestination\":{}" + "}");
+		JdbcTableDestinationConfiguration jdbc;
+
 		destination.initialize(new EtlItemConfiguration());
-		JdbcTableDestinationConfiguration jdbc = destination.requireJdbcTableDestination();
+		jdbc = destination.requireJdbcTableDestination();
 		jdbc.setTableAlias("patient_automatically_resolved");
 		destination.setResolvedResource(ConnectorConfigurationResolver.resolveResource(destination.getResource(), null,
 				EtlSide.DST, new JdbcConnectorEndpoint(new DBConnectionInfo())));
@@ -88,16 +87,12 @@ class EtlDestinationConfigurationTest {
 
 	@Test
 	void shouldInferJsonAndCsvWithoutDependingOnConnectorType() throws Exception {
-		EtlDestinationConfiguration json = read("{"
-				+ "\"resource\":{\"connector\":\"output\",\"name\":\"patients.json\"},"
-				+ "\"fields\":[{\"name\":\"uuid\"}],"
-				+ "\"jsonDataDestination\":{}"
-				+ "}");
-		EtlDestinationConfiguration csv = read("{"
-				+ "\"resource\":{\"connector\":\"output\",\"name\":\"patients.csv\"},"
-				+ "\"fields\":[{\"name\":\"uuid\"}],"
-				+ "\"csvDataDestination\":{\"delimiter\":\";\"}"
-				+ "}");
+		EtlDestinationConfiguration json = this
+				.read("{" + "\"resource\":{\"connector\":\"output\",\"name\":\"patients.json\"},"
+						+ "\"fields\":[{\"name\":\"uuid\"}]," + "\"jsonDataDestination\":{}" + "}");
+		EtlDestinationConfiguration csv = this
+				.read("{" + "\"resource\":{\"connector\":\"output\",\"name\":\"patients.csv\"},"
+						+ "\"fields\":[{\"name\":\"uuid\"}]," + "\"csvDataDestination\":{\"delimiter\":\";\"}" + "}");
 
 		json.initialize(new EtlItemConfiguration());
 		csv.initialize(new EtlItemConfiguration());
@@ -111,12 +106,9 @@ class EtlDestinationConfigurationTest {
 
 	@Test
 	void shouldRejectIncompleteLogicalDestinationOrAmbiguousAdapters() throws Exception {
-		EtlDestinationConfiguration missing = read("{}");
-		EtlDestinationConfiguration ambiguous = read("{"
-				+ "\"resource\":{\"name\":\"records\"},"
-				+ "\"jsonDataDestination\":{},"
-				+ "\"csvDataDestination\":{}"
-				+ "}");
+		EtlDestinationConfiguration missing = this.read("{}");
+		EtlDestinationConfiguration ambiguous = this.read("{" + "\"resource\":{\"name\":\"records\"},"
+				+ "\"jsonDataDestination\":{}," + "\"csvDataDestination\":{}" + "}");
 
 		EtlConfException missingError = assertThrows(EtlConfException.class,
 				() -> missing.initialize(new EtlItemConfiguration()));
@@ -129,28 +121,21 @@ class EtlDestinationConfigurationTest {
 
 	@Test
 	void shouldRequireResourceNameAndRecordFieldsForNonJdbcDestinations() throws Exception {
-		EtlDestinationConfiguration noResource = read("{"
-				+ "\"fields\":[{\"name\":\"uuid\"}],"
-				+ "\"jsonDataDestination\":{}"
-				+ "}");
-		EtlDestinationConfiguration noFields = read("{"
-				+ "\"resource\":{\"name\":\"patients.json\"},"
-				+ "\"jsonDataDestination\":{}"
-				+ "}");
+		EtlDestinationConfiguration noResource = this
+				.read("{" + "\"fields\":[{\"name\":\"uuid\"}]," + "\"jsonDataDestination\":{}" + "}");
+		EtlDestinationConfiguration noFields = this
+				.read("{" + "\"resource\":{\"name\":\"patients.json\"}," + "\"jsonDataDestination\":{}" + "}");
 
-		assertTrue(assertThrows(EtlConfException.class,
-				() -> noResource.initialize(new EtlItemConfiguration())).getMessage().contains("resource is required"));
-		assertTrue(assertThrows(EtlConfException.class,
-				() -> noFields.initialize(new EtlItemConfiguration())).getMessage()
-						.contains("destination.fields"));
+		assertTrue(assertThrows(EtlConfException.class, () -> noResource.initialize(new EtlItemConfiguration()))
+				.getMessage().contains("resource is required"));
+		assertTrue(assertThrows(EtlConfException.class, () -> noFields.initialize(new EtlItemConfiguration()))
+				.getMessage().contains("destination.fields"));
 	}
 
 	@Test
 	void shouldKeepResourceOwnedByDestinationAggregate() throws Exception {
-		EtlDestinationConfiguration destination = read("{"
-				+ "\"tableDataDestination\":{\"tableName\":\"patient\","
-				+ "\"resource\":{\"connector\":\"other-db\",\"name\":\"patient\"}}"
-				+ "}");
+		EtlDestinationConfiguration destination = this.read("{" + "\"tableDataDestination\":{\"tableName\":\"patient\","
+				+ "\"resource\":{\"connector\":\"other-db\",\"name\":\"patient\"}}" + "}");
 
 		EtlConfException error = assertThrows(EtlConfException.class,
 				() -> destination.initialize(new EtlItemConfiguration()));
@@ -161,37 +146,30 @@ class EtlDestinationConfigurationTest {
 	@Test
 	void shouldRejectUnknownDestinationProperties() {
 		assertThrows(UnrecognizedPropertyException.class,
-				() -> read("{\"jdbcTable\":{\"tableName\":\"patient\"}}"));
+				() -> this.read("{\"jdbcTable\":{\"tableName\":\"patient\"}}"));
 		assertThrows(UnrecognizedPropertyException.class,
-				() -> read("{\"resourceNameTypo\":\"patient\",\"connector\":\"database\"}"));
-		assertThrows(UnrecognizedPropertyException.class,
-				() -> read("{\"resource\":{\"name\":\"patients.json\"},"
-						+ "\"jsonDataDestination\":{\"name\":\"patients\","
-						+ "\"fields\":[{\"name\":\"uuid\"}]}}"));
+				() -> this.read("{\"resourceNameTypo\":\"patient\",\"connector\":\"database\"}"));
+		assertThrows(UnrecognizedPropertyException.class, () -> this.read("{\"resource\":{\"name\":\"patients.json\"},"
+				+ "\"jsonDataDestination\":{\"name\":\"patients\"," + "\"fields\":[{\"name\":\"uuid\"}]}}"));
 	}
 
 	@Test
 	void shouldOwnLogicalTransformationRulesIndependentlyOfPhysicalVariant() throws Exception {
-		EtlDestinationConfiguration destination = read("{"
-				+ "\"resource\":{\"connector\":\"output\",\"name\":\"patients.json\"},"
-				+ "\"fields\":[{\"name\":\"uuid\"}],"
-				+ "\"jsonDataDestination\":{},"
-				+ "\"mapping\":[{\"srcField\":\"person_uuid\",\"dstField\":\"uuid\"}],"
-				+ "\"applyCondition\":\"person_id != null\","
-				+ "\"unmappedFieldBehavior\":\"USE_DEFAULT\","
-				+ "\"mappingResolutionStrategy\":\"MANUAL_WITH_DEFAULTS\","
-				+ "\"identifiedRecordAction\":\"PATCH_UPDATE\","
-				+ "\"patchFields\":[\"uuid\"],"
-				+ "\"allowDuplicateDestinationMappings\":true"
-				+ "}");
+		EtlDestinationConfiguration destination = this
+				.read("{" + "\"resource\":{\"connector\":\"output\",\"name\":\"patients.json\"},"
+						+ "\"fields\":[{\"name\":\"uuid\"}]," + "\"jsonDataDestination\":{},"
+						+ "\"mapping\":[{\"srcField\":\"person_uuid\",\"dstField\":\"uuid\"}],"
+						+ "\"applyCondition\":\"person_id != null\"," + "\"unmappedFieldBehavior\":\"USE_DEFAULT\","
+						+ "\"mappingResolutionStrategy\":\"MANUAL_WITH_DEFAULTS\","
+						+ "\"identifiedRecordAction\":\"PATCH_UPDATE\"," + "\"patchFields\":[\"uuid\"],"
+						+ "\"allowDuplicateDestinationMappings\":true" + "}");
 
 		destination.initialize(new EtlItemConfiguration());
 
 		assertEquals("uuid", destination.getMapping().get(0).getDstField());
 		assertEquals("person_id != null", destination.getCondition());
 		assertEquals(ActionOnEtlIssue.USE_DEFAULT, destination.unmappedFieldBehavior());
-		assertEquals(FieldMappingResolutionStrategy.MANUAL_WITH_DEFAULTS,
-				destination.mappingResolutionStrategy());
+		assertEquals(FieldMappingResolutionStrategy.MANUAL_WITH_DEFAULTS, destination.mappingResolutionStrategy());
 		assertEquals(ActionOnLoad.PATCH_UPDATE, destination.getIdentifiedRecordAction());
 		assertTrue(destination.executePatchUpdateOnIdentifiedRecordAction());
 		assertEquals(Collections.singletonList("uuid"), destination.getPatchFields());
@@ -202,11 +180,9 @@ class EtlDestinationConfigurationTest {
 
 	@Test
 	void shouldExposeRootPatchFieldsThroughJdbcAdapterWithoutCopyingThem() throws Exception {
-		EtlDestinationConfiguration destination = read("{"
-				+ "\"resource\":{\"connector\":\"destination-db\",\"name\":\"patient\"},"
-				+ "\"patchFields\":[\"uuid\",\"date_changed\"],"
-				+ "\"tableDataDestination\":{}"
-				+ "}");
+		EtlDestinationConfiguration destination = this
+				.read("{" + "\"resource\":{\"connector\":\"destination-db\",\"name\":\"patient\"},"
+						+ "\"patchFields\":[\"uuid\",\"date_changed\"]," + "\"tableDataDestination\":{}" + "}");
 
 		destination.initialize(new EtlItemConfiguration());
 
@@ -215,17 +191,16 @@ class EtlDestinationConfigurationTest {
 
 	@Test
 	void jdbcAdapterShouldDelegateLogicalRulesToParentDestination() throws Exception {
-		EtlDestinationConfiguration destination = read("{"
+		EtlDestinationConfiguration destination = this.read("{"
 				+ "\"resource\":{\"connector\":\"destination-db\",\"name\":\"patient\"},"
-				+ "\"identifiedRecordAction\":\"PATCH_UPDATE\","
-				+ "\"mappingResolutionStrategy\":\"MANUAL_ONLY\","
-				+ "\"unmappedFieldBehavior\":\"IGNORE\","
-				+ "\"patchFields\":[\"uuid\"],"
-				+ "\"mapping\":[{\"srcField\":\"person_uuid\",\"dstField\":\"uuid\"}],"
-				+ "\"tableDataDestination\":{}"
+				+ "\"identifiedRecordAction\":\"PATCH_UPDATE\"," + "\"mappingResolutionStrategy\":\"MANUAL_ONLY\","
+				+ "\"unmappedFieldBehavior\":\"IGNORE\"," + "\"patchFields\":[\"uuid\"],"
+				+ "\"mapping\":[{\"srcField\":\"person_uuid\",\"dstField\":\"uuid\"}]," + "\"tableDataDestination\":{}"
 				+ "}");
+		JdbcTableDestinationConfiguration jdbc;
+
 		destination.initialize(new EtlItemConfiguration());
-		JdbcTableDestinationConfiguration jdbc = destination.requireJdbcTableDestination();
+		jdbc = destination.requireJdbcTableDestination();
 
 		assertEquals(ActionOnLoad.PATCH_UPDATE, jdbc.getIdentifiedRecordAction());
 		assertEquals(FieldMappingResolutionStrategy.MANUAL_ONLY, jdbc.getMappingResolutionStrategy());
@@ -236,13 +211,11 @@ class EtlDestinationConfigurationTest {
 
 	@Test
 	void shouldExposeLegacyDestinationCapabilitiesWithoutMakingNonJdbcDestinationAJdbcTable() throws Exception {
-		EtlDestinationConfiguration destination = read("{"
-				+ "\"resource\":{\"connector\":\"output\",\"name\":\"patients.json\"},"
-				+ "\"fields\":[{\"name\":\"uuid\"}],"
-				+ "\"jsonDataDestination\":{}"
-				+ "}");
+		EtlDestinationConfiguration destination = this
+				.read("{" + "\"resource\":{\"connector\":\"output\",\"name\":\"patients.json\"},"
+						+ "\"fields\":[{\"name\":\"uuid\"}]," + "\"jsonDataDestination\":{}" + "}");
 
-		destination.initialize(jsonSourceItem());
+		destination.initialize(this.jsonSourceItem());
 		destination.setDisabled(Boolean.TRUE);
 
 		assertTrue(destination instanceof EtlTransformTarget);
@@ -264,12 +237,10 @@ class EtlDestinationConfigurationTest {
 
 	@Test
 	void shouldBeFullyLoadableWithoutAPhysicalAdapterAndOwnItsPrimaryKey() throws Exception {
-		EtlDestinationConfiguration destination = read("{"
-				+ "\"fields\":[{\"name\":\"uuid\"}],"
-				+ "\"primaryKey\":{\"fields\":[{\"name\":\"uuid\"}]}"
-				+ "}");
+		EtlDestinationConfiguration destination = this.read(
+				"{" + "\"fields\":[{\"name\":\"uuid\"}]," + "\"primaryKey\":{\"fields\":[{\"name\":\"uuid\"}]}" + "}");
 
-		destination.initialize(jsonSourceItem());
+		destination.initialize(this.jsonSourceItem());
 		destination.fullLoad();
 
 		assertTrue(!destination.hasDestinationDataConfiguration());
@@ -281,12 +252,13 @@ class EtlDestinationConfigurationTest {
 
 	@Test
 	void shouldInferJdbcAdapterFromTheResolvedConnectorResource() throws Exception {
-		EtlDestinationConfiguration destination = read("{"
-				+ "\"resource\":{\"connector\":\"database\",\"name\":\"patient\"}"
-				+ "}");
+		EtlDestinationConfiguration destination = this
+				.read("{" + "\"resource\":{\"connector\":\"database\",\"name\":\"patient\"}" + "}");
+		DBConnectionInfo connectionInfo;
+
 		destination.initialize(new EtlItemConfiguration());
 
-		DBConnectionInfo connectionInfo = new DBConnectionInfo();
+		connectionInfo = new DBConnectionInfo();
 		connectionInfo.setConnectionURI("jdbc:mysql://localhost/openmrs");
 		destination.setResolvedResource(ConnectorConfigurationResolver.resolveResource(destination.getResource(), null,
 				EtlSide.DST, new JdbcConnectorEndpoint(connectionInfo)));
@@ -299,14 +271,18 @@ class EtlDestinationConfigurationTest {
 
 	private EtlItemConfiguration jsonSourceItem() throws Exception {
 		EtlItemConfiguration item = new EtlItemConfiguration();
+		JsonPrimaryDataSourceConfiguration primary;
+		SourceResourceConfiguration sourceResource;
+		EtlSourceConfiguration source;
+
 		item.setRelatedEtlConf(new EtlConfiguration());
 
-		JsonPrimaryDataSourceConfiguration primary = new JsonPrimaryDataSourceConfiguration();
+		primary = new JsonPrimaryDataSourceConfiguration();
 		primary.setName("patients");
 		primary.setFields(Collections.singletonList(Field.fastCreateWithType("uuid", "java.lang.String")));
-		SourceResourceConfiguration sourceResource = new SourceResourceConfiguration();
+		sourceResource = new SourceResourceConfiguration();
 		sourceResource.setName("patients.json");
-		EtlSourceConfiguration source = new EtlSourceConfiguration();
+		source = new EtlSourceConfiguration();
 		source.setResource(sourceResource);
 		source.setJsonDataSource(primary);
 		item.setSource(source);
@@ -315,7 +291,7 @@ class EtlDestinationConfigurationTest {
 	}
 
 	private EtlDestinationConfiguration read(String json) throws Exception {
-		return new ObjectMapperProvider().getContext(EtlDestinationConfiguration.class)
-				.readValue(json, EtlDestinationConfiguration.class);
+		return new ObjectMapperProvider().getContext(EtlDestinationConfiguration.class).readValue(json,
+				EtlDestinationConfiguration.class);
 	}
 }

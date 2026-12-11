@@ -113,6 +113,7 @@ public class DatabaseObjectDAO extends BaseDAO {
 			String columnsToSelect = parentTableConfiguration.generateFullAliasedSelectColumns();
 
 			String clauseFromStarting = tableName;
+			String sql = "";
 
 			if (parentTableConfiguration.useSharedPKKey()) {
 				TableConfiguration sharedTabConf = parentTableConfiguration.getSharedTableConf(conn);
@@ -122,8 +123,6 @@ public class DatabaseObjectDAO extends BaseDAO {
 
 				columnsToSelect += ", \n" + sharedTabConf.generateFullAliasedSelectColumns();
 			}
-
-			String sql = "";
 
 			sql += " SELECT " + columnsToSelect + "\n";
 			sql += " FROM  	" + clauseFromStarting + " INNER JOIN "
@@ -152,12 +151,15 @@ public class DatabaseObjectDAO extends BaseDAO {
 	@SuppressWarnings("unchecked")
 	private static <T extends EtlDatabaseObject> T getByUniqueKey(TableConfiguration tableConfiguration,
 			UniqueKeyInfo uniqueKey, String schema, Connection conn) throws DBException {
-		if (!tableConfiguration.isFullLoaded())
+		String conditionSQL = "";
+		String sql = "";
+		T recOnDb;
+
+		if (!tableConfiguration.isFullLoaded()) {
 			tableConfiguration.fullLoad();
+		}
 
 		Object[] params = {};
-
-		String conditionSQL = "";
 
 		uniqueKey.setTabConf(tableConfiguration);
 
@@ -168,16 +170,15 @@ public class DatabaseObjectDAO extends BaseDAO {
 		} catch (ForbiddenOperationException e) {
 		}
 
-		if (conditionSQL.isEmpty())
+		if (conditionSQL.isEmpty()) {
 			return null;
-
-		String sql = "";
+		}
 
 		sql += " SELECT " + tableConfiguration.generateFullAliasedSelectColumns() + "\n";
 		sql += " FROM     " + tableConfiguration.generateFullTableNameWithAlias() + "\n";
 		sql += " WHERE 	" + conditionSQL;
 
-		T recOnDb = (T) find(tableConfiguration.getLoadHealper(), tableConfiguration.getEtlRecordClass(), sql, params,
+		recOnDb = (T) find(tableConfiguration.getLoadHealper(), tableConfiguration.getEtlRecordClass(), sql, params,
 				conn);
 
 		if (recOnDb != null) {
@@ -189,17 +190,19 @@ public class DatabaseObjectDAO extends BaseDAO {
 
 	@SuppressWarnings("unchecked")
 	public static <T extends EtlDatabaseObject> T getByUniqueKeys(T record, Connection conn) throws DBException {
+		TableConfiguration tableConfiguration;
+		String conditionSQL = "";
+		String sql = "";
+
 		record.loadUniqueKeyValues();
 
-		TableConfiguration tableConfiguration = record.getRelatedConfiguration().requireRelatedTableConf();
+		tableConfiguration = record.getRelatedConfiguration().requireRelatedTableConf();
 
 		if (!record.hasAtLeastOnUniqueKeyWIthAllFieldsFilled()) {
 			throw new ForbiddenOperationException("No valued uniqueKey found within object: " + record);
 		}
 
 		Object[] params = {};
-
-		String conditionSQL = "";
 
 		for (UniqueKeyInfo uniqueKey : record.getUniqueKeysInfo()) {
 
@@ -217,18 +220,19 @@ public class DatabaseObjectDAO extends BaseDAO {
 				}
 
 				if (!tmpCodition.isEmpty()) {
-					if (!conditionSQL.isEmpty())
+
+					if (!conditionSQL.isEmpty()) {
 						conditionSQL += " OR ";
+					}
 
 					conditionSQL += "(" + tmpCodition + ")";
 				}
 			}
 		}
 
-		if (conditionSQL.isEmpty())
+		if (conditionSQL.isEmpty()) {
 			return null;
-
-		String sql = "";
+		}
 
 		sql += " SELECT " + tableConfiguration.generateFullAliasedSelectColumns() + "\n";
 		sql += " FROM     " + tableConfiguration.generateSelectFromClauseContent() + "\n";
@@ -262,21 +266,24 @@ public class DatabaseObjectDAO extends BaseDAO {
 
 		try {
 
+			Class<T> openMRSClass;
+			T record;
+			Object[] params;
+			String sql = "";
+
 			oid.setTabConf(tabConf);
 
 			if (!tabConf.isFullLoaded()) {
 				tabConf.fullLoad(conn);
 			}
 
-			Class<T> openMRSClass = (Class<T>) tabConf.generateEtlRecordClass(tabConf.requireEtlSide());
+			openMRSClass = (Class<T>) tabConf.generateEtlRecordClass(tabConf.requireEtlSide());
 
-			T record = openMRSClass.newInstance();
+			record = openMRSClass.newInstance();
 
 			record.setRelatedConfiguration(tabConf);
 
-			Object[] params = oid.parseValuesToArray();
-
-			String sql = "";
+			params = oid.parseValuesToArray();
 
 			sql += " SELECT " + tabConf.generateFullAliasedSelectColumns() + "\n";
 			sql += " FROM  	" + tabConf.generateSelectFromClauseContent() + "\n";
@@ -349,18 +356,22 @@ public class DatabaseObjectDAO extends BaseDAO {
 	private static GenericDatabaseObject getConsistentRecordInOrigin(TableConfiguration tableConfiguration,
 			String function, Connection conn) throws DBException {
 
+		String sql = "";
+		String table;
+		String stageTable;
+		String tablesToSelect;
+		String simplePk;
+
 		utilities.throwReviewMethodException();
 
 		Object[] params = {};
 
-		String sql = "";
+		table = tableConfiguration.getTableName();
+		stageTable = tableConfiguration.generateFullSrcStageTableName();
 
-		String table = tableConfiguration.getTableName();
-		String stageTable = tableConfiguration.generateFullSrcStageTableName();
+		tablesToSelect = stageTable + " stage_ INNER JOIN " + table + " src_ on src_.uuid = stage_.record_uuid";
 
-		String tablesToSelect = stageTable + " stage_ INNER JOIN " + table + " src_ on src_.uuid = stage_.record_uuid";
-
-		String simplePk = tableConfiguration.getTableAlias() + "."
+		simplePk = tableConfiguration.getTableAlias() + "."
 				+ tableConfiguration.getPrimaryKey().retrieveSimpleKeyColumnName();
 
 		sql += " SELECT " + simplePk + " object_id \n";
@@ -407,13 +418,17 @@ public class DatabaseObjectDAO extends BaseDAO {
 	}
 
 	public static void remove(EtlDatabaseObject record, Connection conn) throws DBException {
+		Object[] params;
+		TableConfiguration conf;
+		String sql;
+
 		record.loadObjectIdData(record.getRelatedConfiguration().requireRelatedTableConf());
 
-		Object[] params = record.getObjectId().parseValuesToArray();
+		params = record.getObjectId().parseValuesToArray();
 
-		TableConfiguration conf = record.getRelatedConfiguration().requireRelatedTableConf();
+		conf = record.getRelatedConfiguration().requireRelatedTableConf();
 
-		String sql = " DELETE" + " FROM " + conf.getFullTableName() + " WHERE  "
+		sql = " DELETE" + " FROM " + conf.getFullTableName() + " WHERE  "
 				+ record.getObjectId().parseToParametrizedStringConditionWithoutAlias();
 
 		executeQueryWithRetryOnError(sql, params, conn);
@@ -432,13 +447,15 @@ public class DatabaseObjectDAO extends BaseDAO {
 		Object[] params = { parentOriginId, appOriginCode };
 
 		String sql = " SELECT count(*) value";
+		SimpleValue v;
+
 		sql += " FROM  	" + tableConfiguration.getTableName() + " INNER JOIN "
 				+ tableConfiguration.generateFullSrcStageTableName() + " ON record_destination_id = "
 				+ tableConfiguration.getPrimaryKey() + "\n";
 		sql += " WHERE 	" + parentField + " = ? ";
 		sql += "			AND record_origin_location_code = ? ";
 
-		SimpleValue v = find(SimpleValue.class, sql, params, conn);
+		v = find(SimpleValue.class, sql, params, conn);
 
 		return v.intValue();
 	}
@@ -462,6 +479,7 @@ public class DatabaseObjectDAO extends BaseDAO {
 		Object[] params = { parentOriginId, appOriginCode };
 
 		String sql = " SELECT * ";
+
 		sql += " FROM  	" + tableConfiguration.getTableName() + " INNER JOIN "
 				+ tableConfiguration.generateFullSrcStageTableName() + " ON record_uuid = uuid\n";
 		sql += " WHERE 	" + parentField + " = ? ";
@@ -514,10 +532,13 @@ public class DatabaseObjectDAO extends BaseDAO {
 	}
 
 	public static void insert(List<EtlDatabaseObject> objects, Connection conn) throws DBException {
-		if (utilities.listHasNoElement(objects))
-			return;
+		TableConfiguration tabConf;
 
-		TableConfiguration tabConf = objects.get(0).getRelatedConfiguration().requireRelatedTableConf();
+		if (utilities.listHasNoElement(objects)) {
+			return;
+		}
+
+		tabConf = objects.get(0).getRelatedConfiguration().requireRelatedTableConf();
 
 		insert(objects, tabConf, conn);
 	}
@@ -536,17 +557,19 @@ public class DatabaseObjectDAO extends BaseDAO {
 			throws DBException {
 		EtlOperationResultHeader<EtlDatabaseObject> result = new EtlOperationResultHeader<>(
 				new IntervalExtremeRecord());
+		List<EtlDatabaseObject> recordsToInsert;
+		String sql = null;
+		String values = "";
 
-		if (utilities.listHasNoElement(objects))
+		if (utilities.listHasNoElement(objects)) {
 			return result;
+		}
 
-		List<EtlDatabaseObject> recordsToInsert = collectRecordsEligibleForInsert(objects);
+		recordsToInsert = collectRecordsEligibleForInsert(objects);
 
 		if (recordsToInsert.isEmpty()) {
 			return result;
 		}
-
-		String sql = null;
 
 		if (tabConf.includePrimaryKeyOnInsert()) {
 			sql = recordsToInsert.get(0).getInsertSQLWithObjectId().split("VALUES")[0];
@@ -563,8 +586,6 @@ public class DatabaseObjectDAO extends BaseDAO {
 		Object[] params = {};
 
 		sql = sql.toLowerCase();
-
-		String values = "";
 
 		for (EtlDatabaseObject record : recordsToInsert) {
 			record.loadObjectIdData(tabConf);
@@ -584,10 +605,12 @@ public class DatabaseObjectDAO extends BaseDAO {
 			sql += utilities.removeLastChar(values);
 
 			try {
+				List<Long> ids;
+
 				LOG.trace("Executing insertion of " + recordsToInsert.size() + " " + tabConf.getTableName()
 						+ " Using query\n\n" + utilities.garantirXCaracteres(sql, 250));
 
-				List<Long> ids = executeQueryWithRetryOnError(sql, params, conn);
+				ids = executeQueryWithRetryOnError(sql, params, conn);
 
 				assignGeneratedIdsAfterBatchInsert(recordsToInsert, tabConf, ids);
 
@@ -717,8 +740,13 @@ public class DatabaseObjectDAO extends BaseDAO {
 
 	public static Integer getAvaliableObjectId(TableConfiguration tabConf, Integer maxAcceptableId, Connection conn)
 			throws DBException {
-		if (maxAcceptableId <= 0)
+		String pkName;
+		String sql = "";
+		EtlDatabaseObject maxObj;
+
+		if (maxAcceptableId <= 0) {
 			throw new ForbiddenOperationException("There was not find any avaliable id for " + tabConf.getTableName());
+		}
 
 		if (tabConf.getPrimaryKey().isCompositeKey()) {
 			throw new ForbiddenOperationException("The key for table " + tabConf.getTableName()
@@ -729,14 +757,12 @@ public class DatabaseObjectDAO extends BaseDAO {
 			throw new ForbiddenOperationException("The key should be numeric...!");
 		}
 
-		String pkName = tabConf.getPrimaryKey().retrieveSimpleKey().getName();
-
-		String sql = "";
+		pkName = tabConf.getPrimaryKey().retrieveSimpleKey().getName();
 
 		sql += " SELECT max(" + pkName + ") " + pkName + " \n";
 		sql += " FROM  	" + tabConf.getTableName() + ";\n";
 
-		EtlDatabaseObject maxObj = find(GenericDatabaseObject.class, sql, null, conn);
+		maxObj = find(GenericDatabaseObject.class, sql, null, conn);
 
 		if (maxObj != null) {
 
@@ -748,8 +774,9 @@ public class DatabaseObjectDAO extends BaseDAO {
 
 				if (getByOid(tabConf, oid, conn) == null) {
 					return maxAcceptableId - 1;
-				} else
+				} else {
 					return getAvaliableObjectId(tabConf, maxAcceptableId - 1, conn);
+				}
 			}
 		} else {
 			return maxAcceptableId;
@@ -770,13 +797,15 @@ public class DatabaseObjectDAO extends BaseDAO {
 			throws DBException, ForbiddenOperationException {
 
 		String sql = "";
+		SimpleValue v;
+
 		sql += " SELECT " + function + "(" + tableConf.getPrimaryKey().asSimpleKey().getName() + ") value\n";
 		sql += " FROM " + tableConf.getTableName() + "\n";
 		sql += " WHERE 1 = 1;";
 
 		Object[] params = {};
 
-		SimpleValue v = find(SimpleValue.class, sql, params, conn);
+		v = find(SimpleValue.class, sql, params, conn);
 
 		return v != null && v.hasValue() ? v.IntegerValue() : 0;
 	}
@@ -796,13 +825,14 @@ public class DatabaseObjectDAO extends BaseDAO {
 
 		SearchClauses<EtlDatabaseObject> searchClauses = searchParams.generateSearchClauses(null, null, null, conn,
 				null);
+		SimpleValue v;
 
 		searchClauses.setColumnsToSelect(
 				function + "(" + searchParams.getConfig().requireJdbcPrimaryDataSource().getPrimaryKey() + ") value");
 
 		Object[] params = {};
 
-		SimpleValue v = find(SimpleValue.class, searchClauses.generateSQL(conn), params, conn);
+		v = find(SimpleValue.class, searchClauses.generateSQL(conn), params, conn);
 
 		return v != null && v.hasValue() ? v.IntegerValue() : 0;
 	}
@@ -828,15 +858,15 @@ public class DatabaseObjectDAO extends BaseDAO {
 
 		String tablesToSelect = stageTable + " src_ INNER JOIN " + tableConfiguration.generateTableNameWithAlias()
 				+ "  ON " + tableConfiguration.getTableAlias() + ".uuid = src_.record_uuid";
+		String startingClause = "1 != 1 ";
+		String dateVoidedClause = "";
+		String dateChangedClause = "";
+		String simpleKey;
 
 		if (tableConfiguration.useSharedPKKey()) {
 			tablesToSelect += "INNER JOIN " + tableConfiguration.getSharedTableConf(conn).generateTableNameWithAlias()
 					+ " ON " + tableConfiguration.getSharedKeyRefInfo(conn).generateJoinCondition();
 		}
-
-		String startingClause = "1 != 1 ";
-		String dateVoidedClause = "";
-		String dateChangedClause = "";
 
 		if (!tableConfiguration.hasNoDateVoidedField()) {
 			dateVoidedClause += " or (dest_.date_voided is null and src_.record_date_voided is not null) ";
@@ -850,7 +880,7 @@ public class DatabaseObjectDAO extends BaseDAO {
 			dateChangedClause += " or (dest_.date_changed < src_.record_date_changed)";
 		}
 
-		String simpleKey = tableConfiguration.getPrimaryKey().retrieveSimpleKeyColumnName();
+		simpleKey = tableConfiguration.getPrimaryKey().retrieveSimpleKeyColumnName();
 
 		sql += " SELECT " + simpleKey + " object_id \n";
 		sql += " FROM  	" + table + "\n";
@@ -925,15 +955,15 @@ public class DatabaseObjectDAO extends BaseDAO {
 
 		String tablesToSelect = stageTable + " src_ INNER JOIN " + tableConfiguration.generateTableNameWithAlias()
 				+ "  on " + tableConfiguration.getTableAlias() + ".uuid = src_.record_uuid";
+		String startingClause = "1 != 1 ";
+		String dateVoidedClause = "";
+		String dateChangedClause = "";
 
 		if (tableConfiguration.useSharedPKKey()) {
 			tablesToSelect += "\n INNER JOIN "
 					+ tableConfiguration.getSharedTableConf(conn).generateTableNameWithAlias() + " ON "
 					+ tableConfiguration.getSharedKeyRefInfo(conn).generateJoinCondition();
 		}
-		String startingClause = "1 != 1 ";
-		String dateVoidedClause = "";
-		String dateChangedClause = "";
 
 		if (!tableConfiguration.hasNoDateVoidedField()) {
 			dateVoidedClause += " or (dest_.date_voided is null and src_.record_date_voided is not null) ";
@@ -1006,8 +1036,9 @@ public class DatabaseObjectDAO extends BaseDAO {
 		for (EtlDatabaseObject record : objects) {
 			EtlDatabaseObject recordOnDB = DatabaseObjectDAO.getByOid(dstConf, record.getObjectId(), conn);
 
-			if (recordOnDB == null)
+			if (recordOnDB == null) {
 				throw new ForbiddenOperationException("Atempt to update not existing record: " + record);
+			}
 
 			if (dstConf.hasActionWhenRecordIdIsSet() && dstConf.getIdentifiedRecordAction().isNone()) {
 				continue;

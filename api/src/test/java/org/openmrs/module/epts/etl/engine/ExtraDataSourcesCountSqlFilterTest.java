@@ -13,29 +13,6 @@ import org.openmrs.module.epts.etl.conf.types.ExtraDataSourcesCountMode;
 
 public class ExtraDataSourcesCountSqlFilterTest {
 
-	private static JdbcTablePrimaryDataSourceConfiguration primary(String alias, String... fields) {
-		List<String> fieldList = Arrays.asList(fields);
-
-		return new JdbcTablePrimaryDataSourceConfiguration() {
-
-			@Override
-			public String getTableAlias() {
-				return alias;
-			}
-
-			@Override
-			public Boolean containsField(String fieldName) {
-				return fieldList.contains(fieldName);
-			}
-		};
-	}
-
-	private static QueryDataSourceConfig query(String sql) {
-		QueryDataSourceConfig ds = new QueryDataSourceConfig();
-		ds.setQuery(sql);
-		return ds;
-	}
-
 	@Test
 	public void shouldReplaceParametersWithMainSourceColumns() {
 		String condition = ExtraDataSourcesCountSqlFilter.translateQueryDataSource(
@@ -75,5 +52,29 @@ public class ExtraDataSourcesCountSqlFilterTest {
 				ExtraDataSourcesCountMode.resolve(null, ExtraDataSourcesCountMode.SQL));
 		assertEquals(ExtraDataSourcesCountMode.EVALUATE,
 				ExtraDataSourcesCountMode.resolve(ExtraDataSourcesCountMode.EVALUATE, ExtraDataSourcesCountMode.SQL));
+	}
+
+	private static JdbcTablePrimaryDataSourceConfiguration primary(String alias, String... fields) {
+		List<String> fieldList = Arrays.asList(fields);
+
+		return new JdbcTablePrimaryDataSourceConfiguration() {
+
+			@Override
+			public String getTableAlias() {
+				return alias;
+			}
+
+			@Override
+			public Boolean containsField(String fieldName) {
+				return fieldList.contains(fieldName);
+			}
+		};
+	}
+
+	private static QueryDataSourceConfig query(String sql) {
+		QueryDataSourceConfig ds = new QueryDataSourceConfig();
+
+		ds.setQuery(sql);
+		return ds;
 	}
 }

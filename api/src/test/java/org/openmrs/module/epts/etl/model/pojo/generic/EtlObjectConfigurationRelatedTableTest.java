@@ -25,6 +25,7 @@ class EtlObjectConfigurationRelatedTableTest {
 	void shouldResolveTheJdbcAdapterFromALogicalDestination() {
 		EtlDestinationConfiguration destination = new EtlDestinationConfiguration();
 		JdbcTableDestinationConfiguration table = new JdbcTableDestinationConfiguration();
+
 		destination.setTableDataDestination(table);
 
 		assertSame(table, destination.retrieveRelatedTableConf());

@@ -8,13 +8,15 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Handles the "@column" parameters of the query of an external data source restricted by localKeys:
- * each parameter is replaced by a list of "?" (one per value of the batch).
+ * Handles the "@column" parameters of the query of an external data source
+ * restricted by localKeys: each parameter is replaced by a list of "?" (one per
+ * value of the batch).
  */
 public final class ExternalDataSourceQueryParams {
 
 	/**
-	 * "@name" not preceded by another "@" (MySQL system variables) or by a word character (emails)
+	 * "@name" not preceded by another "@" (MySQL system variables) or by a word
+	 * character (emails)
 	 */
 	private static final Pattern PARAM = Pattern.compile("(?<![@\\w])@([A-Za-z_][A-Za-z0-9_]*)");
 
@@ -22,17 +24,18 @@ public final class ExternalDataSourceQueryParams {
 	}
 
 	/**
-	 * @return the names of the parameters of the query, in order of occurrence (lower case, with
-	 *         repetitions)
+	 * @return the names of the parameters of the query, in order of occurrence
+	 *         (lower case, with repetitions)
 	 */
 	public static List<String> extractParams(String query) {
 		List<String> params = new ArrayList<>();
+		Matcher m;
 
 		if (query == null) {
 			return params;
 		}
 
-		Matcher m = PARAM.matcher(query);
+		m = PARAM.matcher(query);
 
 		while (m.find()) {
 			params.add(m.group(1).toLowerCase());
@@ -42,11 +45,12 @@ public final class ExternalDataSourceQueryParams {
 	}
 
 	/**
-	 * Replaces each parameter by a list of "?", with as many elements as the values of the parameter on
-	 * the batch.
+	 * Replaces each parameter by a list of "?", with as many elements as the values
+	 * of the parameter on the batch.
 	 *
-	 * @param query the query
-	 * @param valuesByParam the values of each parameter (lower case name) on the batch
+	 * @param query         the query
+	 * @param valuesByParam the values of each parameter (lower case name) on the
+	 *                      batch
 	 * @return the expanded query
 	 */
 	public static String expand(String query, Map<String, List<Object>> valuesByParam) {
@@ -68,8 +72,9 @@ public final class ExternalDataSourceQueryParams {
 	}
 
 	/**
-	 * @return the values to bind on the expanded query, in the order of the "?". A parameter without
-	 *         values is bound to a single null (so "in (@x)" matches nothing)
+	 * @return the values to bind on the expanded query, in the order of the "?". A
+	 *         parameter without values is bound to a single null (so "in (@x)"
+	 *         matches nothing)
 	 */
 	public static List<Object> generateBindings(String query, Map<String, List<Object>> valuesByParam) {
 		List<Object> bindings = new ArrayList<>();

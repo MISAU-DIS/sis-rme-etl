@@ -30,6 +30,10 @@ public class DatabaseModelGenerationController extends OperationController<Datab
 		super(processController, operationConfig);
 	}
 
+	public EtlConfiguration getEtlConfiguration() {
+		return super.getProcessController().getRelatedEtlConf();
+	}
+
 	@Override
 	public TaskProcessor<DatabaseModelGenerationRecord> initRelatedTaskProcessor(
 			Engine<DatabaseModelGenerationRecord> monitor, IntervalExtremeRecord limits, boolean runningInConcurrency) {
@@ -60,10 +64,6 @@ public class DatabaseModelGenerationController extends OperationController<Datab
 		return false;
 	}
 
-	public EtlConfiguration getEtlConfiguration() {
-		return getProcessController().getRelatedEtlConf();
-	}
-
 	@Override
 	public boolean canBeRunInMultipleEngines() {
 		return false;
@@ -71,13 +71,13 @@ public class DatabaseModelGenerationController extends OperationController<Datab
 
 	@Override
 	public void onFinish() {
-		getEtlConfiguration().setDatabaseModelRegenerationMode(false);
+		this.getEtlConfiguration().setDatabaseModelRegenerationMode(false);
 		super.onFinish();
 	}
 
 	@Override
 	public void onStop() {
-		getEtlConfiguration().setDatabaseModelRegenerationMode(false);
+		this.getEtlConfiguration().setDatabaseModelRegenerationMode(false);
 		super.onStop();
 	}
 

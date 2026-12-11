@@ -7,8 +7,6 @@ public interface EtlException {
 
 	String getLocalizedMessage();
 
-	void printStackTrace();
-
 	Throwable getException();
 
 	ActionOnEtlIssue getAction();
@@ -16,4 +14,6 @@ public interface EtlException {
 	EtlObject getEtlObject();
 
 	String getSuperLocalizedMessage();
+
+	void printStackTrace();
 }

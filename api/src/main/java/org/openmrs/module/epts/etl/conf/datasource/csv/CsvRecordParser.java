@@ -27,24 +27,26 @@ public final class CsvRecordParser {
 	}
 
 	public List<EtlDatabaseObject> parse(Path path) throws IOException {
-		List<List<String>> rows = readRows(path);
-		List<Field> fields = configuration.getFields();
-		Map<String, Integer> columns = resolveColumns(rows, fields, path);
-		int firstRecord = configuration.getHasHeader() == null || configuration.getHasHeader() ? 1 : 0;
+		List<List<String>> rows = this.readRows(path);
+		List<Field> fields = this.configuration.getFields();
+		Map<String, Integer> columns = this.resolveColumns(rows, fields, path);
+		int firstRecord = this.configuration.getHasHeader() == null || this.configuration.getHasHeader() ? 1 : 0;
 		List<EtlDatabaseObject> records = new ArrayList<>();
 
 		for (int rowIndex = firstRecord; rowIndex < rows.size(); rowIndex++) {
 			List<String> row = rows.get(rowIndex);
+			EtlDatabaseObject record;
 
-			if (isBlank(row)) {
+			if (this.isBlank(row)) {
 				continue;
 			}
+
 			if (row.size() != columns.size()) {
-				throw new EtlConfException("CSV record " + (rowIndex - firstRecord + 1) + " of " + path
-						+ " has " + row.size() + " columns; expected " + columns.size());
+				throw new EtlConfException("CSV record " + (rowIndex - firstRecord + 1) + " of " + path + " has "
+						+ row.size() + " columns; expected " + columns.size());
 			}
 
-			EtlDatabaseObject record = configuration.createRecordInstance();
+			record = this.configuration.createRecordInstance();
 
 			for (Field field : fields) {
 				int column = columns.get(field.getName());
@@ -71,12 +73,13 @@ public final class CsvRecordParser {
 	}
 
 	public long count(Path path) throws IOException {
-		List<List<String>> rows = readRows(path);
-		int firstRecord = configuration.getHasHeader() == null || configuration.getHasHeader() ? 1 : 0;
+		List<List<String>> rows = this.readRows(path);
+		int firstRecord = this.configuration.getHasHeader() == null || this.configuration.getHasHeader() ? 1 : 0;
 		long count = 0;
 
 		for (int index = firstRecord; index < rows.size(); index++) {
-			if (!isBlank(rows.get(index))) {
+
+			if (!this.isBlank(rows.get(index))) {
 				count++;
 			}
 		}
@@ -85,40 +88,50 @@ public final class CsvRecordParser {
 	}
 
 	private Map<String, Integer> resolveColumns(List<List<String>> rows, List<Field> fields, Path path) {
+		Map<String, Integer> columns;
+
 		if (fields == null || fields.isEmpty()) {
 			throw new EtlConfException("source.csvDataSource.fields is required");
 		}
 
-		Map<String, Integer> columns = new HashMap<>();
+		columns = new HashMap<>();
 
-		if (configuration.getHasHeader() == null || configuration.getHasHeader()) {
+		if (this.configuration.getHasHeader() == null || this.configuration.getHasHeader()) {
+			Set<String> knownFields;
+			List<String> header;
+
 			if (rows.isEmpty()) {
 				return columns;
 			}
 
-			Set<String> knownFields = new HashSet<>();
+			knownFields = new HashSet<>();
+
 			for (Field field : fields) {
 				knownFields.add(field.getName());
 			}
 
-			List<String> header = rows.get(0);
+			header = rows.get(0);
+
 			for (int index = 0; index < header.size(); index++) {
-				String name = stripBom(header.get(index)).trim();
+				String name = this.stripBom(header.get(index)).trim();
 
 				if (!knownFields.contains(name)) {
 					throw new EtlConfException("Unknown CSV column '" + name + "' in " + path);
 				}
+
 				if (columns.put(name, index) != null) {
 					throw new EtlConfException("Duplicated CSV column '" + name + "' in " + path);
 				}
 			}
 
 			for (Field field : fields) {
+
 				if (!columns.containsKey(field.getName())) {
 					throw new EtlConfException("CSV column '" + field.getName() + "' was not found in " + path);
 				}
 			}
 		} else {
+
 			for (int index = 0; index < fields.size(); index++) {
 				columns.put(fields.get(index).getName(), index);
 			}
@@ -128,15 +141,15 @@ public final class CsvRecordParser {
 	}
 
 	private List<List<String>> readRows(Path path) throws IOException {
-		char delimiter = requiredCharacter(configuration.getDelimiter(), "delimiter");
-		char quote = requiredCharacter(configuration.getQuote(), "quote");
-		Character escape = optionalCharacter(configuration.getEscape(), "escape");
+		char delimiter = this.requiredCharacter(this.configuration.getDelimiter(), "delimiter");
+		char quote = this.requiredCharacter(this.configuration.getQuote(), "quote");
+		Character escape = this.optionalCharacter(this.configuration.getEscape(), "escape");
 		Charset charset;
 
 		try {
-			charset = Charset.forName(configuration.getCharset());
+			charset = Charset.forName(this.configuration.getCharset());
 		} catch (RuntimeException exception) {
-			throw new EtlConfException("Unsupported CSV charset '" + configuration.getCharset() + "'", exception);
+			throw new EtlConfException("Unsupported CSV charset '" + this.configuration.getCharset() + "'", exception);
 		}
 
 		try (Reader reader = Files.newBufferedReader(path, charset)) {
@@ -150,19 +163,25 @@ public final class CsvRecordParser {
 				char character = (char) current;
 
 				if (quoted) {
+
 					if (character == quote) {
+						int next;
+
 						reader.mark(1);
-						int next = reader.read();
+						next = reader.read();
+
 						if (next == quote) {
 							value.append(quote);
 						} else {
 							quoted = false;
+
 							if (next >= 0) {
 								reader.reset();
 							}
 						}
 					} else if (escape != null && character == escape) {
 						int next = reader.read();
+
 						if (next < 0) {
 							value.append(character);
 						} else {
@@ -177,9 +196,13 @@ public final class CsvRecordParser {
 					row.add(value.toString());
 					value.setLength(0);
 				} else if (character == '\n' || character == '\r') {
+
 					if (character == '\r') {
+						int next;
+
 						reader.mark(1);
-						int next = reader.read();
+						next = reader.read();
+
 						if (next != '\n' && next >= 0) {
 							reader.reset();
 						}
@@ -196,6 +219,7 @@ public final class CsvRecordParser {
 			if (quoted) {
 				throw new EtlConfException("Unclosed quoted CSV value in " + path);
 			}
+
 			if (value.length() > 0 || !row.isEmpty()) {
 				row.add(value.toString());
 				rows.add(row);
@@ -206,7 +230,8 @@ public final class CsvRecordParser {
 	}
 
 	private char requiredCharacter(String value, String property) {
-		Character character = optionalCharacter(value, property);
+		Character character = this.optionalCharacter(value, property);
+
 		if (character == null) {
 			throw new EtlConfException("CSV " + property + " must contain exactly one character");
 		}
@@ -214,9 +239,11 @@ public final class CsvRecordParser {
 	}
 
 	private Character optionalCharacter(String value, String property) {
+
 		if (value == null || value.isEmpty()) {
 			return null;
 		}
+
 		if (value.length() != 1) {
 			throw new EtlConfException("CSV " + property + " must contain exactly one character");
 		}

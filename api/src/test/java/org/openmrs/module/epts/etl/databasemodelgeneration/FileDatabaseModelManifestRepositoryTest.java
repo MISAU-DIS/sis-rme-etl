@@ -23,13 +23,14 @@ public class FileDatabaseModelManifestRepositoryTest {
 	@Test
 	public void shouldRecordSortAndReplaceManifestEntries() throws Exception {
 		FileDatabaseModelManifestRepository repository = new FileDatabaseModelManifestRepository(
-				temporaryFolder.newFolder("schema-metadata"));
+				this.temporaryFolder.newFolder("schema-metadata"));
+		DatabaseModelManifest manifest;
 
 		repository.record(new DatabaseModelManifest.Entry("source|mysql|z", "model.Z"));
 		repository.record(new DatabaseModelManifest.Entry("source|mysql|a", "model.A"));
 		repository.record(new DatabaseModelManifest.Entry("source|mysql|z", "model.NewZ"));
 
-		DatabaseModelManifest manifest = repository.read();
+		manifest = repository.read();
 		assertEquals(DatabaseModelManifest.CURRENT_FORMAT_VERSION, manifest.getFormatVersion());
 		assertEquals(2, manifest.getEntries().size());
 		assertEquals("source|mysql|a", manifest.getEntries().get(0).getMetadataKey());
@@ -40,15 +41,16 @@ public class FileDatabaseModelManifestRepositoryTest {
 
 	@Test
 	public void shouldCoordinateConcurrentWritersAcrossRepositoryInstances() throws Exception {
-		File directory = temporaryFolder.newFolder("concurrent-schema-metadata");
+		File directory = this.temporaryFolder.newFolder("concurrent-schema-metadata");
 		FileDatabaseModelManifestRepository first = new FileDatabaseModelManifestRepository(directory);
 		FileDatabaseModelManifestRepository second = new FileDatabaseModelManifestRepository(directory);
 		CountDownLatch start = new CountDownLatch(1);
 		ExecutorService executor = Executors.newFixedThreadPool(2);
 
 		try {
-			Future<?> firstWriter = executor.submit(() -> recordEntries(first, "source", start));
-			Future<?> secondWriter = executor.submit(() -> recordEntries(second, "destination", start));
+			Future<?> firstWriter = executor.submit(() -> this.recordEntries(first, "source", start));
+			Future<?> secondWriter = executor.submit(() -> this.recordEntries(second, "destination", start));
+
 			start.countDown();
 			firstWriter.get();
 			secondWriter.get();
@@ -60,11 +62,12 @@ public class FileDatabaseModelManifestRepositoryTest {
 	}
 
 	private void recordEntries(FileDatabaseModelManifestRepository repository, String model, CountDownLatch start) {
+
 		try {
 			start.await();
+
 			for (int index = 0; index < 20; index++) {
-				repository.record(new DatabaseModelManifest.Entry(model + "|table-" + index,
-						model + ".Table" + index));
+				repository.record(new DatabaseModelManifest.Entry(model + "|table-" + index, model + ".Table" + index));
 			}
 		} catch (Exception exception) {
 			throw new RuntimeException(exception);

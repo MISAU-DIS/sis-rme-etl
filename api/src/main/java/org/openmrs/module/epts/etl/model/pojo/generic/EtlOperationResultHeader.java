@@ -33,7 +33,9 @@ public class EtlOperationResultHeader<T extends EtlDatabaseObject> {
 	private static CommonUtilities utilities = CommonUtilities.getInstance();
 
 	private final Map<ResultRecordKey, EtlOperationResultItemType> categoryByRecord = new HashMap<>();
+
 	private final Map<EtlDatabaseObject, ResultRecordKey> identityByInstance = new IdentityHashMap<>();
+
 	private final EnumMap<EtlOperationResultItemType, LinkedHashMap<ResultRecordKey, EtlOperationItemResult<T>>> recordsByType = new EnumMap<>(
 			EtlOperationResultItemType.class);
 
@@ -53,62 +55,20 @@ public class EtlOperationResultHeader<T extends EtlDatabaseObject> {
 	}
 
 	public EtlOperationResultHeader(List<T> recordsWithNoError) {
-		addSuccessfulRecords(recordsWithNoError);
+		this.addSuccessfulRecords(recordsWithNoError);
 	}
 
 	public List<EtlDatabaseObject> getProcessedRecords() {
-		return Collections.unmodifiableList(new ArrayList<>(processedRecords));
+		return Collections.unmodifiableList(new ArrayList<>(this.processedRecords));
 	}
 
 	public void setProcessedRecords(List<EtlDatabaseObject> processedRecords) {
 		this.processedRecords.clear();
-		addProcessedRecords(processedRecords);
-	}
-
-	public List<EtlOperationItemResult<T>> getRecordsWithUnexpectedErrors() {
-		return snapshot(EtlOperationResultItemType.UNEXPECTED_ERRORS);
-	}
-
-	public void setRecordsWithUnexpectedErrors(List<EtlOperationItemResult<T>> recordsWithUnexpectedErrors) {
-		replaceCategory(EtlOperationResultItemType.UNEXPECTED_ERRORS, recordsWithUnexpectedErrors);
-	}
-
-	public List<EtlOperationItemResult<T>> getRecordsWithResolvedInconsistences() {
-		return snapshot(EtlOperationResultItemType.RESOLVED_INCONSISTENCES);
-	}
-
-	public void setRecordsWithResolvedInconsistence(List<EtlOperationItemResult<T>> recordsWithResolvedInconsistence) {
-		replaceCategory(EtlOperationResultItemType.RESOLVED_INCONSISTENCES, recordsWithResolvedInconsistence);
-	}
-
-	public List<EtlOperationItemResult<T>> getRecordsWithUnresolvedInconsistences() {
-		return snapshot(EtlOperationResultItemType.UNRESOLVED_INCONSISTENCES);
-	}
-
-	public void setRecordsWithUnresolvedInconsistence(
-			List<EtlOperationItemResult<T>> recordsWithUnresolvedInconsistence) {
-		replaceCategory(EtlOperationResultItemType.UNRESOLVED_INCONSISTENCES, recordsWithUnresolvedInconsistence);
-	}
-
-	public List<EtlOperationItemResult<T>> getRecordsWithRecursiveRelashionship() {
-		return snapshot(EtlOperationResultItemType.RECURSIVE_RELATIONSHIPS);
-	}
-
-	public void setRecordsWithRecursiveRelashionship(
-			List<EtlOperationItemResult<T>> recordsWithRecursiveRelashionship) {
-		replaceCategory(EtlOperationResultItemType.RECURSIVE_RELATIONSHIPS, recordsWithRecursiveRelashionship);
-	}
-
-	public List<EtlOperationItemResult<T>> getRecordsWithNoError() {
-		return snapshot(EtlOperationResultItemType.NO_ERROR);
-	}
-
-	public void setRecordsWithNoError(List<EtlOperationItemResult<T>> recordsWithNoError) {
-		replaceCategory(EtlOperationResultItemType.NO_ERROR, recordsWithNoError);
+		this.addProcessedRecords(processedRecords);
 	}
 
 	public Exception getFatalException() {
-		return fatalException;
+		return this.fatalException;
 	}
 
 	public void setFatalException(Exception fatalException) {
@@ -116,44 +76,86 @@ public class EtlOperationResultHeader<T extends EtlDatabaseObject> {
 	}
 
 	public IntervalExtremeRecord getInterval() {
-		return interval;
+		return this.interval;
 	}
 
 	public void setInterval(IntervalExtremeRecord interval) {
 		this.interval = interval;
 	}
 
+	public List<EtlOperationItemResult<T>> getRecordsWithUnexpectedErrors() {
+		return this.snapshot(EtlOperationResultItemType.UNEXPECTED_ERRORS);
+	}
+
+	public void setRecordsWithUnexpectedErrors(List<EtlOperationItemResult<T>> recordsWithUnexpectedErrors) {
+		this.replaceCategory(EtlOperationResultItemType.UNEXPECTED_ERRORS, recordsWithUnexpectedErrors);
+	}
+
+	public List<EtlOperationItemResult<T>> getRecordsWithResolvedInconsistences() {
+		return this.snapshot(EtlOperationResultItemType.RESOLVED_INCONSISTENCES);
+	}
+
+	public void setRecordsWithResolvedInconsistence(List<EtlOperationItemResult<T>> recordsWithResolvedInconsistence) {
+		this.replaceCategory(EtlOperationResultItemType.RESOLVED_INCONSISTENCES, recordsWithResolvedInconsistence);
+	}
+
+	public List<EtlOperationItemResult<T>> getRecordsWithUnresolvedInconsistences() {
+		return this.snapshot(EtlOperationResultItemType.UNRESOLVED_INCONSISTENCES);
+	}
+
+	public void setRecordsWithUnresolvedInconsistence(
+			List<EtlOperationItemResult<T>> recordsWithUnresolvedInconsistence) {
+		this.replaceCategory(EtlOperationResultItemType.UNRESOLVED_INCONSISTENCES, recordsWithUnresolvedInconsistence);
+	}
+
+	public List<EtlOperationItemResult<T>> getRecordsWithRecursiveRelashionship() {
+		return this.snapshot(EtlOperationResultItemType.RECURSIVE_RELATIONSHIPS);
+	}
+
+	public void setRecordsWithRecursiveRelashionship(
+			List<EtlOperationItemResult<T>> recordsWithRecursiveRelashionship) {
+		this.replaceCategory(EtlOperationResultItemType.RECURSIVE_RELATIONSHIPS, recordsWithRecursiveRelashionship);
+	}
+
+	public List<EtlOperationItemResult<T>> getRecordsWithNoError() {
+		return this.snapshot(EtlOperationResultItemType.NO_ERROR);
+	}
+
+	public void setRecordsWithNoError(List<EtlOperationItemResult<T>> recordsWithNoError) {
+		this.replaceCategory(EtlOperationResultItemType.NO_ERROR, recordsWithNoError);
+	}
+
 	public boolean hasFatalException() {
-		return getFatalException() != null;
+		return this.getFatalException() != null;
 	}
 
 	public boolean hasRecordsWithUnexpectedErrors() {
-		return !bucket(EtlOperationResultItemType.UNEXPECTED_ERRORS).isEmpty();
+		return !this.bucket(EtlOperationResultItemType.UNEXPECTED_ERRORS).isEmpty();
 	}
 
 	public boolean hasRecordsWithRecursiveRelashionships() {
-		return !bucket(EtlOperationResultItemType.RECURSIVE_RELATIONSHIPS).isEmpty();
+		return !this.bucket(EtlOperationResultItemType.RECURSIVE_RELATIONSHIPS).isEmpty();
 	}
 
 	public boolean hasRecordsWithResolvedInconsistences() {
-		return !bucket(EtlOperationResultItemType.RESOLVED_INCONSISTENCES).isEmpty();
+		return !this.bucket(EtlOperationResultItemType.RESOLVED_INCONSISTENCES).isEmpty();
 	}
 
 	public boolean hasRecordsWithUnresolvedInconsistences() {
-		return !bucket(EtlOperationResultItemType.UNRESOLVED_INCONSISTENCES).isEmpty();
+		return !this.bucket(EtlOperationResultItemType.UNRESOLVED_INCONSISTENCES).isEmpty();
 	}
 
 	public boolean hasRecordsWithNoError() {
-		return !bucket(EtlOperationResultItemType.NO_ERROR).isEmpty();
+		return !this.bucket(EtlOperationResultItemType.NO_ERROR).isEmpty();
 	}
 
 	public boolean hasFatalError() throws DBException {
 
-		if (getFatalException() != null) {
+		if (this.getFatalException() != null) {
 			return true;
 		} else {
 
-			return hasRecordsWithUnexpectedErrors();
+			return this.hasRecordsWithUnexpectedErrors();
 		}
 	}
 
@@ -163,76 +165,87 @@ public class EtlOperationResultHeader<T extends EtlDatabaseObject> {
 	 * incoming one adopted.
 	 */
 	public void addAllFromOtherResult(EtlOperationResultHeader<T> otherResult) {
-		if (otherResult == null || otherResult == this)
+
+		if (otherResult == null || otherResult == this) {
 			return;
+		}
 
 		for (EtlOperationResultItemType type : EtlOperationResultItemType.values()) {
 
 			for (Map.Entry<ResultRecordKey, EtlOperationItemResult<T>> entry : otherResult.bucket(type).entrySet()) {
 				EtlOperationItemResult<T> item = entry.getValue();
-				ResultRecordKey key = identityByInstance.get(item.getRecord());
-				if (key == null)
+				ResultRecordKey key = this.identityByInstance.get(item.getRecord());
+
+				if (key == null) {
 					key = entry.getKey();
-				put(key, item, type);
+				}
+				this.put(key, item, type);
 			}
 		}
-		if (fatalException == null)
-			fatalException = otherResult.fatalException;
+
+		if (this.fatalException == null) {
+			this.fatalException = otherResult.fatalException;
+		}
 	}
 
 	public void addSuccessfulRecords(Collection<? extends T> records) {
-		if (records != null)
+
+		if (records != null) {
+
 			for (T record : records)
-				addToRecordsWithNoError(record);
+				this.addToRecordsWithNoError(record);
+		}
 	}
 
 	public void addProcessedRecords(Collection<? extends EtlDatabaseObject> records) {
-		if (records != null)
-			processedRecords.addAll(records);
+
+		if (records != null) {
+			this.processedRecords.addAll(records);
+		}
 	}
 
 	public void addAllToRecordsWithNoError(List<EtlOperationItemResult<T>> records) {
-		addAll(records, EtlOperationResultItemType.NO_ERROR);
+		this.addAll(records, EtlOperationResultItemType.NO_ERROR);
 	}
 
 	private void addToRecordsWithNoError(EtlOperationItemResult<T> record) {
-		add(record, EtlOperationResultItemType.NO_ERROR);
+		this.add(record, EtlOperationResultItemType.NO_ERROR);
 	}
 
 	private void addToRecordsWithUnresolvedErrors(EtlOperationItemResult<T> records) {
-		add(records, EtlOperationResultItemType.UNEXPECTED_ERRORS);
+		this.add(records, EtlOperationResultItemType.UNEXPECTED_ERRORS);
 	}
 
 	public void addAllToRecordsWithResolvedInconsistences(EtlOperationItemResult<T> records) {
-		add(records, EtlOperationResultItemType.RESOLVED_INCONSISTENCES);
+		this.add(records, EtlOperationResultItemType.RESOLVED_INCONSISTENCES);
 	}
 
 	public void addAllToRecordsWithUnresolvedInconsistences(EtlOperationItemResult<T> records) {
-		add(records, EtlOperationResultItemType.UNRESOLVED_INCONSISTENCES);
+		this.add(records, EtlOperationResultItemType.UNRESOLVED_INCONSISTENCES);
 	}
 
 	public void addAllToRecordsWithRecursiveRelashionship(EtlOperationItemResult<T> records) {
-		add(records, EtlOperationResultItemType.RECURSIVE_RELATIONSHIPS);
+		this.add(records, EtlOperationResultItemType.RECURSIVE_RELATIONSHIPS);
 	}
 
 	public void addToRecordsWithNoError(T record) {
-		addToRecordsWithNoError(new EtlOperationItemResult<T>(record));
+		this.addToRecordsWithNoError(new EtlOperationItemResult<T>(record));
 	}
 
 	public void addToRecordsWithUnresolvedErrors(T record) {
-		addToRecordsWithUnresolvedErrors(new EtlOperationItemResult<T>(record));
+		this.addToRecordsWithUnresolvedErrors(new EtlOperationItemResult<T>(record));
 	}
 
 	public void addToRecordsWithUnresolvedErrors(T records, EtlException e) {
-		add(records, e);
+		this.add(records, e);
 	}
 
 	public void addToRecordsWithRecursiveRelashionship(T record) {
-		addAllToRecordsWithRecursiveRelashionship(new EtlOperationItemResult<T>(record));
+		this.addAllToRecordsWithRecursiveRelashionship(new EtlOperationItemResult<T>(record));
 	}
 
 	public void addToRecordsWithResolvedErrors(T record, InconsistenceInfo i) {
-		addOrUpdate(new EtlOperationItemResult<T>(record, i));
+		this.addOrUpdate(new EtlOperationItemResult<T>(record, i));
 	}
 
 	private void addAll(List<EtlOperationItemResult<T>> toAdd, EtlOperationResultItemType type) {
@@ -240,69 +253,76 @@ public class EtlOperationResultHeader<T extends EtlDatabaseObject> {
 		if (utilities.listHasElement(toAdd)) {
 
 			for (EtlOperationItemResult<T> rec : toAdd) {
-				add(rec, type);
+				this.add(rec, type);
 			}
 		}
 	}
 
 	private void add(EtlOperationItemResult<T> record, EtlOperationResultItemType type) {
-		ResultRecordKey key = identityByInstance.get(record.getRecord());
-		if (key == null)
+		ResultRecordKey key = this.identityByInstance.get(record.getRecord());
+
+		if (key == null) {
 			key = ResultRecordKey.of(record.getRecord());
-		put(key, record, type);
+		}
+		this.put(key, record, type);
 	}
 
 	private void put(ResultRecordKey key, EtlOperationItemResult<T> record, EtlOperationResultItemType type) {
 		EtlOperationItemResult<T> stored = record.copyWithType(type);
-		EtlOperationResultItemType previous = categoryByRecord.put(key, type);
-		if (previous != null)
-			bucket(previous).remove(key);
-		bucket(type).put(key, stored);
-		identityByInstance.put(record.getRecord(), key);
+		EtlOperationResultItemType previous = this.categoryByRecord.put(key, type);
+
+		if (previous != null) {
+			this.bucket(previous).remove(key);
+		}
+		this.bucket(type).put(key, stored);
+		this.identityByInstance.put(record.getRecord(), key);
 	}
 
 	private LinkedHashMap<ResultRecordKey, EtlOperationItemResult<T>> bucket(EtlOperationResultItemType type) {
-		return recordsByType.computeIfAbsent(type, ignored -> new LinkedHashMap<>());
+		return this.recordsByType.computeIfAbsent(type, ignored -> new LinkedHashMap<>());
 	}
 
 	private List<EtlOperationItemResult<T>> snapshot(EtlOperationResultItemType type) {
-		List<EtlOperationItemResult<T>> result = new ArrayList<>(bucket(type).size());
-		for (EtlOperationItemResult<T> item : bucket(type).values())
+		List<EtlOperationItemResult<T>> result = new ArrayList<>(this.bucket(type).size());
+
+		for (EtlOperationItemResult<T> item : this.bucket(type).values())
 			result.add(item.copyWithType(type));
 		return Collections.unmodifiableList(result);
 	}
 
 	private void replaceCategory(EtlOperationResultItemType type, List<EtlOperationItemResult<T>> records) {
-		for (ResultRecordKey key : bucket(type).keySet())
-			categoryByRecord.remove(key);
-		bucket(type).clear();
-		addAll(records, type);
+		for (ResultRecordKey key : this.bucket(type).keySet())
+			this.categoryByRecord.remove(key);
+		this.bucket(type).clear();
+		this.addAll(records, type);
 	}
 
 	private void add(T record, EtlException e) {
-		add(new EtlOperationItemResult<T>(record, e), EtlOperationResultItemType.UNEXPECTED_ERRORS);
+		this.add(new EtlOperationItemResult<T>(record, e), EtlOperationResultItemType.UNEXPECTED_ERRORS);
 	}
 
 	public void addOrUpdate(EtlOperationItemResult<T> resultItem) {
-		if (!resultItem.hasType())
-			throw new ForbiddenOperationException("No type defined for item");
 
-		add(resultItem, resultItem.getType());
+		if (!resultItem.hasType()) {
+			throw new ForbiddenOperationException("No type defined for item");
+		}
+
+		this.add(resultItem, resultItem.getType());
 	}
 
 	public void documentErrors(ConnectorRecordReadersAggregator readers, ConnectorRecordWritersAggregator writers)
 			throws DBException {
-		
-		EtlResultErrorDocumenter.document(getAllRecordsWithErros(), readers.getEtlSrcConn());
+
+		EtlResultErrorDocumenter.document(this.getAllRecordsWithErros(), readers.getEtlSrcConn());
 	}
 
 	public void printStackErrorOfFatalErrors() {
 
-		if (getFatalException() != null) {
-			getFatalException().printStackTrace();
+		if (this.getFatalException() != null) {
+			this.getFatalException().printStackTrace();
 		} else {
 
-			for (EtlOperationItemResult<T> r : getRecordsWithUnexpectedErrors()) {
+			for (EtlOperationItemResult<T> r : this.getRecordsWithUnexpectedErrors()) {
 
 				if (r.hasException()) {
 					r.getException().printStackTrace();
@@ -313,22 +333,22 @@ public class EtlOperationResultHeader<T extends EtlDatabaseObject> {
 
 	public void throwDefaultExcetions(Engine<T> engine) throws Exception {
 
-		if (hasFatalException()) {
+		if (this.hasFatalException()) {
 
 			String msg = "Error happened on etl '" + engine.getEngineId();
 
-			if (getFatalException() instanceof EtlException) {
-				EtlException e = (EtlException) getFatalException();
+			if (this.getFatalException() instanceof EtlException) {
+				EtlException e = (EtlException) this.getFatalException();
 
 				if (e.getEtlObject() != null) {
 					msg += " while processing object: " + e.getEtlObject();
 				}
 			}
 
-			throw new EtlExceptionImpl(msg, getFatalException());
+			throw new EtlExceptionImpl(msg, this.getFatalException());
 		}
 
-		for (EtlOperationItemResult<T> o : getRecordsWithUnexpectedErrors()) {
+		for (EtlOperationItemResult<T> o : this.getRecordsWithUnexpectedErrors()) {
 
 			if (o.getException() != null) {
 
@@ -348,10 +368,11 @@ public class EtlOperationResultHeader<T extends EtlDatabaseObject> {
 	 * results.
 	 */
 	public int countAllSuccessfulyProcessedRecords() {
-		int allRecords = processedRecords.size();
+		int allRecords = this.processedRecords.size();
 
-		int recordsWithUnresolvedInconsistences = bucket(EtlOperationResultItemType.UNRESOLVED_INCONSISTENCES).size();
-		int recordsWithUnexpectedErrors = bucket(EtlOperationResultItemType.UNEXPECTED_ERRORS).size();
+		int recordsWithUnresolvedInconsistences = this.bucket(EtlOperationResultItemType.UNRESOLVED_INCONSISTENCES)
+				.size();
+		int recordsWithUnexpectedErrors = this.bucket(EtlOperationResultItemType.UNEXPECTED_ERRORS).size();
 
 		return allRecords - recordsWithUnresolvedInconsistences - recordsWithUnexpectedErrors;
 	}
@@ -360,13 +381,47 @@ public class EtlOperationResultHeader<T extends EtlDatabaseObject> {
 	 * Classified output successes, unlike the legacy input progress count above.
 	 */
 	public List<T> getAllSuccessfulyProcessedRecords() {
-		List<T> success = new ArrayList<>(bucket(EtlOperationResultItemType.NO_ERROR).size()
-				+ bucket(EtlOperationResultItemType.RESOLVED_INCONSISTENCES).size());
-		for (EtlOperationItemResult<T> item : bucket(EtlOperationResultItemType.NO_ERROR).values())
+		List<T> success = new ArrayList<>(this.bucket(EtlOperationResultItemType.NO_ERROR).size()
+				+ this.bucket(EtlOperationResultItemType.RESOLVED_INCONSISTENCES).size());
+
+		for (EtlOperationItemResult<T> item : this.bucket(EtlOperationResultItemType.NO_ERROR).values())
 			success.add(item.getRecord());
-		for (EtlOperationItemResult<T> item : bucket(EtlOperationResultItemType.RESOLVED_INCONSISTENCES).values())
+		for (EtlOperationItemResult<T> item : this.bucket(EtlOperationResultItemType.RESOLVED_INCONSISTENCES).values())
 			success.add(item.getRecord());
 		return success;
+	}
+
+	public boolean hasRecordsWithErrors() {
+		return this.hasRecordsWithResolvedInconsistences() || this.hasRecordsWithUnresolvedInconsistences()
+				|| this.hasRecordsWithUnexpectedErrors();
+	}
+
+	public List<EtlOperationItemResult<T>> getAllRecordsWithErros() {
+
+		List<EtlOperationItemResult<T>> recordsWithErros = new ArrayList<>();
+
+		if (this.hasRecordsWithUnexpectedErrors()) {
+			recordsWithErros.addAll(this.getRecordsWithUnexpectedErrors());
+		}
+
+		if (this.hasRecordsWithResolvedInconsistences()) {
+			recordsWithErros.addAll(this.getRecordsWithResolvedInconsistences());
+		}
+
+		if (this.hasRecordsWithUnresolvedInconsistences()) {
+			recordsWithErros.addAll(this.getRecordsWithUnresolvedInconsistences());
+		}
+
+		return recordsWithErros;
+	}
+
+	public List<T> getRecordsWithErrorsAsEtlDatabaseObject() {
+
+		if (this.hasRecordsWithErrors()) {
+			return EtlOperationItemResult.parseToEtlDatabaseObject(this.getAllRecordsWithErros());
+		}
+
+		return null;
 	}
 
 	public static <T extends EtlDatabaseObject> boolean hasAtLeastOneFatalError(
@@ -407,37 +462,6 @@ public class EtlOperationResultHeader<T extends EtlDatabaseObject> {
 		}
 
 		return false;
-	}
-
-	public boolean hasRecordsWithErrors() {
-		return hasRecordsWithResolvedInconsistences() || hasRecordsWithUnresolvedInconsistences()
-				|| hasRecordsWithUnexpectedErrors();
-	}
-
-	public List<EtlOperationItemResult<T>> getAllRecordsWithErros() {
-
-		List<EtlOperationItemResult<T>> recordsWithErros = new ArrayList<>();
-
-		if (hasRecordsWithUnexpectedErrors()) {
-			recordsWithErros.addAll(getRecordsWithUnexpectedErrors());
-		}
-
-		if (hasRecordsWithResolvedInconsistences()) {
-			recordsWithErros.addAll(getRecordsWithResolvedInconsistences());
-		}
-
-		if (hasRecordsWithUnresolvedInconsistences()) {
-			recordsWithErros.addAll(getRecordsWithUnresolvedInconsistences());
-		}
-
-		return recordsWithErros;
-	}
-
-	public List<T> getRecordsWithErrorsAsEtlDatabaseObject() {
-		if (hasRecordsWithErrors())
-			return EtlOperationItemResult.parseToEtlDatabaseObject(getAllRecordsWithErros());
-
-		return null;
 	}
 
 }

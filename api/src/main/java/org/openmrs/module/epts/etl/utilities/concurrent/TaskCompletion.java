@@ -11,6 +11,7 @@ public final class TaskCompletion {
 	}
 
 	public static <T> T await(CompletableFuture<T> completion) throws InterruptedException, ExecutionException {
+
 		try {
 			return completion.get();
 		} catch (InterruptedException e) {

@@ -30,7 +30,13 @@ public class InconsistenceSolverSearchParams extends AbstractEtlSearchParams<Etl
 	}
 
 	public Engine<EtlDatabaseObject> getRelatedEngine() {
-		return relatedEngine;
+		return this.relatedEngine;
+	}
+
+	@Override
+	protected VOLoaderHelper getLoaderHealper() {
+		// TODO Auto-generated method stub
+		return null;
 	}
 
 	@Override
@@ -49,9 +55,9 @@ public class InconsistenceSolverSearchParams extends AbstractEtlSearchParams<Etl
 			searchClauses.addToClauses("NOT EXISTS (SELECT 	id " + "			FROM    "
 					+ tableInfo.generateFullSrcStageTableName() + "			WHERE   record_origin_id = "
 					+ tableInfo.getTableName() + "." + tableInfo.getPrimaryKey() + ")");
-			tryToAddLimits(recordLimits, searchClauses);
+			super.tryToAddLimits(recordLimits, searchClauses);
 
-			tryToAddExtraConditionForExport(searchClauses, parentObject, auxDataSourceObjects,
+			super.tryToAddExtraConditionForExport(searchClauses, parentObject, auxDataSourceObjects,
 					DbmsType.determineFromConnection(srcConn),
 					org.openmrs.module.epts.etl.connector.jdbc.JdbcConnectorRuntimeAdapters.reader(srcConn),
 					org.openmrs.module.epts.etl.connector.jdbc.JdbcConnectorRuntimeAdapters.writer(dstConn));
@@ -64,6 +70,7 @@ public class InconsistenceSolverSearchParams extends AbstractEtlSearchParams<Etl
 	public int countAllRecords(OperationController<EtlDatabaseObject> controller, Connection conn) throws DBException {
 		InconsistenceSolverSearchParams auxSearchParams = new InconsistenceSolverSearchParams(this.getRelatedEngine(),
 				this.getThreadRecordIntervalsManager());
+
 		auxSearchParams.selectAllRecords = true;
 
 		return SearchParamsDAO.countAll(auxSearchParams, null, conn);
@@ -74,20 +81,15 @@ public class InconsistenceSolverSearchParams extends AbstractEtlSearchParams<Etl
 			throws DBException {
 
 		ThreadRecordIntervalsManager<EtlDatabaseObject> bkpLimits = this.getThreadRecordIntervalsManager();
+		int count;
 
 		this.removeLimits();
 
-		int count = SearchParamsDAO.countAll(this, null, conn);
+		count = SearchParamsDAO.countAll(this, null, conn);
 
 		this.setThreadRecordIntervalsManager(bkpLimits);
 
 		return count;
-	}
-
-	@Override
-	protected VOLoaderHelper getLoaderHealper() {
-		// TODO Auto-generated method stub
-		return null;
 	}
 
 	@Override

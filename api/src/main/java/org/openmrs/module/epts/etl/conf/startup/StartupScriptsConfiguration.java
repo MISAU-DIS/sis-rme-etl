@@ -16,10 +16,11 @@ import com.fasterxml.jackson.annotation.JsonSetter;
 import com.fasterxml.jackson.databind.JsonNode;
 
 /**
- * A list of startup scripts explicitly bound to one database. The scripts are executed, in the
- * declared order, only on the database named on {@link #database}, reached through the JDBC
- * {@link #connector}. Before executing anything the ETL checks that the connector is really
- * connected to that database.
+ * A list of startup scripts explicitly bound to one database. The scripts are
+ * executed, in the declared order, only on the database named on
+ * {@link #database}, reached through the JDBC {@link #connector}. Before
+ * executing anything the ETL checks that the connector is really connected to
+ * that database.
  *
  * <pre>
  * "startupScripts": [
@@ -43,15 +44,17 @@ public class StartupScriptsConfiguration extends AbstractBaseConfiguration {
 	private String database;
 
 	/**
-	 * The scripts, relative to &lt;etlRootDirectory&gt;/dump-scripts/startup (or absolute). On the
-	 * JSON it can also be a string with several paths separated by ';' or ','
+	 * The scripts, relative to &lt;etlRootDirectory&gt;/dump-scripts/startup (or
+	 * absolute). On the JSON it can also be a string with several paths separated
+	 * by ';' or ','
 	 */
 	private List<String> scripts;
 
 	/**
-	 * Checks executed before the scripts (only when at least one script has to run). A validator
-	 * without connector runs on the connector of the list. Behavior ABORT_PROCESS (default) aborts
-	 * the process; IGNORE skips the list; LOG only logs.
+	 * Checks executed before the scripts (only when at least one script has to
+	 * run). A validator without connector runs on the connector of the list.
+	 * Behavior ABORT_PROCESS (default) aborts the process; IGNORE skips the list;
+	 * LOG only logs.
 	 */
 	private StartupScriptRunPolicy runPolicy;
 
@@ -60,19 +63,8 @@ public class StartupScriptsConfiguration extends AbstractBaseConfiguration {
 	@JsonIgnore
 	private EtlConfiguration relatedEtlConf;
 
-	@Override
-	@JsonIgnore
-	public EtlConfiguration getRelatedEtlConf() {
-		return relatedEtlConf;
-	}
-
-	@JsonIgnore
-	public void setRelatedEtlConf(EtlConfiguration relatedEtlConf) {
-		this.relatedEtlConf = relatedEtlConf;
-	}
-
 	public String getName() {
-		return name;
+		return this.name;
 	}
 
 	public void setName(String name) {
@@ -80,7 +72,7 @@ public class StartupScriptsConfiguration extends AbstractBaseConfiguration {
 	}
 
 	public String getConnector() {
-		return connector;
+		return this.connector;
 	}
 
 	public void setConnector(String connector) {
@@ -88,7 +80,7 @@ public class StartupScriptsConfiguration extends AbstractBaseConfiguration {
 	}
 
 	public String getDatabase() {
-		return database;
+		return this.database;
 	}
 
 	public void setDatabase(String database) {
@@ -96,16 +88,44 @@ public class StartupScriptsConfiguration extends AbstractBaseConfiguration {
 	}
 
 	public List<String> getScripts() {
-		return scripts;
+		return this.scripts;
 	}
 
 	public void setScripts(List<String> scripts) {
 		this.scripts = expandScripts(scripts);
 	}
 
+	public StartupScriptRunPolicy getRunPolicy() {
+		return this.runPolicy;
+	}
+
+	public void setRunPolicy(StartupScriptRunPolicy runPolicy) {
+		this.runPolicy = runPolicy;
+	}
+
+	public Boolean getDisabled() {
+		return this.disabled;
+	}
+
+	public void setDisabled(Boolean disabled) {
+		this.disabled = disabled;
+	}
+
+	@Override
+	@JsonIgnore
+	public EtlConfiguration getRelatedEtlConf() {
+		return this.relatedEtlConf;
+	}
+
+	@JsonIgnore
+	public void setRelatedEtlConf(EtlConfiguration relatedEtlConf) {
+		this.relatedEtlConf = relatedEtlConf;
+	}
+
 	/**
-	 * Accepts a list or a single string. Each element may hold several paths separated by ';' or ','
-	 * (ex: an env placeholder "${migrSrcStartupScripts}"); empty elements are discarded.
+	 * Accepts a list or a single string. Each element may hold several paths
+	 * separated by ';' or ',' (ex: an env placeholder "${migrSrcStartupScripts}");
+	 * empty elements are discarded.
 	 */
 	@JsonSetter("scripts")
 	public void setScriptsFromJson(JsonNode node) {
@@ -118,7 +138,9 @@ public class StartupScriptsConfiguration extends AbstractBaseConfiguration {
 		}
 
 		if (node.isArray()) {
+
 			for (JsonNode e : node) {
+
 				if (!e.isNull()) {
 					raw.add(e.asText());
 				}
@@ -130,19 +152,121 @@ public class StartupScriptsConfiguration extends AbstractBaseConfiguration {
 		this.scripts = expandScripts(raw);
 	}
 
+	/**
+	 * @return true if the list has no script (ex: the placeholder was empty). Such
+	 *         a list is skipped
+	 */
+	@JsonIgnore
+	public boolean hasNoScripts() {
+		return this.scripts == null || this.scripts.isEmpty();
+	}
+
+	@JsonIgnore
+	public boolean mustBeIgnored() {
+		return Boolean.TRUE.equals(this.disabled);
+	}
+
+	@JsonIgnore
+	public boolean hasValidators() {
+		return super.hasValidator();
+	}
+
+	@JsonIgnore
+	public StartupScriptRunPolicy resolveRunPolicy() {
+		return this.runPolicy != null ? this.runPolicy : StartupScriptRunPolicy.ONCE;
+	}
+
+	/**
+	 * Validates this list.
+	 *
+	 * @param startupScriptsDir the directory where the relative scripts are
+	 *                          resolved
+	 * @return the issues found
+	 */
+	public List<String> validate(File startupScriptsDir) {
+		List<String> issues = new ArrayList<>();
+
+		String id = "startupScripts '" + (utilities.stringHasValue(this.name) ? this.name : "<no name>") + "': ";
+		Set<String> paths;
+
+		if (isBlank(this.name)) {
+			issues.add(id + "the name is required");
+		}
+
+		if (isBlank(this.connector)) {
+			issues.add(id + "the connector is required");
+		}
+
+		if (isBlank(this.database)) {
+			issues.add(id + "the database is required");
+		}
+
+		if (this.hasValidators()) {
+
+			for (DefaultEtlValidator v : this.getValidators()) {
+
+				if (v == null) {
+					issues.add(id + "validators contains an empty entry");
+					continue;
+				}
+
+				for (String issue : v.validateDefinition()) {
+					issues.add(id + issue);
+				}
+
+			}
+		}
+
+		if (this.hasNoScripts()) {
+			return issues;
+		}
+
+		paths = new HashSet<>();
+
+		for (String script : this.scripts) {
+			File file;
+
+			if (isBlank(script)) {
+				issues.add(id + "contains an empty script path");
+				continue;
+			}
+
+			if (!paths.add(normalizePath(script))) {
+				issues.add(id + "the script '" + script + "' is declared more than once");
+			}
+
+			file = resolveScriptFile(startupScriptsDir, script);
+
+			if (!file.isFile()) {
+				issues.add(id + "the script '" + script + "' was not found (" + file.getAbsolutePath() + ")");
+			}
+		}
+
+		return issues;
+	}
+
+	@Override
+	public String toString() {
+		return "startupScripts[" + this.name + " on " + this.connector + "/" + this.database + "]";
+	}
+
 	public static List<String> expandScripts(List<String> raw) {
+		List<String> expanded;
+
 		if (raw == null) {
 			return null;
 		}
 
-		List<String> expanded = new ArrayList<>();
+		expanded = new ArrayList<>();
 
 		for (String element : raw) {
+
 			if (element == null) {
 				continue;
 			}
 
 			for (String part : element.split("[;,]")) {
+
 				if (!part.trim().isEmpty()) {
 					expanded.add(part.trim());
 				}
@@ -153,47 +277,8 @@ public class StartupScriptsConfiguration extends AbstractBaseConfiguration {
 	}
 
 	/**
-	 * @return true if the list has no script (ex: the placeholder was empty). Such a list is skipped
-	 */
-	@JsonIgnore
-	public boolean hasNoScripts() {
-		return this.scripts == null || this.scripts.isEmpty();
-	}
-
-	public StartupScriptRunPolicy getRunPolicy() {
-		return runPolicy;
-	}
-
-	public void setRunPolicy(StartupScriptRunPolicy runPolicy) {
-		this.runPolicy = runPolicy;
-	}
-
-	public Boolean getDisabled() {
-		return disabled;
-	}
-
-	public void setDisabled(Boolean disabled) {
-		this.disabled = disabled;
-	}
-
-	@JsonIgnore
-	public boolean mustBeIgnored() {
-		return Boolean.TRUE.equals(this.disabled);
-	}
-
-	@JsonIgnore
-	public boolean hasValidators() {
-		return hasValidator();
-	}
-
-	@JsonIgnore
-	public StartupScriptRunPolicy resolveRunPolicy() {
-		return this.runPolicy != null ? this.runPolicy : StartupScriptRunPolicy.ONCE;
-	}
-
-	/**
-	 * Normalizes the path of a script as it is recorded on the database (separator '/', no leading
-	 * "./").
+	 * Normalizes the path of a script as it is recorded on the database (separator
+	 * '/', no leading "./").
 	 */
 	public static String normalizePath(String path) {
 		String p = path.trim().replace('\\', '/');
@@ -211,76 +296,7 @@ public class StartupScriptsConfiguration extends AbstractBaseConfiguration {
 		return f.isAbsolute() ? f : new File(startupScriptsDir, normalizePath(path));
 	}
 
-	/**
-	 * Validates this list.
-	 *
-	 * @param startupScriptsDir the directory where the relative scripts are resolved
-	 * @return the issues found
-	 */
-	public List<String> validate(File startupScriptsDir) {
-		List<String> issues = new ArrayList<>();
-
-		String id = "startupScripts '" + (utilities.stringHasValue(this.name) ? this.name : "<no name>") + "': ";
-
-		if (isBlank(this.name)) {
-			issues.add(id + "the name is required");
-		}
-
-		if (isBlank(this.connector)) {
-			issues.add(id + "the connector is required");
-		}
-
-		if (isBlank(this.database)) {
-			issues.add(id + "the database is required");
-		}
-
-		if (hasValidators()) {
-			for (DefaultEtlValidator v : this.getValidators()) {
-				if (v == null) {
-					issues.add(id + "validators contains an empty entry");
-					continue;
-				}
-
-
-				for (String issue : v.validateDefinition()) {
-					issues.add(id + issue);
-				}
-
-			}
-		}
-
-		if (hasNoScripts()) {
-			return issues;
-		}
-
-		Set<String> paths = new HashSet<>();
-
-		for (String script : this.scripts) {
-			if (isBlank(script)) {
-				issues.add(id + "contains an empty script path");
-				continue;
-			}
-
-			if (!paths.add(normalizePath(script))) {
-				issues.add(id + "the script '" + script + "' is declared more than once");
-			}
-
-			File file = resolveScriptFile(startupScriptsDir, script);
-
-			if (!file.isFile()) {
-				issues.add(id + "the script '" + script + "' was not found (" + file.getAbsolutePath() + ")");
-			}
-		}
-
-		return issues;
-	}
-
 	private static boolean isBlank(String s) {
 		return s == null || s.trim().isEmpty();
-	}
-
-	@Override
-	public String toString() {
-		return "startupScripts[" + this.name + " on " + this.connector + "/" + this.database + "]";
 	}
 }

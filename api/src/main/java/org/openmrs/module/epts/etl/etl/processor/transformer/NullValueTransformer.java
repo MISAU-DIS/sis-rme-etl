@@ -56,19 +56,6 @@ public class NullValueTransformer extends AbstractEtlFieldTransformer {
 		super(parameters, relatedEtlTransformTarget, field);
 	}
 
-	public static NullValueTransformer getInstance(List<Object> parameters,
-			EtlTransformTarget relatedEtlTransformTarget, TransformableField field) {
-
-		if (utilities.listHasElement(parameters)) {
-			throw new EtlConfException("No parameters are allowed for " + NullValueTransformer.class.getName());
-		}
-
-		String key = buildCacheKey(relatedEtlTransformTarget, field, parameters);
-
-		return INSTANCES.computeIfAbsent(key,
-				k -> new NullValueTransformer(parameters, relatedEtlTransformTarget, field));
-	}
-
 	@Override
 	public FieldTransformingInfo transform(EtlProcessor processor, EtlDatabaseObject srcObject,
 			EtlDatabaseObject transformedRecord, List<EtlDatabaseObject> additionalSrcObjects, TransformableField field,
@@ -76,11 +63,27 @@ public class NullValueTransformer extends AbstractEtlFieldTransformer {
 			org.openmrs.module.epts.etl.connector.capability.ConnectorRecordWriter<?> writer)
 			throws DBException, EtlTransformationException {
 
-		traceTransformationInitialization(field);
+		super.traceTransformationInitialization(field);
+
 		try {
 			return new FieldTransformingInfo(field, null, null);
 		} finally {
-			traceTransformationFinalization(field);
+			super.traceTransformationFinalization(field);
 		}
+	}
+
+	public static NullValueTransformer getInstance(List<Object> parameters,
+			EtlTransformTarget relatedEtlTransformTarget, TransformableField field) {
+
+		String key;
+
+		if (utilities.listHasElement(parameters)) {
+			throw new EtlConfException("No parameters are allowed for " + NullValueTransformer.class.getName());
+		}
+
+		key = buildCacheKey(relatedEtlTransformTarget, field, parameters);
+
+		return INSTANCES.computeIfAbsent(key,
+				k -> new NullValueTransformer(parameters, relatedEtlTransformTarget, field));
 	}
 }

@@ -36,19 +36,24 @@ public class OpenMrsIndexClient {
 	public void updateIndex(String resourceType, String uuid, String operation)
 			throws IOException, InterruptedException {
 		Map<String, String> payload = new LinkedHashMap<>();
+		HttpRequest.Builder request;
+		HttpResponse<String> response;
+
 		payload.put("resourceType", resourceType);
 		payload.put("uuid", uuid);
-		if (operation != null && !operation.isBlank())
+
+		if (operation != null && !operation.isBlank()) {
 			payload.put("operationType", operation);
+		}
 
-		HttpRequest.Builder request = HttpRequest.newBuilder(buildUri())
-				.timeout(Duration.ofSeconds(configuration.getRequestTimeoutSeconds()))
+		request = HttpRequest.newBuilder(this.buildUri())
+				.timeout(Duration.ofSeconds(this.configuration.getRequestTimeoutSeconds()))
 				.header("Content-Type", "application/json").header("Accept", "application/json")
-				.POST(HttpRequest.BodyPublishers.ofString(toJson(payload), StandardCharsets.UTF_8));
+				.POST(HttpRequest.BodyPublishers.ofString(this.toJson(payload), StandardCharsets.UTF_8));
 
-		applyAuthentication(request);
+		this.applyAuthentication(request);
 
-		HttpResponse<String> response = httpClient.send(request.build(), HttpResponse.BodyHandlers.ofString());
+		response = this.httpClient.send(request.build(), HttpResponse.BodyHandlers.ofString());
 
 		if (response.statusCode() < 200 || response.statusCode() >= 300) {
 			throw new EtlExceptionImpl("OpenMRS index endpoint returned HTTP " + response.statusCode() + ": "
@@ -58,28 +63,33 @@ public class OpenMrsIndexClient {
 	}
 
 	private URI buildUri() {
-		String baseUrl = configuration.getBaseUrl().replaceAll("/+$", "");
-		String endpoint = configuration.getEndpoint().replaceAll("^/+", "");
+		String baseUrl = this.configuration.getBaseUrl().replaceAll("/+$", "");
+		String endpoint = this.configuration.getEndpoint().replaceAll("^/+", "");
+
 		return URI.create(baseUrl + "/" + endpoint);
 	}
 
 	private String toJson(Map<String, String> payload) throws JsonProcessingException {
-		return objectMapper.writeValueAsString(payload);
+		return this.objectMapper.writeValueAsString(payload);
 	}
 
 	private void applyAuthentication(HttpRequest.Builder request) {
-		if (configuration.getBearerToken() != null) {
-			request.header("Authorization", "Bearer " + configuration.getBearerToken());
-		} else if (configuration.getUsername() != null) {
-			String credentials = configuration.getUsername() + ":" + configuration.getPassword();
+
+		if (this.configuration.getBearerToken() != null) {
+			request.header("Authorization", "Bearer " + this.configuration.getBearerToken());
+		} else if (this.configuration.getUsername() != null) {
+			String credentials = this.configuration.getUsername() + ":" + this.configuration.getPassword();
+
 			request.header("Authorization",
 					"Basic " + Base64.getEncoder().encodeToString(credentials.getBytes(StandardCharsets.UTF_8)));
 		}
 	}
 
 	private static String abbreviate(String value, int maximumLength) {
-		if (value == null || value.length() <= maximumLength)
+
+		if (value == null || value.length() <= maximumLength) {
 			return value;
+		}
 		return value.substring(0, maximumLength) + "...";
 	}
 }

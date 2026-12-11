@@ -37,28 +37,36 @@ public class OpenMrsInternalIndexUpdateProcessor extends AbstractOpenMrsIndexUpd
 	}
 
 	@Override
+	protected String getIndexModeDescription() {
+		return "internally";
+	}
+
+	@Override
 	protected void beforeBatch(OpenMrsIndexConfiguration configuration) {
-		contextSession = OpenMrsContextSession.open(configuration);
+		this.contextSession = OpenMrsContextSession.open(configuration);
 	}
 
 	@Override
 	protected void afterBatch() {
-		if (contextSession != null) {
-			contextSession.close();
-			contextSession = null;
+
+		if (this.contextSession != null) {
+			this.contextSession.close();
+			this.contextSession = null;
 		}
 	}
 
 	@Override
 	protected void updateIndex(String resourceType, String uuid, String operation) {
-		OpenmrsObject openMrsObject = resolveObject(resourceType, uuid);
+		OpenmrsObject openMrsObject = this.resolveObject(resourceType, uuid);
+
 		if (openMrsObject == null) {
-			logWarn("No OpenMRS {} found with UUID {}. The staging record will be discarded without an index update.",
+			super.logWarn(
+					"No OpenMRS {} found with UUID {}. The staging record will be discarded without an index update.",
 					resourceType, uuid);
 			return;
 		}
 
-		updateIndexableObjects(openMrsObject);
+		this.updateIndexableObjects(openMrsObject);
 	}
 
 	/**
@@ -66,8 +74,10 @@ public class OpenMrsInternalIndexUpdateProcessor extends AbstractOpenMrsIndexUpd
 	 * OpenMRS 2.x. Their searchable data is stored in associated indexed entities.
 	 */
 	private void updateIndexableObjects(OpenmrsObject openMrsObject) {
+
 		if (openMrsObject instanceof Patient) {
 			Patient patient = (Patient) openMrsObject;
+
 			patient.getNames().forEach(Context::updateSearchIndexForObject);
 			patient.getAttributes().forEach(Context::updateSearchIndexForObject);
 			patient.getIdentifiers().forEach(Context::updateSearchIndexForObject);
@@ -76,6 +86,7 @@ public class OpenMrsInternalIndexUpdateProcessor extends AbstractOpenMrsIndexUpd
 
 		if (openMrsObject instanceof Person) {
 			Person person = (Person) openMrsObject;
+
 			person.getNames().forEach(Context::updateSearchIndexForObject);
 			person.getAttributes().forEach(Context::updateSearchIndexForObject);
 			return;
@@ -83,6 +94,7 @@ public class OpenMrsInternalIndexUpdateProcessor extends AbstractOpenMrsIndexUpd
 
 		if (openMrsObject instanceof Concept) {
 			Concept concept = (Concept) openMrsObject;
+
 			concept.getNames().forEach(Context::updateSearchIndexForObject);
 			return;
 		}
@@ -90,48 +102,59 @@ public class OpenMrsInternalIndexUpdateProcessor extends AbstractOpenMrsIndexUpd
 		Context.updateSearchIndexForObject(openMrsObject);
 	}
 
-	@Override
-	protected String getIndexModeDescription() {
-		return "internally";
-	}
-
 	private OpenmrsObject resolveObject(String resourceType, String uuid) {
-		String type = normalizeResourceType(resourceType);
+		String type = this.normalizeResourceType(resourceType);
 
 		switch (type) {
 		case "patient":
 			return Context.getPatientService().getPatientByUuid(uuid);
+
 		case "patientidentifier":
 			return Context.getPatientService().getPatientIdentifierByUuid(uuid);
+
 		case "person":
 			return Context.getPersonService().getPersonByUuid(uuid);
+
 		case "personname":
 			return Context.getPersonService().getPersonNameByUuid(uuid);
+
 		case "personaddress":
 			return Context.getPersonService().getPersonAddressByUuid(uuid);
+
 		case "personattribute":
 			return Context.getPersonService().getPersonAttributeByUuid(uuid);
+
 		case "concept":
 			return Context.getConceptService().getConceptByUuid(uuid);
+
 		case "conceptname":
 			return Context.getConceptService().getConceptNameByUuid(uuid);
+
 		case "conceptdescription":
 			return Context.getConceptService().getConceptDescriptionByUuid(uuid);
+
 		case "drug":
 			return Context.getConceptService().getDrugByUuid(uuid);
+
 		case "encounter":
 			return Context.getEncounterService().getEncounterByUuid(uuid);
+
 		case "obs":
 		case "observation":
 			return Context.getObsService().getObsByUuid(uuid);
+
 		case "location":
 			return Context.getLocationService().getLocationByUuid(uuid);
+
 		case "provider":
 			return Context.getProviderService().getProviderByUuid(uuid);
+
 		case "visit":
 			return Context.getVisitService().getVisitByUuid(uuid);
+
 		case "order":
 			return Context.getOrderService().getOrderByUuid(uuid);
+
 		default:
 			throw new IllegalArgumentException("Unsupported OpenMRS resource type '" + resourceType
 					+ "'. Add its UUID resolver to OpenMrsInternalIndexUpdateProcessor.resolveObject");
@@ -145,7 +168,7 @@ public class OpenMrsInternalIndexUpdateProcessor extends AbstractOpenMrsIndexUpd
 	@Override
 	public TaskProcessor<EtlDatabaseObject> initReloadRecordsWithDefaultParentsTaskProcessor(
 			IntervalExtremeRecord limits) {
-		return new OpenMrsInternalIndexUpdateProcessor(getEngine(), limits, Boolean.FALSE);
+		return new OpenMrsInternalIndexUpdateProcessor(super.getEngine(), limits, Boolean.FALSE);
 	}
 
 	private static final class OpenMrsInternalIndexConfigurationProvider {
@@ -165,6 +188,14 @@ public class OpenMrsInternalIndexUpdateProcessor extends AbstractOpenMrsIndexUpd
 			this.openedHere = openedHere;
 		}
 
+		@Override
+		public void close() {
+
+			if (this.openedHere) {
+				Context.closeSession();
+			}
+		}
+
 		private static OpenMrsContextSession open(OpenMrsIndexConfiguration configuration) {
 
 			boolean openedHere = false;
@@ -175,7 +206,9 @@ public class OpenMrsInternalIndexUpdateProcessor extends AbstractOpenMrsIndexUpd
 			}
 
 			try {
+
 				if (!Context.isAuthenticated()) {
+
 					if (configuration.getUsername() == null || configuration.getPassword() == null) {
 						throw new IllegalStateException("The ETL thread has no authenticated OpenMRS user. Configure "
 								+ "eptsetl.openmrsUsername and eptsetl.openmrsPassword");
@@ -184,16 +217,12 @@ public class OpenMrsInternalIndexUpdateProcessor extends AbstractOpenMrsIndexUpd
 				}
 				return new OpenMrsContextSession(openedHere);
 			} catch (RuntimeException exception) {
-				if (openedHere)
+
+				if (openedHere) {
 					Context.closeSession();
+				}
 				throw exception;
 			}
-		}
-
-		@Override
-		public void close() {
-			if (openedHere)
-				Context.closeSession();
 		}
 	}
 }

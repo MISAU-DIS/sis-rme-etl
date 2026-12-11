@@ -18,15 +18,18 @@ class EtlFragmentIncludeMultiplePathsTest {
 
 	@Test
 	void shouldAccumulateMultiplePathsFromLeftToRight() throws Exception {
-		Path firstDirectory = Files.createDirectories(temporaryDirectory.resolve("first"));
-		Path secondDirectory = Files.createDirectories(temporaryDirectory.resolve("second"));
+		Path firstDirectory = Files.createDirectories(this.temporaryDirectory.resolve("first"));
+		Path secondDirectory = Files.createDirectories(this.temporaryDirectory.resolve("second"));
+		EtlConfiguration configuration;
+		EtlFragmentInclude include;
+
 		Files.writeString(firstDirectory.resolve("02.json"), "{\"operationType\":\"DB_EXTRACT\"}");
 		Files.writeString(firstDirectory.resolve("01.json"), "{\"operationType\":\"ETL\"}");
 		Files.writeString(secondDirectory.resolve("03.json"), "{\"operationType\":\"DB_PREPARATION\"}");
 
-		EtlConfiguration configuration = new EtlConfiguration();
-		configuration.setEtlConfDir(temporaryDirectory.toString());
-		EtlFragmentInclude include = new EtlFragmentInclude();
+		configuration = new EtlConfiguration();
+		configuration.setEtlConfDir(this.temporaryDirectory.toString());
+		include = new EtlFragmentInclude();
 		include.setTarget("operations");
 		include.setSrcPath(" first/*.json , second/03.json ");
 
@@ -39,7 +42,8 @@ class EtlFragmentIncludeMultiplePathsTest {
 	@Test
 	void shouldRejectEmptyPathBetweenCommas() {
 		EtlConfiguration configuration = new EtlConfiguration();
-		configuration.setEtlConfDir(temporaryDirectory.toString());
+
+		configuration.setEtlConfDir(this.temporaryDirectory.toString());
 		EtlFragmentInclude include = new EtlFragmentInclude();
 		include.setTarget("operations");
 		include.setSrcPath("first.json, ,second.json");

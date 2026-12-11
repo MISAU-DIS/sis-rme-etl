@@ -83,29 +83,20 @@ public class FastSqlFieldTransformer extends AbstractEtlFieldTransformer {
 			this.queryConnection = EtlSide.SRC;
 		}
 
-		loadSqlField("sqlQuery", relatedEtlTransformTarget == null ? null
+		this.loadSqlField("sqlQuery", relatedEtlTransformTarget == null ? null
 				: relatedEtlTransformTarget.retrieveAllAvailableTemplateParameters());
 	}
 
 	public String getSqlQuery() {
-		return sqlQuery;
+		return this.sqlQuery;
 	}
 
 	public EtlSide getQueryConnection() {
-		return queryConnection;
+		return this.queryConnection;
 	}
 
 	public void setQueryConnection(EtlSide queryConnection) {
 		this.queryConnection = queryConnection;
-	}
-
-	public static FastSqlFieldTransformer getInstance(List<Object> parameters,
-			EtlTransformTarget relatedEtlTransformTarget, TransformableField field) {
-
-		String key = buildCacheKey(relatedEtlTransformTarget, field, parameters);
-
-		return INSTANCES.computeIfAbsent(key,
-				k -> new FastSqlFieldTransformer(parameters, relatedEtlTransformTarget, field));
 	}
 
 	@Override
@@ -125,18 +116,21 @@ public class FastSqlFieldTransformer extends AbstractEtlFieldTransformer {
 
 		for (Object fieldData : parameters) {
 			String[] mapping = fieldData.toString().split(":", 2);
+			String paramName;
+			String paramValue;
 
 			if (mapping.length != 2) {
-				throw new EtlExceptionImpl("Wrong format for conditional parameters within the tranformer "
-						+ getTransformerDsc() + "\n" + "Each object param must be specified as paramName:paramValue");
+				throw new EtlExceptionImpl(
+						"Wrong format for conditional parameters within the tranformer " + super.getTransformerDsc()
+								+ "\n" + "Each object param must be specified as paramName:paramValue");
 			}
 
-			String paramName = mapping[0];
-			String paramValue = mapping[1];
+			paramName = mapping[0];
+			paramValue = mapping[1];
 
 			if (!utilities.stringHasValue(paramValue)) {
 				throw new EtlExceptionImpl("The paramValue for parameter " + paramName
-						+ " has no value on transformer:  " + getTransformerDsc());
+						+ " has no value on transformer:  " + super.getTransformerDsc());
 			}
 
 			if (paramName.equalsIgnoreCase("query_connection")) {
@@ -151,7 +145,7 @@ public class FastSqlFieldTransformer extends AbstractEtlFieldTransformer {
 					this.onMultipleSrcObjectsFound = ActionOnEtlIssue.valueOf(paramValue);
 				} catch (Exception e) {
 					throw new EtlExceptionImpl("Unsupported value paramValue for parameter " + paramName
-							+ " on transformer:  " + getTransformerDsc());
+							+ " on transformer:  " + super.getTransformerDsc());
 				}
 
 			} else if (paramName.equalsIgnoreCase("onNullTransformedValue")) {
@@ -160,11 +154,11 @@ public class FastSqlFieldTransformer extends AbstractEtlFieldTransformer {
 					this.onNullTransformedValue = ActionOnEtlIssue.valueOf(paramValue);
 				} catch (Exception e) {
 					throw new EtlExceptionImpl("Unsupported value paramValue for parameter " + paramName
-							+ " on transformer:  " + getTransformerDsc());
+							+ " on transformer:  " + super.getTransformerDsc());
 				}
 			} else {
 				throw new ForbiddenOperationException(
-						"Unsupported parameter " + paramName + " on transformer:  " + getTransformerDsc());
+						"Unsupported parameter " + paramName + " on transformer:  " + super.getTransformerDsc());
 			}
 		}
 	}
@@ -179,8 +173,8 @@ public class FastSqlFieldTransformer extends AbstractEtlFieldTransformer {
 		Connection conn;
 		ConnectorRecordReader<?> queryReader;
 
-		if (hasOverrideConnection()) {
-			conn = getOverrideConnection();
+		if (this.hasOverrideConnection()) {
+			conn = super.getOverrideConnection();
 			queryReader = JdbcConnectorRuntimeAdapters.reader(conn);
 		} else if (this.queryConnection.isDestination()) {
 			conn = writer.unwrap(Connection.class);
@@ -190,20 +184,23 @@ public class FastSqlFieldTransformer extends AbstractEtlFieldTransformer {
 			queryReader = reader;
 		}
 
-		traceTransformationInitialization(field);
+		super.traceTransformationInitialization(field);
 
 		if (this.dataSourceConfig == null) {
 
 			synchronized (LOCK) {
 
 				if (this.dataSourceConfig == null) {
-					validateSqlField("sqlQuery", conn);
+					EtlTransformTarget target;
+					EtlConfiguration relatedEtlConfiguration;
+					QueryDataSourceConfig conf;
 
-					EtlTransformTarget target = getRelatedEtlTransformTarget();
-					EtlConfiguration relatedEtlConfiguration = target.getRelatedEtlConf();
+					this.validateSqlField("sqlQuery", conn);
 
-					QueryDataSourceConfig conf = new QueryDataSourceConfig(this.sqlQuery,
-							target.getPrimaryDataSource());
+					target = super.getRelatedEtlTransformTarget();
+					relatedEtlConfiguration = target.getRelatedEtlConf();
+
+					conf = new QueryDataSourceConfig(this.sqlQuery, target.getPrimaryDataSource());
 
 					conf.setRelatedEtlConf(relatedEtlConfiguration);
 					/*
@@ -243,22 +240,32 @@ public class FastSqlFieldTransformer extends AbstractEtlFieldTransformer {
 
 			if (field.getDefaultValue() == null) {
 
+				EtlDatabaseObject obj;
+
 				if (this.getOnNullTransformedValue() != null && this.getOnNullTransformedValue().setToNull()) {
 					return new FieldTransformingInfo(field, null, null);
 				}
 
-				EtlDatabaseObject obj = utilities.listHasElement(additionalSrcObjects) ? additionalSrcObjects.get(0)
-						: null;
+				obj = utilities.listHasElement(additionalSrcObjects) ? additionalSrcObjects.get(0) : null;
 
 				throw new EmptyTransformedValueException(obj,
 						field.getSrcField() != null ? field.getSrcField() : field.getDstField(), this,
 						ActionOnEtlIssue.ABORT_PROCESS);
 			}
 		} finally {
-			traceTransformationFinalization(field);
+			super.traceTransformationFinalization(field);
 		}
 
 		return null;
+	}
+
+	public static FastSqlFieldTransformer getInstance(List<Object> parameters,
+			EtlTransformTarget relatedEtlTransformTarget, TransformableField field) {
+
+		String key = buildCacheKey(relatedEtlTransformTarget, field, parameters);
+
+		return INSTANCES.computeIfAbsent(key,
+				k -> new FastSqlFieldTransformer(parameters, relatedEtlTransformTarget, field));
 	}
 
 }

@@ -65,6 +65,258 @@ public class DatabaseModelGenerationProcessor
 
 	private Set<EtlItemConfiguration> visitedItemConfigurations;
 
+	public DatabaseModelGenerationProcessor(Engine<DatabaseModelGenerationRecord> monitor, IntervalExtremeRecord limits,
+			boolean runningInConcurrency) {
+		super(monitor, limits, runningInConcurrency);
+
+		this.generationVisitTracker = new DatabaseModelGenerationVisitTracker<>();
+		this.physicalMetadataVisitTracker = new DatabaseModelGenerationVisitTracker<>();
+		this.visitedItemConfigurations = Collections.newSetFromMap(new IdentityHashMap<>());
+	}
+
+	public boolean isDatabaseModelGenerated() {
+		return this.databaseModelGenerated;
+	}
+
+	@Override
+	public DatabaseModelGenerationSearchParams getSearchParams() {
+		return (DatabaseModelGenerationSearchParams) super.getSearchParams();
+	}
+
+	/** JDBC datasource representing the current item on the ETL database. */
+	public JdbcTablePrimaryDataSourceConfiguration getEtlDatabaseDataSource() {
+		return super.getEtlItemConfiguration().getEtlDatabaseDataSource();
+	}
+
+	@Override
+	public DatabaseModelGenerationController getRelatedOperationController() {
+		return (DatabaseModelGenerationController) super.getRelatedOperationController();
+	}
+
+	@Override
+	public void extractTransformAndLoad(boolean useMultiThreadSearch, ConnectorRecordReadersAggregator readers,
+			ConnectorRecordWritersAggregator writers) throws DBException {
+		this.getSearchParams().setProcessor(this);
+
+		super.extractTransformAndLoad(false, readers, writers);
+	}
+
+	@Override
+	public void transformAndLoad(List<DatabaseModelGenerationRecord> records, Connection srcConn, Connection dstConn)
+			throws DBException {
+
+		this.generateConfigurationTree(super.getEtlItemConfiguration(), super.getRelatedEtlOperationConfig(), srcConn,
+				dstConn);
+
+		super.getTaskResultInfo().addSuccessfulRecords(records);
+
+		this.databaseModelGenerated = true;
+	}
+
+	private void generateConfigurationTree(EtlItemConfiguration item, EtlOperationConfig operationConfig,
+			Connection srcConn, Connection dstConn) throws DBException {
+
+		if (item == null || !this.visitedItemConfigurations.add(item)) {
+			return;
+		}
+
+		item.init(super.getRelatedEtlConf(), item.isTesting(), srcConn);
+		item.fullLoad(operationConfig);
+		item.getEtlDatabaseDataSource();
+
+		try (DestinationConnectorConnections destinationConnections = item.createDestinationConnections(this)) {
+			DatabaseModelGenerationContext sourceContext = DatabaseModelGenerationContext
+					.source(super.getRelatedEtlConfiguration().getDataModel(), srcConn);
+
+			PrimaryDataSourceConfiguration primarySource = item.getPrimaryDataSource();
+
+			if (!(primarySource instanceof JdbcTablePrimaryDataSourceConfiguration)
+					|| !((JdbcTablePrimaryDataSourceConfiguration) primarySource).doNotUseAsDatasource()) {
+				this.generate(sourceContext, primarySource);
+
+				for (EtlAdditionalDataSource dataSource : item.getSource().getAvailableAdditionalDataSources()) {
+					this.generate(sourceContext, dataSource);
+				}
+			}
+
+			if (item.hasDestinations()) {
+
+				for (org.openmrs.module.epts.etl.conf.destination.EtlDestinationConfiguration configuredDestination : item
+						.getDestinations()) {
+					JdbcTableDestinationConfiguration destination = configuredDestination.requireJdbcTableDestination();
+					Connection destinationConnection;
+					DatabaseModelGenerationContext destinationContext;
+
+					if (destination.isDisabled() || !destinationConnections.isJdbc(configuredDestination)) {
+						continue;
+					}
+
+					destinationConnection = destinationConnections.get(configuredDestination);
+					destinationContext = DatabaseModelGenerationContext
+							.destination(super.getRelatedEtlConfiguration().getDataModel(), destinationConnection);
+
+					destination.init(item, srcConn, destinationConnection);
+
+					this.generate(destinationContext, destination);
+
+					this.generateOnDemandConfigurationTrees(destination, operationConfig, srcConn,
+							destinationConnection);
+				}
+			}
+		}
+
+		if (item.hasChildItemConf()) {
+
+			for (EtlItemConfiguration child : item.getChildItemConf()) {
+				this.generateConfigurationTree(child, operationConfig, srcConn, dstConn);
+			}
+		}
+	}
+
+	private void generateOnDemandConfigurationTrees(JdbcTableDestinationConfiguration destination,
+			EtlOperationConfig operationConfig, Connection srcConn, Connection dstConn) throws DBException {
+
+		if (!destination.hasMapping()) {
+			return;
+		}
+
+		destination.fullLoad();
+
+		for (FieldsMapping mapping : destination.getMapping()) {
+
+			ParentOnDemandLoadTransformer onDemand;
+
+			if (!mapping.hasTransformer()) {
+				continue;
+			}
+			mapping.tryToLoadTransformer(destination);
+			mapping.getTransformerInstance().init();
+			mapping.getTransformerInstance().determineTransformerType();
+
+			if (!mapping.getTransformerType().isParentOnDemand()
+					&& !mapping.getTransformerType().isParentOnDemandWithDefaults()) {
+				continue;
+			}
+
+			onDemand = (ParentOnDemandLoadTransformer) mapping.getTransformerInstance();
+			this.generateConfigurationTree(onDemand.getExistingParentItemConf(), operationConfig, srcConn, dstConn);
+			this.generateConfigurationTree(onDemand.getOnDemandCreateParentItemConf(), operationConfig, srcConn,
+					dstConn);
+		}
+	}
+
+	private void generate(DatabaseModelGenerationContext context, EtlObjectConfiguration objectConfiguration) {
+
+		String fullClassName;
+		TableConfiguration tabConf;
+
+		if (!utilities.stringHasValue(context.getPojoPackageName())) {
+			throw new ForbiddenOperationException("No POJO package is configured for " + context.getSide());
+		}
+
+		fullClassName = objectConfiguration.generateFullClassName(context);
+
+		if (!this.generationVisitTracker.begin(fullClassName)) {
+			return;
+		}
+
+		try {
+
+			if (!objectConfiguration.isFullLoaded()) {
+				objectConfiguration.fullLoad();
+			}
+
+			objectConfiguration.generateRelatedPojoClass(context, true);
+			this.persistPhysicalMetadata(context, objectConfiguration);
+			this.generationVisitTracker.complete(fullClassName);
+
+		} catch (DBException e) {
+			this.generationVisitTracker.fail(fullClassName);
+			throw new RuntimeException(e);
+		} catch (RuntimeException e) {
+			this.generationVisitTracker.fail(fullClassName);
+			throw e;
+		}
+
+		tabConf = objectConfiguration.retrieveRelatedTableConf();
+
+		if (tabConf != null) {
+
+			if (tabConf.hasParentRefInfo() && tabConf.autoGenerateDataModelForParents()) {
+
+				for (ParentTable p : tabConf.getParentRefInfo()) {
+					this.generate(context, p);
+				}
+			}
+		}
+	}
+
+	private void persistPhysicalMetadata(DatabaseModelGenerationContext context,
+			EtlObjectConfiguration tableConfiguration) {
+
+		AbstractTableConfiguration table;
+
+		if (!(tableConfiguration instanceof AbstractTableConfiguration)) {
+			return;
+		}
+
+		table = (AbstractTableConfiguration) tableConfiguration;
+
+		if (table.getPhysicalTableConfiguration() == null) {
+			return;
+		}
+
+		try {
+			PhysicalTableKey key = PhysicalTableKeyFactory.create(table, context.getDataModelId(),
+					context.getConnection());
+
+			if (!this.physicalMetadataVisitTracker.begin(key)) {
+				return;
+			}
+
+			try {
+				FilePhysicalTableMetadataRepository repository;
+				PhysicalTableMetadata metadata;
+				boolean saved;
+				PhysicalTableMetadata persistedMetadata;
+
+				table.synchronizePhysicalTableConfiguration();
+				repository = new FilePhysicalTableMetadataRepository(
+						super.getRelatedEtlConfiguration().getSchemaMetadataDirectory());
+				metadata = table.getPhysicalTableConfiguration().toMetadata(key);
+				saved = repository.save(metadata,
+						super.getRelatedEtlConfiguration().shouldOverrideExistingDataModelElement());
+				persistedMetadata = saved ? metadata
+						: repository.find(key).orElseThrow(() -> new IOException(
+								"Existing physical metadata could not be loaded after it was preserved: " + key));
+				new FileDatabaseModelManifestRepository(super.getRelatedEtlConfiguration().getSchemaMetadataDirectory())
+						.record(new DatabaseModelManifest.Entry(key.toString(),
+								tableConfiguration.generateFullClassName(context),
+								PhysicalTableMetadataFingerprint.sha256(persistedMetadata)));
+				this.physicalMetadataVisitTracker.complete(key);
+			} catch (IOException | RuntimeException exception) {
+				this.physicalMetadataVisitTracker.fail(key);
+				throw exception;
+			}
+		} catch (IOException | java.sql.SQLException exception) {
+			throw new RuntimeException("Could not persist physical metadata for " + table.getTableName(), exception);
+		}
+	}
+
+	@Override
+	public TaskProcessor<DatabaseModelGenerationRecord> initReloadRecordsWithDefaultParentsTaskProcessor(
+			IntervalExtremeRecord limits) {
+		return null;
+	}
+
+	@Override
+	public void transform(EtlItemConfiguration etlItemConf, List<EtlDatabaseObject> etlObjects,
+			EtlDatabaseObject parentMigratedRec, LoadingType loadingType, Connection srcConn, Connection dstConn)
+			throws DBException {
+
+		throw new ForbiddenOperationException("Unsupported method!");
+	}
+
 	/**
 	 * Activates live-schema regeneration before table configurations can attach
 	 * static physical metadata. Existing artifacts are preserved until the
@@ -108,239 +360,5 @@ public class DatabaseModelGenerationProcessor
 		}
 
 		return hasEnabledDatabaseModelGenerationOperation(operation.getChild());
-	}
-
-	public DatabaseModelGenerationProcessor(Engine<DatabaseModelGenerationRecord> monitor, IntervalExtremeRecord limits,
-			boolean runningInConcurrency) {
-		super(monitor, limits, runningInConcurrency);
-
-		this.generationVisitTracker = new DatabaseModelGenerationVisitTracker<>();
-		this.physicalMetadataVisitTracker = new DatabaseModelGenerationVisitTracker<>();
-		this.visitedItemConfigurations = Collections.newSetFromMap(new IdentityHashMap<>());
-	}
-
-	@Override
-	public DatabaseModelGenerationSearchParams getSearchParams() {
-		return (DatabaseModelGenerationSearchParams) super.getSearchParams();
-	}
-
-	/** JDBC datasource representing the current item on the ETL database. */
-	public JdbcTablePrimaryDataSourceConfiguration getEtlDatabaseDataSource() {
-		return getEtlItemConfiguration().getEtlDatabaseDataSource();
-	}
-
-	@Override
-	public void extractTransformAndLoad(boolean useMultiThreadSearch, ConnectorRecordReadersAggregator readers,
-			ConnectorRecordWritersAggregator writers) throws DBException {
-		this.getSearchParams().setProcessor(this);
-
-		super.extractTransformAndLoad(false, readers, writers);
-	}
-
-	@Override
-	public void transformAndLoad(List<DatabaseModelGenerationRecord> records, Connection srcConn, Connection dstConn)
-			throws DBException {
-
-		generateConfigurationTree(getEtlItemConfiguration(), getRelatedEtlOperationConfig(), srcConn, dstConn);
-
-		getTaskResultInfo().addSuccessfulRecords(records);
-
-		this.databaseModelGenerated = true;
-	}
-
-	private void generateConfigurationTree(EtlItemConfiguration item, EtlOperationConfig operationConfig,
-			Connection srcConn, Connection dstConn) throws DBException {
-
-		if (item == null || !visitedItemConfigurations.add(item)) {
-			return;
-		}
-
-		item.init(getRelatedEtlConf(), item.isTesting(), srcConn);
-		item.fullLoad(operationConfig);
-		item.getEtlDatabaseDataSource();
-
-		try (DestinationConnectorConnections destinationConnections = item.createDestinationConnections(this)) {
-			DatabaseModelGenerationContext sourceContext = DatabaseModelGenerationContext
-					.source(getRelatedEtlConfiguration().getDataModel(), srcConn);
-
-			PrimaryDataSourceConfiguration primarySource = item.getPrimaryDataSource();
-
-			if (!(primarySource instanceof JdbcTablePrimaryDataSourceConfiguration)
-					|| !((JdbcTablePrimaryDataSourceConfiguration) primarySource).doNotUseAsDatasource()) {
-				generate(sourceContext, primarySource);
-
-				for (EtlAdditionalDataSource dataSource : item.getSource().getAvailableAdditionalDataSources()) {
-					generate(sourceContext, dataSource);
-				}
-			}
-
-			if (item.hasDestinations()) {
-
-				for (org.openmrs.module.epts.etl.conf.destination.EtlDestinationConfiguration configuredDestination : item
-						.getDestinations()) {
-					JdbcTableDestinationConfiguration destination = configuredDestination.requireJdbcTableDestination();
-
-					if (destination.isDisabled() || !destinationConnections.isJdbc(configuredDestination)) {
-						continue;
-					}
-
-					Connection destinationConnection = destinationConnections.get(configuredDestination);
-					DatabaseModelGenerationContext destinationContext = DatabaseModelGenerationContext
-							.destination(getRelatedEtlConfiguration().getDataModel(), destinationConnection);
-
-					destination.init(item, srcConn, destinationConnection);
-
-					generate(destinationContext, destination);
-
-					generateOnDemandConfigurationTrees(destination, operationConfig, srcConn, destinationConnection);
-				}
-			}
-		}
-
-		if (item.hasChildItemConf()) {
-
-			for (EtlItemConfiguration child : item.getChildItemConf()) {
-				generateConfigurationTree(child, operationConfig, srcConn, dstConn);
-			}
-		}
-	}
-
-	private void generateOnDemandConfigurationTrees(JdbcTableDestinationConfiguration destination, EtlOperationConfig operationConfig,
-			Connection srcConn, Connection dstConn) throws DBException {
-
-		if (!destination.hasMapping()) {
-			return;
-		}
-
-		destination.fullLoad();
-
-		for (FieldsMapping mapping : destination.getMapping()) {
-
-			if (!mapping.hasTransformer()) {
-				continue;
-			}
-			mapping.tryToLoadTransformer(destination);
-			mapping.getTransformerInstance().init();
-			mapping.getTransformerInstance().determineTransformerType();
-
-			if (!mapping.getTransformerType().isParentOnDemand()
-					&& !mapping.getTransformerType().isParentOnDemandWithDefaults()) {
-				continue;
-			}
-
-			ParentOnDemandLoadTransformer onDemand = (ParentOnDemandLoadTransformer) mapping.getTransformerInstance();
-			generateConfigurationTree(onDemand.getExistingParentItemConf(), operationConfig, srcConn, dstConn);
-			generateConfigurationTree(onDemand.getOnDemandCreateParentItemConf(), operationConfig, srcConn, dstConn);
-		}
-	}
-
-	private void generate(DatabaseModelGenerationContext context, EtlObjectConfiguration objectConfiguration) {
-
-		if (!utilities.stringHasValue(context.getPojoPackageName())) {
-			throw new ForbiddenOperationException("No POJO package is configured for " + context.getSide());
-		}
-
-		String fullClassName = objectConfiguration.generateFullClassName(context);
-
-		if (!generationVisitTracker.begin(fullClassName)) {
-			return;
-		}
-
-		try {
-
-			if (!objectConfiguration.isFullLoaded()) {
-				objectConfiguration.fullLoad();
-			}
-
-			objectConfiguration.generateRelatedPojoClass(context, true);
-			persistPhysicalMetadata(context, objectConfiguration);
-			generationVisitTracker.complete(fullClassName);
-
-		} catch (DBException e) {
-			generationVisitTracker.fail(fullClassName);
-			throw new RuntimeException(e);
-		} catch (RuntimeException e) {
-			generationVisitTracker.fail(fullClassName);
-			throw e;
-		}
-
-		TableConfiguration tabConf = objectConfiguration.retrieveRelatedTableConf();
-		if (tabConf != null) {
-
-			if (tabConf.hasParentRefInfo() && tabConf.autoGenerateDataModelForParents()) {
-
-				for (ParentTable p : tabConf.getParentRefInfo()) {
-					generate(context, p);
-				}
-			}
-		}
-	}
-
-	private void persistPhysicalMetadata(DatabaseModelGenerationContext context,
-			EtlObjectConfiguration tableConfiguration) {
-
-		if (!(tableConfiguration instanceof AbstractTableConfiguration)) {
-			return;
-		}
-
-		AbstractTableConfiguration table = (AbstractTableConfiguration) tableConfiguration;
-
-		if (table.getPhysicalTableConfiguration() == null) {
-			return;
-		}
-
-		try {
-			PhysicalTableKey key = PhysicalTableKeyFactory.create(table, context.getDataModelId(),
-					context.getConnection());
-
-			if (!physicalMetadataVisitTracker.begin(key)) {
-				return;
-			}
-
-			try {
-				table.synchronizePhysicalTableConfiguration();
-				FilePhysicalTableMetadataRepository repository = new FilePhysicalTableMetadataRepository(
-						getRelatedEtlConfiguration().getSchemaMetadataDirectory());
-				PhysicalTableMetadata metadata = table.getPhysicalTableConfiguration().toMetadata(key);
-				boolean saved = repository.save(metadata,
-						getRelatedEtlConfiguration().shouldOverrideExistingDataModelElement());
-				PhysicalTableMetadata persistedMetadata = saved ? metadata
-						: repository.find(key).orElseThrow(() -> new IOException(
-								"Existing physical metadata could not be loaded after it was preserved: " + key));
-				new FileDatabaseModelManifestRepository(getRelatedEtlConfiguration().getSchemaMetadataDirectory())
-						.record(new DatabaseModelManifest.Entry(key.toString(),
-								tableConfiguration.generateFullClassName(context),
-								PhysicalTableMetadataFingerprint.sha256(persistedMetadata)));
-				physicalMetadataVisitTracker.complete(key);
-			} catch (IOException | RuntimeException exception) {
-				physicalMetadataVisitTracker.fail(key);
-				throw exception;
-			}
-		} catch (IOException | java.sql.SQLException exception) {
-			throw new RuntimeException("Could not persist physical metadata for " + table.getTableName(), exception);
-		}
-	}
-
-	public boolean isDatabaseModelGenerated() {
-		return databaseModelGenerated;
-	}
-
-	@Override
-	public DatabaseModelGenerationController getRelatedOperationController() {
-		return (DatabaseModelGenerationController) super.getRelatedOperationController();
-	}
-
-	@Override
-	public TaskProcessor<DatabaseModelGenerationRecord> initReloadRecordsWithDefaultParentsTaskProcessor(
-			IntervalExtremeRecord limits) {
-		return null;
-	}
-
-	@Override
-	public void transform(EtlItemConfiguration etlItemConf, List<EtlDatabaseObject> etlObjects,
-			EtlDatabaseObject parentMigratedRec, LoadingType loadingType, Connection srcConn, Connection dstConn)
-			throws DBException {
-
-		throw new ForbiddenOperationException("Unsupported method!");
 	}
 }

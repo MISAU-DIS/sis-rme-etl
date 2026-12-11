@@ -31,18 +31,21 @@ import org.openmrs.module.epts.etl.utilities.CommonUtilities;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
 
 /**
- * Counts the records to be processed by an etl item evaluating, for each candidate record, the extra
- * data sources and the destinations applyCondition exactly as on the transformation. Used by
+ * Counts the records to be processed by an etl item evaluating, for each
+ * candidate record, the extra data sources and the destinations applyCondition
+ * exactly as on the transformation. Used by
  * {@link ExtraDataSourcesCountMode#EVALUATE}.
  * <p>
- * A record is counted when, for at least one enabled destination, no required extra data source
- * returns empty and the destination applyCondition is satisfied. Records which would fail on the
- * transformation for other reasons are counted, as they will be processed (and logged as failed).
+ * A record is counted when, for at least one enabled destination, no required
+ * extra data source returns empty and the destination applyCondition is
+ * satisfied. Records which would fail on the transformation for other reasons
+ * are counted, as they will be processed (and logged as failed).
  */
 public class ExtraDataSourcesCountEvaluator {
 
 	/**
-	 * The max number of threads used on the evaluation. Each thread uses its own connections.
+	 * The max number of threads used on the evaluation. Each thread uses its own
+	 * connections.
 	 */
 	private static final int MAX_THREADS = 4;
 
@@ -54,46 +57,40 @@ public class ExtraDataSourcesCountEvaluator {
 		this.engine = engine;
 	}
 
-	/**
-	 * Verifies if the evaluation can be performed by the given engine: only the etl processor knows how
-	 * to collect the extra data sources.
-	 */
-	public static boolean isSupported(Engine<EtlDatabaseObject> engine) {
-		TaskProcessor<EtlDatabaseObject> processor = engine.getController().initRelatedTaskProcessor(engine,
-				new IntervalExtremeRecord(0, 0), false);
-
-		return processor instanceof EtlProcessor;
-	}
-
 	public long count(long minRecordId, long maxRecordId) throws DBException {
+
+		int qtyThreads;
+		ThreadCurrentIntervals intervals;
+		List<CompletableFuture<Long>> tasks;
+		long total = 0;
 
 		if (minRecordId > maxRecordId) {
 			return 0;
 		}
 
-		int qtyThreads = engine.getRelatedEtlOperationConfig().isDisableMultithreadingSearch() ? 1
+		qtyThreads = this.engine.getRelatedEtlOperationConfig().isDisableMultithreadingSearch() ? 1
 				: Math.max(1, Math.min(MAX_THREADS, utilities.getAvailableProcessors()));
 
-		engine.logWarn("Counting records of {} evaluating the extra data sources using {} thread(s)...",
-				engine.getEtlItemConfiguration().getConfigCode(), qtyThreads);
+		this.engine.logWarn("Counting records of {} evaluating the extra data sources using {} thread(s)...",
+				this.engine.getEtlItemConfiguration().getConfigCode(), qtyThreads);
 
-		ThreadCurrentIntervals intervals = new ThreadCurrentIntervals(minRecordId, maxRecordId, qtyThreads);
+		intervals = new ThreadCurrentIntervals(minRecordId, maxRecordId, qtyThreads);
 
-		List<CompletableFuture<Long>> tasks = new ArrayList<>();
+		tasks = new ArrayList<>();
 
 		for (IntervalExtremeRecord interval : intervals.getInternalIntervals()) {
 			tasks.add(CompletableFuture.supplyAsync(() -> {
+
 				try {
-					return countWithinInterval(interval);
+					return this.countWithinInterval(interval);
 				} catch (DBException e) {
 					throw new EtlExceptionImpl(e);
 				}
 			}));
 		}
 
-		long total = 0;
-
 		try {
+
 			for (CompletableFuture<Long> task : tasks) {
 				total += task.get();
 			}
@@ -114,13 +111,14 @@ public class ExtraDataSourcesCountEvaluator {
 			throw new EtlExceptionImpl(e);
 		}
 
-		engine.logWarn("Evaluated count of {}: {} records", engine.getEtlItemConfiguration().getConfigCode(), total);
+		this.engine.logWarn("Evaluated count of {}: {} records", this.engine.getEtlItemConfiguration().getConfigCode(),
+				total);
 
 		return total;
 	}
 
 	private long countWithinInterval(IntervalExtremeRecord interval) throws DBException {
-		EtlItemConfiguration item = engine.getEtlItemConfiguration();
+		EtlItemConfiguration item = this.engine.getEtlItemConfiguration();
 
 		ConnectorRecordWritersAggregator writers = null;
 		ConnectorRecordReadersAggregator readers = null;
@@ -128,15 +126,19 @@ public class ExtraDataSourcesCountEvaluator {
 		long count = 0;
 
 		try {
-			writers = item.createDestinationWriters(engine);
-			readers = item.createSourceReaders(engine.getSearchParams(), engine, writers);
+			EtlProcessor processor;
+			ConnectorRecordReader<EtlDatabaseObject> primaryReader;
+			long batch;
 
-			EtlProcessor processor = (EtlProcessor) engine.getController().initRelatedTaskProcessor(engine, interval,
+			writers = item.createDestinationWriters(this.engine);
+			readers = item.createSourceReaders(this.engine.getSearchParams(), this.engine, writers);
+
+			processor = (EtlProcessor) this.engine.getController().initRelatedTaskProcessor(this.engine, interval,
 					true);
 
-			ConnectorRecordReader<EtlDatabaseObject> primaryReader = readers.getPrimary();
+			primaryReader = readers.getPrimary();
 
-			long batch = Math.max(1, engine.getRelatedEtlOperationConfig().getProcessingBatch());
+			batch = Math.max(1, this.engine.getRelatedEtlOperationConfig().getProcessingBatch());
 
 			for (long min = interval.getMinRecordId(); min <= interval.getMaxRecordId(); min += batch) {
 				long max = Math.min(interval.getMaxRecordId(), min + batch - 1);
@@ -150,14 +152,14 @@ public class ExtraDataSourcesCountEvaluator {
 
 				for (EtlDatabaseObject record : records) {
 
-					if (isToBeProcessed(processor, item, record, primaryReader, writers)) {
+					if (this.isToBeProcessed(processor, item, record, primaryReader, writers)) {
 						count++;
 					}
 				}
 			}
 		} finally {
 			// Read only work: the connections are released without commit
-			engine.finalizeConnections(readers, writers);
+			this.engine.finalizeConnections(readers, writers);
 		}
 
 		return count;
@@ -168,16 +170,19 @@ public class ExtraDataSourcesCountEvaluator {
 
 		PrimaryDataSourceConfiguration primary = item.getPrimaryDataSource();
 		TableConfiguration primaryTable = primary.retrieveRelatedTableConf();
+		List<EtlDestinationConfiguration> destinations;
 
 		if (primaryTable != null && (!(primary instanceof JdbcTablePrimaryDataSourceConfiguration)
 				|| !((JdbcTablePrimaryDataSourceConfiguration) primary).doNotUseAsDatasource())) {
 			srcRecord.loadObjectIdData(primaryTable);
 		}
 
-		List<EtlDestinationConfiguration> destinations = new ArrayList<>();
+		destinations = new ArrayList<>();
 
 		if (item.getDestinations() != null) {
+
 			for (EtlDestinationConfiguration dst : item.getDestinations()) {
+
 				if (!Boolean.TRUE.equals(dst.isDisabled())) {
 					destinations.add(dst);
 				}
@@ -189,9 +194,10 @@ public class ExtraDataSourcesCountEvaluator {
 		}
 
 		for (EtlDestinationConfiguration dstConf : destinations) {
-			ConnectorRecordWriter<?> writer = writerOf(writers, dstConf);
+			ConnectorRecordWriter<?> writer = this.writerOf(writers, dstConf);
 
 			EtlDatabaseObject transitional = dstConf.createRecordInstance();
+
 			transitional.markAsNotCollactable();
 			transitional.setEtlInfo(EtlInfo.initEtlRecord(processor, srcRecord, transitional));
 
@@ -232,5 +238,16 @@ public class ExtraDataSourcesCountEvaluator {
 		} catch (IllegalArgumentException e) {
 			return null;
 		}
+	}
+
+	/**
+	 * Verifies if the evaluation can be performed by the given engine: only the etl
+	 * processor knows how to collect the extra data sources.
+	 */
+	public static boolean isSupported(Engine<EtlDatabaseObject> engine) {
+		TaskProcessor<EtlDatabaseObject> processor = engine.getController().initRelatedTaskProcessor(engine,
+				new IntervalExtremeRecord(0, 0), false);
+
+		return processor instanceof EtlProcessor;
 	}
 }

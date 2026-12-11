@@ -33,20 +33,23 @@ import org.openmrs.module.epts.etl.model.pojo.test_file.PatientVO;
 
 class FileConnectorRecordReaderTest {
 
-	@TempDir Path directory;
+	@TempDir
+	Path directory;
 
 	@Test
 	void shouldReadJsonLinesWithinRequestedInterval() throws Exception {
-		Files.write(directory.resolve("patients.jsonl"), Arrays.asList(
-				"{\"patient_id\":1,\"name\":\"Ana\"}",
-				"{\"patient_id\":2,\"name\":\"Bento\"}",
-				"{\"patient_id\":3,\"name\":\"Carla\"}"), StandardCharsets.UTF_8);
-		ConnectorResource resource = resource("patients.jsonl");
-		FileConnectorRecordReader<EtlDatabaseObject> reader = new FileConnectorRecordReader<>(resource,
-				sourceConfiguration(), null);
+		ConnectorResource resource;
+		FileConnectorRecordReader<EtlDatabaseObject> reader;
+		java.util.List<EtlDatabaseObject> records;
 
-		java.util.List<EtlDatabaseObject> records = reader.read(
-				new ConnectorReadRequest<>(new IntervalExtremeRecord(2, 3), null, null, false));
+		Files.write(
+				this.directory.resolve("patients.jsonl"), Arrays.asList("{\"patient_id\":1,\"name\":\"Ana\"}",
+						"{\"patient_id\":2,\"name\":\"Bento\"}", "{\"patient_id\":3,\"name\":\"Carla\"}"),
+				StandardCharsets.UTF_8);
+		resource = this.resource("patients.jsonl");
+		reader = new FileConnectorRecordReader<>(resource, this.sourceConfiguration(), null);
+
+		records = reader.read(new ConnectorReadRequest<>(new IntervalExtremeRecord(2, 3), null, null, false));
 
 		assertEquals(2, records.size());
 		assertEquals(2, records.get(0).getFieldValue("patient_id"));
@@ -56,29 +59,31 @@ class FileConnectorRecordReaderTest {
 
 	@Test
 	void shouldRejectUnknownJsonFields() throws Exception {
-		Files.write(directory.resolve("patients.jsonl"),
-				java.util.Collections.singletonList("{\"patient_id\":1,\"unexpected\":true}"),
-				StandardCharsets.UTF_8);
-		FileConnectorRecordReader<EtlDatabaseObject> reader = new FileConnectorRecordReader<>(
-				resource("patients.jsonl"), sourceConfiguration(), null);
+		Exception error;
 
-		Exception error = assertThrows(Exception.class,
-				() -> reader.read(new ConnectorReadRequest<>(null, null, null, false)));
+		Files.write(this.directory.resolve("patients.jsonl"),
+				java.util.Collections.singletonList("{\"patient_id\":1,\"unexpected\":true}"), StandardCharsets.UTF_8);
+		FileConnectorRecordReader<EtlDatabaseObject> reader = new FileConnectorRecordReader<>(
+				this.resource("patients.jsonl"), this.sourceConfiguration(), null);
+
+		error = assertThrows(Exception.class, () -> reader.read(new ConnectorReadRequest<>(null, null, null, false)));
 
 		assertEquals(true, error.getMessage().contains("Unknown JSON field 'unexpected'"));
 	}
 
 	@Test
 	void shouldInstantiatePrecompiledClassAndLoadItsFieldWrappers() throws Exception {
-		Files.write(directory.resolve("patients.jsonl"),
-				java.util.Collections.singletonList("{\"patient_id\":7,\"name\":\"Alice\"}"),
-				StandardCharsets.UTF_8);
-		PrimaryDataSourceConfiguration source = sourceConfiguration();
-		source.setEtlRecordClass(PatientVO.class);
-		FileConnectorRecordReader<EtlDatabaseObject> reader = new FileConnectorRecordReader<>(
-				resource("patients.jsonl"), source, null);
+		PrimaryDataSourceConfiguration source;
+		FileConnectorRecordReader<EtlDatabaseObject> reader;
+		EtlDatabaseObject record;
 
-		EtlDatabaseObject record = reader.read(new ConnectorReadRequest<>(null, null, null, false)).get(0);
+		Files.write(this.directory.resolve("patients.jsonl"),
+				java.util.Collections.singletonList("{\"patient_id\":7,\"name\":\"Alice\"}"), StandardCharsets.UTF_8);
+		source = this.sourceConfiguration();
+		source.setEtlRecordClass(PatientVO.class);
+		reader = new FileConnectorRecordReader<>(this.resource("patients.jsonl"), source, null);
+
+		record = reader.read(new ConnectorReadRequest<>(null, null, null, false)).get(0);
 
 		assertEquals(PatientVO.class, record.getClass());
 		assertEquals(7, record.getFieldValue("patient_id"));
@@ -89,25 +94,27 @@ class FileConnectorRecordReaderTest {
 	@Test
 	void shouldReadPrimaryAndExtraJsonRecordDataSources() throws Exception {
 		String document = "{\"person_data\":[{\"id\":100,\"full_name\":\"Josh Muhamad\","
-				+ "\"creation_date\":\"2026-10-27 22:08:14\","
-				+ "\"uuid\":\"9acc18fb-44ef-11ef-97f9-e86a64ea1bc5\","
-				+ "\"address\":{\"id\":1,\"person_id\":100,"
-				+ "\"full_address\":\"Josh Muhamad's address\","
-				+ "\"creation_date\":\"2024-07-18 14:20:41\","
-				+ "\"uuid\":\"4b6f44d2-4500-11ef-97f9-e86a64ea1bc5\"},"
+				+ "\"creation_date\":\"2026-10-27 22:08:14\"," + "\"uuid\":\"9acc18fb-44ef-11ef-97f9-e86a64ea1bc5\","
+				+ "\"address\":{\"id\":1,\"person_id\":100," + "\"full_address\":\"Josh Muhamad's address\","
+				+ "\"creation_date\":\"2024-07-18 14:20:41\"," + "\"uuid\":\"4b6f44d2-4500-11ef-97f9-e86a64ea1bc5\"},"
 				+ "\"identifiers\":[{\"value\":\"A-1\"},{\"value\":\"B-2\"}]}]}";
-		Files.writeString(directory.resolve("person-data.json"), document, StandardCharsets.UTF_8);
-		JsonPrimaryDataSourceConfiguration source = nestedSourceConfiguration();
-		ConnectorResource resource = jsonResource("person-data.json", JsonRecordLayout.ARRAY, "/person_data");
-		FileConnectorRecordReader<EtlDatabaseObject> reader = new FileConnectorRecordReader<>(resource, source, null);
+		JsonPrimaryDataSourceConfiguration source;
+		ConnectorResource resource;
+		FileConnectorRecordReader<EtlDatabaseObject> reader;
+		java.util.List<EtlDatabaseObject> records;
+		EtlDatabaseObject address;
 
-		java.util.List<EtlDatabaseObject> records = reader
-				.read(new ConnectorReadRequest<>(null, null, null, false));
+		Files.writeString(this.directory.resolve("person-data.json"), document, StandardCharsets.UTF_8);
+		source = this.nestedSourceConfiguration();
+		resource = this.jsonResource("person-data.json", JsonRecordLayout.ARRAY, "/person_data");
+		reader = new FileConnectorRecordReader<>(resource, source, null);
+
+		records = reader.read(new ConnectorReadRequest<>(null, null, null, false));
 
 		assertEquals(1, records.size());
 		assertEquals(100, records.get(0).getFieldValue("id"));
 		assertEquals(3, records.get(0).getAuxLoadObject().size());
-		EtlDatabaseObject address = records.get(0).getAuxLoadObject().get(0);
+		address = records.get(0).getAuxLoadObject().get(0);
 		assertEquals("address", address.getRelatedConfiguration().getObjectName());
 		assertEquals("Josh Muhamad's address", address.getFieldValue("full_address"));
 		assertEquals("4b6f44d2-4500-11ef-97f9-e86a64ea1bc5", address.getFieldValue("uuid"));
@@ -120,17 +127,21 @@ class FileConnectorRecordReaderTest {
 
 	@Test
 	void shouldReadCsvUsingConfiguredSchemaAndRequestedInterval() throws Exception {
-		Files.writeString(directory.resolve("people.csv"),
+		CsvPrimaryDataSourceConfiguration source;
+		ConnectorResource resource;
+		FileConnectorRecordReader<EtlDatabaseObject> reader;
+		java.util.List<EtlDatabaseObject> records;
+
+		Files.writeString(this.directory.resolve("people.csv"),
 				"\"id\",\"full_name\",\"creation_date\",\"notes\"\n"
 						+ "1,\"Ana, Maria\",\"2026-10-27 22:08:14\",\"first line\nsecond line\"\n"
 						+ "2,Bento,\"2026-10-28 10:00:00\",plain\n",
 				StandardCharsets.UTF_8);
-		CsvPrimaryDataSourceConfiguration source = csvSourceConfiguration();
-		ConnectorResource resource = resource("people.csv");
-		FileConnectorRecordReader<EtlDatabaseObject> reader = new FileConnectorRecordReader<>(resource, source, null);
+		source = this.csvSourceConfiguration();
+		resource = this.resource("people.csv");
+		reader = new FileConnectorRecordReader<>(resource, source, null);
 
-		java.util.List<EtlDatabaseObject> records = reader
-				.read(new ConnectorReadRequest<>(new IntervalExtremeRecord(1, 1), null, null, false));
+		records = reader.read(new ConnectorReadRequest<>(new IntervalExtremeRecord(1, 1), null, null, false));
 
 		assertEquals(1, records.size());
 		assertEquals(1, records.get(0).getFieldValue("id"));
@@ -143,13 +154,15 @@ class FileConnectorRecordReaderTest {
 
 	@Test
 	void shouldRejectUnknownCsvColumns() throws Exception {
-		Files.writeString(directory.resolve("people.csv"), "id,unexpected\n1,value\n", StandardCharsets.UTF_8);
-		CsvPrimaryDataSourceConfiguration source = csvSourceConfiguration();
-		FileConnectorRecordReader<EtlDatabaseObject> reader = new FileConnectorRecordReader<>(resource("people.csv"),
-				source, null);
+		CsvPrimaryDataSourceConfiguration source;
+		Exception error;
 
-		Exception error = assertThrows(Exception.class,
-				() -> reader.read(new ConnectorReadRequest<>(null, null, null, false)));
+		Files.writeString(this.directory.resolve("people.csv"), "id,unexpected\n1,value\n", StandardCharsets.UTF_8);
+		source = this.csvSourceConfiguration();
+		FileConnectorRecordReader<EtlDatabaseObject> reader = new FileConnectorRecordReader<>(
+				this.resource("people.csv"), source, null);
+
+		error = assertThrows(Exception.class, () -> reader.read(new ConnectorReadRequest<>(null, null, null, false)));
 
 		assertEquals(true, error.getMessage().contains("Unknown CSV column 'unexpected'"));
 	}
@@ -157,8 +170,10 @@ class FileConnectorRecordReaderTest {
 	private PrimaryDataSourceConfiguration sourceConfiguration() throws Exception {
 		JsonPrimaryDataSourceConfiguration source = new JsonPrimaryDataSourceConfiguration();
 		Field id = Field.fastCreateWithType("patient_id", "java.lang.Integer");
+		Field name;
+
 		id.setAllowNull(false);
-		Field name = Field.fastCreateWithType("name", "java.lang.String");
+		name = Field.fastCreateWithType("name", "java.lang.String");
 		name.setAllowNull(true);
 		source.setFields(Arrays.asList(id, name));
 		source.fullLoad(null);
@@ -167,31 +182,34 @@ class FileConnectorRecordReaderTest {
 
 	private JsonPrimaryDataSourceConfiguration nestedSourceConfiguration() throws Exception {
 		JsonPrimaryDataSourceConfiguration source = new JsonPrimaryDataSourceConfiguration();
+		JsonRecordDataSourceConfiguration address;
+		JsonRecordDataSourceConfiguration identifiers;
+		EtlSourceConfiguration parent;
+		SourceResourceConfiguration configuredResource;
+
 		source.setName("person");
-		JsonRecordDataSourceConfiguration address = new JsonRecordDataSourceConfiguration();
+		address = new JsonRecordDataSourceConfiguration();
 		address.setName("address");
 		address.setPath("/address");
 		address.setCardinality(JsonRecordCardinality.ONE);
 		address.setRequired(true);
-		address.setFields(Arrays.asList(
-				Field.fastCreateWithType("id", "java.lang.Integer"),
+		address.setFields(Arrays.asList(Field.fastCreateWithType("id", "java.lang.Integer"),
 				Field.fastCreateWithType("person_id", "java.lang.Integer"),
 				Field.fastCreateWithType("full_address", "java.lang.String"),
 				Field.fastCreateWithType("creation_date", "java.lang.String"),
 				Field.fastCreateWithType("uuid", "java.lang.String")));
-		JsonRecordDataSourceConfiguration identifiers = new JsonRecordDataSourceConfiguration();
+		identifiers = new JsonRecordDataSourceConfiguration();
 		identifiers.setName("identifiers");
 		identifiers.setPath("/identifiers");
 		identifiers.setCardinality(JsonRecordCardinality.MANY);
-		identifiers.setFields(
-				java.util.Collections.singletonList(Field.fastCreateWithType("value", "java.lang.String")));
-		source.setFields(Arrays.asList(
-				Field.fastCreateWithType("id", "java.lang.Integer"),
+		identifiers
+				.setFields(java.util.Collections.singletonList(Field.fastCreateWithType("value", "java.lang.String")));
+		source.setFields(Arrays.asList(Field.fastCreateWithType("id", "java.lang.Integer"),
 				Field.fastCreateWithType("full_name", "java.lang.String"),
 				Field.fastCreateWithType("creation_date", "java.lang.String"),
 				Field.fastCreateWithType("uuid", "java.lang.String")));
-		EtlSourceConfiguration parent = new EtlSourceConfiguration();
-		SourceResourceConfiguration configuredResource = new SourceResourceConfiguration();
+		parent = new EtlSourceConfiguration();
+		configuredResource = new SourceResourceConfiguration();
 		configuredResource.setName("person-data.json");
 		configuredResource.setLayout(JsonRecordLayout.ARRAY);
 		configuredResource.setRecordPath("/person_data");
@@ -205,14 +223,19 @@ class FileConnectorRecordReaderTest {
 
 	private CsvPrimaryDataSourceConfiguration csvSourceConfiguration() throws Exception {
 		CsvPrimaryDataSourceConfiguration source = new CsvPrimaryDataSourceConfiguration();
+		Field id;
+		Field name;
+		Field creationDate;
+		Field notes;
+
 		source.setName("person");
-		Field id = Field.fastCreateWithType("id", "integer");
+		id = Field.fastCreateWithType("id", "integer");
 		id.setAllowNull(false);
-		Field name = Field.fastCreateWithType("full_name", "string");
+		name = Field.fastCreateWithType("full_name", "string");
 		name.setAllowNull(false);
-		Field creationDate = Field.fastCreateWithType("creation_date", "date");
+		creationDate = Field.fastCreateWithType("creation_date", "date");
 		creationDate.setAllowNull(false);
-		Field notes = Field.fastCreateWithType("notes", "string");
+		notes = Field.fastCreateWithType("notes", "string");
 		notes.setAllowNull(true);
 		source.setFields(Arrays.asList(id, name, creationDate, notes));
 		source.fullLoad(null);
@@ -221,9 +244,11 @@ class FileConnectorRecordReaderTest {
 
 	private ConnectorResource jsonResource(String name, JsonRecordLayout layout, String recordPath) {
 		ConnectorEndpointConfiguration endpointConfiguration = new ConnectorEndpointConfiguration();
+		SourceResourceConfiguration resourceConfiguration;
+
 		endpointConfiguration.setType(ConnectorType.FILE);
-		endpointConfiguration.setUri(directory.toString());
-		SourceResourceConfiguration resourceConfiguration = new SourceResourceConfiguration();
+		endpointConfiguration.setUri(this.directory.toString());
+		resourceConfiguration = new SourceResourceConfiguration();
 		resourceConfiguration.setName(name);
 		resourceConfiguration.setLayout(layout);
 		resourceConfiguration.setRecordPath(recordPath);
@@ -233,9 +258,11 @@ class FileConnectorRecordReaderTest {
 
 	private ConnectorResource resource(String name) {
 		ConnectorEndpointConfiguration endpointConfiguration = new ConnectorEndpointConfiguration();
+		ConnectorResourceConfiguration resourceConfiguration;
+
 		endpointConfiguration.setType(ConnectorType.FILE);
-		endpointConfiguration.setUri(directory.toString());
-		ConnectorResourceConfiguration resourceConfiguration = new ConnectorResourceConfiguration();
+		endpointConfiguration.setUri(this.directory.toString());
+		resourceConfiguration = new ConnectorResourceConfiguration();
 		resourceConfiguration.setName(name);
 		return ConnectorConfigurationResolver.resolveResource(resourceConfiguration, null, EtlSide.SRC,
 				ConnectorConfigurationResolver.resolveEndpoint(endpointConfiguration, null));

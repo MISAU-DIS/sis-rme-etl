@@ -39,19 +39,22 @@ public class FileUtilities {
 
 	public static void tryToCreateDirectoryStructureForFile(String fileName) {
 		String[] folderHierarchy = null;
+		String currFolder;
 
 		try {
 			folderHierarchy = fileName.split(getPathSeparator());
 		} catch (Exception e) {
 		}
 
-		if (folderHierarchy == null)
+		if (folderHierarchy == null) {
 			folderHierarchy = fileName.split("\\\\"); // If OS is Window
+		}
 
-		if (folderHierarchy.length == 1)
+		if (folderHierarchy.length == 1) {
 			return;
+		}
 
-		String currFolder = folderHierarchy[0];
+		currFolder = folderHierarchy[0];
 
 		createDirectory(currFolder);
 
@@ -64,19 +67,22 @@ public class FileUtilities {
 
 	public static void tryToCreateDirectoryStructure(String fullPathToDirectory) {
 		String[] folderHierarchy = null;
+		String currFolder;
 
 		try {
 			folderHierarchy = fullPathToDirectory.split(getPathSeparator());
 		} catch (Exception e) {
 		}
 
-		if (folderHierarchy == null)
+		if (folderHierarchy == null) {
 			folderHierarchy = fullPathToDirectory.split("\\\\"); // If OS is Window
+		}
 
-		if (folderHierarchy.length == 1)
+		if (folderHierarchy.length == 1) {
 			return;
+		}
 
-		String currFolder = folderHierarchy[0];
+		currFolder = folderHierarchy[0];
 
 		createDirectory(currFolder);
 
@@ -135,6 +141,7 @@ public class FileUtilities {
 		java.io.File dir = new java.io.File(directoryName);
 
 		if (!dir.exists()) {
+
 			try {
 				dir.mkdir();
 			} catch (SecurityException e) {
@@ -161,6 +168,7 @@ public class FileUtilities {
 		InputStream bin = new ByteArrayInputStream(source);
 
 		int byte_;
+
 		while ((byte_ = bin.read()) != -1) {
 			bout.write(byte_);
 		}
@@ -177,6 +185,7 @@ public class FileUtilities {
 		BufferedInputStream bin = new BufferedInputStream(inputStream);
 
 		int byte_;
+
 		while ((byte_ = bin.read()) != -1) {
 			bout.write(byte_);
 		}
@@ -215,6 +224,7 @@ public class FileUtilities {
 
 	public static java.io.File getFile(String pathToFileFromContextClassLoader) {
 		URL url = Thread.currentThread().getContextClassLoader().getResource(pathToFileFromContextClassLoader);
+
 		return new java.io.File(url.getPath());
 	}
 
@@ -285,11 +295,13 @@ public class FileUtilities {
 		List<String> lista = new ArrayList<String>();
 
 		while (buffer.ready()) {
+			String line;
+
 			if (qtyLinesToRead != 0 && qtyLinesRead >= qtyLinesToRead) {
 				break;
 			}
 
-			String line = buffer.readLine();
+			line = buffer.readLine();
 
 			if (currPos >= start && (currPos < limit || limit == 0)) {
 				lista.add(line);
@@ -314,6 +326,7 @@ public class FileUtilities {
 		// And please, unlike me, do something about the Exceptions :D
 		byte[] buffer = new byte[1024];
 		int len;
+
 		while ((len = input.read(buffer)) > -1) {
 			baos.write(buffer, 0, len);
 		}
@@ -361,7 +374,9 @@ public class FileUtilities {
 
 			return new String(IOUtils.toByteArray(b));
 		} finally {
+
 			if (b != null) {
+
 				try {
 					b.close();
 				} catch (IOException e) {
@@ -387,6 +402,7 @@ public class FileUtilities {
 		// Vai ler o ficheiro
 		int offset = 0;
 		int numRead = 0;
+
 		while (offset < bytes.length && (numRead = is.read(bytes, offset, bytes.length - offset)) >= 0) {
 			offset += numRead;
 		}
@@ -433,8 +449,10 @@ public class FileUtilities {
 	}
 
 	public static boolean removeFile(File sourceFile) {
+
 		if (sourceFile.isDirectory()) {
 			String[] entries = sourceFile.list();
+
 			for (String s : entries) {
 				java.io.File currentFile = new java.io.File(sourceFile.getPath(), s);
 
@@ -474,14 +492,16 @@ public class FileUtilities {
 	public static String generateFileNameFromRealPath(String realPath) {
 
 		String[] folderHierarchy = null;
+		String fileName;
 
 		try {
 			folderHierarchy = realPath.split(getPathSeparator());
 		} catch (Exception e) {
 		}
 
-		if (folderHierarchy == null)
+		if (folderHierarchy == null) {
 			folderHierarchy = realPath.split("\\\\"); // If OS is Window
+		}
 
 		/*
 		 * //NOTE: You can use File.separator to discover the file separator for the
@@ -497,7 +517,7 @@ public class FileUtilities {
 		 * As duas linhas abaixo foram acrescentadas para o caso em que há mistura de
 		 * separadores. Por exemplo: "C:\home\myfolder/report.xml"
 		 */
-		String fileName = folderHierarchy[folderHierarchy.length - 1];
+		fileName = folderHierarchy[folderHierarchy.length - 1];
 		folderHierarchy = fileName.split("/");
 
 		return folderHierarchy[folderHierarchy.length - 1];
@@ -530,10 +550,12 @@ public class FileUtilities {
 	}
 
 	public static void replaceAllInFile(File file, String toFind, String replacement) {
+
 		try {
 			Charset charset = StandardCharsets.UTF_8;
 
 			String content = IOUtils.toString(new FileInputStream(file), charset);
+
 			content = content.replaceAll(toFind, replacement);
 			IOUtils.write(content, new FileOutputStream(file), charset);
 		} catch (IOException e) {

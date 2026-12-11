@@ -23,9 +23,11 @@ public class ProcessStarter implements ControllerStarter {
 	public static CommonUtilities utilities = CommonUtilities.getInstance();
 
 	private volatile boolean stopRequested;
+
 	private volatile boolean started;
 
 	protected final List<ProcessController> currentControllers;
+
 	protected final List<ProcessController> completedControllers;
 
 	protected final List<EtlConfiguration> configs;
@@ -45,43 +47,68 @@ public class ProcessStarter implements ControllerStarter {
 		}
 	}
 
-	public List<ProcessController> getCurrentControllers() {
-		return Collections.unmodifiableList(new ArrayList<>(currentControllers));
-	}
-
-	public List<ProcessController> getCompletedControllers() {
-		return Collections.unmodifiableList(new ArrayList<>(completedControllers));
-	}
-
-	public synchronized List<ProcessController> getAllControllers() {
-		List<ProcessController> controllers = new ArrayList<>(currentControllers);
-		controllers.addAll(completedControllers);
-		return Collections.unmodifiableList(controllers);
-	}
-
-	public List<EtlConfiguration> getConfigurations() {
-		return configs;
+	public boolean isStopRequested() {
+		return this.stopRequested;
 	}
 
 	public boolean isStarted() {
-		return started;
+		return this.started;
+	}
+
+	public List<ProcessController> getCurrentControllers() {
+		return Collections.unmodifiableList(new ArrayList<>(this.currentControllers));
+	}
+
+	public List<ProcessController> getCompletedControllers() {
+		return Collections.unmodifiableList(new ArrayList<>(this.completedControllers));
+	}
+
+	public EtlLogger getLogger() {
+		return this.logger;
+	}
+
+	public List<EtlConfiguration> getConfigurations() {
+		return this.configs;
+	}
+
+	public boolean isFinalized() {
+
+		if (this.started && this.currentControllers.isEmpty()) {
+			return true;
+		} else if (this.started) {
+
+			for (ProcessController c : this.currentControllers) {
+
+				if (!c.isFinalized()) {
+					return false;
+				}
+			}
+
+			return false;
+		} else {
+			return false;
+		}
+	}
+
+	public synchronized List<ProcessController> getAllControllers() {
+		List<ProcessController> controllers = new ArrayList<>(this.currentControllers);
+
+		controllers.addAll(this.completedControllers);
+		return Collections.unmodifiableList(controllers);
 	}
 
 	protected synchronized boolean markStarted() {
-		if (started) {
+
+		if (this.started) {
 			return false;
 		}
-		started = true;
+		this.started = true;
 		return true;
-	}
-
-	public boolean isStopRequested() {
-		return stopRequested;
 	}
 
 	public ProcessController getCurrentController(EtlConfiguration config) {
 
-		for (ProcessController controller : currentControllers) {
+		for (ProcessController controller : this.currentControllers) {
 
 			if (controller.getRelatedEtlConf().equals(config)) {
 				return controller;
@@ -95,50 +122,8 @@ public class ProcessStarter implements ControllerStarter {
 		return controller.getRelatedEtlConf();
 	}
 
-	public EtlLogger getLogger() {
-		return logger;
-	}
-
 	public ProcessStarter recreate() throws ForbiddenOperationException, DBException {
-		return ProcessStarter.init(configs, logger);
-	}
-
-	/**
-	 * Initialize this starter. The initialization include the initialization of
-	 * related controllers. Not that initialization doesn't start any process
-	 *
-	 * @throws ForbiddenOperationException
-	 * @throws IOException
-	 * @throws DBException
-	 */
-	public static ProcessStarter init(List<EtlConfiguration> configs, EtlLogger logger)
-			throws ForbiddenOperationException, DBException {
-
-		if (configs == null || configs.isEmpty()) {
-			throw new ForbiddenOperationException("At least one static ETL configuration is required");
-		}
-
-		ProcessStarter starter = new ProcessStarter(configs, logger);
-
-		starter.logger.debug("Initializing the ProcessStarter...");
-
-		for (EtlConfiguration config : configs) {
-
-			if (config.isDynamic()) {
-				throw new ForbiddenOperationException(
-						"Dynamic configuration must be initialized by DynamicProcessStarter: "
-								+ config.getConfigFilePath());
-			}
-			starter.logger.debug("Initializing ProcessController for configuration {} ", config.getConfigFilePath());
-
-			starter.currentControllers.add(new ProcessController(starter, config));
-
-			starter.logger.debug("ProcessController Initialized");
-		}
-
-		starter.logger.debug("Starter Initialization Finished");
-
-		return starter;
+		return ProcessStarter.init(this.configs, this.logger);
 	}
 
 	@Override
@@ -146,8 +131,8 @@ public class ProcessStarter implements ControllerStarter {
 
 		try {
 
-			if (!markStarted()) {
-				logger.warn("ProcessStarter has already been started");
+			if (!this.markStarted()) {
+				this.logger.warn("ProcessStarter has already been started");
 				return;
 			}
 			this.applyStartupDebugDelayIfConfigured();
@@ -155,41 +140,41 @@ public class ProcessStarter implements ControllerStarter {
 			for (ProcessController controller : new ArrayList<>(this.currentControllers)) {
 
 				if (controller.getRelatedEtlConf().isDisabled()) {
-					logger.info("Operation " + controller.getControllerId() + " is disabled. Skipping...");
+					this.logger.info("Operation " + controller.getControllerId() + " is disabled. Skipping...");
 					controller.markAsFinished();
-					handleControllerFinalization(controller);
+					this.handleControllerFinalization(controller);
 					continue;
 				}
 
-				startController(controller);
+				this.startController(controller);
 			}
 
-			waitUntilFinalized();
-			logFinalStatus();
+			this.waitUntilFinalized();
+			this.logFinalStatus();
 		} catch (Exception e) {
-			logger.err("ProcessStarter failed", e);
+			this.logger.err("ProcessStarter failed", e);
 
 			this.requestStop();
 		} finally {
-			endExternalDataSourcesRun();
+			this.endExternalDataSourcesRun();
 		}
 	}
 
 	/**
-	 * Ends the run of the external data sources: drops the local tables marked with dropOnFinish and
-	 * allows the next run to refresh them again.
+	 * Ends the run of the external data sources: drops the local tables marked with
+	 * dropOnFinish and allows the next run to refresh them again.
 	 */
 	protected void endExternalDataSourcesRun() {
 		ExternalDataSourceRunRegistry.endRun(new ExternalDataSourceRunRegistry.RunEndListener() {
 
 			@Override
 			public void info(String msg) {
-				logger.info(msg);
+				ProcessStarter.this.logger.info(msg);
 			}
 
 			@Override
 			public void error(String msg, Exception e) {
-				logger.err(msg, e);
+				ProcessStarter.this.logger.err(msg, e);
 			}
 		});
 	}
@@ -217,25 +202,31 @@ public class ProcessStarter implements ControllerStarter {
 
 	@Override
 	public void handleControllerFinalization(Controller controllerToFinalize) {
+		ProcessController controller;
+
 		controllerToFinalize.killSelfCreatedThreads();
 
-		ProcessController controller = (ProcessController) controllerToFinalize;
+		controller = (ProcessController) controllerToFinalize;
 
 		if (controllerToFinalize.isFinished()) {
 
 			if (controller.getRelatedEtlConf().getChildConfigFilePath() != null) {
 
 				try {
-					logger.warn(
+					EtlConfiguration childConfig;
+
+					this.logger.warn(
 							"Loading next child conf file " + controller.getRelatedEtlConf().getChildConfigFilePath());
 
-					EtlConfiguration childConfig = EtlConfiguration
+					childConfig = EtlConfiguration
 							.loadFromFile(new File(controller.getRelatedEtlConf().getChildConfigFilePath()));
 
 					while (childConfig != null && childConfig.isDisabled()) {
-						logger.warn("Disabled config was found on the tree", childConfig.getConfigFilePath());
+						String nextChildPath;
 
-						String nextChildPath = childConfig.getChildConfigFilePath();
+						this.logger.warn("Disabled config was found on the tree", childConfig.getConfigFilePath());
+
+						nextChildPath = childConfig.getChildConfigFilePath();
 
 						if (nextChildPath == null || nextChildPath.trim().isEmpty()) {
 							childConfig = null;
@@ -247,17 +238,18 @@ public class ProcessStarter implements ControllerStarter {
 
 					if (childConfig != null) {
 						ProcessController childController = new ProcessController(this, childConfig);
+						ExecutorService executor;
 
 						this.currentControllers.add(childController);
 						this.finalizeController(controller, true);
 
-						ExecutorService executor = ThreadPoolService.getInstance()
+						executor = ThreadPoolService.getInstance()
 								.createNewThreadPoolExecutor(childController.getControllerId());
 
 						executor.execute(childController);
 
 						if (!controllerToFinalize.isDisabled()) {
-							ThreadPoolService.getInstance().terminateTread(logger,
+							ThreadPoolService.getInstance().terminateTread(this.logger,
 									controllerToFinalize.getControllerId(), controllerToFinalize);
 						}
 					} else {
@@ -303,35 +295,16 @@ public class ProcessStarter implements ControllerStarter {
 		while (!this.isFinalized()) {
 			TimeCountDown.sleep(15);
 
-			logger.warn("THE APPLICATION IS STILL RUNNING...", 60 * 15, true);
-		}
-	}
-
-	public boolean isFinalized() {
-
-		if (this.started && this.currentControllers.isEmpty()) {
-			return true;
-		} else if (this.started) {
-
-			for (ProcessController c : this.currentControllers) {
-
-				if (!c.isFinalized()) {
-					return false;
-				}
-			}
-
-			return false;
-		} else {
-			return false;
+			this.logger.warn("THE APPLICATION IS STILL RUNNING...", 60 * 15, true);
 		}
 	}
 
 	private void logFinalStatus() {
 
 		if (this.stopRequested) {
-			logger.warn("ALL JOBS ARE STOPPED");
+			this.logger.warn("ALL JOBS ARE STOPPED");
 		} else {
-			logger.warn("ALL JOBS ARE FINISHED");
+			this.logger.warn("ALL JOBS ARE FINISHED");
 		}
 	}
 
@@ -344,6 +317,46 @@ public class ProcessStarter implements ControllerStarter {
 
 		this.currentControllers.add(controller);
 
-		startController(controller);
+		this.startController(controller);
+	}
+
+	/**
+	 * Initialize this starter. The initialization include the initialization of
+	 * related controllers. Not that initialization doesn't start any process
+	 *
+	 * @throws ForbiddenOperationException
+	 * @throws IOException
+	 * @throws DBException
+	 */
+	public static ProcessStarter init(List<EtlConfiguration> configs, EtlLogger logger)
+			throws ForbiddenOperationException, DBException {
+
+		ProcessStarter starter;
+
+		if (configs == null || configs.isEmpty()) {
+			throw new ForbiddenOperationException("At least one static ETL configuration is required");
+		}
+
+		starter = new ProcessStarter(configs, logger);
+
+		starter.logger.debug("Initializing the ProcessStarter...");
+
+		for (EtlConfiguration config : configs) {
+
+			if (config.isDynamic()) {
+				throw new ForbiddenOperationException(
+						"Dynamic configuration must be initialized by DynamicProcessStarter: "
+								+ config.getConfigFilePath());
+			}
+			starter.logger.debug("Initializing ProcessController for configuration {} ", config.getConfigFilePath());
+
+			starter.currentControllers.add(new ProcessController(starter, config));
+
+			starter.logger.debug("ProcessController Initialized");
+		}
+
+		starter.logger.debug("Starter Initialization Finished");
+
+		return starter;
 	}
 }

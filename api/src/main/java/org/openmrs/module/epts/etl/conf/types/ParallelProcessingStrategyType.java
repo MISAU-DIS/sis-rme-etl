@@ -11,31 +11,29 @@ import org.openmrs.module.epts.etl.engine.record_intervals_manager.IntervalExtre
  * stages across processing workers.
  */
 public enum ParallelProcessingStrategyType {
-
+	// @formatter:off
 	/**
 	 * Divides the processing batch into identifier ranges. Each worker performs
 	 * search, transformation and persistence within its assigned range.
 	 */
 	RANGE_PARTITIONING(true, false, false),
-
 	/**
 	 * Searches the complete processing batch once and places the resulting source
 	 * records into a shared work queue. Workers dynamically consume records from
 	 * the queue and perform both transformation and persistence.
 	 */
 	RESULT_PARTITIONING(true, true, false),
-
 	/**
 	 * Searches the complete processing batch once and distributes records through a
 	 * shared transformation queue. Multiple workers perform transformations while a
 	 * single dedicated worker performs persistence.
 	 */
 	PARALLEL_TRANSFORM_SERIAL_PERSIST(true, true, true),
-
 	/**
 	 * Executes the complete ETL pipeline using a single worker.
 	 */
 	SINGLE_THREAD(false, false, true);
+	// @formatter:on
 
 	private final boolean multiThreaded;
 
@@ -51,37 +49,13 @@ public enum ParallelProcessingStrategyType {
 		this.singlePersistenceWorker = singlePersistenceWorker;
 	}
 
-	public void process(Engine<?> engine, List<IntervalExtremeRecord> intervals) throws Exception {
-		EngineProcessingStrategies.resolve(this).process(engine, intervals);
-	}
-
 	/**
 	 * Indicates whether this strategy uses multiple processing workers.
 	 *
 	 * @return {@code true} when multiple workers are used
 	 */
 	public boolean isMultiThreaded() {
-		return multiThreaded;
-	}
-
-	/**
-	 * Indicates whether source records are distributed through a shared queue for
-	 * transformation.
-	 *
-	 * @return {@code true} when transformation workers consume records from a
-	 *         shared queue
-	 */
-	public boolean usesSharedTransformationQueue() {
-		return sharedTransformationQueue;
-	}
-
-	/**
-	 * Indicates whether persistence is performed by a single worker.
-	 *
-	 * @return {@code true} when only one worker performs persistence
-	 */
-	public boolean usesSinglePersistenceWorker() {
-		return singlePersistenceWorker;
+		return this.multiThreaded;
 	}
 
 	/**
@@ -120,6 +94,30 @@ public enum ParallelProcessingStrategyType {
 	 */
 	public boolean isSingleThread() {
 		return this == SINGLE_THREAD;
+	}
+
+	public void process(Engine<?> engine, List<IntervalExtremeRecord> intervals) throws Exception {
+		EngineProcessingStrategies.resolve(this).process(engine, intervals);
+	}
+
+	/**
+	 * Indicates whether source records are distributed through a shared queue for
+	 * transformation.
+	 *
+	 * @return {@code true} when transformation workers consume records from a
+	 *         shared queue
+	 */
+	public boolean usesSharedTransformationQueue() {
+		return this.sharedTransformationQueue;
+	}
+
+	/**
+	 * Indicates whether persistence is performed by a single worker.
+	 *
+	 * @return {@code true} when only one worker performs persistence
+	 */
+	public boolean usesSinglePersistenceWorker() {
+		return this.singlePersistenceWorker;
 	}
 
 	/**

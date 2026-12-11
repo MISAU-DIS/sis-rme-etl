@@ -25,12 +25,12 @@ public class DatabasePreparationSearchParams extends AbstractEtlSearchParams<Dat
 	}
 
 	@Override
-	public AbstractEtlSearchParams<DatabasePreparationRecord> cloneMe() {
+	protected VOLoaderHelper getLoaderHealper() {
 		return null;
 	}
 
 	@Override
-	protected VOLoaderHelper getLoaderHealper() {
+	public AbstractEtlSearchParams<DatabasePreparationRecord> cloneMe() {
 		return null;
 	}
 
@@ -65,7 +65,7 @@ public class DatabasePreparationSearchParams extends AbstractEtlSearchParams<Dat
 			DatabasePreparationRecord parentObject, List<DatabasePreparationRecord> auxDataSourceObjects,
 			Connection srcConn, Connection dstCOnn) throws DBException {
 
-		if (countAllRecords(null, dstCOnn) == 0) {
+		if (this.countAllRecords(null, dstCOnn) == 0) {
 			return null;
 		}
 

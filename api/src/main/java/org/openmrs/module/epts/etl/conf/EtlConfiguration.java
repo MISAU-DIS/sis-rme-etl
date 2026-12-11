@@ -65,8 +65,6 @@ import com.fasterxml.jackson.databind.JsonMappingException;
 
 public class EtlConfiguration extends AbstractBaseConfiguration implements TableAliasesGenerator, EtlDataConfiguration {
 
-	private static CommonUtilities utilities = CommonUtilities.getInstance();
-
 	static final Object LOCK_READ = new Object();
 
 	static final Object LOCK_WRITE = new Object();
@@ -78,6 +76,10 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 	public static final String ETL_RECORD_ERROR_TABLE_NAME = "etl_record_error";
 
 	private static final String DEFAULT_ETL_ELEMENTS_TEMPLATE_DIR = "templates/*.json";
+
+	public static final int DEFAULT_INTRO_MODE_PERCENTAGE = 10;
+
+	private static CommonUtilities utilities = CommonUtilities.getInstance();
 
 	private String etlRootDirectory;
 
@@ -157,21 +159,6 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 
 	private final PhysicalTableConfigurationRegistry physicalTableConfigurationRegistry = new PhysicalTableConfigurationRegistry();
 
-	@JsonIgnore
-	public PhysicalTableConfigurationRegistry getPhysicalTableConfigurationRegistry() {
-		return this.physicalTableConfigurationRegistry;
-	}
-
-	@JsonIgnore
-	public boolean isDatabaseModelRegenerationMode() {
-		return databaseModelRegenerationMode;
-	}
-
-	@JsonIgnore
-	public void setDatabaseModelRegenerationMode(boolean databaseModelRegenerationMode) {
-		this.databaseModelRegenerationMode = databaseModelRegenerationMode;
-	}
-
 	private List<String> busyTableAliasName;
 
 	private List<String> generatedItemCodes;
@@ -213,14 +200,16 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 	private boolean reRunable;
 
 	/**
-	 * Behavior applied to an exception that carries no behavior of its own. The behavior configured on an ETL element
-	 * (for example missingRequiredObjectBehavior or nullValueBehavior) always takes precedence.
+	 * Behavior applied to an exception that carries no behavior of its own. The
+	 * behavior configured on an ETL element (for example
+	 * missingRequiredObjectBehavior or nullValueBehavior) always takes precedence.
 	 */
 	private ActionOnEtlIssue defaultExceptionBehavior;
 
 	/**
-	 * Optional. When defined, it is applied to every exception and overrides the behavior configured on the ETL
-	 * elements as well as {@link #defaultExceptionBehavior}.
+	 * Optional. When defined, it is applied to every exception and overrides the
+	 * behavior configured on the ETL elements as well as
+	 * {@link #defaultExceptionBehavior}.
 	 */
 	private ActionOnEtlIssue forceExceptionBehavior;
 
@@ -249,7 +238,8 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 	private Boolean disableDefaultObjectCreation;
 
 	/**
-	 * The startup scripts, each list bound to one database. See {@link StartupScriptsConfiguration}
+	 * The startup scripts, each list bound to one database. See
+	 * {@link StartupScriptsConfiguration}
 	 */
 	private List<StartupScriptsConfiguration> startupScripts;
 
@@ -258,8 +248,9 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 	private List<EtlFragmentInclude> include;
 
 	/**
-	 * Data not visible from the source database (ex: on the destination database) which is copied to
-	 * local tables when the process starts. See {@link ExternalDataSourceConfiguration}
+	 * Data not visible from the source database (ex: on the destination database)
+	 * which is copied to local tables when the process starts. See
+	 * {@link ExternalDataSourceConfiguration}
 	 */
 	private List<ExternalDataSourceConfiguration> externalDataSources;
 
@@ -284,23 +275,23 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 	private Boolean ignoreAllStartupScripts;
 
 	/**
-	 * When true, a process whose status file says it was finished (all its etl items
-	 * finished on the previous run) is skipped on start without building its
+	 * When true, a process whose status file says it was finished (all its etl
+	 * items finished on the previous run) is skipped on start without building its
 	 * operations, so none of its items is checked.
 	 */
 	private Boolean quickStatusCheck;
 
 	/**
-	 * Intro mode, for configuration sweep tests: each ETL item is finished as soon as
-	 * {@link #introModePercentage} of its records are processed, even if records
+	 * Intro mode, for configuration sweep tests: each ETL item is finished as soon
+	 * as {@link #introModePercentage} of its records are processed, even if records
 	 * remain. To complete them later, turn the intro mode off (and, when
 	 * resumeFinishedOnNewRecords is off, un-finish the items on the database).
 	 */
 	private Boolean introMode;
 
 	/**
-	 * Percentage (1 to 100) of the records of each ETL item to process in intro mode.
-	 * Default: 10
+	 * Percentage (1 to 100) of the records of each ETL item to process in intro
+	 * mode. Default: 10
 	 */
 	private Integer introModePercentage;
 
@@ -327,253 +318,446 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		this.dataModel = new DataModelConfiguration();
 	}
 
-	public DatabaseObjectInstantiationMode getDatabaseObjectInstantiationMode() {
-
-		if (isDynamic()) {
-			return DatabaseObjectInstantiationMode.DYNAMIC_GENERIC;
-		} else if (this.dataModel.isInitialized()) {
-			return this.dataModel.getDatabaseObjectInstantiationMode();
-		} else {
-			throw new EtlConfException("The dataModel is not initialized!");
-		}
+	public String getEtlRootDirectory() {
+		return this.etlRootDirectory;
 	}
 
-	public SchemaMetadataMode getSchemaMetadataMode() {
-		return dataModel != null && dataModel.getSchemaMetadataMode() != null ? dataModel.getSchemaMetadataMode()
-				: schemaMetadataMode;
+	public void setEtlRootDirectory(String etlRootDirectory) {
+		this.etlRootDirectory = etlRootDirectory;
 	}
 
-	public void setSchemaMetadataMode(SchemaMetadataMode schemaMetadataMode) {
-		getDataModel().setSchemaMetadataMode(schemaMetadataMode);
+	public String getTemplatesDir() {
+		return this.templatesDir;
 	}
 
-	public DataModelConfiguration getDataModel() {
-
-		if (dataModel == null) {
-			dataModel = new DataModelConfiguration();
-		}
-		return dataModel;
+	public void setTemplatesDir(String templatesDir) {
+		this.templatesDir = templatesDir;
 	}
 
-	public void setDataModel(DataModelConfiguration dataModel) {
-		this.dataModel = dataModel == null ? new DataModelConfiguration() : dataModel;
+	public String getEtlConfDir() {
+		return this.etlConfDir;
 	}
 
-	public String getSrcPojoPackageName() {
-
-		if (utilities.stringHasValue(getDataModel().getSrcPojoPackageName())) {
-			return getDataModel().getSrcPojoPackageName();
-		}
-		return null;
+	public void setEtlConfDir(String etlConfDir) {
+		this.etlConfDir = etlConfDir;
 	}
 
-	public String getDstPojoPackageName() {
-
-		if (utilities.stringHasValue(getDataModel().getDstPojoPackageName())) {
-			return getDataModel().getDstPojoPackageName();
-		}
-
-		return null;
+	public String getOriginAppLocationCode() {
+		return this.originAppLocationCode;
 	}
 
-	public String getSrcSchema() {
-
-		if (utilities.stringHasValue(getDataModel().getSrcSchema())) {
-			return getDataModel().getSrcSchema();
-		}
-		return hasSrcConnInfo() ? getSrcConnInfo().getSchema() : null;
+	public void setOriginAppLocationCode(String originAppLocationCode) {
+		this.originAppLocationCode = originAppLocationCode;
 	}
 
-	public String getDstSchema() {
-
-		if (utilities.stringHasValue(getDataModel().getDstSchema())) {
-			return getDataModel().getDstSchema();
-		}
-		return hasDstConnInfo() ? getDstConnInfo().getSchema() : null;
+	public EtlConfigurationSrcConf getDynamicSrcConf() {
+		return this.dynamicSrcConf;
 	}
 
-	public boolean shouldOverrideExistingDataModelElement() {
-		return getDataModel().shouldOverrideExistingDataModelElement();
+	public void setDynamicSrcConf(EtlConfigurationSrcConf dynamicSrcConf) {
+		this.dynamicSrcConf = dynamicSrcConf;
 	}
 
-	public Boolean getIgnoreAllStartupScripts() {
-		return ignoreAllStartupScripts;
+	public List<EtlItemConfiguration> getEtlItemConfiguration() {
+		return this.etlItemConfiguration;
 	}
 
-	public void setIgnoreAllStartupScripts(Boolean ignoreAllStartupScripts) {
-		this.ignoreAllStartupScripts = ignoreAllStartupScripts;
-	}
+	public void setEtlItemConfiguration(List<EtlItemConfiguration> etlItemConfiguration) {
 
-	public Boolean ignoreAllStartupScripts() {
-		return isTrue(ignoreAllStartupScripts);
-	}
+		if (etlItemConfiguration != null) {
 
-	public Boolean getQuickStatusCheck() {
-		return quickStatusCheck;
-	}
-
-	public void setQuickStatusCheck(Boolean quickStatusCheck) {
-		this.quickStatusCheck = quickStatusCheck;
-	}
-
-	public boolean quickStatusCheck() {
-		return isTrue(quickStatusCheck);
-	}
-
-	public static final int DEFAULT_INTRO_MODE_PERCENTAGE = 10;
-
-	public Boolean getIntroMode() {
-		return introMode;
-	}
-
-	public void setIntroMode(Boolean introMode) {
-		this.introMode = introMode;
-	}
-
-	public boolean introMode() {
-		return isTrue(introMode);
-	}
-
-	public Integer getIntroModePercentage() {
-		return introModePercentage;
-	}
-
-	public void setIntroModePercentage(Integer introModePercentage) {
-		this.introModePercentage = introModePercentage;
-	}
-
-	/**
-	 * @return the intro mode percentage limited to [1, 100], or the default (10) when
-	 *         not defined
-	 */
-	@JsonIgnore
-	public int getEffectiveIntroModePercentage() {
-		if (introModePercentage == null || introModePercentage <= 0) {
-			return DEFAULT_INTRO_MODE_PERCENTAGE;
-		}
-
-		return Math.min(introModePercentage, 100);
-	}
-
-	@JsonIgnore
-	public synchronized DataModelClassLoader getDataModelClassLoader() {
-
-		if (dataModelClassLoader == null) {
-			dataModelClassLoader = new DataModelClassLoader(getPOJOCompiledFilesDirectory(), getModuleRootDirectory(),
-					getClassPathAsFiles());
-		}
-		return dataModelClassLoader;
-	}
-
-	@JsonIgnore
-	public Class<? extends EtlDatabaseObject> loadDataModelClass(String fullClassName) throws ClassNotFoundException {
-		Class<? extends EtlDatabaseObject> loaded = getDataModelClasses().get(fullClassName);
-
-		if (loaded != null) {
-			return loaded;
-		}
-
-		synchronized (this) {
-			loaded = getDataModelClasses().get(fullClassName);
-
-			if (loaded == null) {
-				loaded = getDataModelClassLoader().loadDatabaseObjectClass(fullClassName);
-				getDataModelClasses().put(fullClassName, loaded);
+			for (EtlItemConfiguration config : etlItemConfiguration) {
+				config.setRelatedEtlConfig(this);
 			}
-			return loaded;
-		}
-	}
-
-	private Map<String, Class<? extends EtlDatabaseObject>> getDataModelClasses() {
-
-		if (dataModelClasses == null) {
-			dataModelClasses = new ConcurrentHashMap<>();
-		}
-		return dataModelClasses;
-	}
-
-	/**
-	 * Makes newly compiled classes visible without changing identities already
-	 * cached.
-	 */
-	public synchronized void refreshDataModelClassLoader() {
-		closeDataModelClassLoader();
-		dataModelClassLoader = null;
-	}
-
-	public synchronized void resetDataModelClassLoader() {
-		closeDataModelClassLoader();
-		dataModelClassLoader = null;
-		getDataModelClasses().clear();
-	}
-
-	private void closeDataModelClassLoader() {
-
-		if (dataModelClassLoader == null) {
-			return;
 		}
 
-		try {
-			dataModelClassLoader.close();
-		} catch (IOException exception) {
-			throw new EtlExceptionImpl("Could not close the data-model class loader", exception);
+		this.etlItemConfiguration = etlItemConfiguration;
+	}
+
+	public EtlItemConfiguration getTestingEtlItemConfiguration() {
+		return this.testingEtlItemConfiguration;
+	}
+
+	public void setTestingEtlItemConfiguration(EtlItemConfiguration testingEtlItemConfiguration) {
+		this.testingEtlItemConfiguration = testingEtlItemConfiguration;
+	}
+
+	public DBConnectionInfo getMainConnInfo() {
+		return this.mainConnInfo;
+	}
+
+	public void setMainConnInfo(DBConnectionInfo mainConnInfo) {
+		this.mainConnInfo = mainConnInfo;
+	}
+
+	@Override
+	public DBConnectionInfo getSrcConnInfo() {
+		return this.srcConnInfo;
+	}
+
+	public void setSrcConnInfo(DBConnectionInfo srcConnInfo) {
+		this.srcConnInfo = srcConnInfo;
+		this.connectorRegistry = null;
+	}
+
+	public DBConnectionInfo getDstConnInfo() {
+		return this.dstConnInfo;
+	}
+
+	public void setDstConnInfo(DBConnectionInfo dstConnInfo) {
+		this.dstConnInfo = dstConnInfo;
+		this.connectorRegistry = null;
+	}
+
+	public List<ConnectorEndpointConfiguration> getConnectors() {
+		return this.connectors;
+	}
+
+	public void setConnectors(List<ConnectorEndpointConfiguration> connectors) {
+		this.connectors = connectors;
+		this.connectorRegistry = null;
+	}
+
+	public String getDefaultSourceConnector() {
+		return this.defaultSourceConnector;
+	}
+
+	public void setDefaultSourceConnector(String defaultSourceConnector) {
+		this.defaultSourceConnector = defaultSourceConnector;
+		this.connectorRegistry = null;
+	}
+
+	public String getDefaultDestinationConnector() {
+		return this.defaultDestinationConnector;
+	}
+
+	public void setDefaultDestinationConnector(String defaultDestinationConnector) {
+		this.defaultDestinationConnector = defaultDestinationConnector;
+	}
+
+	@JsonIgnore
+	public boolean isDatabaseModelRegenerationMode() {
+		return this.databaseModelRegenerationMode;
+	}
+
+	@JsonIgnore
+	public void setDatabaseModelRegenerationMode(boolean databaseModelRegenerationMode) {
+		this.databaseModelRegenerationMode = databaseModelRegenerationMode;
+	}
+
+	@JsonIgnore
+	public File getRelatedConfFile() {
+		return this.relatedConfFile;
+	}
+
+	public void setRelatedConfFile(File relatedConfFile) {
+		this.relatedConfFile = relatedConfFile;
+	}
+
+	public List<EtlOperationConfig> getOperations() {
+		return this.operations;
+	}
+
+	public void setOperations(List<EtlOperationConfig> operations) {
+		this.operations = operations;
+	}
+
+	public List<TableConfiguration> getConfiguredTables() {
+		return utilities.parseList(this.configuredTables, TableConfiguration.class);
+	}
+
+	public void setConfiguredTables(List<AbstractTableConfiguration> configuredTables) {
+		this.configuredTables = configuredTables;
+	}
+
+	public boolean isManualStart() {
+		return this.manualStart;
+	}
+
+	public void setManualStart(boolean manualStart) {
+		this.manualStart = manualStart;
+	}
+
+	public String getChildConfigFilePath() {
+		return this.childConfigFilePath;
+	}
+
+	public void setChildConfigFilePath(String childConfigFilePath) {
+		this.childConfigFilePath = childConfigFilePath;
+	}
+
+	public String getConfigFilePath() {
+		return this.configFilePath;
+	}
+
+	public void setConfigFilePath(String configFilePath) {
+		this.configFilePath = configFilePath;
+	}
+
+	@JsonIgnore
+	public EtlConfiguration getChildConfig() {
+		return this.childConfig;
+	}
+
+	public void setChildConfig(EtlConfiguration childConfig) {
+		this.childConfig = childConfig;
+	}
+
+	public boolean isDisabled() {
+		return this.disabled;
+	}
+
+	public void setDisabled(boolean disabled) {
+		this.disabled = disabled;
+	}
+
+	@JsonIgnore
+	public File getModuleRootDirectory() {
+		return this.moduleRootDirectory;
+	}
+
+	public void setModuleRootDirectory(File moduleRootDirectory) {
+		this.moduleRootDirectory = moduleRootDirectory;
+	}
+
+	@JsonIgnore
+	public ProcessController getRelatedController() {
+		return this.relatedController;
+	}
+
+	public void setRelatedController(ProcessController relatedController) {
+		this.relatedController = relatedController;
+	}
+
+	@JsonIgnore
+	public List<AbstractTableConfiguration> getAllTables() {
+		return this.allTables;
+	}
+
+	public void setAllTables(List<AbstractTableConfiguration> allTables) {
+		this.allTables = allTables;
+	}
+
+	public String getSyncStageSchema() {
+		String schema;
+
+		if (utilities.stringHasValue(this.syncStageSchema)) {
+			schema = this.syncStageSchema;
+		} else {
+			schema = "sync_stage_area";
 		}
+
+		return schema.toLowerCase();
 	}
 
-	public boolean usesPrecompiledSchemaMetadata() {
-		return getSchemaMetadataMode() != null && getSchemaMetadataMode().usesFilesFirst();
+	public void setSyncStageSchema(String syncStageSchema) {
+		this.syncStageSchema = syncStageSchema;
 	}
 
-	public EtlConfParamsAsDataSource getParamsAsDataSource() {
-		return paramsAsDataSource;
+	public ProcessFinalizerConf getFinalizer() {
+		return this.finalizer;
 	}
 
-	public void setParamsAsDataSource(EtlConfParamsAsDataSource paramsAsDataSource) {
-		this.paramsAsDataSource = paramsAsDataSource;
+	public void setFinalizer(ProcessFinalizerConf finalizer) {
+		this.finalizer = finalizer;
 	}
 
-	public void setStageRecordIssueBehavior(ActionOnEtlIssue stageRecordIssueBehavior) {
-		this.stageRecordIssueBehavior = stageRecordIssueBehavior;
+	public Map<String, String> getParams() {
+		return this.params;
 	}
 
-	public ActionOnEtlIssue getStageRecordIssueBehavior() {
-		return this.stageRecordIssueBehavior;
+	public void setParams(Map<String, String> params) {
+		this.params = params;
 	}
 
 	public Boolean isInitialized() {
-		return isTrue(initialized);
+		return isTrue(this.initialized);
 	}
 
 	public Boolean getInitialized() {
-		return isTrue(initialized);
+		return isTrue(this.initialized);
 	}
 
 	public void setInitialized(Boolean initialized) {
 		this.initialized = initialized;
 	}
 
+	public EtlConfigurationTableConf getDefaultGeneratedObjectKeyTabConf() {
+		return this.defaultGeneratedObjectKeyTabConf;
+	}
+
+	public EtlConfigurationTableConf getRecordWithDefaultParentsInfoTabConf() {
+		return this.recordWithDefaultParentsInfoTabConf;
+	}
+
+	public void setRecordWithDefaultParentsInfoTabConf(EtlConfigurationTableConf recordWithDefaultParentsInfoTabConf) {
+		this.recordWithDefaultParentsInfoTabConf = recordWithDefaultParentsInfoTabConf;
+	}
+
+	public EtlConfigurationTableConf getEtlRecordErrorTabCof() {
+		return this.etlRecordErrorTabCof;
+	}
+
+	public EtlConfigurationTableConf getSkippedRecordTabConf() {
+		return this.skippedRecordTabConf;
+	}
+
+	public void setSkippedRecordTabConf(EtlConfigurationTableConf skippedRecordTabConf) {
+		this.skippedRecordTabConf = skippedRecordTabConf;
+	}
+
+	@JsonIgnore
+	public List<TableConfiguration> getFullLoadedTables() {
+		return this.fullLoadedTables;
+	}
+
+	@JsonIgnore
+	public PhysicalTableConfigurationRegistry getPhysicalTableConfigurationRegistry() {
+		return this.physicalTableConfigurationRegistry;
+	}
+
+	public boolean isDoNotTransformsPrimaryKeys() {
+		return this.doNotTransformsPrimaryKeys;
+	}
+
+	public void setDoNotTransformsPrimaryKeys(boolean doNotTransformsPrimaryKeys) {
+		this.doNotTransformsPrimaryKeys = doNotTransformsPrimaryKeys;
+	}
+
+	public String getManualMapPrimaryKeyOnField() {
+		return this.manualMapPrimaryKeyOnField;
+	}
+
+	public void setManualMapPrimaryKeyOnField(String manualMapPrimaryKeyOnField) {
+		this.manualMapPrimaryKeyOnField = manualMapPrimaryKeyOnField;
+	}
+
+	public int getWaitTimeToCheckStatus() {
+		return this.waitTimeToCheckStatus;
+	}
+
+	public void setWaitTimeToCheckStatus(int waitTimeToCheckStatus) {
+		this.waitTimeToCheckStatus = waitTimeToCheckStatus;
+	}
+
+	public EtlConfiguration getParentEtlConf() {
+		return this.parentEtlConf;
+	}
+
+	public void setParentEtlConf(EtlConfiguration parentEtlConf) {
+		this.parentEtlConf = parentEtlConf;
+	}
+
+	public AutoIncrementHandlingType getAutoIncrementHandlingType() {
+		return this.autoIncrementHandlingType;
+	}
+
+	public void setAutoIncrementHandlingType(AutoIncrementHandlingType autoIncrementHandlingType) {
+		this.autoIncrementHandlingType = autoIncrementHandlingType;
+	}
+
+	public Integer getPrimaryKeyInitialIncrementValue() {
+		return this.primaryKeyInitialIncrementValue;
+	}
+
+	public void setPrimaryKeyInitialIncrementValue(Integer primaryKeyInitialIncrementValue) {
+		this.primaryKeyInitialIncrementValue = primaryKeyInitialIncrementValue;
+	}
+
+	public boolean isReRunable() {
+		return this.reRunable;
+	}
+
+	public void setReRunable(boolean reRunable) {
+		this.reRunable = reRunable;
+	}
+
+	public ActionOnEtlIssue getDefaultExceptionBehavior() {
+		return this.defaultExceptionBehavior;
+	}
+
+	public void setDefaultExceptionBehavior(ActionOnEtlIssue defaultExceptionBehavior) {
+		this.defaultExceptionBehavior = defaultExceptionBehavior;
+	}
+
+	public ActionOnEtlIssue getForceExceptionBehavior() {
+		return this.forceExceptionBehavior;
+	}
+
+	public void setForceExceptionBehavior(ActionOnEtlIssue forceExceptionBehavior) {
+		this.forceExceptionBehavior = forceExceptionBehavior;
+	}
+
+	public ActionOnEtlIssue getDefaultInconsistencyBehavior() {
+		return this.defaultInconsistencyBehavior;
+	}
+
+	public void setDefaultInconsistencyBehavior(ActionOnEtlIssue defaultInconsistencyBehavior) {
+		this.defaultInconsistencyBehavior = defaultInconsistencyBehavior;
+	}
+
 	public ActionOnEtlIssue getDefaultMissingRequiredObjectBehavior() {
-		return defaultMissingRequiredObjectBehavior;
+		return this.defaultMissingRequiredObjectBehavior;
 	}
 
 	public void setDefaultMissingRequiredObjectBehavior(ActionOnEtlIssue defaultMissingRequiredObjectBehavior) {
 		this.defaultMissingRequiredObjectBehavior = defaultMissingRequiredObjectBehavior;
 	}
 
-	public ActionOnEtlIssue defaultMissingRequiredObjectBehavior() {
-		return this.defaultMissingRequiredObjectBehavior;
+	public List<String> getRelatedEtlSrcTables() {
+		return this.relatedEtlSrcTables;
 	}
 
-	public Boolean getDoNotWarnOnNoDstObjectFound() {
-		return doNotWarnOnNoDstObjectFound;
+	public void setRelatedEtlSrcTables(List<String> relatedEtlSrcTables) {
+		this.relatedEtlSrcTables = relatedEtlSrcTables;
 	}
 
-	public void setDoNotWarnOnNoDstObjectFound(Boolean doNotWarnOnNoDstObjectFound) {
-		this.doNotWarnOnNoDstObjectFound = doNotWarnOnNoDstObjectFound;
+	public RelationshipResolutionStrategy getRelationshipResolutionStrategy() {
+		return this.relationshipResolutionStrategy;
 	}
 
-	public EtlItemConfiguration getDefaultEtlItemConf() {
-		return defaultEtlItemConf;
+	public void setRelationshipResolutionStrategy(RelationshipResolutionStrategy relationshipResolutionStrategy) {
+		this.relationshipResolutionStrategy = relationshipResolutionStrategy;
+	}
+
+	public String getDefaultSourceTable() {
+		return this.defaultSourceTable;
+	}
+
+	public void setDefaultSourceTable(String defaultSourceTable) {
+		this.defaultSourceTable = defaultSourceTable;
+	}
+
+	public Boolean getEnsureEtlStageTablesExist() {
+		return this.ensureEtlStageTablesExist;
+	}
+
+	public void setEnsureEtlStageTablesExist(Boolean ensureEtlStageTablesExist) {
+		this.ensureEtlStageTablesExist = ensureEtlStageTablesExist;
+	}
+
+	public Boolean getDisableDefaultObjectCreation() {
+		return this.disableDefaultObjectCreation;
+	}
+
+	public void setDisableDefaultObjectCreation(Boolean disableDefaultObjectCreation) {
+		this.disableDefaultObjectCreation = disableDefaultObjectCreation;
+	}
+
+	public List<StartupScriptsConfiguration> getStartupScripts() {
+		return this.startupScripts;
+	}
+
+	public void setStartupScripts(List<StartupScriptsConfiguration> startupScripts) {
+		this.startupScripts = startupScripts;
+	}
+
+	public Map<String, String> getDefaultFieldValues() {
+		return this.defaultFieldValues;
+	}
+
+	public void setDefaultFieldValues(Map<String, String> defaultFieldValues) {
+		this.defaultFieldValues = defaultFieldValues;
 	}
 
 	@Override
@@ -586,236 +770,366 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 	}
 
 	public List<ExternalDataSourceConfiguration> getExternalDataSources() {
-		return externalDataSources;
+		return this.externalDataSources;
 	}
 
 	public void setExternalDataSources(List<ExternalDataSourceConfiguration> externalDataSources) {
 		this.externalDataSources = externalDataSources;
 	}
 
-	public boolean hasExternalDataSources() {
-		return utilities.listHasElement(this.externalDataSources);
+	public EtlItemConfiguration getDefaultEtlItemConf() {
+		return this.defaultEtlItemConf;
 	}
 
-	public Map<String, String> getDefaultFieldValues() {
-		return defaultFieldValues;
+	public Boolean getDoNotWarnOnNoDstObjectFound() {
+		return this.doNotWarnOnNoDstObjectFound;
 	}
 
-	public void setDefaultFieldValues(Map<String, String> defaultFieldValues) {
-		this.defaultFieldValues = defaultFieldValues;
+	public void setDoNotWarnOnNoDstObjectFound(Boolean doNotWarnOnNoDstObjectFound) {
+		this.doNotWarnOnNoDstObjectFound = doNotWarnOnNoDstObjectFound;
 	}
 
-	public Boolean hasDefaultFieldsValues() {
-		return this.getDefaultFieldValues() != null && !this.getDefaultFieldValues().isEmpty();
+	public ActionOnEtlIssue getStageRecordIssueBehavior() {
+		return this.stageRecordIssueBehavior;
 	}
 
-	public List<StartupScriptsConfiguration> getStartupScripts() {
-		return startupScripts;
+	public void setStageRecordIssueBehavior(ActionOnEtlIssue stageRecordIssueBehavior) {
+		this.stageRecordIssueBehavior = stageRecordIssueBehavior;
 	}
 
-	public void setStartupScripts(List<StartupScriptsConfiguration> startupScripts) {
-		this.startupScripts = startupScripts;
+	public EtlConfParamsAsDataSource getParamsAsDataSource() {
+		return this.paramsAsDataSource;
 	}
 
-	public Boolean getDisableDefaultObjectCreation() {
-		return disableDefaultObjectCreation;
+	public void setParamsAsDataSource(EtlConfParamsAsDataSource paramsAsDataSource) {
+		this.paramsAsDataSource = paramsAsDataSource;
 	}
 
-	public void setDisableDefaultObjectCreation(Boolean disableDefaultObjectCreation) {
-		this.disableDefaultObjectCreation = disableDefaultObjectCreation;
+	public Boolean getVerifyRecordAfterCreate() {
+		return this.verifyRecordAfterCreate;
 	}
 
-	public Boolean disableDefaultObjectCreation() {
-		return isTrue(getDisableDefaultObjectCreation());
+	public void setVerifyRecordAfterCreate(Boolean verifyRecordAfterCreate) {
+		this.verifyRecordAfterCreate = verifyRecordAfterCreate;
 	}
 
-	public Boolean getEnsureEtlStageTablesExist() {
-		return ensureEtlStageTablesExist;
+	public SchemaMetadataMode getSchemaMetadataMode() {
+		return this.dataModel != null && this.dataModel.getSchemaMetadataMode() != null
+				? this.dataModel.getSchemaMetadataMode()
+				: this.schemaMetadataMode;
 	}
 
-	public void setEnsureEtlStageTablesExist(Boolean ensureEtlStageTablesExist) {
-		this.ensureEtlStageTablesExist = ensureEtlStageTablesExist;
+	public void setSchemaMetadataMode(SchemaMetadataMode schemaMetadataMode) {
+		this.getDataModel().setSchemaMetadataMode(schemaMetadataMode);
 	}
 
-	public Boolean ensureEtlStageTablesExist() {
-		return this.ensureEtlStageTablesExist != null && this.ensureEtlStageTablesExist;
+	public DataModelConfiguration getDataModel() {
+
+		if (this.dataModel == null) {
+			this.dataModel = new DataModelConfiguration();
+		}
+		return this.dataModel;
 	}
 
-	public String getDefaultSourceTable() {
-		return defaultSourceTable;
+	public void setDataModel(DataModelConfiguration dataModel) {
+		this.dataModel = dataModel == null ? new DataModelConfiguration() : dataModel;
 	}
 
-	public void setDefaultSourceTable(String defaultSourceTable) {
-		this.defaultSourceTable = defaultSourceTable;
+	@JsonIgnore
+	public synchronized DataModelClassLoader getDataModelClassLoader() {
+
+		if (this.dataModelClassLoader == null) {
+			this.dataModelClassLoader = new DataModelClassLoader(this.getPOJOCompiledFilesDirectory(),
+					this.getModuleRootDirectory(), this.getClassPathAsFiles());
+		}
+		return this.dataModelClassLoader;
 	}
 
-	public RelationshipResolutionStrategy getRelationshipResolutionStrategy() {
-		return relationshipResolutionStrategy;
+	private Map<String, Class<? extends EtlDatabaseObject>> getDataModelClasses() {
+
+		if (this.dataModelClasses == null) {
+			this.dataModelClasses = new ConcurrentHashMap<>();
+		}
+		return this.dataModelClasses;
 	}
 
-	public void setRelationshipResolutionStrategy(RelationshipResolutionStrategy relationshipResolutionStrategy) {
-		this.relationshipResolutionStrategy = relationshipResolutionStrategy;
+	public Boolean getIgnoreAllStartupScripts() {
+		return this.ignoreAllStartupScripts;
 	}
 
-	public List<String> getRelatedEtlSrcTables() {
-		return relatedEtlSrcTables;
+	public void setIgnoreAllStartupScripts(Boolean ignoreAllStartupScripts) {
+		this.ignoreAllStartupScripts = ignoreAllStartupScripts;
 	}
 
-	public void setRelatedEtlSrcTables(List<String> relatedEtlSrcTables) {
-		this.relatedEtlSrcTables = relatedEtlSrcTables;
+	public Boolean getQuickStatusCheck() {
+		return this.quickStatusCheck;
 	}
 
-	public String getTemplatesDir() {
-		return templatesDir;
+	public void setQuickStatusCheck(Boolean quickStatusCheck) {
+		this.quickStatusCheck = quickStatusCheck;
 	}
 
-	public void setTemplatesDir(String templatesDir) {
-		this.templatesDir = templatesDir;
+	public Boolean getIntroMode() {
+		return this.introMode;
 	}
 
-	public String getEtlConfDir() {
-		return etlConfDir;
+	public void setIntroMode(Boolean introMode) {
+		this.introMode = introMode;
 	}
 
-	public void setEtlConfDir(String etlConfDir) {
-		this.etlConfDir = etlConfDir;
+	public Integer getIntroModePercentage() {
+		return this.introModePercentage;
 	}
 
-	public Integer getPrimaryKeyInitialIncrementValue() {
-		return primaryKeyInitialIncrementValue;
+	public void setIntroModePercentage(Integer introModePercentage) {
+		this.introModePercentage = introModePercentage;
 	}
 
-	public void setPrimaryKeyInitialIncrementValue(Integer primaryKeyInitialIncrementValue) {
-		this.primaryKeyInitialIncrementValue = primaryKeyInitialIncrementValue;
-	}
+	public DatabaseObjectInstantiationMode getDatabaseObjectInstantiationMode() {
 
-	public AutoIncrementHandlingType getAutoIncrementHandlingType() {
-		return autoIncrementHandlingType;
-	}
-
-	public void setAutoIncrementHandlingType(AutoIncrementHandlingType autoIncrementHandlingType) {
-		this.autoIncrementHandlingType = autoIncrementHandlingType;
-	}
-
-	public EtlConfiguration getParentEtlConf() {
-		return parentEtlConf;
-	}
-
-	public void setParentEtlConf(EtlConfiguration parentEtlConf) {
-		this.parentEtlConf = parentEtlConf;
-	}
-
-	public boolean hasParentEtlConf() {
-		return this.parentEtlConf != null;
-	}
-
-	public EtlConfigurationSrcConf getDynamicSrcConf() {
-		return dynamicSrcConf;
-	}
-
-	public void setDynamicSrcConf(EtlConfigurationSrcConf dynamicSrcConf) {
-		this.dynamicSrcConf = dynamicSrcConf;
+		if (this.isDynamic()) {
+			return DatabaseObjectInstantiationMode.DYNAMIC_GENERIC;
+		} else if (this.dataModel.isInitialized()) {
+			return this.dataModel.getDatabaseObjectInstantiationMode();
+		} else {
+			throw new EtlConfException("The dataModel is not initialized!");
+		}
 	}
 
 	public boolean isDynamic() {
 		return this.getDynamicSrcConf() != null;
 	}
 
-	public void setTestingEtlItemConfiguration(EtlItemConfiguration testingEtlItemConfiguration) {
-		this.testingEtlItemConfiguration = testingEtlItemConfiguration;
-	}
-
-	public EtlItemConfiguration getTestingEtlItemConfiguration() {
-		return testingEtlItemConfiguration;
-	}
-
-	public int getWaitTimeToCheckStatus() {
-		return waitTimeToCheckStatus;
-	}
-
-	public void setWaitTimeToCheckStatus(int waitTimeToCheckStatus) {
-		this.waitTimeToCheckStatus = waitTimeToCheckStatus;
-	}
-
-	public String getManualMapPrimaryKeyOnField() {
-		return manualMapPrimaryKeyOnField;
-	}
-
-	public void setManualMapPrimaryKeyOnField(String manualMapPrimaryKeyOnField) {
-		this.manualMapPrimaryKeyOnField = manualMapPrimaryKeyOnField;
-	}
-
-	public boolean isManualStart() {
-		return manualStart;
-	}
-
-	public void setManualStart(boolean manualStart) {
-		this.manualStart = manualStart;
-	}
-
-	public String getConfigFilePath() {
-		return configFilePath;
-	}
-
-	public void setConfigFilePath(String configFilePath) {
-		this.configFilePath = configFilePath;
-	}
-
-	public EtlConfigurationTableConf getSkippedRecordTabConf() {
-		return skippedRecordTabConf;
-	}
-
-	public void setSkippedRecordTabConf(EtlConfigurationTableConf skippedRecordTabConf) {
-		this.skippedRecordTabConf = skippedRecordTabConf;
-	}
-
-	public EtlConfigurationTableConf getRecordWithDefaultParentsInfoTabConf() {
-		return recordWithDefaultParentsInfoTabConf;
-	}
-
-	public void setRecordWithDefaultParentsInfoTabConf(EtlConfigurationTableConf recordWithDefaultParentsInfoTabConf) {
-		this.recordWithDefaultParentsInfoTabConf = recordWithDefaultParentsInfoTabConf;
-	}
-
 	public boolean isDoTransformsPrimaryKeys() {
-		return !isDoNotTransformsPrimaryKeys();
+		return !this.isDoNotTransformsPrimaryKeys();
 	}
 
-	public boolean isDoNotTransformsPrimaryKeys() {
-		return doNotTransformsPrimaryKeys;
+	@JsonIgnore
+	public File getDatabaseModelDirectory() {
+		return new File(this.getEtlRootDirectory(), "database-model");
 	}
 
-	public void setDoNotTransformsPrimaryKeys(boolean doNotTransformsPrimaryKeys) {
-		this.doNotTransformsPrimaryKeys = doNotTransformsPrimaryKeys;
+	@JsonIgnore
+	public File getDatabaseModelJavaDirectory() {
+		return new File(this.getDatabaseModelDirectory(), "java");
 	}
 
-	public EtlConfigurationTableConf getEtlRecordErrorTabCof() {
-		return etlRecordErrorTabCof;
+	@JsonIgnore
+	public File getPOJOCompiledFilesDirectory() {
+		return this.getDataModel().getPOJOCompiledFilesDirectory();
 	}
 
-	public EtlConfigurationTableConf getDefaultGeneratedObjectKeyTabConf() {
-		return defaultGeneratedObjectKeyTabConf;
+	@JsonIgnore
+	public File getPOJOSourceFilesDirectory() {
+		return this.getDataModel().getPOJOSourceFilesDirectory();
 	}
 
-	public Map<String, String> getParams() {
-		return params;
+	/** Directory containing persistible physical-schema snapshots. */
+	@JsonIgnore
+	public File getSchemaMetadataDirectory() {
+		return new File(this.getDatabaseModelDirectory(), "schema-metadata");
 	}
 
-	public void setParams(Map<String, String> params) {
-		this.params = params;
+	/**
+	 * @return the directory where the relative paths of the startup scripts are
+	 *         resolved
+	 */
+	public File getStartupScriptsDirectory() {
+		return new File(this.getSqlScriptsDirectory() + FileUtilities.getPathSeparator() + "startup");
 	}
 
-	public List<TableConfiguration> getConfiguredTables() {
-		return utilities.parseList(configuredTables, TableConfiguration.class);
+	@JsonIgnore
+	public List<String> getClassPath() {
+		return this.getDataModel().getClassPath();
 	}
 
-	public void setConfiguredTables(List<AbstractTableConfiguration> configuredTables) {
-		this.configuredTables = configuredTables;
+	@JsonIgnore
+	public void setClassPath(List<String> classPath) {
+		this.getDataModel().setClassPath(classPath);
+	}
+
+	@Override
+	public EtlConfiguration getRelatedEtlConf() {
+		return this.getParentEtlConf() != null ? this.getRelatedEtlConf() : this;
+	}
+
+	@Override
+	public EtlDataConfiguration getParentConf() {
+		return this.getParentEtlConf();
+	}
+
+	public String getRecordWithDefaultParentInfoTableName() {
+		return "record_with_default_parents";
+	}
+
+	@Override
+	public ActionOnEtlIssue getGeneralBehaviourOnEtlException() {
+		return this.forceExceptionBehavior != null ? this.forceExceptionBehavior : this.defaultExceptionBehavior;
+	}
+
+	@Override
+	public EtlTemplateInfo getTemplate() {
+		return null;
+	}
+
+	@Override
+	public void setTemplate(EtlTemplateInfo template) {
+	}
+
+	public String getConfigFileName() {
+		return FileUtilities.generateFileNameFromRealPathWithoutExtension(this.getConfigFilePath());
+	}
+
+	public EtlOperationConfig getDefaultOperation() {
+		return this.getOperations().get(0);
+	}
+
+	@Override
+	public List<String> getDynamicElements() {
+		return null;
+	}
+
+	public String getSrcPojoPackageName() {
+
+		if (utilities.stringHasValue(this.getDataModel().getSrcPojoPackageName())) {
+			return this.getDataModel().getSrcPojoPackageName();
+		}
+		return null;
+	}
+
+	public String getDstPojoPackageName() {
+
+		if (utilities.stringHasValue(this.getDataModel().getDstPojoPackageName())) {
+			return this.getDataModel().getDstPojoPackageName();
+		}
+
+		return null;
+	}
+
+	public String getSrcSchema() {
+
+		if (utilities.stringHasValue(this.getDataModel().getSrcSchema())) {
+			return this.getDataModel().getSrcSchema();
+		}
+		return this.hasSrcConnInfo() ? this.getSrcConnInfo().getSchema() : null;
+	}
+
+	public String getDstSchema() {
+
+		if (utilities.stringHasValue(this.getDataModel().getDstSchema())) {
+			return this.getDataModel().getDstSchema();
+		}
+		return this.hasDstConnInfo() ? this.getDstConnInfo().getSchema() : null;
+	}
+
+	public boolean shouldOverrideExistingDataModelElement() {
+		return this.getDataModel().shouldOverrideExistingDataModelElement();
+	}
+
+	public Boolean ignoreAllStartupScripts() {
+		return isTrue(this.ignoreAllStartupScripts);
+	}
+
+	public boolean quickStatusCheck() {
+		return isTrue(this.quickStatusCheck);
+	}
+
+	public boolean introMode() {
+		return isTrue(this.introMode);
+	}
+
+	/**
+	 * @return the intro mode percentage limited to [1, 100], or the default (10)
+	 *         when not defined
+	 */
+	@JsonIgnore
+	public int getEffectiveIntroModePercentage() {
+
+		if (this.introModePercentage == null || this.introModePercentage <= 0) {
+			return DEFAULT_INTRO_MODE_PERCENTAGE;
+		}
+
+		return Math.min(this.introModePercentage, 100);
+	}
+
+	@JsonIgnore
+	public Class<? extends EtlDatabaseObject> loadDataModelClass(String fullClassName) throws ClassNotFoundException {
+		Class<? extends EtlDatabaseObject> loaded = this.getDataModelClasses().get(fullClassName);
+
+		if (loaded != null) {
+			return loaded;
+		}
+
+		synchronized (this) {
+			loaded = this.getDataModelClasses().get(fullClassName);
+
+			if (loaded == null) {
+				loaded = this.getDataModelClassLoader().loadDatabaseObjectClass(fullClassName);
+				this.getDataModelClasses().put(fullClassName, loaded);
+			}
+			return loaded;
+		}
+	}
+
+	/**
+	 * Makes newly compiled classes visible without changing identities already
+	 * cached.
+	 */
+	public synchronized void refreshDataModelClassLoader() {
+		this.closeDataModelClassLoader();
+		this.dataModelClassLoader = null;
+	}
+
+	public synchronized void resetDataModelClassLoader() {
+		this.closeDataModelClassLoader();
+		this.dataModelClassLoader = null;
+		this.getDataModelClasses().clear();
+	}
+
+	private void closeDataModelClassLoader() {
+
+		if (this.dataModelClassLoader == null) {
+			return;
+		}
+
+		try {
+			this.dataModelClassLoader.close();
+		} catch (IOException exception) {
+			throw new EtlExceptionImpl("Could not close the data-model class loader", exception);
+		}
+	}
+
+	public boolean usesPrecompiledSchemaMetadata() {
+		return this.getSchemaMetadataMode() != null && this.getSchemaMetadataMode().usesFilesFirst();
+	}
+
+	public ActionOnEtlIssue defaultMissingRequiredObjectBehavior() {
+		return this.defaultMissingRequiredObjectBehavior;
+	}
+
+	public boolean hasExternalDataSources() {
+		return utilities.listHasElement(this.externalDataSources);
+	}
+
+	public Boolean hasDefaultFieldsValues() {
+		return this.getDefaultFieldValues() != null && !this.getDefaultFieldValues().isEmpty();
+	}
+
+	public Boolean disableDefaultObjectCreation() {
+		return isTrue(this.getDisableDefaultObjectCreation());
+	}
+
+	public Boolean ensureEtlStageTablesExist() {
+		return this.ensureEtlStageTablesExist != null && this.ensureEtlStageTablesExist;
+	}
+
+	public boolean hasParentEtlConf() {
+		return this.parentEtlConf != null;
 	}
 
 	public int increaseQtyLoadedTables(String tableName) {
 
-		synchronized (stringLock) {
+		synchronized (this.stringLock) {
 
 			if (this.qtyLoadedTables.containsKey(tableName)) {
 				int currentValue = this.qtyLoadedTables.get(tableName);
@@ -829,38 +1143,8 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		}
 	}
 
-	public void setSyncStageSchema(String syncStageSchema) {
-		this.syncStageSchema = syncStageSchema;
-	}
-
-	@JsonIgnore
-	public List<AbstractTableConfiguration> getAllTables() {
-		return allTables;
-	}
-
-	public void setAllTables(List<AbstractTableConfiguration> allTables) {
-		this.allTables = allTables;
-	}
-
-	public void setRelatedController(ProcessController relatedController) {
-		this.relatedController = relatedController;
-	}
-
-	@JsonIgnore
-	public ProcessController getRelatedController() {
-		return relatedController;
-	}
-
-	public boolean isDisabled() {
-		return disabled;
-	}
-
-	public void setDisabled(boolean disabled) {
-		this.disabled = disabled;
-	}
-
 	public Date getStartDate() {
-		Object startDate = getParamValue("startDate");
+		Object startDate = this.getParamValue("startDate");
 
 		if (utilities.objectHasValue(startDate)) {
 			return DateAndTimeUtilities.createDate(startDate.toString());
@@ -870,7 +1154,7 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 	}
 
 	public Date getEndDate() {
-		Object endDate = getParamValue("endDate");
+		Object endDate = this.getParamValue("endDate");
 
 		if (utilities.objectHasValue(endDate)) {
 			return DateAndTimeUtilities.createDate(endDate.toString());
@@ -880,29 +1164,12 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 	}
 
 	@JsonIgnore
-	public EtlConfiguration getChildConfig() {
-		return childConfig;
-	}
-
-	public void setChildConfig(EtlConfiguration childConfig) {
-		this.childConfig = childConfig;
-	}
-
-	public String getChildConfigFilePath() {
-		return childConfigFilePath;
-	}
-
-	public void setChildConfigFilePath(String childConfigFilePath) {
-		this.childConfigFilePath = childConfigFilePath;
-	}
-
-	@JsonIgnore
 	public String getPojoPackage(EtlSide side) {
 
 		if (side == null) {
 			throw new ForbiddenOperationException("Cannot resolve the POJO package without an ETL side");
 		}
-		return side.isDst() ? getDstPojoPackageName() : getSrcPojoPackageName();
+		return side.isDst() ? this.getDstPojoPackageName() : this.getSrcPojoPackageName();
 	}
 
 	@JsonIgnore
@@ -911,7 +1178,7 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		if (side == null) {
 			throw new ForbiddenOperationException("Cannot resolve the data-model identity without an ETL side");
 		}
-		return side.isDst() ? getDataModel().getDstDataModelId() : getDataModel().getSrcDataModelId();
+		return side.isDst() ? this.getDataModel().getDstDataModelId() : this.getDataModel().getSrcDataModelId();
 	}
 
 	@JsonIgnore
@@ -921,8 +1188,8 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 			throw new ForbiddenOperationException("Cannot create a data-model generation context without an ETL side");
 		}
 
-		return side.isDst() ? DatabaseModelGenerationContext.destination(getDataModel(), connection)
-				: DatabaseModelGenerationContext.source(getDataModel(), connection);
+		return side.isDst() ? DatabaseModelGenerationContext.destination(this.getDataModel(), connection)
+				: DatabaseModelGenerationContext.source(this.getDataModel(), connection);
 	}
 
 	@JsonIgnore
@@ -932,72 +1199,19 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 			return null;
 		}
 
-		if (connInfo == getDstConnInfo() || connInfo.isDstConn()) {
-			return getDstSchema();
+		if (connInfo == this.getDstConnInfo() || connInfo.isDstConn()) {
+			return this.getDstSchema();
 		}
 
-		if (connInfo == getSrcConnInfo() || connInfo == getMainConnInfo() || connInfo.isSrcConn()
+		if (connInfo == this.getSrcConnInfo() || connInfo == this.getMainConnInfo() || connInfo.isSrcConn()
 				|| connInfo.isMainConn()) {
-			return getSrcSchema();
+			return this.getSrcSchema();
 		}
-		return utilities.stringHasValue(connInfo.getSchema()) ? connInfo.getSchema() : getSrcSchema();
-	}
-
-	public DBConnectionInfo getMainConnInfo() {
-		return mainConnInfo;
-	}
-
-	public void setMainConnInfo(DBConnectionInfo mainConnInfo) {
-		this.mainConnInfo = mainConnInfo;
-	}
-
-	@Override
-	public DBConnectionInfo getSrcConnInfo() {
-		return srcConnInfo;
-	}
-
-	public void setSrcConnInfo(DBConnectionInfo srcConnInfo) {
-		this.srcConnInfo = srcConnInfo;
-		this.connectorRegistry = null;
-	}
-
-	public DBConnectionInfo getDstConnInfo() {
-		return dstConnInfo;
-	}
-
-	public void setDstConnInfo(DBConnectionInfo dstConnInfo) {
-		this.dstConnInfo = dstConnInfo;
-		this.connectorRegistry = null;
-	}
-
-	public List<ConnectorEndpointConfiguration> getConnectors() {
-		return connectors;
-	}
-
-	public void setConnectors(List<ConnectorEndpointConfiguration> connectors) {
-		this.connectors = connectors;
-		this.connectorRegistry = null;
+		return utilities.stringHasValue(connInfo.getSchema()) ? connInfo.getSchema() : this.getSrcSchema();
 	}
 
 	public boolean hastDefaultSourceConnector() {
 		return utilities.stringHasValue(this.defaultSourceConnector);
-	}
-
-	public String getDefaultSourceConnector() {
-		return defaultSourceConnector;
-	}
-
-	public void setDefaultSourceConnector(String defaultSourceConnector) {
-		this.defaultSourceConnector = defaultSourceConnector;
-		this.connectorRegistry = null;
-	}
-
-	public String getDefaultDestinationConnector() {
-		return defaultDestinationConnector;
-	}
-
-	public void setDefaultDestinationConnector(String defaultDestinationConnector) {
-		this.defaultDestinationConnector = defaultDestinationConnector;
 	}
 
 	private synchronized void initializeConnectorRegistry() {
@@ -1006,15 +1220,16 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 			this.connectorRegistry = new ConnectorRegistry(this.connectors, this.srcConnInfo, this.dstConnInfo);
 
 			if (this.srcConnInfo == null) {
-				this.srcConnInfo = resolveRequiredSrcConnInfo(this.connectorRegistry);
+				this.srcConnInfo = this.resolveRequiredSrcConnInfo(this.connectorRegistry);
 			}
 
 			// Startup scripts, schema restoration and specialised processors still
 			// use the JDBC destination view even when endpoints are configured only
 			// through the connector catalog. FILE destinations have no such view.
 			if (this.dstConnInfo == null && utilities.stringHasValue(this.defaultDestinationConnector)) {
-				ConnectorEndpoint destination = this.connectorRegistry.select(this.defaultDestinationConnector,
-						null, EtlSide.DST, false);
+				ConnectorEndpoint destination = this.connectorRegistry.select(this.defaultDestinationConnector, null,
+						EtlSide.DST, false);
+
 				if (destination.getType() == ConnectorType.JDBC) {
 					this.dstConnInfo = destination.unwrap(DBConnectionInfo.class);
 				}
@@ -1024,6 +1239,8 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 
 	private DBConnectionInfo resolveRequiredSrcConnInfo(ConnectorRegistry registry) {
 
+		ConnectorEndpoint endpoint;
+
 		if (this.srcConnInfo != null) {
 			return this.srcConnInfo;
 		}
@@ -1032,7 +1249,7 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 			throw new IllegalArgumentException("srcConnInfo is required when defaultSourceConnector is not configured");
 		}
 
-		ConnectorEndpoint endpoint = registry.get(this.defaultSourceConnector);
+		endpoint = registry.get(this.defaultSourceConnector);
 
 		if (endpoint.getType() != ConnectorType.JDBC) {
 			throw new IllegalArgumentException("srcConnInfo is required when defaultSourceConnector '"
@@ -1053,16 +1270,12 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		return this.connectorRegistry;
 	}
 
-	public List<EtlItemConfiguration> getEtlItemConfiguration() {
-		return this.etlItemConfiguration;
-	}
-
 	public List<String> parseEtlConfigurationsToString_() {
 		List<String> tableConfigurationsAsString = new ArrayList<>();
 
-		if (utilities.listHasElement(getEtlItemConfiguration())) {
+		if (utilities.listHasElement(this.getEtlItemConfiguration())) {
 
-			for (EtlItemConfiguration tc : getEtlItemConfiguration()) {
+			for (EtlItemConfiguration tc : this.getEtlItemConfiguration()) {
 				tableConfigurationsAsString.add(tc.getConfigCode());
 			}
 		}
@@ -1070,29 +1283,9 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		return tableConfigurationsAsString;
 	}
 
-	public String getEtlRootDirectory() {
-		return this.etlRootDirectory;
-	}
-
-	public void setEtlRootDirectory(String etlRootDirectory) {
-		this.etlRootDirectory = etlRootDirectory;
-	}
-
 	public String generateProcessStatusFolder() {
 		return this.getEtlRootDirectory() + FileUtilities.getPathSeparator() + "process_status"
 				+ FileUtilities.getPathSeparator() + "destination";
-	}
-
-	public void setEtlItemConfiguration(List<EtlItemConfiguration> etlItemConfiguration) {
-
-		if (etlItemConfiguration != null) {
-
-			for (EtlItemConfiguration config : etlItemConfiguration) {
-				config.setRelatedEtlConfig(this);
-			}
-		}
-
-		this.etlItemConfiguration = etlItemConfiguration;
 	}
 
 	/**
@@ -1102,13 +1295,15 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 	 */
 	public List<EtlItemConfiguration> resolveEtlItems(EtlOperationConfig operation) {
 		List<EtlItemConfiguration> resolved = new ArrayList<>();
+		Set<String> whiteList;
+		Set<String> blackList;
 
-		if (!hasEtlItemsConf()) {
+		if (!this.hasEtlItemsConf()) {
 			return resolved;
 		}
 
-		Set<String> whiteList = new LinkedHashSet<>(operation.resolveEtlItemConfigCodeWhiteList());
-		Set<String> blackList = new LinkedHashSet<>(operation.resolveEtlItemConfigCodeBlackList());
+		whiteList = new LinkedHashSet<>(operation.resolveEtlItemConfigCodeWhiteList());
+		blackList = new LinkedHashSet<>(operation.resolveEtlItemConfigCodeBlackList());
 
 		for (EtlItemConfiguration item : this.getEtlItemConfiguration()) {
 			String configCode = item.getConfigCode();
@@ -1120,50 +1315,6 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		}
 
 		return resolved;
-	}
-
-	public String getSyncStageSchema() {
-		String schema;
-
-		if (utilities.stringHasValue(this.syncStageSchema)) {
-			schema = this.syncStageSchema;
-		} else {
-			schema = "sync_stage_area";
-		}
-
-		return schema.toLowerCase();
-	}
-
-	public String getOriginAppLocationCode() {
-		return originAppLocationCode;
-	}
-
-	public void setOriginAppLocationCode(String originAppLocationCode) {
-		this.originAppLocationCode = originAppLocationCode;
-	}
-
-	public void setRelatedConfFile(File relatedConfFile) {
-		this.relatedConfFile = relatedConfFile;
-	}
-
-	@JsonIgnore
-	public File getRelatedConfFile() {
-		return relatedConfFile;
-	}
-
-	public static <T extends EtlDatabaseObject> EtlConfiguration loadFromFile(File file)
-			throws IOException, ForbiddenOperationException {
-
-		String json = FileUtilities.realAllFileAsString(file);
-
-		EtlConfiguration conf = EtlConfiguration
-				.loadFromJSON(EtlDataConfiguration.resolvePlaceholders(json, null, null, true), file);
-
-		conf.setConfigFilePath(file.getAbsolutePath());
-
-		conf.setRelatedConfFile(file);
-
-		return conf;
 	}
 
 	/**
@@ -1178,19 +1329,18 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 			return;
 		}
 
-		if (isDynamic()) {
+		if (this.isDynamic()) {
 			throw new EtlExceptionImpl("Initialization of dynamic EtlConf is forbidden!");
 		}
 
 		synchronized (LOCK_READ) {
 
+			OpenConnection srcConn = null;
+			OpenConnection dstConn = null;
+
 			if (this.isInitialized()) {
 				return;
 			}
-
-			OpenConnection srcConn = null;
-
-			OpenConnection dstConn = null;
 
 			try {
 
@@ -1255,13 +1405,13 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 
 				srcConn = this.openSrcConn(this);
 
-				ensureEtlBaseSchemaTablesExists(srcConn);
+				this.ensureEtlBaseSchemaTablesExists(srcConn);
 
-				materializeExternalDataSources();
+				this.materializeExternalDataSources();
 
-				dstConn = tryOpenDstConn(this);
+				dstConn = this.tryOpenDstConn(this);
 
-				if (hasEtlItemsConf()) {
+				if (this.hasEtlItemsConf()) {
 
 					List<EtlItemConfiguration> allItem = new ArrayList<>();
 
@@ -1276,7 +1426,7 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 							List<EtlItemConfiguration> dynamicItems = item.generateDynamicItems(this, srcConn);
 
 							if (utilities.listHasElement(dynamicItems)) {
-								debug("Found Dynamic Item on position [" + counter.getCounter() + "] whith "
+								this.debug("Found Dynamic Item on position [" + counter.getCounter() + "] whith "
 										+ dynamicItems.size() + " returned item!");
 
 								for (EtlItemConfiguration dItem : dynamicItems) {
@@ -1286,7 +1436,7 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 								}
 
 							} else {
-								warn("No Item was returned on dynamic item [" + counter.getCounter() + "]");
+								this.warn("No Item was returned on dynamic item [" + counter.getCounter() + "]");
 							}
 
 						} else {
@@ -1301,11 +1451,11 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 
 							allItem.add(item);
 
-							info("Starting initialization of item " + counter);
+							this.info("Starting initialization of item " + counter);
 
 							item.init(this, false, srcConn);
 
-							info("Item initialized: " + item.getConfigCode());
+							this.info("Item initialized: " + item.getConfigCode());
 						}
 					}
 
@@ -1319,7 +1469,7 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 				if (this.relatedEtlSrcTables != null) {
 
 					for (String tableName : this.relatedEtlSrcTables) {
-						addConfiguredTable(new GenericTableConfiguration(tableName));
+						this.addConfiguredTable(new GenericTableConfiguration(tableName));
 					}
 				}
 
@@ -1329,8 +1479,8 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 
 				this.setInitialized(true);
 			} finally {
-				finalizeConnection(srcConn, this);
-				finalizeConnection(dstConn, this);
+				this.finalizeConnection(srcConn, this);
+				this.finalizeConnection(dstConn, this);
 			}
 		}
 	}
@@ -1357,15 +1507,15 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 	}
 
 	public boolean usesPrecompiledPojoObjects() {
-		return getDatabaseObjectInstantiationMode().isPreCompiled();
+		return this.getDatabaseObjectInstantiationMode().isPreCompiled();
 	}
 
 	public boolean usesPrecompiledPojoObjectsWithFallBack() {
-		return getDatabaseObjectInstantiationMode().isPreCompiledWithFallBack();
+		return this.getDatabaseObjectInstantiationMode().isPreCompiledWithFallBack();
 	}
 
 	public boolean usesDynamicGenericObjects() {
-		return getDatabaseObjectInstantiationMode().isDynamic();
+		return this.getDatabaseObjectInstantiationMode().isDynamic();
 	}
 
 	private void initParamsDataSource(Connection srcConn, Connection dstConn) throws DBException {
@@ -1384,7 +1534,7 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 			item.ensureEtlStageTableExists(counter, this.getDefaultOperation(), srcConn);
 		}
 
-		if (hasTestingItem()) {
+		if (this.hasTestingItem()) {
 			this.getTestingEtlItemConfiguration().ensureEtlStageTableExists(counter, this.getDefaultOperation(),
 					srcConn);
 		}
@@ -1397,32 +1547,32 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 			this.createStageSchema(conn);
 		}
 
-		if (!existInconsistenceInfoTable(conn)) {
-			createInconsistenceInfoTable(conn);
+		if (!this.existInconsistenceInfoTable(conn)) {
+			this.createInconsistenceInfoTable(conn);
 		}
 
-		if (!existOperationProgressInfoTable(conn)) {
-			createTableOperationProgressInfo(conn);
+		if (!this.existOperationProgressInfoTable(conn)) {
+			this.createTableOperationProgressInfo(conn);
 		}
 
-		if (!existsDefaultGeneratedObjectKeyTable(conn)) {
-			createDefaultGeneratedObjectKeyTable(conn);
+		if (!this.existsDefaultGeneratedObjectKeyTable(conn)) {
+			this.createDefaultGeneratedObjectKeyTable(conn);
 		}
 
-		if (!existEtlRecordErrorTable(conn)) {
-			createEtlRecordErrorTable(conn);
+		if (!this.existEtlRecordErrorTable(conn)) {
+			this.createEtlRecordErrorTable(conn);
 		}
 
-		if (!existsSkippedRecordsTable(conn)) {
-			createSkippedRecordsTable(conn);
+		if (!this.existsSkippedRecordsTable(conn)) {
+			this.createSkippedRecordsTable(conn);
 		}
 
-		if (!existRelatedRecursiveRecordInfoTable(conn)) {
-			debug("GENERATING RELATED RECURSIVE TABLE");
+		if (!this.existRelatedRecursiveRecordInfoTable(conn)) {
+			this.debug("GENERATING RELATED RECURSIVE TABLE");
 
-			createRecordWithDefaultParentInfoTable(conn);
+			this.createRecordWithDefaultParentInfoTable(conn);
 
-			debug("RELATEDRECURSIVE TABLE GENERATED");
+			this.debug("RELATEDRECURSIVE TABLE GENERATED");
 		}
 
 		if (this.hasDstConnInfo()) {
@@ -1432,7 +1582,7 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 			OpenConnection dstConn = null;
 
 			try {
-				dstConn = getDstConnInfo().openConnection(this);
+				dstConn = this.getDstConnInfo().openConnection(this);
 
 				dstDbExists = true;
 			} catch (DBException e) {
@@ -1448,11 +1598,11 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 			} catch (Exception e) {
 				e.printStackTrace();
 
-				err("Error happened while handling dstConn", e);
+				super.err("Error happened while handling dstConn", e);
 			}
 
 			finally {
-				finalizeConnection(dstConn, this);
+				this.finalizeConnection(dstConn, this);
 			}
 
 			if (!dstDbExists) {
@@ -1460,15 +1610,17 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 			}
 		}
 
-		tryToExecuteStartupScripts();
+		this.tryToExecuteStartupScripts();
 	}
 
 	/**
-	 * Copies the external data sources to their local tables. Runs after the startup scripts and before
-	 * the initialization of the items, so the items can reference the local tables. Dynamic
-	 * configurations (with parent) use the tables materialized by the parent.
+	 * Copies the external data sources to their local tables. Runs after the
+	 * startup scripts and before the initialization of the items, so the items can
+	 * reference the local tables. Dynamic configurations (with parent) use the
+	 * tables materialized by the parent.
 	 */
 	private void materializeExternalDataSources() throws DBException {
+
 		if (this.hasParentEtlConf() || !this.hasExternalDataSources()) {
 			return;
 		}
@@ -1477,14 +1629,14 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 	}
 
 	/**
-	 * Executes the startup scripts explicitly declared on "startupScripts". Nothing is discovered
-	 * from the startup scripts directory: each list names its scripts and the database where they
-	 * run (see {@link StartupScriptsExecutor}).
+	 * Executes the startup scripts explicitly declared on "startupScripts". Nothing
+	 * is discovered from the startup scripts directory: each list names its scripts
+	 * and the database where they run (see {@link StartupScriptsExecutor}).
 	 */
 	private void tryToExecuteStartupScripts() throws DBException {
 
-		if (ignoreAllStartupScripts()) {
-			warn("All startup scripts are ignored (ignoreAllStartupScripts)");
+		if (this.ignoreAllStartupScripts()) {
+			this.warn("All startup scripts are ignored (ignoreAllStartupScripts)");
 
 			return;
 		}
@@ -1502,13 +1654,14 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 
 	synchronized String finalizeItemCodeGeneration(String code) {
 
+		String newCode;
+		int i = 1;
+
 		if (this.generatedItemCodes == null) {
 			this.generatedItemCodes = new ArrayList<>();
 		}
 
-		String newCode = code + "_001";
-
-		int i = 1;
+		newCode = code + "_001";
 
 		while (this.generatedItemCodes.contains(newCode)) {
 			newCode = code + "_" + utilities.garantirXCaracterOnNumber(++i, 3);
@@ -1537,11 +1690,11 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 			for (EtlItemConfiguration conf : this.getEtlItemConfiguration()) {
 
 				if (!conf.isFullLoaded()) {
-					debug("PERFORMING FULL CONFIGURATION LOAD ON ETL '" + conf.getConfigCode() + "'");
+					this.debug("PERFORMING FULL CONFIGURATION LOAD ON ETL '" + conf.getConfigCode() + "'");
 					conf.fullLoad(null);
 				}
 
-				debug("THE FULL CONFIGURATION LOAD HAS DONE ON ETL '" + conf.getConfigCode() + "'");
+				this.debug("THE FULL CONFIGURATION LOAD HAS DONE ON ETL '" + conf.getConfigCode() + "'");
 			}
 
 			this.fullLoaded = true;
@@ -1550,58 +1703,19 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		}
 	}
 
-	public static <T extends EtlDatabaseObject> EtlConfiguration loadFromJSON(String json, File srcFile)
-			throws ForbiddenOperationException {
-
-		try {
-			Class<?>[] types = new Class<?>[1];
-
-			types[0] = ParentTableImpl.class;
-
-			EtlConfiguration etlConfiguration = new ObjectMapperProvider(types).getContext(EtlConfiguration.class)
-					.readValue(json, EtlConfiguration.class);
-
-			etlConfiguration.setConfigFilePath(srcFile.getAbsolutePath());
-
-			etlConfiguration.setRelatedConfFile(srcFile);
-
-			if (!etlConfiguration.isDynamic()) {
-				etlConfiguration.init(null);
-			} else {
-				etlConfiguration.initDynamic();
-			}
-
-			return etlConfiguration;
-		} catch (DBException e) {
-			throw new RuntimeException(e);
-		} catch (JsonParseException e) {
-			e.printStackTrace();
-
-			throw new RuntimeException(e);
-		} catch (JsonMappingException e) {
-			e.printStackTrace();
-
-			throw new RuntimeException(e);
-		} catch (IOException e) {
-			e.printStackTrace();
-
-			throw new RuntimeException(e);
-		}
-	}
-
 	private void initDynamic() {
 
-		if (!isDynamic()) {
+		if (!this.isDynamic()) {
 			throw new EtlExceptionImpl("This initialization is on only allowed for dynamic EtlConf!");
 		}
 
-		if (isInitialized()) {
+		if (this.isInitialized()) {
 			return;
 		}
 
 		synchronized (LOCK_READ) {
 
-			if (isInitialized()) {
+			if (this.isInitialized()) {
 				return;
 			}
 
@@ -1628,13 +1742,15 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 
 	public EtlItemConfiguration findSyncEtlConfiguration(String configCode) {
 		EtlItemConfiguration tableConfiguration = new EtlItemConfiguration();
+
 		tableConfiguration.setConfigCode(configCode);
 
-		return find(tableConfiguration);
+		return this.find(tableConfiguration);
 	}
 
 	public AbstractTableConfiguration findSyncTableConfigurationOnAllTables(String tableName) {
 		AbstractTableConfiguration tableConfiguration = new GenericTableConfiguration();
+
 		tableConfiguration.setTableName(tableName);
 
 		return utilities.findOnList(this.allTables, tableConfiguration);
@@ -1648,24 +1764,18 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		return utilities.findOnList(this.configuredTables, config);
 	}
 
-	public List<EtlOperationConfig> getOperations() {
-		return operations;
-	}
-
-	public void setOperations(List<EtlOperationConfig> operations) {
-		this.operations = operations;
-	}
-
 	public EtlOperationConfig findOperation(EtlOperationType operationType) {
 		EtlOperationConfig toFind = EtlOperationConfig.fastCreate(operationType, this);
 
 		for (EtlOperationConfig op : this.getOperations()) {
 
+			EtlOperationConfig child;
+
 			if (op.equals(toFind)) {
 				return op;
 			}
 
-			EtlOperationConfig child = op.getChild();
+			child = op.getChild();
 
 			while (child != null) {
 
@@ -1685,9 +1795,11 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		List<EtlOperationConfig> operationsAsList = new ArrayList<>();
 
 		for (EtlOperationConfig op : this.getOperations()) {
+			EtlOperationConfig child;
+
 			operationsAsList.add(op);
 
-			EtlOperationConfig child = op.getChild();
+			child = op.getChild();
 
 			while (child != null) {
 				operationsAsList.add(child);
@@ -1702,16 +1814,18 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 	public void validate() throws ForbiddenOperationException {
 		String errorMsg = "";
 		int errNum = 0;
+		List<EtlOperationType> supportedOperations;
+		String connIssue;
 
-		if (!utilities.stringHasValue(getOriginAppLocationCode())) {
+		if (!utilities.stringHasValue(this.getOriginAppLocationCode())) {
 			errorMsg += ++errNum + ". You must specify value for 'originAppLocationCode' parameter \n";
 		}
 
-		if (!utilities.stringHasValue(getEtlRootDirectory())) {
+		if (!utilities.stringHasValue(this.getEtlRootDirectory())) {
 			errorMsg += ++errNum + ". You must specify value for 'etlRootDirectory' parameter\n";
 		}
 
-		if (!hasOperation()) {
+		if (!this.hasOperation()) {
 			this.setOperations(utilities.parseToList(EtlOperationConfig.createDefaultOperation(this)));
 		}
 
@@ -1725,11 +1839,11 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 			}
 		}
 
-		for (String selectionIssue : validateEtlItemOperationSelections()) {
+		for (String selectionIssue : this.validateEtlItemOperationSelections()) {
 			errorMsg += ++errNum + ". " + selectionIssue + "\n";
 		}
 
-		for (String connectorIssue : validateConnectorConfigurations()) {
+		for (String connectorIssue : this.validateConnectorConfigurations()) {
 			errorMsg += ++errNum + ". " + connectorIssue + "\n";
 		}
 
@@ -1748,29 +1862,29 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 
 		}
 
-		List<EtlOperationType> supportedOperations = EtlOperationConfig.getSupportedOperations();
+		supportedOperations = EtlOperationConfig.getSupportedOperations();
 
 		if (supportedOperations != null) {
 
 			for (EtlOperationType operationType : supportedOperations) {
 
-				if (!isOperationConfigured(operationType) && !operationCanBeOmitted(operationType)) {
+				if (!this.isOperationConfigured(operationType) && !this.operationCanBeOmitted(operationType)) {
 					errorMsg += ++errNum + ". The operation '" + operationType + " is not configured\n";
 				}
 			}
 		}
 
-		if (!hasSrcConnInfo()) {
+		if (!this.hasSrcConnInfo()) {
 			errorMsg += ++errNum + ". No Src conn were configured!";
 		}
 
-		String connIssue = validateTransationConf();
+		connIssue = this.validateTransationConf();
 
 		if (utilities.stringHasValue(connIssue)) {
 			errorMsg += ++errNum + ". " + connIssue;
 		}
 
-		if (!getDefaultExceptionBehavior().allowedOnEtlConfiguration()) {
+		if (!this.getDefaultExceptionBehavior().allowedOnEtlConfiguration()) {
 			errorMsg += ++errNum + ". The defaultExceptionBehavior: "
 					+ (this.getDefaultExceptionBehavior() + " is not allowed!");
 		}
@@ -1782,7 +1896,7 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 					+ java.util.Arrays.toString(ActionOnEtlIssue.FORCEABLE_EXCEPTION_BEHAVIOR);
 		}
 
-		if (!getDefaultInconsistencyBehavior().allowedOnEtlConfiguration()) {
+		if (!this.getDefaultInconsistencyBehavior().allowedOnEtlConfiguration()) {
 			errorMsg += ++errNum + ". The defaultInconsistencyBehavior: "
 					+ (this.getDefaultInconsistencyBehavior() + " is not allowed!");
 		}
@@ -1794,12 +1908,12 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 						+ ". dataModel.classPath must contain the dependencies required to compile POJOs during the DATABASE_MODEL_GENERATION operation.";
 			}
 
-			if (hasSrcConnInfo() && !utilities.stringHasValue(this.getSrcPojoPackageName())) {
+			if (this.hasSrcConnInfo() && !utilities.stringHasValue(this.getSrcPojoPackageName())) {
 				errorMsg += ++errNum
 						+ ". dataModel.srcPojoPackageName must be set when srcConnInfo is configured for the DATABASE_MODEL_GENERATION operation.";
 			}
 
-			if (hasDstConnInfo() && !utilities.stringHasValue(this.getDstPojoPackageName())) {
+			if (this.hasDstConnInfo() && !utilities.stringHasValue(this.getDstPojoPackageName())) {
 				errorMsg += ++errNum
 						+ ". dataModel.dstPojoPackageName must be set when dstConnInfo is configured for the DATABASE_MODEL_GENERATION operation.";
 			}
@@ -1821,25 +1935,25 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		ConnectorRegistry registry;
 
 		try {
-			registry = new ConnectorRegistry(connectors, srcConnInfo, dstConnInfo);
+			registry = new ConnectorRegistry(this.connectors, this.srcConnInfo, this.dstConnInfo);
 		} catch (RuntimeException e) {
 			issues.add("Invalid connectors: " + e.getMessage());
 			return issues;
 		}
 
-		validateDefaultConnector(registry, defaultSourceConnector, EtlSide.SRC, issues);
+		this.validateDefaultConnector(registry, this.defaultSourceConnector, EtlSide.SRC, issues);
 
 		try {
-			resolveRequiredSrcConnInfo(registry);
+			this.resolveRequiredSrcConnInfo(registry);
 		} catch (RuntimeException e) {
 			issues.add("Invalid source state connection: " + e.getMessage());
 		}
-		validateDefaultConnector(registry, defaultDestinationConnector, EtlSide.DST, issues);
+		this.validateDefaultConnector(registry, this.defaultDestinationConnector, EtlSide.DST, issues);
 
-		if (hasEtlItemsConf()) {
+		if (this.hasEtlItemsConf()) {
 
-			for (EtlItemConfiguration item : getEtlItemConfiguration()) {
-				validateItemConnectorConfigurations(item, registry, issues);
+			for (EtlItemConfiguration item : this.getEtlItemConfiguration()) {
+				this.validateItemConnectorConfigurations(item, registry, issues);
 			}
 		}
 		return issues;
@@ -1853,7 +1967,7 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		if (utilities.listHasElement(item.getChildItemConf())) {
 
 			for (EtlChildItemConfiguration child : item.getChildItemConf()) {
-				validateItemConnectorConfigurations(child, registry, issues);
+				this.validateItemConnectorConfigurations(child, registry, issues);
 			}
 		}
 	}
@@ -1877,8 +1991,9 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 	List<String> validateEtlItemOperationSelections() {
 		List<String> issues = new ArrayList<>();
 		Map<String, Integer> codeOccurrences = new LinkedHashMap<>();
+		Set<String> availableCodes;
 
-		if (hasEtlItemsConf()) {
+		if (this.hasEtlItemsConf()) {
 
 			for (EtlItemConfiguration item : this.getEtlItemConfiguration()) {
 				String configCode = item.getConfigCode();
@@ -1891,7 +2006,7 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 			}
 		}
 
-		Set<String> availableCodes = new LinkedHashSet<>();
+		availableCodes = new LinkedHashSet<>();
 
 		for (Map.Entry<String, Integer> occurrence : codeOccurrences.entrySet()) {
 			availableCodes.add(occurrence.getKey());
@@ -1907,12 +2022,12 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 			List<String> blackList = operation.resolveEtlItemConfigCodeBlackList();
 			String operationName = String.valueOf(operation.getOperationType());
 
-			validateOperationConfigCodeList(operationName, "etlItemConfigCodeWhiteList", whiteList, availableCodes,
+			this.validateOperationConfigCodeList(operationName, "etlItemConfigCodeWhiteList", whiteList, availableCodes,
 					issues);
-			validateOperationConfigCodeList(operationName, "etlItemConfigCodeBlackList", blackList, availableCodes,
+			this.validateOperationConfigCodeList(operationName, "etlItemConfigCodeBlackList", blackList, availableCodes,
 					issues);
 
-			if ((!whiteList.isEmpty() || !blackList.isEmpty()) && resolveEtlItems(operation).isEmpty()) {
+			if ((!whiteList.isEmpty() || !blackList.isEmpty()) && this.resolveEtlItems(operation).isEmpty()) {
 				issues.add("Operation '" + operationName + "' does not select any root etlItemConfiguration");
 			}
 		}
@@ -1941,7 +2056,7 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 
 	private boolean containsOperation(EtlOperationType operation) {
 
-		if (!hasOperation()) {
+		if (!this.hasOperation()) {
 			return false;
 		}
 
@@ -1956,23 +2071,23 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 	}
 
 	private String validateTransationConf() {
-		initConnInfo();
-
 		String issues = "";
 
-		issues = validateTransationConf(this.getSrcConnInfo());
+		this.initConnInfo();
+
+		issues = this.validateTransationConf(this.getSrcConnInfo());
 
 		if (utilities.stringHasValue(issues)) {
 			return issues;
 		}
 
-		issues = validateTransationConf(this.getDstConnInfo());
+		issues = this.validateTransationConf(this.getDstConnInfo());
 
 		if (utilities.stringHasValue(issues)) {
 			return issues;
 		}
 
-		issues = validateTransationConf(this.getMainConnInfo());
+		issues = this.validateTransationConf(this.getMainConnInfo());
 
 		if (utilities.stringHasValue(issues)) {
 			return issues;
@@ -1986,10 +2101,10 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 
 		if (connInfo != null && connInfo.isAutoCommit()) {
 
-			if (hasOperation()) {
+			if (this.hasOperation()) {
 
 				for (EtlOperationConfig operation : this.getOperations()) {
-					operationsWithShareConn = validateTransationConf(operation, connInfo, operationsWithShareConn);
+					operationsWithShareConn = this.validateTransationConf(operation, connInfo, operationsWithShareConn);
 				}
 
 				if (operationsWithShareConn != null) {
@@ -2012,7 +2127,7 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		}
 
 		if (operation.hasChild()) {
-			return validateTransationConf(operation.getChild(), connInfo, operationsWithShareConn);
+			return this.validateTransationConf(operation.getChild(), connInfo, operationsWithShareConn);
 		}
 
 		return operationsWithShareConn;
@@ -2023,16 +2138,16 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		if (this.hasSrcConnInfo()) {
 			this.getSrcConnInfo().setConnType(EtlDBConnectionType.srcConnInfo);
 
-			if (utilities.stringHasValue(getDataModel().getSrcSchema())) {
-				this.getSrcConnInfo().setSchema(getDataModel().getSrcSchema());
+			if (utilities.stringHasValue(this.getDataModel().getSrcSchema())) {
+				this.getSrcConnInfo().setSchema(this.getDataModel().getSrcSchema());
 			}
 		}
 
 		if (this.hasDstConnInfo()) {
 			this.getDstConnInfo().setConnType(EtlDBConnectionType.dstConnInfo);
 
-			if (utilities.stringHasValue(getDataModel().getDstSchema())) {
-				this.getDstConnInfo().setSchema(getDataModel().getDstSchema());
+			if (utilities.stringHasValue(this.getDataModel().getDstSchema())) {
+				this.getDstConnInfo().setSchema(this.getDataModel().getDstSchema());
 			}
 		}
 
@@ -2045,29 +2160,24 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		return this.getFinalizer() != null;
 	}
 
-	public ProcessFinalizerConf getFinalizer() {
-		return finalizer;
-	}
-
-	public void setFinalizer(ProcessFinalizerConf finalizer) {
-		this.finalizer = finalizer;
-	}
-
 	private boolean hasOperation() {
 		return utilities.listHasElement(this.getOperations());
 	}
 
 	private boolean isOperationConfigured(EtlOperationType operationType) {
 		EtlOperationConfig operation = new EtlOperationConfig();
+
 		operation.setOperationType(operationType);
 
 		for (EtlOperationConfig op : this.getOperations()) {
+
+			EtlOperationConfig child;
 
 			if (operation.equals(op)) {
 				return true;
 			}
 
-			EtlOperationConfig child = op.getChild();
+			child = op.getChild();
 
 			while (child != null) {
 
@@ -2090,6 +2200,8 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 	@Override
 	public boolean equals(Object obj) {
 
+		EtlConfiguration otherObj;
+
 		if (this == obj) {
 			return true;
 		}
@@ -2098,7 +2210,7 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 			return false;
 		}
 
-		EtlConfiguration otherObj = (EtlConfiguration) obj;
+		otherObj = (EtlConfiguration) obj;
 
 		if (!utilities.stringHasValue(this.getConfigFilePath())
 				|| !utilities.stringHasValue(otherObj.getConfigFilePath())) {
@@ -2124,52 +2236,21 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 	}
 
 	@JsonIgnore
-	public File getDatabaseModelDirectory() {
-		return new File(getEtlRootDirectory(), "database-model");
-	}
-
-	@JsonIgnore
-	public File getDatabaseModelJavaDirectory() {
-		return new File(getDatabaseModelDirectory(), "java");
-	}
-
-	@JsonIgnore
-	public File getPOJOCompiledFilesDirectory() {
-		return getDataModel().getPOJOCompiledFilesDirectory();
-	}
-
-	@JsonIgnore
-	public File getPOJOSourceFilesDirectory() {
-		return getDataModel().getPOJOSourceFilesDirectory();
-	}
-
-	/** Directory containing persistible physical-schema snapshots. */
-	@JsonIgnore
-	public File getSchemaMetadataDirectory() {
-		return new File(getDatabaseModelDirectory(), "schema-metadata");
-	}
-
-	@JsonIgnore
 	public File getSqlScriptsDirectory() {
-		String scriptsDir = getEtlRootDirectory() + FileUtilities.getPathSeparator() + "dump-scripts";
+		String scriptsDir = this.getEtlRootDirectory() + FileUtilities.getPathSeparator() + "dump-scripts";
 
 		return new File(scriptsDir);
 	}
 
-	/**
-	 * @return the directory where the relative paths of the startup scripts are resolved
-	 */
-	public File getStartupScriptsDirectory() {
-		return new File(getSqlScriptsDirectory() + FileUtilities.getPathSeparator() + "startup");
-	}
-
 	public void refreshTables() {
+
+		List<AbstractTableConfiguration> tablesConfigurations;
 
 		if (UUID.randomUUID() != null) {
 			throw new ForbiddenOperationException("Please revier this mathod");
 		}
 
-		List<AbstractTableConfiguration> tablesConfigurations = new ArrayList<>();
+		tablesConfigurations = new ArrayList<>();
 
 		for (AbstractTableConfiguration conf : this.allTables) {
 
@@ -2199,38 +2280,30 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 	public String generateProcessId() {
 		String controllerId = this.getConfigFileName();
 
-		if (utilities.stringHasValue(getOriginAppLocationCode())) {
-			controllerId += "_on_" + getOriginAppLocationCode();
+		if (utilities.stringHasValue(this.getOriginAppLocationCode())) {
+			controllerId += "_on_" + this.getOriginAppLocationCode();
 		}
 
 		return controllerId;
 	}
 
 	@JsonIgnore
-	public File getModuleRootDirectory() {
-		return moduleRootDirectory;
-	}
-
-	public void setModuleRootDirectory(File moduleRootDirectory) {
-		this.moduleRootDirectory = moduleRootDirectory;
-	}
-
-	@JsonIgnore
 	public File getPojoPackageAsDirectory(EtlSide side) {
-		return getPojoPackageAsDirectory(getPojoPackage(side));
+		return this.getPojoPackageAsDirectory(this.getPojoPackage(side));
 	}
 
 	@JsonIgnore
 	public File getPojoPackageAsDirectory(String pojoPackageName) {
-		String path = getPOJOCompiledFilesDirectory().getAbsolutePath() + FileUtilities.getPathSeparator();
-		path += getPojoPackageRelativePath(pojoPackageName).replaceAll("/",
+		String path = this.getPOJOCompiledFilesDirectory().getAbsolutePath() + FileUtilities.getPathSeparator();
+
+		path += this.getPojoPackageRelativePath(pojoPackageName).replaceAll("/",
 				Matcher.quoteReplacement(FileUtilities.getPathSeparator()));
 		return new File(path);
 	}
 
 	@JsonIgnore
 	public String getPojoPackageRelativePath(EtlSide side) {
-		return getPojoPackageRelativePath(this.getPojoPackage(side));
+		return this.getPojoPackageRelativePath(this.getPojoPackage(side));
 	}
 
 	@JsonIgnore
@@ -2253,34 +2326,37 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 	}
 
 	public boolean hasSrcConnInfo() {
-		return getSrcConnInfo() != null;
+		return this.getSrcConnInfo() != null;
 	}
 
 	public boolean hasDstConnInfo() {
-		return getDstConnInfo() != null;
+		return this.getDstConnInfo() != null;
 	}
 
 	public boolean hasMainConnInfo() {
-		return getMainConnInfo() != null;
+		return this.getMainConnInfo() != null;
 	}
 
 	public void finalizeAllApps() {
 
-		if (hasSrcConnInfo()) {
-			getSrcConnInfo().finalize();
+		if (this.hasSrcConnInfo()) {
+			this.getSrcConnInfo().finalize();
 		}
 
-		if (hasDstConnInfo()) {
-			getDstConnInfo().finalize();
+		if (this.hasDstConnInfo()) {
+			this.getDstConnInfo().finalize();
 		}
 
-		if (hasMainConnInfo()) {
-			getMainConnInfo().finalize();
+		if (this.hasMainConnInfo()) {
+			this.getMainConnInfo().finalize();
 		}
 	}
 
 	@SuppressWarnings("rawtypes")
 	public boolean hasDefinedParameter(String paramName) {
+
+		String[] paramElements;
+		Object paramObject;
 
 		if (this.hasConfiguredParams()) {
 
@@ -2289,9 +2365,9 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 			}
 		}
 
-		String[] paramElements = paramName.split("\\.");
+		paramElements = paramName.split("\\.");
 
-		Object paramObject = this;
+		paramObject = this;
 
 		// Try to lookup for parameter inside the configuration fields
 		for (String paramElement : paramElements) {
@@ -2328,16 +2404,19 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 	@SuppressWarnings("rawtypes")
 	public Object getParamValue(String paramName) {
 
-		if (hasConfiguredParams()) {
+		String[] paramElements;
+		Object paramObject;
+
+		if (this.hasConfiguredParams()) {
 
 			if (this.getParams().containsKey(paramName)) {
 				return this.getParams().get(paramName);
 			}
 		}
 
-		String[] paramElements = paramName.split("\\.");
+		paramElements = paramName.split("\\.");
 
-		Object paramObject = this;
+		paramObject = this;
 
 		// Try to lookup for parameter inside the configuration fields
 		for (String paramElement : paramElements) {
@@ -2365,24 +2444,14 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		return paramObject;
 	}
 
-	@JsonIgnore
-	public List<String> getClassPath() {
-		return getDataModel().getClassPath();
-	}
-
-	@JsonIgnore
-	public void setClassPath(List<String> classPath) {
-		getDataModel().setClassPath(classPath);
-	}
-
 	/** Files configured as external inputs for compilation and class loading. */
 	@JsonIgnore
 	public List<File> getClassPathAsFiles() {
 		List<File> files = new ArrayList<>();
 
-		if (getClassPath() != null) {
+		if (this.getClassPath() != null) {
 
-			for (String path : getClassPath()) {
+			for (String path : this.getClassPath()) {
 
 				if (utilities.stringHasValue(path)) {
 					files.add(new File(path).toPath().normalize().toFile());
@@ -2398,19 +2467,21 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 	 */
 	@JsonIgnore
 	public File getClassPathAsFile() {
-		List<File> files = getClassPathAsFiles();
+		List<File> files = this.getClassPathAsFiles();
+
 		return files.isEmpty() ? null : files.get(0);
 	}
 
 	public TableConfiguration findTableInSrc_(TableConfiguration tableConf, Connection srcConn) throws DBException {
-		String srcSchema = getSrcConnInfo().determineSchema();
+		String srcSchema = this.getSrcConnInfo().determineSchema();
+		TableConfiguration fullLoadedTable;
 
 		if (!DBUtilities.isTableExists(srcSchema, tableConf.getTableName(), srcConn)) {
 			throw new ForbiddenOperationException(
 					"The table " + tableConf.getTableName() + " does not exists on src schema " + srcSchema);
 		}
 
-		TableConfiguration fullLoadedTable = findOnFullLoadedTables(tableConf.getTableName(), srcSchema);
+		fullLoadedTable = this.findOnFullLoadedTables(tableConf.getTableName(), srcSchema);
 
 		if (fullLoadedTable != null) {
 			return fullLoadedTable;
@@ -2425,26 +2496,21 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		}
 	}
 
-	@JsonIgnore
-	public List<TableConfiguration> getFullLoadedTables() {
-		return fullLoadedTables;
-	}
-
 	public void addToFullLoadedTables(TableConfiguration tableConfiguration) {
 
 		synchronized (LOCK_WRITE) {
 
-			if (getFullLoadedTables() == null) {
-				fullLoadedTables = new ArrayList<>();
+			if (this.getFullLoadedTables() == null) {
+				this.fullLoadedTables = new ArrayList<>();
 			}
 
-			fullLoadedTables.add(tableConfiguration);
+			this.fullLoadedTables.add(tableConfiguration);
 		}
 	}
 
 	public TableConfiguration findOnFullLoadedTables(String tableName, String schema) {
 
-		if (getFullLoadedTables() == null) {
+		if (this.getFullLoadedTables() == null) {
 			return null;
 		}
 
@@ -2465,7 +2531,8 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 
 					done = true;
 				} catch (ConcurrentModificationException e) {
-					trace("ConcurrentModificationException found when finding on loaded table. The aplication will retry");
+					this.trace(
+							"ConcurrentModificationException found when finding on loaded table. The aplication will retry");
 					TimeCountDown.sleep(2);
 				}
 			}
@@ -2488,6 +2555,10 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 	@Override
 	public synchronized void generateAliasForTable(TableConfiguration tabConfig) {
 
+		int i = 1;
+		String tableName;
+		String generatedTableAlias;
+
 		if (tabConfig.hasAlias()) {
 			return;
 		}
@@ -2496,11 +2567,9 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 			this.busyTableAliasName = new ArrayList<>();
 		}
 
-		int i = 1;
+		tableName = SQLUtilities.extractTableNameFromFullTableName(tabConfig.getTableName());
 
-		String tableName = SQLUtilities.extractTableNameFromFullTableName(tabConfig.getTableName());
-
-		String generatedTableAlias = tableName + "_" + i;
+		generatedTableAlias = tableName + "_" + i;
 
 		while (this.busyTableAliasName.contains(generatedTableAlias)) {
 			generatedTableAlias = tableName + "_" + ++i;
@@ -2514,7 +2583,7 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 	public OpenConnection tryOpenDstConn(BaseConfiguration opendFrom) throws DBException {
 
 		try {
-			return openDstConn(opendFrom);
+			return this.openDstConn(opendFrom);
 		} catch (ForbiddenOperationException e) {
 			return null;
 		} catch (DBException e) {
@@ -2525,7 +2594,7 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 	public OpenConnection tryOpenMainConn(BaseConfiguration opendFrom) throws DBException {
 
 		try {
-			return openMainConn(opendFrom);
+			return this.openMainConn(opendFrom);
 		} catch (ForbiddenOperationException e) {
 			return null;
 		}
@@ -2534,8 +2603,8 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 	public OpenConnection openDstConn(BaseConfiguration opendFrom) throws DBException, ForbiddenOperationException {
 		OpenConnection dstConn = null;
 
-		if (hasDstConnInfo()) {
-			dstConn = getDstConnInfo().openConnection(opendFrom);
+		if (this.hasDstConnInfo()) {
+			dstConn = this.getDstConnInfo().openConnection(opendFrom);
 
 			if (this.doNotResolveRelationship()) {
 				DBUtilities.disableForegnKeyChecks(dstConn);
@@ -2551,8 +2620,8 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 	public OpenConnection openMainConn(BaseConfiguration opendFrom) throws DBException, ForbiddenOperationException {
 		OpenConnection mainConn = null;
 
-		if (hasMainConnInfo()) {
-			mainConn = getMainConnInfo().openConnection(opendFrom);
+		if (this.hasMainConnInfo()) {
+			mainConn = this.getMainConnInfo().openConnection(opendFrom);
 		} else {
 			throw new ForbiddenOperationException("No main conn config defined!");
 		}
@@ -2561,9 +2630,11 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 	}
 
 	public OpenConnection openSrcConn(BaseConfiguration opendFrom) throws DBException, ForbiddenOperationException {
+		OpenConnection conn;
+
 		this.initializeConnectorRegistry();
 
-		OpenConnection conn = this.getSrcConnInfo().openConnection(opendFrom);
+		conn = this.getSrcConnInfo().openConnection(opendFrom);
 
 		if (this.doNotResolveRelationship()) {
 			DBUtilities.disableForegnKeyChecks(conn);
@@ -2575,14 +2646,17 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 	OpenConnection openSourceConnectorConnection(ConnectorResource resource, BaseConfiguration openedFrom)
 			throws DBException {
 
+		DBConnectionInfo connectionInfo;
+		OpenConnection connection;
+
 		if (resource == null || resource.getEndpoint().getType() != ConnectorType.JDBC) {
 			throw new ForbiddenOperationException("A JDBC source connection requires a resolved JDBC resource");
 		}
 
-		DBConnectionInfo connectionInfo = resource.getEndpoint().unwrap(DBConnectionInfo.class);
-		OpenConnection connection = connectionInfo.openConnection(openedFrom);
+		connectionInfo = resource.getEndpoint().unwrap(DBConnectionInfo.class);
+		connection = connectionInfo.openConnection(openedFrom);
 
-		if (doNotResolveRelationship()) {
+		if (this.doNotResolveRelationship()) {
 			DBUtilities.disableForegnKeyChecks(connection);
 		}
 
@@ -2591,19 +2665,22 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 
 	public OpenConnection openResolvedSourceConnectorConnection(ConnectorResource resource,
 			BaseConfiguration openedFrom) throws DBException {
-		return openSourceConnectorConnection(resource, openedFrom);
+		return this.openSourceConnectorConnection(resource, openedFrom);
 	}
 
 	OpenConnection openDestinationConnectorConnection(ConnectorResource resource, BaseConfiguration openedFrom)
 			throws DBException {
 
+		DBConnectionInfo connectionInfo;
+		OpenConnection connection;
+
 		if (resource == null || resource.getEndpoint().getType() != ConnectorType.JDBC) {
 			throw new ForbiddenOperationException("A JDBC destination connection requires a resolved JDBC resource");
 		}
-		DBConnectionInfo connectionInfo = resource.getEndpoint().unwrap(DBConnectionInfo.class);
-		OpenConnection connection = connectionInfo.openConnection(openedFrom);
+		connectionInfo = resource.getEndpoint().unwrap(DBConnectionInfo.class);
+		connection = connectionInfo.openConnection(openedFrom);
 
-		if (doNotResolveRelationship()) {
+		if (this.doNotResolveRelationship()) {
 			DBUtilities.disableForegnKeyChecks(connection);
 		}
 		return connection;
@@ -2613,27 +2690,21 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		return this.getRelationshipResolutionStrategy().skip();
 	}
 
-	@Override
-	public EtlConfiguration getRelatedEtlConf() {
-		return this.getParentEtlConf() != null ? this.getRelatedEtlConf() : this;
-	}
-
-	@Override
-	public EtlDataConfiguration getParentConf() {
-		return this.getParentEtlConf();
-	}
-
 	public EtlConfiguration cloneDynamic(EtlDatabaseObject schemaInfoSrc) {
 
-		if (!isInitialized()) {
+		EtlConfiguration clonedEtlConf;
+		OpenConnection conn = null;
+
+		if (!this.isInitialized()) {
 			throw new ForbiddenOperationException("The main EtlConfiguration is not initialized!");
 		}
 
-		EtlConfiguration clonedEtlConf = new EtlConfiguration();
+		clonedEtlConf = new EtlConfiguration();
 
-		clonedEtlConf.setEtlRootDirectory(tryToLoadPlaceHolders(this.getEtlRootDirectory(), schemaInfoSrc));
+		clonedEtlConf.setEtlRootDirectory(this.tryToLoadPlaceHolders(this.getEtlRootDirectory(), schemaInfoSrc));
 
-		clonedEtlConf.setOriginAppLocationCode(tryToLoadPlaceHolders(this.getOriginAppLocationCode(), schemaInfoSrc));
+		clonedEtlConf
+				.setOriginAppLocationCode(this.tryToLoadPlaceHolders(this.getOriginAppLocationCode(), schemaInfoSrc));
 
 		clonedEtlConf.setEtlItemConfiguration(new ArrayList<>());
 
@@ -2654,13 +2725,13 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		clonedEtlConf.setRelatedConfFile(this.getRelatedConfFile());
 		clonedEtlConf.setOperations(this.getOperations());
 		clonedEtlConf.setManualStart(this.isManualStart());
-		clonedEtlConf.setChildConfigFilePath(tryToLoadPlaceHolders(this.getChildConfigFilePath(), schemaInfoSrc));
+		clonedEtlConf.setChildConfigFilePath(this.tryToLoadPlaceHolders(this.getChildConfigFilePath(), schemaInfoSrc));
 		clonedEtlConf.setConfigFilePath(this.getChildConfigFilePath());
 		clonedEtlConf.setDisabled(this.isDisabled());
 		clonedEtlConf.setModuleRootDirectory(this.getModuleRootDirectory());
-		clonedEtlConf.setSyncStageSchema(tryToLoadPlaceHolders(this.getSyncStageSchema(), schemaInfoSrc));
+		clonedEtlConf.setSyncStageSchema(this.tryToLoadPlaceHolders(this.getSyncStageSchema(), schemaInfoSrc));
 		clonedEtlConf.setFinalizer(this.getFinalizer());
-		clonedEtlConf.setParams(tryToLoadPlaceHolders(getParams(), schemaInfoSrc));
+		clonedEtlConf.setParams(this.tryToLoadPlaceHolders(this.getParams(), schemaInfoSrc));
 		clonedEtlConf.setClassPath(this.getClassPath());
 		clonedEtlConf.setDoNotTransformsPrimaryKeys(this.isDoNotTransformsPrimaryKeys());
 		clonedEtlConf.setManualMapPrimaryKeyOnField(this.getManualMapPrimaryKeyOnField());
@@ -2672,8 +2743,6 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		clonedEtlConf.setAutoIncrementHandlingType(this.getAutoIncrementHandlingType());
 		clonedEtlConf.setConfigFilePath(this.getConfigFilePath());
 		clonedEtlConf.setDataModel(this.getDataModel());
-
-		OpenConnection conn = null;
 
 		try {
 			conn = clonedEtlConf.openSrcConn(this);
@@ -2702,7 +2771,7 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		} catch (DBException e) {
 			throw new EtlExceptionImpl(e);
 		} finally {
-			finalizeConnection(conn, this);
+			this.finalizeConnection(conn, this);
 		}
 
 		return clonedEtlConf;
@@ -2728,46 +2797,31 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		return SQLUtilities.tryToReplaceParamsInQuery(str, schemaInfoSrc);
 	}
 
-	public String getRecordWithDefaultParentInfoTableName() {
-		return "record_with_default_parents";
-	}
-
 	public String generateFullRecursiveInfoTableName() {
-		return getSyncStageSchema() + "." + getRecordWithDefaultParentInfoTableName();
+		return this.getSyncStageSchema() + "." + this.getRecordWithDefaultParentInfoTableName();
 	}
 
 	@Override
 	public void tryToReplacePlaceholders(EtlDatabaseObject schemaInfoSrc) {
 	}
 
-	public boolean isReRunable() {
-		return reRunable;
-	}
-
-	public void setReRunable(boolean reRunable) {
-		this.reRunable = reRunable;
-	}
-
 	public boolean reRunable() {
-		return isReRunable();
-	}
-
-	@Override
-	public ActionOnEtlIssue getGeneralBehaviourOnEtlException() {
-		return this.forceExceptionBehavior != null ? this.forceExceptionBehavior : this.defaultExceptionBehavior;
+		return this.isReRunable();
 	}
 
 	/**
 	 * Determines how an exception must be handled. The precedence is:
 	 * <ol>
 	 * <li>{@code forceExceptionBehavior}, when defined;</li>
-	 * <li>the behavior carried by the exception, which comes from the configuration of the ETL element that raised
-	 * it (for example missingRequiredObjectBehavior or nullValueBehavior);</li>
+	 * <li>the behavior carried by the exception, which comes from the configuration
+	 * of the ETL element that raised it (for example missingRequiredObjectBehavior
+	 * or nullValueBehavior);</li>
 	 * <li>{@code defaultExceptionBehavior}.</li>
 	 * </ol>
 	 *
 	 * @param exceptionBehavior the behavior carried by the exception, may be null
-	 * @return the behavior to apply: LOG, IGNORE, MARK_RECORD_AS_FAILED or ABORT_PROCESS
+	 * @return the behavior to apply: LOG, IGNORE, MARK_RECORD_AS_FAILED or
+	 *         ABORT_PROCESS
 	 */
 	public ActionOnEtlIssue resolveExceptionBehavior(ActionOnEtlIssue exceptionBehavior) {
 
@@ -2782,56 +2836,19 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		return this.defaultExceptionBehavior != null ? this.defaultExceptionBehavior : ActionOnEtlIssue.ABORT_PROCESS;
 	}
 
-	public ActionOnEtlIssue getForceExceptionBehavior() {
-		return forceExceptionBehavior;
-	}
-
-	public void setForceExceptionBehavior(ActionOnEtlIssue forceExceptionBehavior) {
-		this.forceExceptionBehavior = forceExceptionBehavior;
-	}
-
-	public ActionOnEtlIssue getDefaultExceptionBehavior() {
-		return defaultExceptionBehavior;
-	}
-
-	public void setDefaultExceptionBehavior(ActionOnEtlIssue defaultExceptionBehavior) {
-		this.defaultExceptionBehavior = defaultExceptionBehavior;
-	}
-
-	public ActionOnEtlIssue getDefaultInconsistencyBehavior() {
-		return defaultInconsistencyBehavior;
-	}
-
-	public void setDefaultInconsistencyBehavior(ActionOnEtlIssue defaultInconsistencyBehavior) {
-		this.defaultInconsistencyBehavior = defaultInconsistencyBehavior;
-	}
-
-	@Override
-	public void setTemplate(EtlTemplateInfo template) {
-	}
-
-	@Override
-	public EtlTemplateInfo getTemplate() {
-		return null;
-	}
-
-	public String getConfigFileName() {
-		return FileUtilities.generateFileNameFromRealPathWithoutExtension(this.getConfigFilePath());
-	}
-
 	public String generateDatabaseSchemaFullPath(DBConnectionInfo dbConnConf) {
 
 		if (!dbConnConf.hasDatabaseSchemaPath()) {
 			throw new EtlExceptionImpl("No databaseSchemaPath was defined for thos dbConnConf");
 		}
 
-		return getSqlScriptsDirectory() + FileUtilities.getPathSeparator() + dbConnConf.getDatabaseSchemaPath();
+		return this.getSqlScriptsDirectory() + FileUtilities.getPathSeparator() + dbConnConf.getDatabaseSchemaPath();
 	}
 
 	private void createStageSchema(Connection conn) throws DBException {
 
 		if (DBUtilities.isMySQLDB(conn)) {
-			DBUtilities.createDb(getSrcConnInfo(), this.getSyncStageSchema());
+			DBUtilities.createDb(this.getSrcConnInfo(), this.getSyncStageSchema());
 		} else {
 			BaseDAO.executeBatch(conn, "CREATE SCHEMA " + this.getSyncStageSchema());
 		}
@@ -2952,6 +2969,11 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		String sql = "";
 		String notNullConstraint = "NOT NULL";
 		String endLineMarker = ",\n";
+		String checkCondition = "status IN ('PENDING', 'ERR')";
+		String keyName;
+		String indexName;
+		String indexFields = "record_origin_location_code";
+		String idxDefinition;
 
 		sql += "CREATE TABLE " + this.generateFullRecursiveInfoTableName() + "(\n";
 		sql += DBUtilities.generateTableAutoIncrementField("id", conn) + endLineMarker;
@@ -2970,8 +2992,7 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 				+ endLineMarker;
 		sql += DBUtilities.generateTableVarcharField("last_err", 500, "NULL", conn) + endLineMarker;
 		sql += DBUtilities.generateTableDateTimeFieldWithDefaultValue("creation_date", conn) + endLineMarker;
-		String checkCondition = "status IN ('PENDING', 'ERR')";
-		String keyName = "CHK_" + tableName + "_STATUS".toUpperCase();
+		keyName = "CHK_" + tableName + "_STATUS".toUpperCase();
 
 		sql += DBUtilities.generateTableCheckConstraintDefinition(keyName, checkCondition, conn) + endLineMarker;
 
@@ -2981,10 +3002,8 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		sql += DBUtilities.generateTablePrimaryKeyDefinition("id", tableName + "_pk", conn);
 		sql += ")";
 
-		String indexName = tableName + "location_idx";
-		String indexFields = "record_origin_location_code";
-
-		String idxDefinition = DBUtilities.generateIndexDefinition(this.generateFullRecursiveInfoTableName(), indexName,
+		indexName = tableName + "location_idx";
+		idxDefinition = DBUtilities.generateIndexDefinition(this.generateFullRecursiveInfoTableName(), indexName,
 				indexFields, conn);
 
 		BaseDAO.executeBatch(conn, sql, idxDefinition);
@@ -3022,6 +3041,7 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		String schema = this.getSyncStageSchema();
 
 		String tableName = EtlConfiguration.ETL_RECORD_ERROR_TABLE_NAME;
+		String idxDefinition;
 
 		sql += "CREATE TABLE " + schema + "." + tableName + "(\n";
 		sql += DBUtilities.generateTableAutoIncrementField("id", conn) + endLineMarker;
@@ -3036,8 +3056,8 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		sql += DBUtilities.generateTablePrimaryKeyDefinition("id", tableName + "_pk", conn) + "\n";
 		sql += ")";
 
-		String idxDefinition = DBUtilities.generateIndexDefinition(schema + "." + tableName,
-				tableName + "_idx".toLowerCase(), "table_name, origin_location_code", conn) + ";";
+		idxDefinition = DBUtilities.generateIndexDefinition(schema + "." + tableName, tableName + "_idx".toLowerCase(),
+				"table_name, origin_location_code", conn) + ";";
 
 		BaseDAO.executeBatch(conn, sql, idxDefinition);
 	}
@@ -3065,18 +3085,21 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 	}
 
 	public boolean checkIfIsValidDumpScript(String path) {
+		File scriptDir;
+		File fileToCheck;
+
 		if (path == null || path.trim().isEmpty()) {
 			return false;
 		}
-		File scriptDir = getSqlScriptsDirectory();
+		scriptDir = this.getSqlScriptsDirectory();
 
-		File fileToCheck = new File(scriptDir.getAbsoluteFile() + File.separator + path);
+		fileToCheck = new File(scriptDir.getAbsoluteFile() + File.separator + path);
 
 		return fileToCheck.isFile();
 	}
 
 	public String readDumpScriptContent(String path) {
-		File scriptDir = getSqlScriptsDirectory();
+		File scriptDir = this.getSqlScriptsDirectory();
 
 		File file = new File(scriptDir.getAbsoluteFile() + File.separator + path);
 
@@ -3087,19 +3110,10 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		}
 	}
 
-	public EtlOperationConfig getDefaultOperation() {
-		return this.getOperations().get(0);
-	}
-
-	@Override
-	public List<String> getDynamicElements() {
-		return null;
-	}
-
 	public JdbcTableDestinationConfiguration tryToFindDstWithInitialIncrementValue(TableConfiguration dstTable)
 			throws DBException {
 
-		for (EtlItemConfiguration conf : getRelatedEtlConf().getEtlItemConfiguration()) {
+		for (EtlItemConfiguration conf : this.getRelatedEtlConf().getEtlItemConfiguration()) {
 
 			if (conf.containsDstTable(dstTable.getTableName())) {
 
@@ -3139,23 +3153,70 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 	}
 
 	public boolean doNotWarnOnNoDstObjectFound() {
-		return isTrue(doNotWarnOnNoDstObjectFound);
+		return isTrue(this.doNotWarnOnNoDstObjectFound);
 	}
 
 	public Boolean verifyRecordAfterCreate() {
-		return isTrue(verifyRecordAfterCreate);
-	}
-
-	public Boolean getVerifyRecordAfterCreate() {
-		return verifyRecordAfterCreate;
-	}
-
-	public void setVerifyRecordAfterCreate(Boolean verifyRecordAfterCreate) {
-		this.verifyRecordAfterCreate = verifyRecordAfterCreate;
+		return isTrue(this.verifyRecordAfterCreate);
 	}
 
 	public boolean autoGenerateDataModelForParents() {
-		return getDataModel().autoGenerateDataModelForParents();
+		return this.getDataModel().autoGenerateDataModelForParents();
+	}
+
+	public static <T extends EtlDatabaseObject> EtlConfiguration loadFromFile(File file)
+			throws IOException, ForbiddenOperationException {
+
+		String json = FileUtilities.realAllFileAsString(file);
+
+		EtlConfiguration conf = EtlConfiguration
+				.loadFromJSON(EtlDataConfiguration.resolvePlaceholders(json, null, null, true), file);
+
+		conf.setConfigFilePath(file.getAbsolutePath());
+
+		conf.setRelatedConfFile(file);
+
+		return conf;
+	}
+
+	public static <T extends EtlDatabaseObject> EtlConfiguration loadFromJSON(String json, File srcFile)
+			throws ForbiddenOperationException {
+
+		try {
+			Class<?>[] types = new Class<?>[1];
+			EtlConfiguration etlConfiguration;
+
+			types[0] = ParentTableImpl.class;
+
+			etlConfiguration = new ObjectMapperProvider(types).getContext(EtlConfiguration.class).readValue(json,
+					EtlConfiguration.class);
+
+			etlConfiguration.setConfigFilePath(srcFile.getAbsolutePath());
+
+			etlConfiguration.setRelatedConfFile(srcFile);
+
+			if (!etlConfiguration.isDynamic()) {
+				etlConfiguration.init(null);
+			} else {
+				etlConfiguration.initDynamic();
+			}
+
+			return etlConfiguration;
+		} catch (DBException e) {
+			throw new RuntimeException(e);
+		} catch (JsonParseException e) {
+			e.printStackTrace();
+
+			throw new RuntimeException(e);
+		} catch (JsonMappingException e) {
+			e.printStackTrace();
+
+			throw new RuntimeException(e);
+		} catch (IOException e) {
+			e.printStackTrace();
+
+			throw new RuntimeException(e);
+		}
 	}
 
 }

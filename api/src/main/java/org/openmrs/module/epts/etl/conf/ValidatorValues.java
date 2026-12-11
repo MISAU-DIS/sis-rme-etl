@@ -3,9 +3,10 @@ package org.openmrs.module.epts.etl.conf;
 import java.math.BigDecimal;
 
 /**
- * Compares the value obtained by a validator with an expected value, converting the expected value to
- * the type of the obtained one (numbers, booleans; otherwise text). So the expected value can come
- * from a placeholder (always text) without declaring a data type.
+ * Compares the value obtained by a validator with an expected value, converting
+ * the expected value to the type of the obtained one (numbers, booleans;
+ * otherwise text). So the expected value can come from a placeholder (always
+ * text) without declaring a data type.
  */
 public final class ValidatorValues {
 
@@ -13,6 +14,7 @@ public final class ValidatorValues {
 	}
 
 	private static BigDecimal toNumber(Object o) {
+
 		if (o == null) {
 			return null;
 		}
@@ -23,18 +25,19 @@ public final class ValidatorValues {
 
 		try {
 			return new BigDecimal(o.toString().trim());
-		}
-		catch (NumberFormatException e) {
+		} catch (NumberFormatException e) {
 			return null;
 		}
 	}
 
 	private static Boolean toBoolean(Object o) {
+		String s;
+
 		if (o instanceof Boolean) {
 			return (Boolean) o;
 		}
 
-		String s = o.toString().trim();
+		s = o.toString().trim();
 
 		if (s.equalsIgnoreCase("true") || s.equals("1")) {
 			return true;
@@ -51,6 +54,8 @@ public final class ValidatorValues {
 	 * @return true if both values are equal after the conversion
 	 */
 	public static boolean areEqual(Object obtained, Object expected) {
+		Integer cmp;
+
 		if (obtained == null || expected == null) {
 			return obtained == null && expected == null;
 		}
@@ -59,16 +64,18 @@ public final class ValidatorValues {
 			return true;
 		}
 
-		Integer cmp = compare(obtained, expected);
+		cmp = compare(obtained, expected);
 
 		return cmp != null && cmp == 0;
 	}
 
 	/**
-	 * @return the comparison of both values after the conversion, or null if they cannot be compared
+	 * @return the comparison of both values after the conversion, or null if they
+	 *         cannot be compared
 	 */
 	@SuppressWarnings({ "unchecked", "rawtypes" })
 	public static Integer compare(Object obtained, Object expected) {
+
 		if (obtained == null || expected == null) {
 			return null;
 		}

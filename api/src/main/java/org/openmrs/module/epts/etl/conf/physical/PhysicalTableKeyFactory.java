@@ -16,15 +16,19 @@ public final class PhysicalTableKeyFactory {
 			Connection connection) throws SQLException {
 		String logicalDatabaseId = configuredLogicalDatabaseId;
 		boolean hasConfiguredModelId = CommonUtilities.getInstance().stringHasValue(logicalDatabaseId);
+		String dialect;
+
 		if (!CommonUtilities.getInstance().stringHasValue(logicalDatabaseId)) {
 			logicalDatabaseId = CommonUtilities.getInstance().stringHasValue(table.getCatalog(connection))
-					? table.getCatalog(connection) : table.getSchema();
+					? table.getCatalog(connection)
+					: table.getSchema();
 		}
+
 		if (hasConfiguredModelId) {
 			return new PhysicalTableKey(logicalDatabaseId, "", "", "", table.getTableName());
 		}
-		String dialect = connection.getMetaData().getDatabaseProductName().toLowerCase()
-				.replaceAll("[^a-z0-9]+", "-").replaceAll("(^-|-$)", "");
+		dialect = connection.getMetaData().getDatabaseProductName().toLowerCase().replaceAll("[^a-z0-9]+", "-")
+				.replaceAll("(^-|-$)", "");
 		return new PhysicalTableKey(logicalDatabaseId, dialect, table.getCatalog(connection), table.getSchema(),
 				table.getTableName());
 	}

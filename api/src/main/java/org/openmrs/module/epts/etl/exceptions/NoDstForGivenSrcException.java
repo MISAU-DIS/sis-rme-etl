@@ -17,6 +17,7 @@ public class NoDstForGivenSrcException extends EtlTransformationException {
 
 	private static String loadConfiguredDst(EtlItemConfiguration etlItemConf) {
 		String msg = "";
+
 		for (JdbcTableDestinationConfiguration dstConf : etlItemConf.getJdbcDestinations()) {
 			msg += (msg.isEmpty() ? "" : "\n") + dstConf;
 		}

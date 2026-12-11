@@ -13,54 +13,55 @@ import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
 import org.openmrs.module.epts.etl.processor.TaskProcessor;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
 
-public class InconsistenceSolverProcessor extends org.openmrs.module.epts.etl.processor.JdbcTaskProcessor<EtlDatabaseObject> {
-	
+public class InconsistenceSolverProcessor
+		extends org.openmrs.module.epts.etl.processor.JdbcTaskProcessor<EtlDatabaseObject> {
+
 	public InconsistenceSolverProcessor(Engine<EtlDatabaseObject> monitor, IntervalExtremeRecord limits,
-	    boolean runningInConcurrency) {
+			boolean runningInConcurrency) {
 		super(monitor, limits, runningInConcurrency);
 	}
-	
+
 	@Override
 	public InconsistenceSolverController getRelatedOperationController() {
 		return (InconsistenceSolverController) super.getRelatedOperationController();
 	}
-	
+
 	@Override
 	public void transformAndLoad(List<EtlDatabaseObject> etlObjects, Connection srcConn, Connection dstConn)
-	        throws DBException {
+			throws DBException {
 		List<EtlDatabaseObject> syncRecordsAsOpenMRSObjects = utilities.parseList(etlObjects, EtlDatabaseObject.class);
-		
-		logInfo("DOING INCONSISTENCE SOLVER FOR '" + etlObjects.size() + "' " + getMainSrcTableName());
-		
+
+		super.logInfo("DOING INCONSISTENCE SOLVER FOR '" + etlObjects.size() + "' " + super.getMainSrcTableName());
+
 		for (EtlDatabaseObject obj : syncRecordsAsOpenMRSObjects) {
+
 			try {
-				obj.resolveInconsistence(getJdbcPrimaryDataSource(), srcConn);
-				
-				getTaskResultInfo().addToRecordsWithNoError(obj);
-			}
-			catch (Exception e) {
-				logError(
-				    "Any error occurred processing dstRecord [uuid: " + obj.getUuid() + ", id: " + obj.getObjectId() + "]",
-				    e);
-				
+				obj.resolveInconsistence(super.getJdbcPrimaryDataSource(), srcConn);
+
+				super.getTaskResultInfo().addToRecordsWithNoError(obj);
+			} catch (Exception e) {
+				super.logError("Any error occurred processing dstRecord [uuid: " + obj.getUuid() + ", id: "
+						+ obj.getObjectId() + "]", e);
+
 				throw new RuntimeException(e);
 			}
 		}
-		
-		logInfo("INCONSISTENCE SOLVED FOR '" + etlObjects.size() + "' " + getMainSrcTableName() + "!");
-		
+
+		super.logInfo("INCONSISTENCE SOLVED FOR '" + etlObjects.size() + "' " + super.getMainSrcTableName() + "!");
+
 	}
-	
+
 	@Override
-	public TaskProcessor<EtlDatabaseObject> initReloadRecordsWithDefaultParentsTaskProcessor(IntervalExtremeRecord limits) {
+	public TaskProcessor<EtlDatabaseObject> initReloadRecordsWithDefaultParentsTaskProcessor(
+			IntervalExtremeRecord limits) {
 		throw new ForbiddenOperationException("Forbiden Method");
 	}
-	
+
 	@Override
 	public void transform(EtlItemConfiguration etlItemConf, List<EtlDatabaseObject> etlObjects,
-	        EtlDatabaseObject parentMigratedRec, LoadingType loadingType, Connection srcConn, Connection dstConn)
-	        throws DBException {
-		
+			EtlDatabaseObject parentMigratedRec, LoadingType loadingType, Connection srcConn, Connection dstConn)
+			throws DBException {
+
 		throw new ForbiddenOperationException("Unsupported method!");
 	}
 }

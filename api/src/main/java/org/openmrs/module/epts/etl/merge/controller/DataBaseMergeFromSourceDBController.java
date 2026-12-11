@@ -22,85 +22,89 @@ import org.openmrs.module.epts.etl.utilities.db.conn.OpenConnection;
  * @author jpboane
  */
 public class DataBaseMergeFromSourceDBController extends EtlController {
-	
-	public DataBaseMergeFromSourceDBController(ProcessController processController, EtlOperationConfig operationConfig) {
+
+	public DataBaseMergeFromSourceDBController(ProcessController processController,
+			EtlOperationConfig operationConfig) {
 		super(processController, operationConfig, null);
 	}
-	
+
 	@Override
 	public AbstractEtlSearchParams<EtlDatabaseObject> initMainSearchParams(
-	        ThreadRecordIntervalsManager<EtlDatabaseObject> intervalsMgt, Engine<EtlDatabaseObject> engine) {
-		
+			ThreadRecordIntervalsManager<EtlDatabaseObject> intervalsMgt, Engine<EtlDatabaseObject> engine) {
+
 		throw new ForbiddenOperationException("Review this method");
-		
-		/*AbstractEtlSearchParams<EtlDatabaseObject> searchParams = new DataBaseMergeFromSourceDBSearchParams(processor, intervalsMgt);
-		searchParams.setQtdRecordPerSelected(getQtyRecordsPerProcessing());
-		searchParams.setSyncStartDate(getEtlConfiguration().getStartDate());
-		
-		return searchParams;*/
+
+		/*
+		 * AbstractEtlSearchParams<EtlDatabaseObject> searchParams = new
+		 * DataBaseMergeFromSourceDBSearchParams(processor, intervalsMgt);
+		 * searchParams.setQtdRecordPerSelected(getQtyRecordsPerProcessing());
+		 * searchParams.setSyncStartDate(getEtlConfiguration().getStartDate());
+		 * 
+		 * return searchParams;
+		 */
 	}
-	
+
 	@Override
 	public TaskProcessor<EtlDatabaseObject> initRelatedTaskProcessor(Engine<EtlDatabaseObject> monitor,
-	        IntervalExtremeRecord limits, boolean runningInConcurrency) {
+			IntervalExtremeRecord limits, boolean runningInConcurrency) {
 		return new DataBasesMergeFromSourceProcessor(monitor, limits, runningInConcurrency);
 	}
-	
+
 	@Override
 	public long getMinRecordId(Engine<? extends EtlDatabaseObject> engine) {
 		OpenConnection conn = null;
-		
+
 		Integer id = Integer.valueOf(0);
-		
+
 		try {
-			conn = openSrcConnection(this);
-			
-			EtlStageRecordVO record = SyncImportInfoDAO.getFirstMissingRecordInDestination(engine.getJdbcPrimaryDataSource(), conn);
-			
+			EtlStageRecordVO record;
+
+			conn = super.openSrcConnection(this);
+
+			record = SyncImportInfoDAO.getFirstMissingRecordInDestination(engine.getJdbcPrimaryDataSource(), conn);
+
 			id = record != null ? record.getId() : 0;
-			
+
 			return id;
-		}
-		catch (DBException e) {
+		} catch (DBException e) {
 			e.printStackTrace();
-			
+
 			throw new RuntimeException(e);
-		}
-		finally {
-			finalizeConnection(conn);
+		} finally {
+			this.finalizeConnection(conn);
 		}
 	}
-	
+
 	@Override
 	public long getMaxRecordId(Engine<? extends EtlDatabaseObject> engine) {
 		OpenConnection conn = null;
-		
+
 		Integer id = Integer.valueOf(0);
-		
+
 		try {
-			conn = openSrcConnection(this);
-			
-			EtlStageRecordVO record = SyncImportInfoDAO.getLastMissingRecordInDestination(engine.getJdbcPrimaryDataSource(), conn);
-			
+			EtlStageRecordVO record;
+
+			conn = super.openSrcConnection(this);
+
+			record = SyncImportInfoDAO.getLastMissingRecordInDestination(engine.getJdbcPrimaryDataSource(), conn);
+
 			id = record != null ? record.getId() : 0;
-			
+
 			return id;
-		}
-		catch (DBException e) {
+		} catch (DBException e) {
 			e.printStackTrace();
-			
+
 			throw new RuntimeException(e);
-		}
-		finally {
-			finalizeConnection(conn);
+		} finally {
+			this.finalizeConnection(conn);
 		}
 	}
-	
+
 	@Override
 	public boolean mustRestartInTheEnd() {
 		return false;
 	}
-	
+
 	@Override
 	public boolean canBeRunInMultipleEngines() {
 		return true;

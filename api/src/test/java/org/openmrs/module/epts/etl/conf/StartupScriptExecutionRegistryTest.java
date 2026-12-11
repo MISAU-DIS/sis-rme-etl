@@ -17,7 +17,8 @@ public class StartupScriptExecutionRegistryTest {
 
 	private static final ExecutionRecord OK = new ExecutionRecord(StartupScriptExecutionRegistry.STATUS_SUCCESS, "h");
 
-	private static final ExecutionRecord FAILED = new ExecutionRecord(StartupScriptExecutionRegistry.STATUS_FAILED, "h");
+	private static final ExecutionRecord FAILED = new ExecutionRecord(StartupScriptExecutionRegistry.STATUS_FAILED,
+			"h");
 
 	@Test
 	public void onceExecutesOnlyWhenThereIsNoSuccessfulRecord() {
@@ -35,7 +36,8 @@ public class StartupScriptExecutionRegistryTest {
 
 		assertEquals(Decision.SKIP_ALREADY_EXECUTED, StartupScriptExecutionRegistry.decide(onChange, OK, false, "h"));
 		assertEquals(Decision.EXECUTE_CHANGED, StartupScriptExecutionRegistry.decide(onChange, OK, false, "other"));
-		assertEquals(Decision.REGISTER_LEGACY_EXECUTION, StartupScriptExecutionRegistry.decide(onChange, null, true, "h"));
+		assertEquals(Decision.REGISTER_LEGACY_EXECUTION,
+				StartupScriptExecutionRegistry.decide(onChange, null, true, "h"));
 	}
 
 	@Test
@@ -55,6 +57,7 @@ public class StartupScriptExecutionRegistryTest {
 	@Test
 	public void checksumIsTheSha256OfTheScript() throws Exception {
 		File script = File.createTempFile("startup", ".sql");
+
 		script.deleteOnExit();
 
 		Files.write(script.toPath(), "abc".getBytes(StandardCharsets.UTF_8));

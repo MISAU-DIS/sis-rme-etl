@@ -19,29 +19,33 @@ public class EtlTemplateConfigurationTest {
 
 	@Test
 	public void shouldRejectDuplicatedTemplateNamesWithinTheSameFile() throws Exception {
-		File templatesFile = temporaryFolder.newFile("templates.json");
-		write(templatesFile, "[{\"name\":\"duplicated\"},{\"name\":\"duplicated\"}]");
+		File templatesFile = this.temporaryFolder.newFile("templates.json");
 
-		assertDuplicatedTemplateIsRejected(configuration(templatesFile.getName()), "duplicated");
+		this.write(templatesFile, "[{\"name\":\"duplicated\"},{\"name\":\"duplicated\"}]");
+
+		this.assertDuplicatedTemplateIsRejected(this.configuration(templatesFile.getName()), "duplicated");
 	}
 
 	@Test
 	public void shouldRejectDuplicatedTemplateNamesAcrossDifferentFiles() throws Exception {
-		File templatesDir = temporaryFolder.newFolder("templates");
-		write(new File(templatesDir, "first.json"), "{\"name\":\"duplicated\"}");
-		write(new File(templatesDir, "second.json"), "{\"name\":\"duplicated\"}");
+		File templatesDir = this.temporaryFolder.newFolder("templates");
 
-		assertDuplicatedTemplateIsRejected(configuration(templatesDir.getName()), "duplicated");
+		this.write(new File(templatesDir, "first.json"), "{\"name\":\"duplicated\"}");
+		this.write(new File(templatesDir, "second.json"), "{\"name\":\"duplicated\"}");
+
+		this.assertDuplicatedTemplateIsRejected(this.configuration(templatesDir.getName()), "duplicated");
 	}
 
 	private EtlConfiguration configuration(String templatesPath) {
 		EtlConfiguration configuration = new EtlConfiguration();
-		configuration.setEtlConfDir(temporaryFolder.getRoot().getAbsolutePath());
+
+		configuration.setEtlConfDir(this.temporaryFolder.getRoot().getAbsolutePath());
 		configuration.setTemplatesDir(templatesPath);
 		return configuration;
 	}
 
 	private void assertDuplicatedTemplateIsRejected(EtlConfiguration configuration, String templateName) {
+
 		try {
 			EtlTemplateConfiguration.findTemplate(configuration, templateName);
 			fail("Expected duplicated template names to be rejected");

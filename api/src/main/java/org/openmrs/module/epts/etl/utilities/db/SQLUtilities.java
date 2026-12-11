@@ -56,8 +56,6 @@ import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
 
 public class SQLUtilities {
 
-	static CommonUtilities utilities = CommonUtilities.getInstance();
-
 	private static final Set<String> SQL_KEYWORDS = Set.of("and", "or", "not", "in", "is", "null", "like", "between",
 			"exists", "select", "from", "where", "join", "left", "right", "inner", "outer", "full", "cross", "on", "as",
 			"case", "when", "then", "else", "end", "distinct", "group", "by", "order", "having", "limit", "offset",
@@ -68,6 +66,10 @@ public class SQLUtilities {
 	private static final Pattern TABLE_ALIAS_PATTERN = Pattern
 			.compile("(?i)\\b(?:from|join)\\s+" + "([a-zA-Z_][a-zA-Z0-9_]*" + "(?:\\s*\\.\\s*[a-zA-Z_][a-zA-Z0-9_]*)*)"
 					+ "(?:\\s+(?:as\\s+)?([a-zA-Z_][a-zA-Z0-9_]*))?");
+
+	private static final Pattern QUERY_PARAMETER_PATTERN = Pattern.compile("@[a-zA-Z_][a-zA-Z0-9_]*");
+
+	static CommonUtilities utilities = CommonUtilities.getInstance();
 
 	/**
 	 * Esta função devolve o próximo valor da sequencia passado por parâmetro
@@ -138,8 +140,9 @@ public class SQLUtilities {
 			ensureResourceAreClosed(logs, st, rs);
 		}
 
-		if (!(codigo.equals("0") || codigo.isEmpty()))
+		if (!(codigo.equals("0") || codigo.isEmpty())) {
 			return true;
+		}
 		return false;
 	}
 
@@ -170,8 +173,9 @@ public class SQLUtilities {
 			ensureResourceAreClosed(logs, st, rs);
 		}
 
-		if (!codigo.equals("0"))
+		if (!codigo.equals("0")) {
 			return true;
+		}
 
 		return false;
 	}
@@ -327,8 +331,9 @@ public class SQLUtilities {
 
 		sql = " SELECT  MAX(" + coluna + ") AS maxID FROM  " + tabela;
 
-		if (!condition.equals(""))
+		if (!condition.equals("")) {
 			sql = sql + " WHERE " + condition;
+		}
 
 		try {
 			st = conn.prepareStatement(sql);
@@ -341,10 +346,12 @@ public class SQLUtilities {
 			if (rs.next()) {
 
 				if (rs.getString("maxID") != null) {
-					if (FuncoesGenericas.isNumeric(rs.getString("maxID")))
+
+					if (FuncoesGenericas.isNumeric(rs.getString("maxID"))) {
 						maxID = Long.parseLong(rs.getString("maxID"));
-					else
+					} else {
 						getNextId(tabela, coluna, condition, conn);
+					}
 
 				}
 			}
@@ -368,17 +375,20 @@ public class SQLUtilities {
 		boolean isInUse = false;
 		String sql;
 		String auxCondicao;
+
 		// numero_processo = '2345678'
 		//
 		auxCondicao = coluna + " = " + findingID;
 
 		sql = " SELECT  " + coluna + " FROM    " + tabela;
 
-		if (!condition.equals(""))
+		if (!condition.equals("")) {
 			auxCondicao = auxCondicao + " AND " + condition;
+		}
 
-		if (!auxCondicao.equals(""))
+		if (!auxCondicao.equals("")) {
 			sql = sql + " WHERE " + auxCondicao;
+		}
 
 		try {
 			st = conn.prepareStatement(sql);
@@ -461,9 +471,11 @@ public class SQLUtilities {
 	 * @author JPBOANE 17/12/2012
 	 */
 	public static String[] parseTableFieldsOnInserInstrunction(String insertInstrunction) {
+		String[] columns;
+
 		insertInstrunction = removeOccurence(insertInstrunction, (char) 34, ' ');
 
-		String[] columns = insertInstrunction.split("\\(")[1].split("\\)")[0].split(",");
+		columns = insertInstrunction.split("\\(")[1].split("\\)")[0].split(",");
 
 		return FuncoesGenericas.trimAll(columns);
 	}
@@ -478,14 +490,13 @@ public class SQLUtilities {
 	 */
 	public static String transformPreparedStatmentToFullSQLStatment(String preparedStatment, Object[] params,
 			Connection conn) throws ForbiddenOperationException {
-		if (!CommonUtilities.getInstance().stringHasValue(preparedStatment))
-			return "";
-
 		String fullSQL = "";
-
 		int currParam = 0;
-
 		String dateFormat;
+
+		if (!CommonUtilities.getInstance().stringHasValue(preparedStatment)) {
+			return "";
+		}
 
 		try {
 			dateFormat = DBUtilities.isOracleDB(conn) ? DateAndTimeUtilities.ORACLE_DATE_TIME_FORMAT
@@ -498,8 +509,9 @@ public class SQLUtilities {
 
 			if (preparedStatment.charAt(i) == '?') {
 				fullSQL = fullSQL + convertParamToStringValueForSQLParam(params[currParam++], dateFormat);
-			} else
+			} else {
 				fullSQL = fullSQL + preparedStatment.charAt(i);
+			}
 		}
 
 		fullSQL = FuncoesGenericas.removeDuplicatedEmptySpace(fullSQL);
@@ -516,27 +528,39 @@ public class SQLUtilities {
 	 */
 	private static String convertParamToStringValueForSQLParam(Object param, String dateFormat)
 			throws ForbiddenOperationException {
-		if (param == null)
-			return null;
 
-		if (param instanceof Integer)
+		if (param == null) {
+			return null;
+		}
+
+		if (param instanceof Integer) {
 			return "" + ((Integer) param).intValue();
-		if (param instanceof Long)
+		}
+
+		if (param instanceof Long) {
 			return "" + ((Long) param).longValue();
-		if (param instanceof Double)
+		}
+
+		if (param instanceof Double) {
 			return "" + ((Double) param).doubleValue();
-		if (param instanceof Character)
+		}
+
+		if (param instanceof Character) {
 			return "'" + ((Character) param).charValue() + "'";
-		if (param instanceof Boolean)
+		}
+
+		if (param instanceof Boolean) {
 			return "" + (((Boolean) param).booleanValue() ? 1 : 0);
+		}
 
 		if (param instanceof Date) {
 			return "TO_DATE('" + DateAndTimeUtilities.formatToDDMMYYYY_HHMISS((Date) param) + "' , '" + dateFormat
 					+ "')";
 		}
 
-		if (param instanceof String)
+		if (param instanceof String) {
 			return "'" + removeForbiddenSymbols((String) param) + "'";
+		}
 
 		throw new ForbiddenOperationException("Tipo de dados não suportado [" + param.getClass() + "]");
 	}
@@ -586,17 +610,19 @@ public class SQLUtilities {
 	 */
 	public static String createPhasedSelectOracle(String originalSelect, int start, int qtdRecordSuported,
 			Connection conn) throws DBException {
+		String sqlPlusRowNum = " SELECT TAB_TEMP.*, ROWNUM ROW_NUM ";
+		String phasedSQL = " SELECT * ";
+
 		originalSelect = originalSelect.toUpperCase();
 
-		if (originalSelect.contains("ROW_NUM"))
+		if (originalSelect.contains("ROW_NUM")) {
 			throw new IllegalArgumentException("Rever a dump. Remova a coluna ROW_NUM");
+		}
 
-		String sqlPlusRowNum = " SELECT TAB_TEMP.*, ROWNUM ROW_NUM ";
 		sqlPlusRowNum += " FROM (";
 		sqlPlusRowNum += originalSelect;
 		sqlPlusRowNum += ") TAB_TEMP ";
 
-		String phasedSQL = " SELECT * ";
 		phasedSQL += " FROM (";
 		phasedSQL += sqlPlusRowNum;
 		phasedSQL += ")";
@@ -621,12 +647,12 @@ public class SQLUtilities {
 			Connection conn) throws DBException {
 
 		try {
+			String fasedCondition = "";
+
 			originalSelect = originalSelect.toUpperCase();
 
 			originalSelect = originalSelect.replace("ROW_NUM", "9");
 			originalSelect = originalSelect.replace("ROWNUM", "");
-
-			String fasedCondition = "";
 
 			if (DBUtilities.determineDataBaseFromConnection(conn).equals(DBUtilities.ORACLE_DATABASE)) {
 				fasedCondition = " WHERE ROWNUM >= " + start + " AND ROWNUM <= " + (start + qtdRecordSuported - 1);
@@ -727,18 +753,19 @@ public class SQLUtilities {
 
 	public static String qualifyUnqualifiedSqlFields(String sql, String tableName) {
 
+		Set<String> aliases;
+		StringBuilder result;
+		boolean inSingleQuote = false;
+		boolean inDoubleQuote = false;
+		int segmentStart = 0;
+
 		if (sql == null || sql.isBlank()) {
 			return sql;
 		}
 
-		Set<String> aliases = extractTableAliases(sql);
+		aliases = extractTableAliases(sql);
 
-		StringBuilder result = new StringBuilder();
-
-		boolean inSingleQuote = false;
-		boolean inDoubleQuote = false;
-
-		int segmentStart = 0;
+		result = new StringBuilder();
 
 		for (int i = 0; i < sql.length(); i++) {
 
@@ -799,12 +826,13 @@ public class SQLUtilities {
 		while (matcher.find()) {
 
 			String alias = matcher.group(2);
+			String normalizedAlias;
 
 			if (alias == null) {
 				continue;
 			}
 
-			String normalizedAlias = alias.toLowerCase();
+			normalizedAlias = alias.toLowerCase();
 
 			/*
 			 * Impede que palavras como WHERE, ON e JOIN sejam interpretadas como aliases
@@ -949,21 +977,25 @@ public class SQLUtilities {
 	public static List<SqlConditionElement> extractSqlConditionElements(String sql) {
 
 		List<SqlConditionElement> result = new ArrayList<>();
+		Pattern normalPattern;
+		Pattern isNullPattern;
+		Pattern isNotNullPattern;
+		List<String> whereClauses;
 
 		if (sql == null || sql.isBlank()) {
 			return result;
 		}
 
-		Pattern normalPattern = Pattern.compile("([a-zA-Z_][a-zA-Z0-9_\\.]*)\\s*(=|!=|<>|<=|>=|<|>)\\s*(.+)",
+		normalPattern = Pattern.compile("([a-zA-Z_][a-zA-Z0-9_\\.]*)\\s*(=|!=|<>|<=|>=|<|>)\\s*(.+)",
 				Pattern.CASE_INSENSITIVE);
 
-		Pattern isNullPattern = Pattern.compile("([a-zA-Z_][a-zA-Z0-9_\\.]*)\\s+is\\s+null", Pattern.CASE_INSENSITIVE);
+		isNullPattern = Pattern.compile("([a-zA-Z_][a-zA-Z0-9_\\.]*)\\s+is\\s+null", Pattern.CASE_INSENSITIVE);
 
-		Pattern isNotNullPattern = Pattern.compile("([a-zA-Z_][a-zA-Z0-9_\\.]*)\\s+is\\s+not\\s+null",
+		isNotNullPattern = Pattern.compile("([a-zA-Z_][a-zA-Z0-9_\\.]*)\\s+is\\s+not\\s+null",
 				Pattern.CASE_INSENSITIVE);
 
 		// 1. Extrair WHEREs
-		List<String> whereClauses = extractWhereClauses(sql);
+		whereClauses = extractWhereClauses(sql);
 
 		for (String where : whereClauses) {
 
@@ -975,20 +1007,22 @@ public class SQLUtilities {
 				String trimmed = part.trim();
 
 				Matcher mNotNull = isNotNullPattern.matcher(trimmed);
+				Matcher mNull;
+				Matcher m;
 
 				if (mNotNull.find()) {
 					result.add(new SqlConditionElement(mNotNull.group(1), "IS NOT NULL", null));
 					continue;
 				}
 
-				Matcher mNull = isNullPattern.matcher(trimmed);
+				mNull = isNullPattern.matcher(trimmed);
 
 				if (mNull.find()) {
 					result.add(new SqlConditionElement(mNull.group(1), "IS NULL", null));
 					continue;
 				}
 
-				Matcher m = normalPattern.matcher(trimmed);
+				m = normalPattern.matcher(trimmed);
 
 				if (m.find()) {
 					result.add(new SqlConditionElement(m.group(1), m.group(2), cleanValue(m.group(3))));
@@ -1001,10 +1035,13 @@ public class SQLUtilities {
 
 	private static String cleanValue(String value) {
 
-		if (value == null)
-			return null;
+		String v;
 
-		String v = value.trim();
+		if (value == null) {
+			return null;
+		}
+
+		v = value.trim();
 
 		// remove parênteses exteriores
 		if (v.startsWith("(") && v.endsWith(")")) {
@@ -1052,12 +1089,13 @@ public class SQLUtilities {
 				inDoubleQuote = !inDoubleQuote;
 			}
 
-			if (inSingleQuote || inDoubleQuote)
+			if (inSingleQuote || inDoubleQuote) {
 				continue;
+			}
 
-			if (c == '(')
+			if (c == '(') {
 				parentheses++;
-			else if (c == ')') {
+			} else if (c == ')') {
 
 				if (parentheses == 0) {
 					return i;
@@ -1093,17 +1131,19 @@ public class SQLUtilities {
 
 			char c = condition.charAt(i);
 
-			if (c == '\'' && !inDoubleQuote)
+			if (c == '\'' && !inDoubleQuote) {
 				inSingleQuote = !inSingleQuote;
-			else if (c == '"' && !inSingleQuote)
+			} else if (c == '"' && !inSingleQuote) {
 				inDoubleQuote = !inDoubleQuote;
+			}
 
 			if (!inSingleQuote && !inDoubleQuote) {
 
-				if (c == '(')
+				if (c == '(') {
 					parentheses++;
-				else if (c == ')')
+				} else if (c == ')') {
 					parentheses--;
+				}
 
 				if (parentheses == 0) {
 
@@ -1146,17 +1186,20 @@ public class SQLUtilities {
 
 	public static boolean isValidSqlCondition(String str) {
 
+		String s;
+		String normalized;
+
 		if (str == null || str.isBlank()) {
 			return false;
 		}
 
-		String s = str.trim();
+		s = str.trim();
 
 		if (!areParenthesesBalanced(s) || !areQuotesBalanced(s)) {
 			return false;
 		}
 
-		String normalized = s.replaceAll("\\s+", " ").trim().toLowerCase();
+		normalized = s.replaceAll("\\s+", " ").trim().toLowerCase();
 
 		if (normalized.startsWith("and ") || normalized.startsWith("or ")) {
 			return false;
@@ -1208,12 +1251,18 @@ public class SQLUtilities {
 			} else if (c == '"' && !inSingleQuote) {
 				inDoubleQuote = !inDoubleQuote;
 			} else if (!inSingleQuote && !inDoubleQuote) {
-				if (c == '(')
+
+				if (c == '(') {
 					count++;
-				if (c == ')')
+				}
+
+				if (c == ')') {
 					count--;
-				if (count < 0)
+				}
+
+				if (count < 0) {
 					return false;
+				}
 			}
 		}
 
@@ -1261,10 +1310,11 @@ public class SQLUtilities {
 				continue;
 			}
 
-			if (c == '(')
+			if (c == '(') {
 				parentheses++;
-			else if (c == ')')
+			} else if (c == ')') {
 				parentheses--;
+			}
 
 			if (parentheses == 0) {
 
@@ -1279,11 +1329,15 @@ public class SQLUtilities {
 
 	public static boolean isValidSelectSqlQuery(String query, DbmsType dbType) {
 
+		String normalized;
+		boolean hasFrom;
+		String whereClause;
+
 		if (!utilities.stringHasValue(query)) {
 			return false;
 		}
 
-		String normalized = normalizeSql(query);
+		normalized = normalizeSql(query);
 
 		// 🔹 1. SELECT ou WITH
 		if (!startsWithSelectOrWith(normalized)) {
@@ -1291,7 +1345,7 @@ public class SQLUtilities {
 		}
 
 		// 🔹 2. Verificar FROM (mais robusto)
-		boolean hasFrom = containsKeyword(normalized, "from");
+		hasFrom = containsKeyword(normalized, "from");
 
 		if (!hasFrom) {
 			// MySQL permite SELECT 1
@@ -1304,7 +1358,7 @@ public class SQLUtilities {
 		}
 
 		// 🔹 4. Validar WHERE (leve)
-		String whereClause = extractWhereClause(normalized);
+		whereClause = extractWhereClause(normalized);
 
 		if (whereClause != null) {
 
@@ -1337,14 +1391,16 @@ public class SQLUtilities {
 	private static String extractWhereClause(String sql) {
 
 		Matcher m = Pattern.compile("(?i)\\bwhere\\b").matcher(sql);
+		int start;
+		String afterWhere;
 
 		if (!m.find()) {
 			return null;
 		}
 
-		int start = m.end();
+		start = m.end();
 
-		String afterWhere = sql.substring(start).trim();
+		afterWhere = sql.substring(start).trim();
 
 		return cutAfterKeywords(afterWhere);
 	}
@@ -1428,13 +1484,15 @@ public class SQLUtilities {
 				continue;
 			}
 
-			if (c == '(')
+			if (c == '(') {
 				parentheses++;
-			else if (c == ')')
+			} else if (c == ')') {
 				parentheses--;
+			}
 
-			if (parentheses < 0)
+			if (parentheses < 0) {
 				return false;
+			}
 		}
 
 		return parentheses == 0 && !inSingleQuote && !inDoubleQuote;
@@ -1443,18 +1501,20 @@ public class SQLUtilities {
 	public static List<SqlFunctionInfo> extractSqlFunctionsInSelect(String query) {
 
 		List<SqlFunctionInfo> functions = new ArrayList<>();
+		String selectClause;
+		List<String> selectItems;
 
 		if (query == null || query.isBlank()) {
 			return functions;
 		}
 
-		String selectClause = extractTopLevelSelectClause(query);
+		selectClause = extractTopLevelSelectClause(query);
 
 		if (selectClause == null || selectClause.isBlank()) {
 			return functions;
 		}
 
-		List<String> selectItems = splitTopLevel(selectClause, ',');
+		selectItems = splitTopLevel(selectClause, ',');
 
 		for (String item : selectItems) {
 
@@ -1470,20 +1530,25 @@ public class SQLUtilities {
 
 	private static SqlFunctionInfo extractFunctionInfoFromSelectItem(String item) {
 
+		String alias;
+		String expression;
+		String functionName;
+		SqlFunctionType type;
+
 		if (item == null || item.isBlank()) {
 			return null;
 		}
 
-		String alias = extractAlias(item);
-		String expression = removeAlias(item);
+		alias = extractAlias(item);
+		expression = removeAlias(item);
 
-		String functionName = extractTopLevelFunctionName(expression);
+		functionName = extractTopLevelFunctionName(expression);
 
 		if (functionName == null) {
 			return null;
 		}
 
-		SqlFunctionType type = SqlFunctionType.determine(functionName + "(");
+		type = SqlFunctionType.determine(functionName + "(");
 
 		return new SqlFunctionInfo(type, alias);
 	}
@@ -1493,12 +1558,13 @@ public class SQLUtilities {
 		String normalized = query.trim();
 
 		int selectIndex = indexOfTopLevelKeyword(normalized, "select", 0);
+		int fromIndex;
 
 		if (selectIndex < 0) {
 			return null;
 		}
 
-		int fromIndex = indexOfTopLevelKeyword(normalized, "from", selectIndex + 6);
+		fromIndex = indexOfTopLevelKeyword(normalized, "from", selectIndex + 6);
 
 		if (fromIndex < 0) {
 			return null;
@@ -1631,12 +1697,13 @@ public class SQLUtilities {
 
 		Pattern asPattern = Pattern.compile("(?i)\\s+as\\s+([a-zA-Z_][a-zA-Z0-9_]*)\\s*$");
 		Matcher asMatcher = asPattern.matcher(item);
+		List<String> parts;
 
 		if (asMatcher.find()) {
 			return asMatcher.group(1);
 		}
 
-		List<String> parts = splitByWhitespaceAtTopLevel(item);
+		parts = splitByWhitespaceAtTopLevel(item);
 
 		if (parts.size() >= 2) {
 			String last = parts.get(parts.size() - 1);
@@ -1676,10 +1743,12 @@ public class SQLUtilities {
 			}
 
 			if (!inSingleQuote && !inDoubleQuote) {
-				if (c == '(')
+
+				if (c == '(') {
 					level++;
-				else if (c == ')')
+				} else if (c == ')') {
 					level--;
+				}
 
 				if (Character.isWhitespace(c) && level == 0) {
 
@@ -1759,11 +1828,14 @@ public class SQLUtilities {
 	 */
 	public static String extractFirstTableAliasOnSqlQuery(String query) {
 
+		String from;
+		String[] parts;
+
 		query = utilities.removeDuplicatedEmptySpace(query);
 
-		String from = query.toLowerCase().split("from ")[1];
+		from = query.toLowerCase().split("from ")[1];
 
-		String[] parts = from.split(" ");
+		parts = from.split(" ");
 
 		if (parts.length == 1) {
 			return null;
@@ -1789,17 +1861,21 @@ public class SQLUtilities {
 	}
 
 	public static List<String> tryToSplitQueryByUnions(String query) {
+		List<String> splitQueries;
+		StringBuilder currentQuery;
+		int parenthesesLevel = 0;
+		String lowerQuery;
+		int i = 0;
+
 		// Normalize the query by removing extra spaces
 		query = query.trim().replaceAll("\\s+", " ");
-		List<String> splitQueries = new ArrayList<>();
-		StringBuilder currentQuery = new StringBuilder();
-		int parenthesesLevel = 0;
-		String lowerQuery = query.toLowerCase();
-
-		int i = 0;
+		splitQueries = new ArrayList<>();
+		currentQuery = new StringBuilder();
+		lowerQuery = query.toLowerCase();
 
 		while (i < query.length()) {
 			char currentChar = query.charAt(i);
+
 			currentQuery.append(currentChar);
 
 			// Track parentheses to determine the context (main query vs subquery)
@@ -1851,11 +1927,14 @@ public class SQLUtilities {
 
 		try {
 
+			int qtyQuestionMarksOnQuery;
+			int qtyAttrs;
+
 			query = normalizeQuery(query);
 
 			st = conn.prepareStatement(query);
 
-			int qtyQuestionMarksOnQuery = getQtyQuestionMarksOnQuery(query);
+			qtyQuestionMarksOnQuery = getQtyQuestionMarksOnQuery(query);
 
 			if (qtyQuestionMarksOnQuery > 0) {
 
@@ -1873,10 +1952,11 @@ public class SQLUtilities {
 			rs = st.executeQuery();
 			rsMetaData = rs.getMetaData();
 
-			int qtyAttrs = rsMetaData.getColumnCount();
+			qtyAttrs = rsMetaData.getColumnCount();
 
 			for (int i = 1; i <= qtyAttrs; i++) {
 				Field field = new Field(rsMetaData.getColumnLabel(i));
+
 				field.setDataType(rsMetaData.getColumnTypeName(i));
 
 				fields.add(field);
@@ -1898,12 +1978,12 @@ public class SQLUtilities {
 	public static String normalizeQuery(String query) {
 
 		String normalized = query.trim();
+		String commentRegex = "(--.*?$)|(/\\*.*?\\*/)";
+
 		normalized = utilities.removeDuplicatedEmptySpace(normalized);
 		normalized = utilities.removeSpacesBeforeAndAfterPeriod(normalized);
 
 		normalized = normalized.replaceAll("\\s+", " ");
-
-		String commentRegex = "(--.*?$)|(/\\*.*?\\*/)";
 
 		// Remove comments from the SQL string
 		normalized = normalized.replaceAll(commentRegex, "");
@@ -1932,14 +2012,17 @@ public class SQLUtilities {
 	public static List<Field> determineFieldsFromQuery(String query) {
 
 		List<Field> fields = new ArrayList<>();
+		String normalizedQuery;
+		String selectClause;
+		List<String> fieldsName;
 
 		if (query == null || query.isBlank()) {
 			return fields;
 		}
 
-		String normalizedQuery = normalizeQuery(removeSqlComments(query));
+		normalizedQuery = normalizeQuery(removeSqlComments(query));
 
-		String selectClause = extractSelectClause(normalizedQuery);
+		selectClause = extractSelectClause(normalizedQuery);
 
 		if (selectClause == null || selectClause.isBlank()) {
 			return fields;
@@ -1949,13 +2032,15 @@ public class SQLUtilities {
 			throw new IllegalArgumentException("Query contains a wildcard '*' in the SELECT clause");
 		}
 
-		List<String> fieldsName = splitSelectFields(selectClause);
+		fieldsName = splitSelectFields(selectClause);
 
 		for (String s : fieldsName) {
 
+			String fieldName;
+
 			s = utilities.removeDuplicatedEmptySpace(s.trim());
 
-			String fieldName = determineFieldNameFromSelectItem(s);
+			fieldName = determineFieldNameFromSelectItem(s);
 
 			fields.add(new Field(fieldName.trim()));
 		}
@@ -1967,6 +2052,7 @@ public class SQLUtilities {
 
 		if (selectItem.toLowerCase().contains(" as ")) {
 			String[] parts = selectItem.split("(?i)\\s+as\\s+");
+
 			return cleanFieldName(parts[parts.length - 1]);
 		}
 
@@ -1985,6 +2071,7 @@ public class SQLUtilities {
 
 		if (fieldName.contains(".")) {
 			String[] parts = fieldName.split("\\.");
+
 			fieldName = parts[parts.length - 1];
 		}
 
@@ -1993,14 +2080,16 @@ public class SQLUtilities {
 
 	private static String extractSelectClause(String query) {
 		int selectIndex = indexOfTopLevelKeyword(query, "select", 0);
+		int selectStart;
+		int fromIndex;
 
 		if (selectIndex < 0) {
 			return null;
 		}
 
-		int selectStart = selectIndex + "select".length();
+		selectStart = selectIndex + "select".length();
 
-		int fromIndex = indexOfTopLevelKeyword(query, "from", selectStart);
+		fromIndex = indexOfTopLevelKeyword(query, "from", selectStart);
 
 		if (fromIndex >= 0) {
 			return query.substring(selectStart, fromIndex).trim();
@@ -2113,10 +2202,11 @@ public class SQLUtilities {
 
 		for (char c : selectClause.toCharArray()) {
 
-			if (c == '(')
+			if (c == '(') {
 				parentheses++;
-			else if (c == ')')
+			} else if (c == ')') {
 				parentheses--;
+			}
 
 			if (c == ',' && parentheses == 0) {
 				result.add(current.toString());
@@ -2139,8 +2229,9 @@ public class SQLUtilities {
 		try {
 			String[] tableNameComposition = tableName.split("\\.");
 
-			if (tableNameComposition != null && tableNameComposition.length > 1)
+			if (tableNameComposition != null && tableNameComposition.length > 1) {
 				return tableName;
+			}
 
 			return DBUtilities.determineSchemaName(conn) + "." + tableName;
 		} catch (SQLException e) {
@@ -2158,18 +2249,22 @@ public class SQLUtilities {
 		String tableName = (sql.toLowerCase().split("insert into")[1]).split("\\(")[0];
 
 		String[] tableNameComposition = tableName.split("\\.");
+		String fullTableName;
 
-		if (tableNameComposition != null && tableNameComposition.length > 1)
+		if (tableNameComposition != null && tableNameComposition.length > 1) {
 			return sql;
+		}
 
-		String fullTableName = tryToPutSchemaOnDatabaseObject(utilities.removeAllEmptySpace(tableName), conn);
+		fullTableName = tryToPutSchemaOnDatabaseObject(utilities.removeAllEmptySpace(tableName), conn);
 
 		return sql.toLowerCase().replaceFirst(tableName, " " + fullTableName);
 	}
 
 	public static String addInsertIgnoreOnInsertScript(String sql, Connection conn) throws DBException {
-		if (!DBUtilities.isMySQLDB(conn))
+
+		if (!DBUtilities.isMySQLDB(conn)) {
 			return sql;
+		}
 
 		return sql.toLowerCase().replaceFirst("insert", "insert ignore");
 	}
@@ -2178,11 +2273,13 @@ public class SQLUtilities {
 		String tableName = (sql.toLowerCase().split("update ")[1]).split(" ")[0];
 
 		String[] tableNameComposition = tableName.split("\\.");
+		String fullTableName;
 
-		if (tableNameComposition != null && tableNameComposition.length > 1)
+		if (tableNameComposition != null && tableNameComposition.length > 1) {
 			return sql;
+		}
 
-		String fullTableName = tryToPutSchemaOnDatabaseObject(utilities.removeAllEmptySpace(tableName), conn);
+		fullTableName = tryToPutSchemaOnDatabaseObject(utilities.removeAllEmptySpace(tableName), conn);
 
 		return sql.toLowerCase().replaceFirst(tableName, " " + fullTableName);
 	}
@@ -2288,6 +2385,7 @@ public class SQLUtilities {
 		while (matcher.find()) {
 			// Construct the replacement with the field and a space before the token
 			String replacement = fields.get(fieldIndex) + " " + matcher.group(2);
+
 			matcher.appendReplacement(result, replacement);
 			fieldIndex++;
 		}
@@ -2312,12 +2410,15 @@ public class SQLUtilities {
 	public static String tryToPutTableNameInFieldsInASqlClause(String clauseContent, String tableName,
 			List<Field> tableFields) {
 
+		List<String> fields;
+		List<String> fieldsWithTabName;
+
 		if (!utilities.listHasElement(tableFields)) {
 			throw new ForbiddenOperationException("The tableFields is empty!");
 		}
 
-		List<String> fields = SQLUtilities.extractFieldsInClauses(clauseContent);
-		List<String> fieldsWithTabName = new ArrayList<>();
+		fields = SQLUtilities.extractFieldsInClauses(clauseContent);
+		fieldsWithTabName = new ArrayList<>();
 
 		for (String field : fields) {
 
@@ -2376,11 +2477,13 @@ public class SQLUtilities {
 
 	public static boolean startsWithSqlOperation(String str) {
 
+		String trimmed;
+
 		if (!utilities.stringHasValue(str)) {
 			return false;
 		}
 
-		String trimmed = str.trim().toLowerCase();
+		trimmed = str.trim().toLowerCase();
 
 		// 🔹 remover parênteses iniciais (caso venha subquery ou wrapper)
 		while (trimmed.startsWith("(")) {
@@ -2394,11 +2497,13 @@ public class SQLUtilities {
 
 	public static boolean startsWithSelectSqlOperation(String str) {
 
+		String trimmed;
+
 		if (!utilities.stringHasValue(str)) {
 			return false;
 		}
 
-		String trimmed = str.trim().toLowerCase();
+		trimmed = str.trim().toLowerCase();
 
 		while (trimmed.startsWith("(")) {
 			trimmed = trimmed.substring(1).trim();
@@ -2419,18 +2524,25 @@ public class SQLUtilities {
 	public static <T extends Object> T tryToReplaceParamsInQuery(T query, EtlConfiguration etlConfParamSrc,
 			EtlDatabaseObject etlObjectParamSrc) {
 
-		if (!(query instanceof String))
-			return query;
-
-		String strQuery = query.toString();
-
-		if (!utilities.stringHasValue(strQuery))
-			return (T) strQuery;
-
+		String strQuery;
 		String paramRegex = "@(\\w+)";
-		Pattern pattern = Pattern.compile(paramRegex);
-		Matcher matcher = pattern.matcher(strQuery);
-		StringBuffer result = new StringBuffer();
+		Pattern pattern;
+		Matcher matcher;
+		StringBuffer result;
+
+		if (!(query instanceof String)) {
+			return query;
+		}
+
+		strQuery = query.toString();
+
+		if (!utilities.stringHasValue(strQuery)) {
+			return (T) strQuery;
+		}
+
+		pattern = Pattern.compile(paramRegex);
+		matcher = pattern.matcher(strQuery);
+		result = new StringBuffer();
 
 		while (matcher.find()) {
 			String paramName = matcher.group(1);
@@ -2463,13 +2575,15 @@ public class SQLUtilities {
 
 	public static boolean isValidQueryColumnDefinition(String columnDef) {
 
+		String regex;
+
 		if (columnDef == null || columnDef.isBlank()) {
 			return false;
 		}
 
 		columnDef = columnDef.trim();
 
-		String regex = "^[a-zA-Z_][a-zA-Z0-9_]*" + "(\\.[a-zA-Z_][a-zA-Z0-9_]*)?$";
+		regex = "^[a-zA-Z_][a-zA-Z0-9_]*" + "(\\.[a-zA-Z_][a-zA-Z0-9_]*)?$";
 
 		return columnDef.matches(regex);
 	}
@@ -2477,18 +2591,18 @@ public class SQLUtilities {
 	public static boolean isTransformerExpression(EtlConfiguration etlConfiguration, String value)
 			throws FieldAvaliableInMultipleDataSources, DBException {
 		String transformer = value.contains("(") ? value.split("\\(")[0] : "";
+		FieldsMapping map;
+		FieldTransformerType type = null;
 
 		transformer = transformer.trim().strip();
 
-		if (!utilities.stringHasValue(transformer))
+		if (!utilities.stringHasValue(transformer)) {
 			return false;
+		}
 
-		FieldsMapping map = FieldsMapping.fastCreate(FastEtlTransformingTarget.fastCreate(etlConfiguration, null, null),
-				"tmp");
+		map = FieldsMapping.fastCreate(FastEtlTransformingTarget.fastCreate(etlConfiguration, null, null), "tmp");
 
 		map.setTransformer(transformer);
-
-		FieldTransformerType type = null;
 
 		try {
 			type = FieldTransformerType.resolveType(map);
@@ -2501,34 +2615,42 @@ public class SQLUtilities {
 	private static ReplacingInfo replaceFirstLiteralTokenWithQuestionMark(String query, String token,
 			int questionMarksCount) {
 
+		Pattern pattern;
+		Matcher matcher;
+		String replacement;
+
 		if (query == null || token == null || questionMarksCount <= 0) {
 			return ReplacingInfo.fastCreate(query, false);
 		}
 
-		Pattern pattern = Pattern.compile("(?<![a-zA-Z0-9_\\.])" + Pattern.quote(token) + "(?![a-zA-Z0-9_\\.])");
+		pattern = Pattern.compile("(?<![a-zA-Z0-9_\\.])" + Pattern.quote(token) + "(?![a-zA-Z0-9_\\.])");
 
-		Matcher matcher = pattern.matcher(query);
+		matcher = pattern.matcher(query);
 
 		if (!matcher.find()) {
 			return ReplacingInfo.fastCreate(query, false);
 		}
 
-		String replacement = String.join(", ", Collections.nCopies(questionMarksCount, "?"));
+		replacement = String.join(", ", Collections.nCopies(questionMarksCount, "?"));
 
 		return ReplacingInfo.fastCreate(matcher.replaceFirst(Matcher.quoteReplacement(replacement)), true);
 	}
 
 	public static String replaceFirstParameterOccurrence(String query, String paramName, int qtyQuestionMarks) {
 
+		String replacement;
+		String token;
+		int idx;
+
 		if (qtyQuestionMarks <= 0) {
 			throw new IllegalArgumentException("qtyQuestionMarks must be greater than zero");
 		}
 
-		String replacement = String.join(",", Collections.nCopies(qtyQuestionMarks, "?"));
+		replacement = String.join(",", Collections.nCopies(qtyQuestionMarks, "?"));
 
-		String token = "@(" + paramName + ")";
+		token = "@(" + paramName + ")";
 
-		int idx = query.indexOf(token);
+		idx = query.indexOf(token);
 
 		if (idx >= 0) {
 			return query.substring(0, idx) + replacement + query.substring(idx + token.length());
@@ -2571,18 +2693,20 @@ public class SQLUtilities {
 	public static Set<String> retrieveTableAliases(String query) {
 
 		Set<String> aliases = new LinkedHashSet<>();
+		Pattern pattern;
+		Matcher matcher;
 
 		if (query == null || query.isBlank()) {
 			return aliases;
 		}
 
-		Pattern pattern = Pattern.compile("(?i)(?:from|join)\\s+" + // FROM ou JOIN
+		pattern = Pattern.compile("(?i)(?:from|join)\\s+" + // FROM ou JOIN
 				"[a-zA-Z_][a-zA-Z0-9_\\.]*\\s+" + // nome da tabela
 				"(?:as\\s+)?" + // AS opcional
 				"([a-zA-Z_][a-zA-Z0-9_]*)" // alias
 		);
 
-		Matcher matcher = pattern.matcher(query);
+		matcher = pattern.matcher(query);
 
 		while (matcher.find()) {
 			aliases.add(matcher.group(1));
@@ -2605,13 +2729,13 @@ public class SQLUtilities {
 
 		while (true) {
 			ResolvedQueryElement nextElement = findFirstResolvedElement(preparedQuery, resolvedElements);
+			ReplacingInfo replacingInfo;
 
 			if (nextElement == null) {
 				break;
 			}
 
-			ReplacingInfo replacingInfo = replaceFirstLiteralTokenWithQuestionMark(preparedQuery,
-					nextElement.getToken(),
+			replacingInfo = replaceFirstLiteralTokenWithQuestionMark(preparedQuery, nextElement.getToken(),
 					determineQtyElementsWithinTheParamValue(nextElement.getValueInfo().getTransformedValue()));
 
 			if (!replacingInfo.isReplaced()) {
@@ -2628,12 +2752,13 @@ public class SQLUtilities {
 			List<ResolvedQueryElement> resolvedElements) {
 
 		List<String> tokens = new ArrayList<>();
+		String firstToken;
 
 		for (ResolvedQueryElement element : resolvedElements) {
 			tokens.add(element.getToken());
 		}
 
-		String firstToken = findFirstLiteralToken(query, tokens);
+		firstToken = findFirstLiteralToken(query, tokens);
 
 		for (ResolvedQueryElement element : resolvedElements) {
 
@@ -2664,21 +2789,27 @@ public class SQLUtilities {
 
 	static int findFirstLiteralTokenIndex(String query, String token) {
 
+		Pattern pattern;
+		Matcher matcher;
+
 		if (query == null || token == null) {
 			return -1;
 		}
 
-		Pattern pattern = Pattern.compile("(?<![a-zA-Z0-9_\\.])" + Pattern.quote(token) + "(?![a-zA-Z0-9_\\.])");
-		Matcher matcher = pattern.matcher(query);
+		pattern = Pattern.compile("(?<![a-zA-Z0-9_\\.])" + Pattern.quote(token) + "(?![a-zA-Z0-9_\\.])");
+		matcher = pattern.matcher(query);
 
 		return matcher.find() ? matcher.start() : -1;
 	}
 
 	public static int determineQtyElementsWithinTheParamValue(Object paramValue) {
-		if (paramValue == null || !(paramValue instanceof String))
-			return 1;
+		String[] valueParts;
 
-		String[] valueParts = paramValue.toString().split("\\,");
+		if (paramValue == null || !(paramValue instanceof String)) {
+			return 1;
+		}
+
+		valueParts = paramValue.toString().split("\\,");
 
 		for (String p : valueParts) {
 
@@ -2694,14 +2825,15 @@ public class SQLUtilities {
 			List<EtlDatabaseObject> avaliableSrcObjects, EtlConfiguration relatedEtlConf, Connection conn)
 			throws FieldAvaliableInMultipleDataSources, DBException {
 
+		List<ResolvedQueryElement> resolvedElements;
+
 		query = normalizeQuery(query);
 
 		query = EtlFieldTransformer.tryToReplaceParametersOnSrcValue(relatedEtlConf, avaliableSrcObjects, query)
 				.toString();
 
-		List<ResolvedQueryElement> resolvedElements = resolveTransformableQueryElements(query, knownTableAliases,
-				avaliableSrcObjects, relatedEtlConf, JdbcConnectorRuntimeAdapters.reader(conn),
-				JdbcConnectorRuntimeAdapters.writer(conn));
+		resolvedElements = resolveTransformableQueryElements(query, knownTableAliases, avaliableSrcObjects,
+				relatedEtlConf, JdbcConnectorRuntimeAdapters.reader(conn), JdbcConnectorRuntimeAdapters.writer(conn));
 
 		for (ResolvedQueryElement element : resolvedElements) {
 			// String replacement = toSqlLiteral(element.getValue());
@@ -2730,6 +2862,8 @@ public class SQLUtilities {
 	@SuppressWarnings("unused")
 	private static String toSqlLiteral(Object value) {
 
+		String str;
+
 		if (value == null) {
 			return "null";
 		}
@@ -2738,14 +2872,12 @@ public class SQLUtilities {
 			return value.toString();
 		}
 
-		String str = value.toString();
+		str = value.toString();
 
 		str = str.replace("'", "''");
 
 		return "'" + str + "'";
 	}
-
-	private static final Pattern QUERY_PARAMETER_PATTERN = Pattern.compile("@[a-zA-Z_][a-zA-Z0-9_]*");
 
 	private static List<ResolvedQueryElement> resolveTransformableQueryElements(String query,
 			List<String> knownTableAliases, List<EtlDatabaseObject> avaliableSrcObjects,
@@ -2760,13 +2892,16 @@ public class SQLUtilities {
 				" join ", " where ", " in ", " not ", " not in " };
 
 		Set<String> avaliableTableAliases = retrieveTableAliases(query);
+		FastEtlTransformingTarget transformingTarget;
+		String[] srcObjectConditionElements;
+		String previousAdjustedElement = null;
+		int topLevelSearchFromIndex = 0;
 
 		if (utilities.listHasElement(knownTableAliases)) {
 			avaliableTableAliases.addAll(knownTableAliases);
 		}
 
-		FastEtlTransformingTarget transformingTarget = FastEtlTransformingTarget.fastCreate(relatedEtlConf,
-				avaliableSrcObjects, null);
+		transformingTarget = FastEtlTransformingTarget.fastCreate(relatedEtlConf, avaliableSrcObjects, null);
 
 		/*
 		 * Parameters are resolved independently because they are explicitly identified
@@ -2784,20 +2919,20 @@ public class SQLUtilities {
 			}
 		}
 
-		String[] srcObjectConditionElements = utilities.splitByAnyAtTopLevel(query, arithmeticOperators);
-
-		String previousAdjustedElement = null;
-		int topLevelSearchFromIndex = 0;
+		srcObjectConditionElements = utilities.splitByAnyAtTopLevel(query, arithmeticOperators);
 
 		for (String element : srcObjectConditionElements) {
+
+			int elementIndex;
+			String equalityPreviousElement;
 
 			if (element == null || element.isBlank()) {
 				continue;
 			}
 
 			element = element.strip().trim();
-			int elementIndex = query.indexOf(element, topLevelSearchFromIndex);
-			String equalityPreviousElement = isImmediatelyPrecededByEquality(query, element, topLevelSearchFromIndex)
+			elementIndex = query.indexOf(element, topLevelSearchFromIndex);
+			equalityPreviousElement = isImmediatelyPrecededByEquality(query, element, topLevelSearchFromIndex)
 					? previousAdjustedElement
 					: null;
 
@@ -2813,6 +2948,9 @@ public class SQLUtilities {
 			try {
 
 				FieldsMapping map = null;
+				List<String> candidateElements;
+				String previousCandidateElement;
+				int candidateSearchFromIndex = 0;
 
 				/*
 				 * Transformer occurring directly at this level.
@@ -2821,8 +2959,7 @@ public class SQLUtilities {
 
 					String adjustedElement = element;
 
-					map = generateTransformerMapping(transformingTarget, equalityPreviousElement,
-							adjustedElement);
+					map = generateTransformerMapping(transformingTarget, equalityPreviousElement, adjustedElement);
 
 					if (map != null && (map.hasDataSourceName() || !map.useDefaultTransformer())) {
 
@@ -2835,21 +2972,24 @@ public class SQLUtilities {
 					continue;
 				}
 
-				List<String> candidateElements = extractCandidateQueryElementsRecursively(relatedEtlConf, element,
+				candidateElements = extractCandidateQueryElementsRecursively(relatedEtlConf, element,
 						arithmeticOperators);
 
-				String previousCandidateElement = equalityPreviousElement;
-				int candidateSearchFromIndex = 0;
+				previousCandidateElement = equalityPreviousElement;
 
 				for (String candidate : candidateElements) {
+
+					String candidateAdjustedElement;
+					int candidateIndex;
+					String candidatePreviousElement;
 
 					if (candidate == null || candidate.isBlank()) {
 						continue;
 					}
 
-					String candidateAdjustedElement = candidate.strip().trim();
-					int candidateIndex = element.indexOf(candidateAdjustedElement, candidateSearchFromIndex);
-					String candidatePreviousElement = isImmediatelyPrecededByEquality(element, candidateAdjustedElement,
+					candidateAdjustedElement = candidate.strip().trim();
+					candidateIndex = element.indexOf(candidateAdjustedElement, candidateSearchFromIndex);
+					candidatePreviousElement = isImmediatelyPrecededByEquality(element, candidateAdjustedElement,
 							candidateSearchFromIndex) ? previousCandidateElement : null;
 
 					if (candidateIndex >= 0) {
@@ -2990,17 +3130,20 @@ public class SQLUtilities {
 
 	static boolean isImmediatelyPrecededByEquality(String expression, String candidate, int fromIndex) {
 
+		int candidateIndex;
+		int operatorIndex;
+
 		if (expression == null || candidate == null || candidate.isBlank()) {
 			return false;
 		}
 
-		int candidateIndex = expression.indexOf(candidate, Math.max(0, fromIndex));
+		candidateIndex = expression.indexOf(candidate, Math.max(0, fromIndex));
 
 		if (candidateIndex < 0) {
 			return false;
 		}
 
-		int operatorIndex = candidateIndex - 1;
+		operatorIndex = candidateIndex - 1;
 
 		while (operatorIndex >= 0 && Character.isWhitespace(expression.charAt(operatorIndex))) {
 			operatorIndex--;
@@ -3019,17 +3162,17 @@ public class SQLUtilities {
 	private static void addResolvedElement(String previousElement, String element, FieldsMapping map,
 			List<ResolvedQueryElement> resolvedElements, Set<ResolvedElementKey> alreadyResolvedElements,
 			List<EtlDatabaseObject> avaliableSrcObjects, ConnectorRecordReader<?> reader,
-			ConnectorRecordWriter<?> writer)
-			throws FieldAvaliableInMultipleDataSources, DBException {
+			ConnectorRecordWriter<?> writer) throws FieldAvaliableInMultipleDataSources, DBException {
 
 		ResolvedElementKey key = new ResolvedElementKey(normalizeQueryElement(previousElement),
 				normalizeQueryElement(element));
+		FieldTransformingInfo valueInfo;
 
 		if (!alreadyResolvedElements.add(key)) {
 			return;
 		}
 
-		FieldTransformingInfo valueInfo = transformMapping(map, avaliableSrcObjects, reader, writer);
+		valueInfo = transformMapping(map, avaliableSrcObjects, reader, writer);
 
 		resolvedElements.add(new ResolvedQueryElement(new ResolvedElementKey(previousElement, element), valueInfo));
 	}
@@ -3049,19 +3192,22 @@ public class SQLUtilities {
 			ConnectorRecordReader<?> reader, ConnectorRecordWriter<?> writer)
 			throws FieldAvaliableInMultipleDataSources, DBException {
 
+		ResolvedElementKey key;
+		FieldsMapping map;
+
 		if (param == null || param.isBlank()) {
 			return;
 		}
 
 		param = param.strip().trim();
 
-		ResolvedElementKey key = new ResolvedElementKey(normalizeQueryElement(previousElement), param);
+		key = new ResolvedElementKey(normalizeQueryElement(previousElement), param);
 
 		if (alreadyResolvedElements.contains(key)) {
 			return;
 		}
 
-		FieldsMapping map = FieldsMapping.fastCreate(param, relatedEtlConf.getParamsAsDataSource(), null);
+		map = FieldsMapping.fastCreate(param, relatedEtlConf.getParamsAsDataSource(), null);
 
 		if (!map.hasDataSourceName() && map.useDefaultTransformer()) {
 
@@ -3074,6 +3220,9 @@ public class SQLUtilities {
 
 	private static List<String> extractQueryParameters(String query) {
 
+		Set<String> parameters;
+		Matcher matcher;
+
 		if (query == null || query.isBlank()) {
 			return Collections.emptyList();
 		}
@@ -3083,9 +3232,9 @@ public class SQLUtilities {
 		 *
 		 * 1. evita parâmetros duplicados; 2. mantém a ordem em que aparecem na query.
 		 */
-		Set<String> parameters = new LinkedHashSet<>();
+		parameters = new LinkedHashSet<>();
 
-		Matcher matcher = QUERY_PARAMETER_PATTERN.matcher(query);
+		matcher = QUERY_PARAMETER_PATTERN.matcher(query);
 
 		while (matcher.find()) {
 			parameters.add(matcher.group());
@@ -3096,8 +3245,7 @@ public class SQLUtilities {
 
 	private static FieldTransformingInfo transformMapping(FieldsMapping map,
 			List<EtlDatabaseObject> avaliableSrcObjects, ConnectorRecordReader<?> reader,
-			ConnectorRecordWriter<?> writer)
-			throws FieldAvaliableInMultipleDataSources, DBException {
+			ConnectorRecordWriter<?> writer) throws FieldAvaliableInMultipleDataSources, DBException {
 
 		EtlDatabaseObject obj = utilities.listHasElement(avaliableSrcObjects) ? avaliableSrcObjects.get(0) : null;
 
@@ -3109,8 +3257,7 @@ public class SQLUtilities {
 	}
 
 	private static FieldsMapping generateTransformerMapping(FastEtlTransformingTarget transformingTarget,
-			String prevAdjustedElement, String adjustedElement)
-			throws DBException {
+			String prevAdjustedElement, String adjustedElement) throws DBException {
 		FieldsMapping map;
 
 		String dstField = tryToGenerateDstFieldForFieldsMapping(prevAdjustedElement);
@@ -3171,11 +3318,15 @@ public class SQLUtilities {
 	private static void extractCandidateQueryElementsRecursively(EtlConfiguration etlConfiguration, String element,
 			String[] splitTokens, List<String> result) throws FieldAvaliableInMultipleDataSources, DBException {
 
+		String normalized;
+		String[] topLevelParts;
+		List<String> parenthesizedContents;
+
 		if (element == null || element.isBlank()) {
 			return;
 		}
 
-		String normalized = element.strip().trim();
+		normalized = element.strip().trim();
 
 		/*
 		 * Se todo o elemento estiver envolvido por parênteses externos, remove apenas
@@ -3194,7 +3345,7 @@ public class SQLUtilities {
 		 * Divide apenas pelos tokens que aparecem no nível atual, ignorando os que
 		 * estão dentro de parênteses ou strings.
 		 */
-		String[] topLevelParts = utilities.splitByAnyAtTopLevel(normalized, splitTokens);
+		topLevelParts = utilities.splitByAnyAtTopLevel(normalized, splitTokens);
 
 		if (topLevelParts.length > 1) {
 
@@ -3219,7 +3370,7 @@ public class SQLUtilities {
 		 * Caso seja uma expressão complexa, função ou subquery, procura os conteúdos
 		 * internos dos parênteses.
 		 */
-		List<String> parenthesizedContents = extractTopLevelParenthesizedContents(normalized);
+		parenthesizedContents = extractTopLevelParenthesizedContents(normalized);
 
 		if (!parenthesizedContents.isEmpty()) {
 
@@ -3240,6 +3391,10 @@ public class SQLUtilities {
 
 	private static boolean isWrappedByOuterParentheses(String value) {
 
+		int level = 0;
+		boolean inSingleQuote = false;
+		boolean inDoubleQuote = false;
+
 		if (value == null) {
 			return false;
 		}
@@ -3249,10 +3404,6 @@ public class SQLUtilities {
 		if (value.length() < 2 || value.charAt(0) != '(' || value.charAt(value.length() - 1) != ')') {
 			return false;
 		}
-
-		int level = 0;
-		boolean inSingleQuote = false;
-		boolean inDoubleQuote = false;
 
 		for (int i = 0; i < value.length(); i++) {
 
@@ -3297,16 +3448,14 @@ public class SQLUtilities {
 	private static List<String> extractTopLevelParenthesizedContents(String text) {
 
 		List<String> result = new ArrayList<>();
+		boolean inSingleQuote = false;
+		boolean inDoubleQuote = false;
+		int level = 0;
+		int start = -1;
 
 		if (text == null || text.isBlank()) {
 			return result;
 		}
-
-		boolean inSingleQuote = false;
-		boolean inDoubleQuote = false;
-
-		int level = 0;
-		int start = -1;
 
 		for (int i = 0; i < text.length(); i++) {
 
@@ -3366,6 +3515,19 @@ public class SQLUtilities {
 		String finalQuery;
 		boolean replaced;
 
+		public String getFinalQuery() {
+			return this.finalQuery;
+		}
+
+		public boolean isReplaced() {
+			return this.replaced;
+		}
+
+		@Override
+		public String toString() {
+			return "Replaced: " + this.replaced + "\nFinalQuery: " + this.finalQuery;
+		}
+
 		public static ReplacingInfo fastCreate(String finalQuery, boolean replaced) {
 			ReplacingInfo r = new ReplacingInfo();
 
@@ -3373,19 +3535,6 @@ public class SQLUtilities {
 			r.replaced = replaced;
 
 			return r;
-		}
-
-		public String getFinalQuery() {
-			return finalQuery;
-		}
-
-		public boolean isReplaced() {
-			return replaced;
-		}
-
-		@Override
-		public String toString() {
-			return "Replaced: " + this.replaced + "\nFinalQuery: " + this.finalQuery;
 		}
 
 	}
@@ -3408,22 +3557,25 @@ public class SQLUtilities {
 		@Override
 		public boolean equals(Object obj) {
 
+			ResolvedElementKey other;
+
 			if (this == obj) {
 				return true;
 			}
 
-			if (obj == null || getClass() != obj.getClass()) {
+			if (obj == null || this.getClass() != obj.getClass()) {
 				return false;
 			}
 
-			ResolvedElementKey other = (ResolvedElementKey) obj;
+			other = (ResolvedElementKey) obj;
 
-			return Objects.equals(previousElement, other.previousElement) && Objects.equals(element, other.element);
+			return Objects.equals(this.previousElement, other.previousElement)
+					&& Objects.equals(this.element, other.element);
 		}
 
 		@Override
 		public int hashCode() {
-			return Objects.hash(previousElement, element);
+			return Objects.hash(this.previousElement, this.element);
 		}
 	}
 
@@ -3437,16 +3589,16 @@ public class SQLUtilities {
 			this.key = key;
 		}
 
-		public String getToken() {
-			return key.getElement();
+		public FieldTransformingInfo getValueInfo() {
+			return this.valueInfo;
 		}
 
-		public FieldTransformingInfo getValueInfo() {
-			return valueInfo;
+		public String getToken() {
+			return this.key.getElement();
 		}
 
 		public Object getValue() {
-			return valueInfo != null ? valueInfo.getTransformedValue() : null;
+			return this.valueInfo != null ? this.valueInfo.getTransformedValue() : null;
 		}
 	}
 }

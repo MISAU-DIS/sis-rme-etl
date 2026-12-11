@@ -45,8 +45,8 @@ public class ResolveConflictsInStageAreaController extends OperationController<E
 		AbstractEtlSearchParams<EtlStageRecordVO> searchParams = new ResolveConflictsInStageAreaSearchParams(engine,
 				intervalsMgt);
 
-		searchParams.setQtdRecordPerSelected(getQtyRecordsPerProcessing());
-		searchParams.setSyncStartDate(getEtlConfiguration().getStartDate());
+		searchParams.setQtdRecordPerSelected(super.getQtyRecordsPerProcessing());
+		searchParams.setSyncStartDate(super.getEtlConfiguration().getStartDate());
 
 		return searchParams;
 	}
@@ -60,9 +60,11 @@ public class ResolveConflictsInStageAreaController extends OperationController<E
 				(Engine<EtlStageRecordVO>) engine, null);
 
 		try {
-			conn = openSrcConnection(this);
+			EtlStageRecordVO rec;
 
-			EtlStageRecordVO rec = SyncImportInfoDAO.getFirstRecord(searchParams, conn);
+			conn = super.openSrcConnection(this);
+
+			rec = SyncImportInfoDAO.getFirstRecord(searchParams, conn);
 
 			return rec != null ? rec.getId() : 0;
 
@@ -71,7 +73,7 @@ public class ResolveConflictsInStageAreaController extends OperationController<E
 
 			throw new RuntimeException(e);
 		} finally {
-			finalizeConnection(conn);
+			this.finalizeConnection(conn);
 		}
 	}
 
@@ -84,9 +86,11 @@ public class ResolveConflictsInStageAreaController extends OperationController<E
 				(Engine<EtlStageRecordVO>) engine, null);
 
 		try {
-			conn = openSrcConnection(this);
+			EtlStageRecordVO rec;
 
-			EtlStageRecordVO rec = SyncImportInfoDAO.getLastRecord(searchParams, conn);
+			conn = super.openSrcConnection(this);
+
+			rec = SyncImportInfoDAO.getLastRecord(searchParams, conn);
 
 			return rec != null ? rec.getId() : 0;
 
@@ -95,7 +99,7 @@ public class ResolveConflictsInStageAreaController extends OperationController<E
 
 			throw new RuntimeException(e);
 		} finally {
-			finalizeConnection(conn);
+			this.finalizeConnection(conn);
 		}
 	}
 

@@ -31,26 +31,17 @@ public class EtlConfigurationTableConf extends AbstractTableConfiguration {
 		 * outside the regular source configuration tree, so their side cannot be
 		 * inherited during EtlItemConfiguration initialization.
 		 */
-		setEtlSide(EtlSide.SRC);
+		super.setEtlSide(EtlSide.SRC);
 
-		setSchema(getSyncStageSchema());
+		super.setSchema(this.getSyncStageSchema());
 
-		setOnConflict(ConflictResolutionType.KEEP_EXISTING);
+		super.setOnConflict(ConflictResolutionType.KEEP_EXISTING);
 
-		setEtlRecordClass(EtlStageAreaObject.class);
-	}
-
-	@Override
-	public EtlConfiguration getRelatedEtlConf() {
-		return relatedEtlConf;
-	}
-
-	public void setRelatedEtlConf(EtlConfiguration relatedEtlConf) {
-		this.relatedEtlConf = relatedEtlConf;
+		super.setEtlRecordClass(EtlStageAreaObject.class);
 	}
 
 	public List<EtlConfigurationTableConf> getParentTables() {
-		return parentTables;
+		return this.parentTables;
 	}
 
 	public void setParentTables(List<EtlConfigurationTableConf> parentTables) {
@@ -58,8 +49,36 @@ public class EtlConfigurationTableConf extends AbstractTableConfiguration {
 	}
 
 	@Override
+	public EtlConfiguration getRelatedEtlConf() {
+		return this.relatedEtlConf;
+	}
+
+	public void setRelatedEtlConf(EtlConfiguration relatedEtlConf) {
+		this.relatedEtlConf = relatedEtlConf;
+	}
+
+	@Override
 	public Boolean isGeneric() {
 		return false_();
+	}
+
+	@Override
+	public DBConnectionInfo getRelatedConnInfo() {
+		return this.getSrcConnInfo();
+	}
+
+	@Override
+	public String getName() {
+		return this.getTableAlias() != null ? this.getTableAlias() : super.getTableName();
+	}
+
+	@Override
+	public String getQuery() {
+		return null;
+	}
+
+	public boolean isSrcStageTable() {
+		return this.getTableName().endsWith(STAGE_TABLE_SRC_SUFIX);
 	}
 
 	@Override
@@ -69,7 +88,7 @@ public class EtlConfigurationTableConf extends AbstractTableConfiguration {
 
 	@Override
 	public void fullLoad(Connection conn) throws DBException {
-		setIgnorableFields(utilities.parseToList("creation_date"));
+		super.setIgnorableFields(utilities.parseToList("creation_date"));
 
 		super.fullLoad(conn);
 	}
@@ -77,11 +96,6 @@ public class EtlConfigurationTableConf extends AbstractTableConfiguration {
 	@Override
 	public void loadOwnElements(EtlDatabaseObject schemaInfo, Connection conn) throws DBException {
 
-	}
-
-	@Override
-	public DBConnectionInfo getRelatedConnInfo() {
-		return getSrcConnInfo();
 	}
 
 	@Override
@@ -94,19 +108,5 @@ public class EtlConfigurationTableConf extends AbstractTableConfiguration {
 	public void tryToReplacePlaceholdersOnOwnElements(EtlDatabaseObject schemaInfoSrc) {
 		// TODO Auto-generated method stub
 
-	}
-
-	@Override
-	public String getName() {
-		return this.getTableAlias() != null ? this.getTableAlias() : getTableName();
-	}
-
-	@Override
-	public String getQuery() {
-		return null;
-	}
-
-	public boolean isSrcStageTable() {
-		return this.getTableName().endsWith(STAGE_TABLE_SRC_SUFIX);
 	}
 }

@@ -14,13 +14,13 @@ public abstract class AbstractRecordDestinationConfiguration implements Destinat
 	private transient EtlDestinationConfiguration parentDestination;
 
 	@Override
-	public EtlDestinationConfiguration getMainDestination() {
-		return parentDestination;
+	public void setParentDestination(EtlDestinationConfiguration parentDestination) {
+		this.parentDestination = parentDestination;
 	}
 
 	@Override
-	public void setParentDestination(EtlDestinationConfiguration parentDestination) {
-		this.parentDestination = parentDestination;
+	public EtlDestinationConfiguration getMainDestination() {
+		return this.parentDestination;
 	}
 
 	@Override

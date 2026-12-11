@@ -73,8 +73,9 @@ public class ThreadRecordIntervalsManager<T extends EtlDatabaseObject> extends I
 
 		super(firstRecordId, lastRecordId);
 
-		if (engine == null)
+		if (engine == null) {
 			throw new ForbiddenOperationException("The Engine cannot be null!");
+		}
 
 		this.engine = engine;
 
@@ -84,31 +85,6 @@ public class ThreadRecordIntervalsManager<T extends EtlDatabaseObject> extends I
 		this.maxSupportedProcessors = maxAllowedProcessors;
 
 		this.reset();
-	}
-
-	public int getMaxSupportedProcessors() {
-		return maxSupportedProcessors;
-	}
-
-	public void setMaxSupportedProcessors(int maxSupportedProcessors) {
-		this.maxSupportedProcessors = maxSupportedProcessors;
-	}
-
-	@JsonIgnore
-	public Engine<T> getEngine() {
-		return engine;
-	}
-
-	public FinalizerThreadRecordIntervalsManager<T> getFinalCheckIntervalsManager() {
-		return finalCheckIntervalsManager;
-	}
-
-	public void setFinalCheckIntervalsManager(FinalizerThreadRecordIntervalsManager<T> finalCheckIntervalsManager) {
-		this.finalCheckIntervalsManager = finalCheckIntervalsManager;
-	}
-
-	public void setCurrentLimits(ThreadCurrentIntervals currentLimits) {
-		this.currentLimits = currentLimits;
 	}
 
 	public ThreadRecordIntervalsManager(Engine<T> engine, int maxSupportedProcessors) {
@@ -128,33 +104,17 @@ public class ThreadRecordIntervalsManager<T extends EtlDatabaseObject> extends I
 		this.threadCode = engine.getEngineId();
 	}
 
-	public ThreadIntervalsManagerStatusType getStatus() {
-		return status;
+	public String getThreadCode() {
+		return this.threadCode;
 	}
 
-	public List<IntervalExtremeRecord> getExcludedIntervals() {
-		return excludedIntervals;
+	public void setThreadCode(String threadCode) {
+		this.threadCode = threadCode;
 	}
 
-	public void setExcludedIntervals(List<IntervalExtremeRecord> excludedIntervals) {
-		this.excludedIntervals = excludedIntervals;
-	}
-
-	public ThreadCurrentIntervals getCurrentLimits() {
-		return currentLimits;
-	}
-
-	/**
-	 * Put the currentLimits#minRecord to maxLimits#minRecordId
-	 */
-	public void reset() {
-		defineCurrentLimits(this.getMinRecordId());
-
-		this.setStatus(ThreadIntervalsManagerStatusType.BETWEEN_LIMITS);
-	}
-
-	public void setStatus(ThreadIntervalsManagerStatusType status) {
-		this.status = status;
+	@JsonIgnore
+	public Engine<T> getEngine() {
+		return this.engine;
 	}
 
 	public void setEngine(Engine<T> engine) {
@@ -163,20 +123,134 @@ public class ThreadRecordIntervalsManager<T extends EtlDatabaseObject> extends I
 
 	@JsonIgnore
 	public boolean isLoadedFromFile() {
-		return loadedFromFile;
+		return this.loadedFromFile;
+	}
+
+	public String getLastSavedOn() {
+		return this.lastSavedOn;
+	}
+
+	public void setLastSavedOn(String lastSavedOn) {
+		this.lastSavedOn = lastSavedOn;
+	}
+
+	public int getQtyRecordsPerProcessing() {
+		return this.qtyRecordsPerProcessing;
+	}
+
+	public void setQtyRecordsPerProcessing(int qtyRecordsPerProcessing) {
+		this.qtyRecordsPerProcessing = qtyRecordsPerProcessing;
+	}
+
+	public int getMaxSupportedProcessors() {
+		return this.maxSupportedProcessors;
+	}
+
+	public void setMaxSupportedProcessors(int maxSupportedProcessors) {
+		this.maxSupportedProcessors = maxSupportedProcessors;
+	}
+
+	public ThreadCurrentIntervals getCurrentLimits() {
+		return this.currentLimits;
+	}
+
+	public void setCurrentLimits(ThreadCurrentIntervals currentLimits) {
+		this.currentLimits = currentLimits;
+	}
+
+	public List<IntervalExtremeRecord> getExcludedIntervals() {
+		return this.excludedIntervals;
+	}
+
+	public void setExcludedIntervals(List<IntervalExtremeRecord> excludedIntervals) {
+		this.excludedIntervals = excludedIntervals;
+	}
+
+	public ThreadIntervalsManagerStatusType getStatus() {
+		return this.status;
+	}
+
+	public void setStatus(ThreadIntervalsManagerStatusType status) {
+		this.status = status;
+	}
+
+	public FinalizerThreadRecordIntervalsManager<T> getFinalCheckIntervalsManager() {
+		return this.finalCheckIntervalsManager;
+	}
+
+	public void setFinalCheckIntervalsManager(FinalizerThreadRecordIntervalsManager<T> finalCheckIntervalsManager) {
+		this.finalCheckIntervalsManager = finalCheckIntervalsManager;
+	}
+
+	public FinishedProgressSnapshot getFinishedProgress() {
+		return this.finishedProgress;
+	}
+
+	public void setFinishedProgress(FinishedProgressSnapshot finishedProgress) {
+		this.finishedProgress = finishedProgress;
+	}
+
+	public boolean isIntroModeFinished() {
+		return this.introModeFinished;
+	}
+
+	public void setIntroModeFinished(boolean introModeFinished) {
+		this.introModeFinished = introModeFinished;
+	}
+
+	@JsonIgnore
+	public long getCurrentFirstRecordId() {
+		return this.getCurrentLimits().getMinRecordId();
+	}
+
+	@JsonIgnore
+	public long getCurrentLastRecordId() {
+		return this.getCurrentLimits().getMaxRecordId();
+	}
+
+	@JsonIgnore
+	public boolean isInitialized() {
+		return this.getStatus().isInitialized();
+	}
+
+	@JsonIgnore
+	public boolean isNotInitialized() {
+		return this.getStatus().isNotInitialized();
+	}
+
+	@JsonIgnore
+	public boolean isBetweenLimits() {
+		return this.getStatus().isBetweenLimits();
+	}
+
+	@JsonIgnore
+	public boolean isOutOfLimits() {
+		return this.getStatus().isOutOfLimits();
+	}
+
+	/**
+	 * Put the currentLimits#minRecord to maxLimits#minRecordId
+	 */
+	public void reset() {
+		this.defineCurrentLimits(this.getMinRecordId());
+
+		this.setStatus(ThreadIntervalsManagerStatusType.BETWEEN_LIMITS);
 	}
 
 	@JsonIgnore
 	public boolean hasExcludedIntervals() {
-		return utilities.listHasElement(getExcludedIntervals());
+		return utilities.listHasElement(this.getExcludedIntervals());
 	}
 
 	private void defineCurrentLimits(long currentFirstRecordId) {
 		long currentLastRecordId = -1;
 
-		if (hasExcludedIntervals()) {
-			for (IntervalExtremeRecord intervalExtremeRecord : getExcludedIntervals()) {
+		if (this.hasExcludedIntervals()) {
+
+			for (IntervalExtremeRecord intervalExtremeRecord : this.getExcludedIntervals()) {
+
 				if (currentFirstRecordId >= intervalExtremeRecord.getMinRecordId()) {
+
 					// Try to go out of already processed intervals
 					while (currentFirstRecordId <= intervalExtremeRecord.getMaxRecordId()) {
 						currentFirstRecordId++;
@@ -194,9 +268,12 @@ public class ThreadRecordIntervalsManager<T extends EtlDatabaseObject> extends I
 				currentLastRecordId = this.getMaxRecordId();
 			}
 
-			if (hasExcludedIntervals()) {
-				for (IntervalExtremeRecord intervalExtremeRecord : getExcludedIntervals()) {
+			if (this.hasExcludedIntervals()) {
+
+				for (IntervalExtremeRecord intervalExtremeRecord : this.getExcludedIntervals()) {
+
 					if (currentLastRecordId < intervalExtremeRecord.getMaxRecordId()) {
+
 						// Try to go out of already processed intervals
 						while (currentLastRecordId >= intervalExtremeRecord.getMinRecordId()) {
 							currentLastRecordId--;
@@ -216,61 +293,30 @@ public class ThreadRecordIntervalsManager<T extends EtlDatabaseObject> extends I
 		}
 	}
 
-	@JsonIgnore
-	public long getCurrentFirstRecordId() {
-		return getCurrentLimits().getMinRecordId();
-	}
-
-	@JsonIgnore
-	public long getCurrentLastRecordId() {
-		return getCurrentLimits().getMaxRecordId();
-	}
-
-	public int getQtyRecordsPerProcessing() {
-		return qtyRecordsPerProcessing;
-	}
-
-	public String getThreadCode() {
-		return threadCode;
-	}
-
-	public void setThreadCode(String threadCode) {
-		this.threadCode = threadCode;
-	}
-
-	public String getLastSavedOn() {
-		return lastSavedOn;
-	}
-
-	public void setLastSavedOn(String lastSavedOn) {
-		this.lastSavedOn = lastSavedOn;
-	}
-
-	public void setQtyRecordsPerProcessing(int qtyRecordsPerProcessing) {
-		this.qtyRecordsPerProcessing = qtyRecordsPerProcessing;
-	}
-
 	public synchronized void save() {
 
-		if (this.engine == null)
+		if (this.engine == null) {
 			throw new ForbiddenOperationException("You cannot save limits without processor");
+		}
 
-		if (!hasThreadCode())
+		if (!this.hasThreadCode()) {
 			throw new ForbiddenOperationException("You cannot save limits without threadCode");
+		}
 
-		if (isOutOfLimits() || isNotInitialized()) {
-			engine.logWarn("You cannot save out of limit/not initialized thread limits manager");
+		if (this.isOutOfLimits() || this.isNotInitialized()) {
+			this.engine.logWarn("You cannot save out of limit/not initialized thread limits manager");
 		} else {
-			String fileName = generateFilePath(engine);
+			String fileName = this.generateFilePath(this.engine);
+			String desc;
 
 			if (new File(fileName).exists()) {
 				FileUtilities.removeFile(fileName);
 			}
 
-			setLastSavedOn(
+			this.setLastSavedOn(
 					TaskProcessor.utilities.formatDateToDDMMYYYY_HHMISS(TaskProcessor.utilities.getCurrentDate()));
 
-			String desc = this.parseToJSON();
+			desc = this.parseToJSON();
 
 			FileUtilities.tryToCreateDirectoryStructureForFile(fileName);
 
@@ -284,18 +330,6 @@ public class ThreadRecordIntervalsManager<T extends EtlDatabaseObject> extends I
 		return generateFilePath(this.getThreadCode(), monitor);
 	}
 
-	public static <T extends EtlDatabaseObject> String generateFilePath(String threadCode, Engine<T> monitor) {
-		return generateFilePath(threadCode, monitor.getRelatedOperationController());
-	}
-
-	public static String generateFilePath(String threadCode, OperationController<? extends EtlDatabaseObject> controller) {
-		String subFolder = controller.generateOperationStatusFolder();
-
-		subFolder += FileUtilities.getPathSeparator() + "threads";
-
-		return subFolder + FileUtilities.getPathSeparator() + threadCode;
-	}
-
 	@JsonIgnore
 	public String parseToJSON() {
 		return utilities.parseToJSON(this);
@@ -304,10 +338,13 @@ public class ThreadRecordIntervalsManager<T extends EtlDatabaseObject> extends I
 	@SuppressWarnings("unchecked")
 	@Override
 	public boolean equals(Object obj) {
-		if (!(obj instanceof ThreadRecordIntervalsManager) || obj == null)
-			return false;
+		ThreadRecordIntervalsManager<T> cr;
 
-		ThreadRecordIntervalsManager<T> cr = (ThreadRecordIntervalsManager<T>) obj;
+		if (!(obj instanceof ThreadRecordIntervalsManager) || obj == null) {
+			return false;
+		}
+
+		cr = (ThreadRecordIntervalsManager<T>) obj;
 
 		return this.getThreadCode().equals(cr.getThreadCode());
 	}
@@ -318,7 +355,7 @@ public class ThreadRecordIntervalsManager<T extends EtlDatabaseObject> extends I
 	 */
 	@JsonIgnore
 	boolean hasUsableCurrentLimits() {
-		return getCurrentLimits() != null && getCurrentLimits().getInternalIntervals() != null;
+		return this.getCurrentLimits() != null && this.getCurrentLimits().getInternalIntervals() != null;
 	}
 
 	/**
@@ -329,20 +366,90 @@ public class ThreadRecordIntervalsManager<T extends EtlDatabaseObject> extends I
 	 * @return
 	 */
 	public boolean canGoNext() {
-		return !isOutOfLimits() && this.getCurrentLastRecordId() < this.getMaxRecordId();
+		return !this.isOutOfLimits() && this.getCurrentLastRecordId() < this.getMaxRecordId();
 	}
 
 	public synchronized void moveNext() {
-		if (canGoNext()) {
+
+		if (this.canGoNext()) {
 			this.defineCurrentLimits(this.getCurrentLastRecordId() + 1);
-		} else
+		} else {
 			throw new ForbiddenOperationException("You reached the max dstRecord. Curr Status: ["
 					+ this.getMinRecordId() + " - " + this.getMaxRecordId() + "] Curr ["
 					+ this.getCurrentFirstRecordId() + " - " + this.getCurrentLastRecordId() + "]");
+		}
 	}
 
 	public boolean hasThreadCode() {
 		return TaskProcessor.utilities.stringHasValue(this.getThreadCode());
+	}
+
+	public void copy(ThreadRecordIntervalsManager<T> copyFrom) {
+		this.finishedProgress = copyFrom.finishedProgress;
+		this.introModeFinished = copyFrom.introModeFinished;
+		this.threadCode = copyFrom.threadCode;
+		this.engine = copyFrom.engine;
+		this.loadedFromFile = copyFrom.loadedFromFile;
+		this.lastSavedOn = copyFrom.lastSavedOn;
+		this.qtyRecordsPerProcessing = copyFrom.qtyRecordsPerProcessing;
+		this.excludedIntervals = copyFrom.excludedIntervals;
+		this.status = copyFrom.status;
+		this.currentLimits = copyFrom.getCurrentLimits().cloneMe();
+		this.maxSupportedProcessors = copyFrom.maxSupportedProcessors;
+		this.finalCheckIntervalsManager = copyFrom.finalCheckIntervalsManager;
+
+		this.setMinRecordId(copyFrom.getMinRecordId());
+		this.setMaxRecordId(copyFrom.getMaxRecordId());
+	}
+
+	@Override
+	public String toString() {
+		return this.getThreadCode() + " : Thread [" + this.getMinRecordId() + " - " + this.getMaxRecordId() + "] Curr ["
+				+ this.getCurrentLimits() + "]";
+	}
+
+	@JsonIgnore
+	public boolean hasFinalCheckIntervalsManager() {
+		return this.getFinalCheckIntervalsManager() != null;
+	}
+
+	public void refreshCode() {
+		this.threadCode = null;
+
+		if (this.engine != null) {
+			this.threadCode = this.engine.getEngineId();
+		}
+	}
+
+	public void remove(Engine<T> monitor) {
+		String fileName = this.generateFilePath(monitor);
+
+		if (new File(fileName).exists()) {
+			FileUtilities.removeFile(fileName);
+		}
+	}
+
+	@Override
+	public int compareTo(ThreadRecordIntervalsManager<T> other) {
+		return this.getThreadCode().compareTo(other.getThreadCode());
+	}
+
+	public void initializeFinalCheckIntervalManager() {
+		this.finalCheckIntervalsManager = new FinalizerThreadRecordIntervalsManager<>(this, this.getMinRecordId(),
+				this.getMaxRecordId(), this.getQtyRecordsPerProcessing(), 1);
+	}
+
+	public static <T extends EtlDatabaseObject> String generateFilePath(String threadCode, Engine<T> monitor) {
+		return generateFilePath(threadCode, monitor.getRelatedOperationController());
+	}
+
+	public static String generateFilePath(String threadCode,
+			OperationController<? extends EtlDatabaseObject> controller) {
+		String subFolder = controller.generateOperationStatusFolder();
+
+		subFolder += FileUtilities.getPathSeparator() + "threads";
+
+		return subFolder + FileUtilities.getPathSeparator() + threadCode;
 	}
 
 	/**
@@ -402,22 +509,6 @@ public class ThreadRecordIntervalsManager<T extends EtlDatabaseObject> extends I
 		return limits;
 	}
 
-	public FinishedProgressSnapshot getFinishedProgress() {
-		return finishedProgress;
-	}
-
-	public void setFinishedProgress(FinishedProgressSnapshot finishedProgress) {
-		this.finishedProgress = finishedProgress;
-	}
-
-	public boolean isIntroModeFinished() {
-		return introModeFinished;
-	}
-
-	public void setIntroModeFinished(boolean introModeFinished) {
-		this.introModeFinished = introModeFinished;
-	}
-
 	/**
 	 * @return true if the item file under the "threads" folder says the item was
 	 *         finished by the intro mode
@@ -428,15 +519,16 @@ public class ThreadRecordIntervalsManager<T extends EtlDatabaseObject> extends I
 	}
 
 	static boolean isIntroModeFinished(String fileName) {
+
 		try {
 			File file = new File(fileName);
+			ThreadRecordIntervalsManager<EtlDatabaseObject> limits;
 
 			if (!file.exists()) {
 				return false;
 			}
 
-			ThreadRecordIntervalsManager<EtlDatabaseObject> limits = loadFromJSON(
-					new String(Files.readAllBytes(file.toPath())));
+			limits = loadFromJSON(new String(Files.readAllBytes(file.toPath())));
 
 			return limits != null && limits.isIntroModeFinished();
 		} catch (Exception e) {
@@ -455,6 +547,7 @@ public class ThreadRecordIntervalsManager<T extends EtlDatabaseObject> extends I
 
 	static void writeFinishedProgress(String fileName, String threadCode, FinishedProgressSnapshot finishedProgress) {
 		ThreadRecordIntervalsManager<EtlDatabaseObject> limits = null;
+		String desc;
 
 		try {
 			limits = loadFromJSON(new String(Files.readAllBytes(new File(fileName).toPath())));
@@ -472,7 +565,7 @@ public class ThreadRecordIntervalsManager<T extends EtlDatabaseObject> extends I
 		limits.setLastSavedOn(
 				TaskProcessor.utilities.formatDateToDDMMYYYY_HHMISS(TaskProcessor.utilities.getCurrentDate()));
 
-		String desc = limits.parseToJSON();
+		desc = limits.parseToJSON();
 
 		if (new File(fileName).exists()) {
 			FileUtilities.removeFile(fileName);
@@ -493,17 +586,19 @@ public class ThreadRecordIntervalsManager<T extends EtlDatabaseObject> extends I
 	}
 
 	static FinishedProgressSnapshot tryToLoadFinishedProgress(String fileName) {
+
 		try {
 			File file = new File(fileName);
+			ThreadRecordIntervalsManager<EtlDatabaseObject> limits;
+			FinishedProgressSnapshot snapshot;
 
 			if (!file.exists()) {
 				return null;
 			}
 
-			ThreadRecordIntervalsManager<EtlDatabaseObject> limits = loadFromJSON(
-					new String(Files.readAllBytes(file.toPath())));
+			limits = loadFromJSON(new String(Files.readAllBytes(file.toPath())));
 
-			FinishedProgressSnapshot snapshot = limits != null ? limits.getFinishedProgress() : null;
+			snapshot = limits != null ? limits.getFinishedProgress() : null;
 
 			return snapshot != null && snapshot.isFinished() ? snapshot : null;
 		} catch (Exception e) {
@@ -511,93 +606,20 @@ public class ThreadRecordIntervalsManager<T extends EtlDatabaseObject> extends I
 		}
 	}
 
-	public void copy(ThreadRecordIntervalsManager<T> copyFrom) {
-		this.finishedProgress = copyFrom.finishedProgress;
-		this.introModeFinished = copyFrom.introModeFinished;
-		this.threadCode = copyFrom.threadCode;
-		this.engine = copyFrom.engine;
-		this.loadedFromFile = copyFrom.loadedFromFile;
-		this.lastSavedOn = copyFrom.lastSavedOn;
-		this.qtyRecordsPerProcessing = copyFrom.qtyRecordsPerProcessing;
-		this.excludedIntervals = copyFrom.excludedIntervals;
-		this.status = copyFrom.status;
-		this.currentLimits = copyFrom.getCurrentLimits().cloneMe();
-		this.maxSupportedProcessors = copyFrom.maxSupportedProcessors;
-		this.finalCheckIntervalsManager = copyFrom.finalCheckIntervalsManager;
-
-		this.setMinRecordId(copyFrom.getMinRecordId());
-		this.setMaxRecordId(copyFrom.getMaxRecordId());
-	}
-
 	@SuppressWarnings("unchecked")
 	private static <T extends EtlDatabaseObject> ThreadRecordIntervalsManager<T> loadFromJSON(String json) {
 		return utilities.loadObjectFormJSON(ThreadRecordIntervalsManager.class, json);
 	}
 
-	@Override
-	public String toString() {
-		return getThreadCode() + " : Thread [" + this.getMinRecordId() + " - " + this.getMaxRecordId() + "] Curr ["
-				+ this.getCurrentLimits() + "]";
-	}
-
-	@JsonIgnore
-	public boolean isInitialized() {
-		return this.getStatus().isInitialized();
-	}
-
-	@JsonIgnore
-	public boolean isNotInitialized() {
-		return this.getStatus().isNotInitialized();
-	}
-
-	@JsonIgnore
-	public boolean isBetweenLimits() {
-		return this.getStatus().isBetweenLimits();
-	}
-
-	@JsonIgnore
-	public boolean isOutOfLimits() {
-		return this.getStatus().isOutOfLimits();
-	}
-
-	@JsonIgnore
-	public boolean hasFinalCheckIntervalsManager() {
-		return getFinalCheckIntervalsManager() != null;
-	}
-
-	public void refreshCode() {
-		threadCode = null;
-
-		if (this.engine != null)
-			this.threadCode = engine.getEngineId();
-	}
-
 	public static <T extends EtlDatabaseObject> void removeAll(List<ThreadRecordIntervalsManager<T>> generatedLimits,
 			Engine<T> monitor) {
+
 		if (generatedLimits != null) {
 
 			for (ThreadRecordIntervalsManager<T> limits : generatedLimits) {
 				limits.remove(monitor);
 			}
 		}
-	}
-
-	public void remove(Engine<T> monitor) {
-		String fileName = generateFilePath(monitor);
-
-		if (new File(fileName).exists()) {
-			FileUtilities.removeFile(fileName);
-		}
-	}
-
-	@Override
-	public int compareTo(ThreadRecordIntervalsManager<T> other) {
-		return this.getThreadCode().compareTo(other.getThreadCode());
-	}
-
-	public void initializeFinalCheckIntervalManager() {
-		this.finalCheckIntervalsManager = new FinalizerThreadRecordIntervalsManager<>(this, this.getMinRecordId(),
-				this.getMaxRecordId(), this.getQtyRecordsPerProcessing(), 1);
 	}
 }
 
@@ -611,6 +633,6 @@ class LimitSearcher implements FilenameFilter {
 
 	@Override
 	public boolean accept(File dir, String name) {
-		return name.toLowerCase().startsWith(monitor.getEngineId());
+		return name.toLowerCase().startsWith(this.monitor.getEngineId());
 	}
 }

@@ -17,84 +17,86 @@ import org.openmrs.module.epts.etl.model.base.VOLoaderHelper;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
 
 public class ExportSearchParams extends AbstractEtlSearchParams<EtlDatabaseObject> {
-	
+
 	private boolean selectAllRecords;
-	
+
 	private Engine<EtlDatabaseObject> relatedEngine;
-	
-	public ExportSearchParams(Engine<EtlDatabaseObject> engine, ThreadRecordIntervalsManager<EtlDatabaseObject> limits) {
+
+	public ExportSearchParams(Engine<EtlDatabaseObject> engine,
+			ThreadRecordIntervalsManager<EtlDatabaseObject> limits) {
 		super(engine.getJdbcPrimaryDataSource(), limits);
-		
+
 		this.relatedEngine = engine;
 	}
-	
+
 	public Engine<EtlDatabaseObject> getRelatedEngine() {
-		return relatedEngine;
+		return this.relatedEngine;
 	}
-	
-	@Override
-	public SearchClauses<EtlDatabaseObject> generateSearchClauses(IntervalExtremeRecord limits,
-	        EtlDatabaseObject parentObject, List<EtlDatabaseObject> auxDataSourceObjects, Connection srcConn,
-	        Connection dstConn) throws DBException {
-		SearchClauses<EtlDatabaseObject> searchClauses = new SearchClauses<EtlDatabaseObject>(this);
-		
-		AbstractTableConfiguration tableInfo = this.getJdbcPrimaryDataSource();
-		
-		searchClauses.addColumnToSelect(tableInfo.generateFullAliasedSelectColumns());
-		searchClauses.addToClauseFrom(tableInfo.generateSelectFromClauseContent());
-		
-		searchClauses.addToClauseFrom("inner join " + tableInfo.generateFullSrcStageTableName() + " on record_origin_id  = "
-		        + tableInfo.getPrimaryKey());
-		
-		if (!this.selectAllRecords) {
-			tryToAddLimits(limits, searchClauses);
-			tryToAddExtraConditionForExport(searchClauses, parentObject, auxDataSourceObjects,
-			    DbmsType.determineFromConnection(srcConn),
-			    org.openmrs.module.epts.etl.connector.jdbc.JdbcConnectorRuntimeAdapters.reader(srcConn),
-			    org.openmrs.module.epts.etl.connector.jdbc.JdbcConnectorRuntimeAdapters.writer(dstConn));
-		}
-		
-		searchClauses.addToClauses("consistent = 1");
-		
-		return searchClauses;
-	}
-	
-	@Override
-	public int countAllRecords(OperationController<EtlDatabaseObject> controller, Connection conn) throws DBException {
-		ExportSearchParams auxSearchParams = new ExportSearchParams(getRelatedEngine(),
-		        this.getThreadRecordIntervalsManager());
-		
-		auxSearchParams.selectAllRecords = true;
-		
-		return SearchParamsDAO.countAll(auxSearchParams, null, conn);
-	}
-	
-	@Override
-	public synchronized int countNotProcessedRecords(OperationController<EtlDatabaseObject> controller, Connection conn)
-	        throws DBException {
-		ThreadRecordIntervalsManager<EtlDatabaseObject> bkpLimits = this.getThreadRecordIntervalsManager();
-		
-		this.removeLimits();
-		
-		int count = SearchParamsDAO.countAll(this, null, conn);
-		
-		this.setThreadRecordIntervalsManager(bkpLimits);
-		
-		return count;
-	}
-	
+
 	@Override
 	protected VOLoaderHelper getLoaderHealper() {
 		// TODO Auto-generated method stub
 		return null;
 	}
-	
+
+	@Override
+	public SearchClauses<EtlDatabaseObject> generateSearchClauses(IntervalExtremeRecord limits,
+			EtlDatabaseObject parentObject, List<EtlDatabaseObject> auxDataSourceObjects, Connection srcConn,
+			Connection dstConn) throws DBException {
+		SearchClauses<EtlDatabaseObject> searchClauses = new SearchClauses<EtlDatabaseObject>(this);
+
+		AbstractTableConfiguration tableInfo = this.getJdbcPrimaryDataSource();
+
+		searchClauses.addColumnToSelect(tableInfo.generateFullAliasedSelectColumns());
+		searchClauses.addToClauseFrom(tableInfo.generateSelectFromClauseContent());
+
+		searchClauses.addToClauseFrom("inner join " + tableInfo.generateFullSrcStageTableName()
+				+ " on record_origin_id  = " + tableInfo.getPrimaryKey());
+
+		if (!this.selectAllRecords) {
+			super.tryToAddLimits(limits, searchClauses);
+			super.tryToAddExtraConditionForExport(searchClauses, parentObject, auxDataSourceObjects,
+					DbmsType.determineFromConnection(srcConn),
+					org.openmrs.module.epts.etl.connector.jdbc.JdbcConnectorRuntimeAdapters.reader(srcConn),
+					org.openmrs.module.epts.etl.connector.jdbc.JdbcConnectorRuntimeAdapters.writer(dstConn));
+		}
+
+		searchClauses.addToClauses("consistent = 1");
+
+		return searchClauses;
+	}
+
+	@Override
+	public int countAllRecords(OperationController<EtlDatabaseObject> controller, Connection conn) throws DBException {
+		ExportSearchParams auxSearchParams = new ExportSearchParams(this.getRelatedEngine(),
+				this.getThreadRecordIntervalsManager());
+
+		auxSearchParams.selectAllRecords = true;
+
+		return SearchParamsDAO.countAll(auxSearchParams, null, conn);
+	}
+
+	@Override
+	public synchronized int countNotProcessedRecords(OperationController<EtlDatabaseObject> controller, Connection conn)
+			throws DBException {
+		ThreadRecordIntervalsManager<EtlDatabaseObject> bkpLimits = this.getThreadRecordIntervalsManager();
+		int count;
+
+		this.removeLimits();
+
+		count = SearchParamsDAO.countAll(this, null, conn);
+
+		this.setThreadRecordIntervalsManager(bkpLimits);
+
+		return count;
+	}
+
 	@Override
 	public AbstractEtlSearchParams<EtlDatabaseObject> cloneMe() {
 		// TODO Auto-generated method stub
 		return null;
 	}
-	
+
 	@Override
 	public String generateDestinationExclusionClause(Connection srcConn, Connection dstConn) throws DBException {
 		// TODO Auto-generated method stub

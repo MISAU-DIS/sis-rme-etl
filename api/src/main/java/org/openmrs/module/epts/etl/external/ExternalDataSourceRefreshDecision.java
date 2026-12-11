@@ -3,7 +3,8 @@ package org.openmrs.module.epts.etl.external;
 import org.openmrs.module.epts.etl.conf.types.ExternalDataSourceRefreshStrategy;
 
 /**
- * What must be done with the local table of an external data source when the process starts.
+ * What must be done with the local table of an external data source when the
+ * process starts.
  */
 public enum ExternalDataSourceRefreshDecision {
 	// @formatter:off
@@ -30,17 +31,21 @@ public enum ExternalDataSourceRefreshDecision {
 	}
 
 	public boolean isRefresh() {
-		return refresh;
+		return this.refresh;
 	}
 
 	/**
-	 * @param strategy the refresh strategy
-	 * @param maxAgeSeconds the max age (for {@link ExternalDataSourceRefreshStrategy#MAX_AGE})
-	 * @param alreadyRefreshedOnRun if the data source was already materialized on the current run
-	 * @param tableExists if the local table exists
-	 * @param storedHash the definition hash of the last refresh (null if there is no record)
-	 * @param currentHash the current definition hash
-	 * @param ageSeconds seconds since the last refresh (null if there is no record)
+	 * @param strategy              the refresh strategy
+	 * @param maxAgeSeconds         the max age (for
+	 *                              {@link ExternalDataSourceRefreshStrategy#MAX_AGE})
+	 * @param alreadyRefreshedOnRun if the data source was already materialized on
+	 *                              the current run
+	 * @param tableExists           if the local table exists
+	 * @param storedHash            the definition hash of the last refresh (null if
+	 *                              there is no record)
+	 * @param currentHash           the current definition hash
+	 * @param ageSeconds            seconds since the last refresh (null if there is
+	 *                              no record)
 	 */
 	public static ExternalDataSourceRefreshDecision decide(ExternalDataSourceRefreshStrategy strategy,
 			Integer maxAgeSeconds, boolean alreadyRefreshedOnRun, boolean tableExists, String storedHash,
@@ -59,18 +64,21 @@ public enum ExternalDataSourceRefreshDecision {
 		}
 
 		switch (strategy) {
-			case ON_PROCESS_START:
-				return REFRESH_ON_PROCESS_START;
-			case IF_MISSING:
-				return SKIP_UP_TO_DATE;
-			case MAX_AGE:
-				if (storedHash == null || ageSeconds == null) {
-					return REFRESH_NO_STATE;
-				}
+		case ON_PROCESS_START:
+			return REFRESH_ON_PROCESS_START;
 
-				return maxAgeSeconds != null && ageSeconds > maxAgeSeconds ? REFRESH_EXPIRED : SKIP_UP_TO_DATE;
-			default:
-				throw new IllegalArgumentException("Unsupported refresh strategy: " + strategy);
+		case IF_MISSING:
+			return SKIP_UP_TO_DATE;
+
+		case MAX_AGE:
+			if (storedHash == null || ageSeconds == null) {
+				return REFRESH_NO_STATE;
+			}
+
+			return maxAgeSeconds != null && ageSeconds > maxAgeSeconds ? REFRESH_EXPIRED : SKIP_UP_TO_DATE;
+
+		default:
+			throw new IllegalArgumentException("Unsupported refresh strategy: " + strategy);
 		}
 	}
 }

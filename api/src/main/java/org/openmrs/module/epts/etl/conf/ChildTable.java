@@ -25,37 +25,17 @@ public class ChildTable extends AbstractRelatedTable {
 		super(tableName, refCode);
 	}
 
-	public static ChildTable init(String tableName, String refCoString, TableConfiguration parent) {
-		ChildTable c = new ChildTable(tableName, refCoString);
-
-		c.setParentTableConf(parent);
-
-		// A child discovered from JDBC metadata lives on the same ETL side and
-		// connector resource as the parent it references.
-		if (parent != null) {
-			if (parent.getEtlSide() != null) {
-				c.setEtlSide(parent.getEtlSide());
-			}
-
-			if (parent.getResolvedResource() != null) {
-				c.setResolvedResource(parent.getResolvedResource());
-			}
-		}
-
-		return c;
-	}
-
-	@Override
-	public EtlConfiguration getRelatedEtlConf() {
-		return parentTableConf.getRelatedEtlConf();
-	}
-
 	public TableConfiguration getParentTableConf() {
-		return parentTableConf;
+		return this.parentTableConf;
 	}
 
 	public void setParentTableConf(TableConfiguration parentTableConf) {
 		this.parentTableConf = parentTableConf;
+	}
+
+	@Override
+	public EtlConfiguration getRelatedEtlConf() {
+		return this.parentTableConf.getRelatedEtlConf();
 	}
 
 	@Override
@@ -68,12 +48,24 @@ public class ChildTable extends AbstractRelatedTable {
 		return this.parentTableConf.getRelatedConnInfo();
 	}
 
+	@Override
+	public TableConfiguration getRelatedTabConf() {
+		return this.parentTableConf;
+	}
+
+	@Override
+	public void setRelatedTabConf(TableConfiguration relatedTabConf) {
+		this.parentTableConf = relatedTabConf;
+	}
+
 	public Boolean isSharedPk() {
+
 		if (this.getSharePkWith() == null) {
 			return false_();
 		} else if (utilities.listHasElement(this.getParentRefInfo())) {
 
 			for (ParentTable parent : this.getParentRefInfo()) {
+
 				if (parent.equals(this.parentTableConf.getSharedKeyRefInfo(null))) {
 					return true_();
 				}
@@ -100,26 +92,19 @@ public class ChildTable extends AbstractRelatedTable {
 		String conditionFields = "";
 
 		for (int i = 0; i < this.getRefMapping().size(); i++) {
-			if (i > 0)
-				conditionFields += " AND ";
+			RefMapping field;
 
-			RefMapping field = this.getRefMapping().get(i);
+			if (i > 0) {
+				conditionFields += " AND ";
+			}
+
+			field = this.getRefMapping().get(i);
 
 			conditionFields += this.getTableAlias() + "." + field.getChildFieldName() + " = "
-					+ getRelatedTabConf().getTableAlias() + "." + field.getParentFieldName();
+					+ this.getRelatedTabConf().getTableAlias() + "." + field.getParentFieldName();
 		}
 
 		return conditionFields;
-	}
-
-	@Override
-	public TableConfiguration getRelatedTabConf() {
-		return this.parentTableConf;
-	}
-
-	@Override
-	public void setRelatedTabConf(TableConfiguration relatedTabConf) {
-		this.parentTableConf = relatedTabConf;
 	}
 
 	@Override
@@ -129,10 +114,11 @@ public class ChildTable extends AbstractRelatedTable {
 
 		str += this.hasRelated() ? " Child of " + this.getRelatedTabConf().getFullTableDescription() : "";
 
-		if (hasMapping()) {
+		if (this.hasMapping()) {
 			str += ": ";
 
 			for (RefMapping map : this.getRefMapping()) {
+
 				if (utilities.stringHasValue(str)) {
 					str += ",";
 				}
@@ -150,5 +136,26 @@ public class ChildTable extends AbstractRelatedTable {
 
 	@Override
 	public void tryToReplacePlaceholdersOnOwnElements(EtlDatabaseObject schemaInfoSrc) {
+	}
+
+	public static ChildTable init(String tableName, String refCoString, TableConfiguration parent) {
+		ChildTable c = new ChildTable(tableName, refCoString);
+
+		c.setParentTableConf(parent);
+
+		// A child discovered from JDBC metadata lives on the same ETL side and
+		// connector resource as the parent it references.
+		if (parent != null) {
+
+			if (parent.getEtlSide() != null) {
+				c.setEtlSide(parent.getEtlSide());
+			}
+
+			if (parent.getResolvedResource() != null) {
+				c.setResolvedResource(parent.getResolvedResource());
+			}
+		}
+
+		return c;
 	}
 }

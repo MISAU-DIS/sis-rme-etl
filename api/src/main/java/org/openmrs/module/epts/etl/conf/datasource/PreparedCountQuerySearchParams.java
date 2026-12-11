@@ -29,20 +29,20 @@ public class PreparedCountQuerySearchParams extends AbstractEtlSearchParams<EtlD
 	}
 
 	public PreparedQuery getPreparedQuery() {
-		return preparedQuery;
+		return this.preparedQuery;
 	}
 
 	public TableConfiguration getMainTableConf() {
-		return getPreparedQuery().getCountFunctionInfo().getMainTable();
-	}
-
-	@Override
-	public AbstractEtlSearchParams<EtlDatabaseObject> cloneMe() {
-		return null;
+		return this.getPreparedQuery().getCountFunctionInfo().getMainTable();
 	}
 
 	@Override
 	protected VOLoaderHelper getLoaderHealper() {
+		return null;
+	}
+
+	@Override
+	public AbstractEtlSearchParams<EtlDatabaseObject> cloneMe() {
 		return null;
 	}
 
@@ -57,17 +57,19 @@ public class PreparedCountQuerySearchParams extends AbstractEtlSearchParams<EtlD
 			Connection dstConn) throws DBException {
 
 		SearchClauses<EtlDatabaseObject> searchClauses = new SearchClauses<EtlDatabaseObject>(this);
+		PreparedQueryInfo pq;
+		TableConfiguration tabConf;
 
 		searchClauses.addColumnToSelect("1");
 
-		PreparedQueryInfo pq = this.getPreparedQuery().generatePreparedQuery(
+		pq = this.getPreparedQuery().generatePreparedQuery(
 				((OpenConnection) srcConn).getDbConnInfo().getRelatedEtlConf(), null, parentObject, parentObject,
 				auxDataSourceObjects, srcConn);
 
 		searchClauses.addToClauseFrom(SQLUtilities.extractFromClauseOnSqlSelectQuery(pq.getPreparedQuery()));
 		searchClauses.addToClauses(SQLUtilities.extractWhereClauseInASelectQuery(pq.getPreparedQuery()));
 
-		TableConfiguration tabConf = this.getPreparedQuery().getCountFunctionInfo().getMainTable();
+		tabConf = this.getPreparedQuery().getCountFunctionInfo().getMainTable();
 
 		searchClauses.addToClauses(tabConf.getTableAlias() + "." + tabConf.getPrimaryKey().retrieveSimpleKeyColumnName()
 				+ " between ? and ?");

@@ -101,6 +101,8 @@ import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
  */
 public class MappingFieldTransformer extends AbstractEtlFieldTransformer {
 
+	private static final Map<String, MappingFieldTransformer> INSTANCES = new ConcurrentHashMap<>();
+
 	private String mappingTable;
 
 	private String mappingSrcField;
@@ -113,8 +115,6 @@ public class MappingFieldTransformer extends AbstractEtlFieldTransformer {
 
 	private volatile TableConfiguration tableConfig;
 
-	private static final Map<String, MappingFieldTransformer> INSTANCES = new ConcurrentHashMap<>();
-
 	private volatile Map<String, Object> mappingCache;
 
 	private final Object lock = new Object();
@@ -125,44 +125,52 @@ public class MappingFieldTransformer extends AbstractEtlFieldTransformer {
 		super(parameters, relatedEtlTransformTarget, field);
 	}
 
+	public String getMappingTable() {
+		return this.mappingTable;
+	}
+
 	@Override
 	protected void loadParameters()
 			throws InvalidDataSourceOnFieldDefifitionException, FieldAvaliableInMultipleDataSources, DBException {
 
-		this.onMissing = ActionOnEtlIssue.ABORT_PROCESS;
-		this.mappingTable = parameters.get(0).toString();
-		this.mappingSrcField = parameters.get(1).toString();
-		this.mappingDstField = parameters.get(2).toString();
+		List<String> rawParameterDefinitions;
 
-		List<String> rawParameterDefinitions = parameters.size() > 3 ? parameters.subList(3, parameters.size()).stream()
-				.map(Object::toString).collect(java.util.stream.Collectors.toList()) : null;
+		this.onMissing = ActionOnEtlIssue.ABORT_PROCESS;
+		this.mappingTable = super.parameters.get(0).toString();
+		this.mappingSrcField = super.parameters.get(1).toString();
+		this.mappingDstField = super.parameters.get(2).toString();
+
+		rawParameterDefinitions = super.parameters.size() > 3 ? super.parameters.subList(3, super.parameters.size())
+				.stream().map(Object::toString).collect(java.util.stream.Collectors.toList()) : null;
 
 		if (utilities.listHasElement(rawParameterDefinitions)) {
 
 			for (String fieldData : rawParameterDefinitions) {
 				String[] mapping = fieldData.split(":", 2);
+				String paramName;
+				String paramValue;
 
 				if (mapping.length != 2) {
 					throw new EtlExceptionImpl(
-							"Wrong format for conditional parameters within the tranformer " + getTransformerDsc()
+							"Wrong format for conditional parameters within the tranformer " + super.getTransformerDsc()
 									+ "\n" + "Each object param must be specified as paramName:paramValue");
 				}
 
-				String paramName = mapping[0];
-				String paramValue = mapping[1];
+				paramName = mapping[0];
+				paramValue = mapping[1];
 
 				if (!utilities.stringHasValue(paramValue)) {
 					throw new EtlExceptionImpl("The paramValue for parameter " + paramName
-							+ " has no value on transformer:  " + getTransformerDsc());
+							+ " has no value on transformer:  " + super.getTransformerDsc());
 				}
 
 				if (paramName.equals("input")) {
 
 					if (isTransformerExpression(paramValue)) {
-						this.input = FieldsMapping.fastCreateWithTransformer(relatedEtlTransformTarget,
-								field.getDstField(), paramValue);
+						this.input = FieldsMapping.fastCreateWithTransformer(super.relatedEtlTransformTarget,
+								super.field.getDstField(), paramValue);
 					} else {
-						this.input = FieldsMapping.fastCreate(relatedEtlTransformTarget, paramValue);
+						this.input = FieldsMapping.fastCreate(super.relatedEtlTransformTarget, paramValue);
 					}
 				} else if (paramName.equals("extra_condition")) {
 					this.extraCondition = paramValue;
@@ -172,12 +180,12 @@ public class MappingFieldTransformer extends AbstractEtlFieldTransformer {
 						this.onMissing = ActionOnEtlIssue.valueOf(paramValue.toUpperCase());
 					} catch (Exception e) {
 						throw new EtlExceptionImpl("Unsupported value (" + paramValue + ") for parameter " + paramName
-								+ " on transformer:  " + getTransformerDsc());
+								+ " on transformer:  " + super.getTransformerDsc());
 					}
 
 				} else {
 					throw new ForbiddenOperationException(
-							"Unsupported parameter " + paramName + " on transformer:  " + getTransformerDsc());
+							"Unsupported parameter " + paramName + " on transformer:  " + super.getTransformerDsc());
 				}
 			}
 		}
@@ -190,13 +198,16 @@ public class MappingFieldTransformer extends AbstractEtlFieldTransformer {
 	private void buildMappingCache(List<EtlDatabaseObject> additionalSrcObjects, Connection srcConn)
 			throws DBException {
 
-		if (mappingCache == null) {
+		if (this.mappingCache == null) {
 
-			synchronized (lock) {
+			synchronized (this.lock) {
 
-				if (mappingCache == null) {
+				if (this.mappingCache == null) {
 
-					this.tableConfig = new GenericTableConfiguration(mappingTable,
+					List<EtlDatabaseObject> rows;
+					Map<String, Object> cache;
+
+					this.tableConfig = new GenericTableConfiguration(this.mappingTable,
 							additionalSrcObjects.get(0).getRelatedConfiguration().requireRelatedTableConf());
 					this.tableConfig.setEtlSide(EtlSide.SRC);
 
@@ -209,10 +220,10 @@ public class MappingFieldTransformer extends AbstractEtlFieldTransformer {
 						throw e;
 					}
 
-					List<EtlDatabaseObject> rows = this.tableConfig.searchRecords(null, null, null,
+					rows = this.tableConfig.searchRecords(null, null, null,
 							JdbcConnectorRuntimeAdapters.reader(srcConn));
 
-					Map<String, Object> cache = new HashMap<>();
+					cache = new HashMap<>();
 
 					for (EtlDatabaseObject obj : rows) {
 
@@ -231,8 +242,101 @@ public class MappingFieldTransformer extends AbstractEtlFieldTransformer {
 
 	}
 
-	public String getMappingTable() {
-		return mappingTable;
+	@Override
+	public FieldTransformingInfo transform(EtlProcessor processor, EtlDatabaseObject srcObject,
+			EtlDatabaseObject transformedRecord, List<EtlDatabaseObject> additionalSrcObjects, TransformableField field,
+			org.openmrs.module.epts.etl.connector.capability.ConnectorRecordReader<?> reader,
+			org.openmrs.module.epts.etl.connector.capability.ConnectorRecordWriter<?> writer)
+			throws DBException, EtlTransformationException {
+		Connection srcConn = reader.unwrap(Connection.class);
+
+		super.traceTransformationInitialization(field);
+
+		try {
+
+			Object valueToTransform = null;
+			FieldTransformingInfo transformingInfo = null;
+			String srcValueWithParamsReplaced;
+			Object dstValue;
+
+			if (additionalSrcObjects == null || additionalSrcObjects.isEmpty()) {
+				throw new EtlExceptionImpl("MappingFieldTransformer requires at least one source object.");
+			}
+
+			this.buildMappingCache(additionalSrcObjects, srcConn);
+
+			if (this.hasInput()) {
+				transformingInfo = this.input.getTransformerInstance().transform(processor, srcObject,
+						transformedRecord, additionalSrcObjects, this.input, reader, writer);
+
+				try {
+					valueToTransform = transformingInfo.getTransformedValue();
+				} catch (Exception e) {
+					throw e;
+				}
+
+			} else {
+				valueToTransform = field.getValueToTransform();
+			}
+
+			if (valueToTransform == null) {
+				return null;
+			}
+
+			srcValueWithParamsReplaced = EtlFieldTransformer
+					.tryToReplaceParametersOnSrcValue(field.getTransformationTargetObject().getRelatedEtlConf(),
+							additionalSrcObjects, valueToTransform)
+					.toString();
+
+			dstValue = this.mappingCache.get(srcValueWithParamsReplaced);
+
+			if (dstValue != null) {
+				transformingInfo = new FieldTransformingInfo(field, dstValue, null);
+
+				transformingInfo.setLoadedWithDefaultValue(true);
+
+				return transformingInfo;
+			} else if (this.onMissing().useInputOnMissingMapping()) {
+
+				if (transformingInfo != null) {
+					return transformingInfo;
+				} else {
+					transformingInfo = new FieldTransformingInfo(field, dstValue, null);
+
+					transformingInfo.setLoadedWithDefaultValue(true);
+
+					return transformingInfo;
+				}
+			}
+
+			if (field.getDefaultValue() == null) {
+
+				MissingMappingException e = new MissingMappingException(additionalSrcObjects.get(0),
+						field.getSrcField(), srcValueWithParamsReplaced, this, this.onMissing());
+
+				if (this.onMissing().abortProcess()) {
+					throw e;
+				}
+
+				if (this.onMissing().setToNull()) {
+					transformingInfo = new FieldTransformingInfo(field, dstValue, null);
+
+					transformingInfo.setLoadedWithDefaultValue(true);
+
+					return transformingInfo;
+				}
+
+				if (this.onMissing().markRecordAsFailed()) {
+					EtlInfo info = transformedRecord.getEtlInfo();
+
+					info.setExceptionOnEtl(e);
+				}
+			}
+		} finally {
+			super.traceTransformationFinalization(field);
+		}
+
+		return null;
 	}
 
 	public static MappingFieldTransformer getInstance(List<Object> parameters,
@@ -257,101 +361,6 @@ public class MappingFieldTransformer extends AbstractEtlFieldTransformer {
 					"MappingFieldTransformer requires at least 3 parameters: mapping_table, mapping_src_field and mapping_dst_field.");
 		}
 
-	}
-
-	@Override
-	public FieldTransformingInfo transform(EtlProcessor processor, EtlDatabaseObject srcObject,
-			EtlDatabaseObject transformedRecord, List<EtlDatabaseObject> additionalSrcObjects, TransformableField field,
-			org.openmrs.module.epts.etl.connector.capability.ConnectorRecordReader<?> reader,
-			org.openmrs.module.epts.etl.connector.capability.ConnectorRecordWriter<?> writer)
-			throws DBException, EtlTransformationException {
-		Connection srcConn = reader.unwrap(Connection.class);
-
-		traceTransformationInitialization(field);
-
-		try {
-
-			if (additionalSrcObjects == null || additionalSrcObjects.isEmpty()) {
-				throw new EtlExceptionImpl("MappingFieldTransformer requires at least one source object.");
-			}
-
-			buildMappingCache(additionalSrcObjects, srcConn);
-
-			Object valueToTransform = null;
-
-			FieldTransformingInfo transformingInfo = null;
-
-			if (this.hasInput()) {
-				transformingInfo = this.input.getTransformerInstance().transform(processor, srcObject,
-						transformedRecord, additionalSrcObjects, this.input, reader, writer);
-
-				try {
-					valueToTransform = transformingInfo.getTransformedValue();
-				} catch (Exception e) {
-					throw e;
-				}
-
-			} else {
-				valueToTransform = field.getValueToTransform();
-			}
-
-			if (valueToTransform == null)
-				return null;
-
-			String srcValueWithParamsReplaced = EtlFieldTransformer
-					.tryToReplaceParametersOnSrcValue(field.getTransformationTargetObject().getRelatedEtlConf(),
-							additionalSrcObjects, valueToTransform)
-					.toString();
-
-			Object dstValue = mappingCache.get(srcValueWithParamsReplaced);
-
-			if (dstValue != null) {
-				transformingInfo = new FieldTransformingInfo(field, dstValue, null);
-
-				transformingInfo.setLoadedWithDefaultValue(true);
-
-				return transformingInfo;
-			} else if (onMissing().useInputOnMissingMapping()) {
-
-				if (transformingInfo != null) {
-					return transformingInfo;
-				} else {
-					transformingInfo = new FieldTransformingInfo(field, dstValue, null);
-
-					transformingInfo.setLoadedWithDefaultValue(true);
-
-					return transformingInfo;
-				}
-			}
-
-			if (field.getDefaultValue() == null) {
-
-				MissingMappingException e = new MissingMappingException(additionalSrcObjects.get(0),
-						field.getSrcField(), srcValueWithParamsReplaced, this, this.onMissing());
-
-				if (onMissing().abortProcess()) {
-					throw e;
-				}
-
-				if (onMissing().setToNull()) {
-					transformingInfo = new FieldTransformingInfo(field, dstValue, null);
-
-					transformingInfo.setLoadedWithDefaultValue(true);
-
-					return transformingInfo;
-				}
-
-				if (onMissing().markRecordAsFailed()) {
-					EtlInfo info = transformedRecord.getEtlInfo();
-
-					info.setExceptionOnEtl(e);
-				}
-			}
-		} finally {
-			traceTransformationFinalization(field);
-		}
-
-		return null;
 	}
 
 }

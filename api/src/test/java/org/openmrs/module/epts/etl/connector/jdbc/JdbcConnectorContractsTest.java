@@ -29,8 +29,8 @@ class JdbcConnectorContractsTest {
 		assertEquals("etl-user", endpoint.getUserName());
 		assertEquals("secret", endpoint.getPassword());
 		assertTrue(endpoint.supports(ConnectorCapability.TRANSACTIONS));
-		assertTrue(endpoint.supportsAll(EnumSet.of(ConnectorCapability.READ,
-				ConnectorCapability.SCHEMA_DISCOVERY, ConnectorCapability.RELATIONAL_KEYS)));
+		assertTrue(endpoint.supportsAll(EnumSet.of(ConnectorCapability.READ, ConnectorCapability.SCHEMA_DISCOVERY,
+				ConnectorCapability.RELATIONAL_KEYS)));
 		assertFalse(endpoint.supports(ConnectorCapability.ACKNOWLEDGEMENT));
 		assertSame(connection, endpoint.unwrap(DBConnectionInfo.class));
 		assertFalse(endpoint.toString().contains("secret"));
@@ -40,10 +40,9 @@ class JdbcConnectorContractsTest {
 	void shouldReportMissingCapabilitiesBeforeAnOperationStarts() {
 		JdbcConnectorEndpoint endpoint = new JdbcConnectorEndpoint(new DBConnectionInfo());
 
-		UnsupportedConnectorCapabilityException error = assertThrows(
-				UnsupportedConnectorCapabilityException.class,
-				() -> endpoint.requireCapabilities(EnumSet.of(ConnectorCapability.READ,
-						ConnectorCapability.ACKNOWLEDGEMENT)));
+		UnsupportedConnectorCapabilityException error = assertThrows(UnsupportedConnectorCapabilityException.class,
+				() -> endpoint.requireCapabilities(
+						EnumSet.of(ConnectorCapability.READ, ConnectorCapability.ACKNOWLEDGEMENT)));
 
 		assertTrue(error.getMessage().contains("ACKNOWLEDGEMENT"));
 		assertFalse(error.getMessage().contains("READ,"));

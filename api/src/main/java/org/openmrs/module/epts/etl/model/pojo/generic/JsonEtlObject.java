@@ -29,6 +29,28 @@ public class JsonEtlObject extends AbstractDatabaseObject {
 	public JsonEtlObject() {
 	}
 
+	public JsonEtlObject(JsonSimpleOutputDataSource relatedConfiguration) {
+		this.setRelatedConfiguration(relatedConfiguration);
+	}
+
+	@Override
+	@JsonIgnore
+	public JsonSimpleOutputDataSource getRelatedConfiguration() {
+		return this.relatedConfiguration;
+	}
+
+	@Override
+	public void setRelatedConfiguration(EtlObjectConfiguration config) {
+
+		if (!(config instanceof JsonSimpleOutputDataSource)) {
+			throw new ForbiddenOperationException("The config must be a JsonOutputDataSource");
+		}
+
+		this.relatedConfiguration = (JsonSimpleOutputDataSource) config;
+
+		this.fields = this.getRelatedConfiguration().cloneFields(this);
+	}
+
 	@Override
 	public List<Field> getFields() {
 		return this.fields;
@@ -40,7 +62,7 @@ public class JsonEtlObject extends AbstractDatabaseObject {
 
 	@Override
 	public List<EtlDatabaseObject> getAuxLoadObject() {
-		return utilities.parseList(parents, EtlDatabaseObject.class);
+		return utilities.parseList(this.parents, EtlDatabaseObject.class);
 	}
 
 	@Override
@@ -61,116 +83,6 @@ public class JsonEtlObject extends AbstractDatabaseObject {
 
 	@Override
 	public void setSharedPkObj(EtlDatabaseObject sharedPkObj) {
-	}
-
-	public JsonEtlObject(JsonSimpleOutputDataSource relatedConfiguration) {
-		setRelatedConfiguration(relatedConfiguration);
-	}
-
-	@Override
-	public Object getFieldValue(String fieldName) {
-		String fieldNameInSnakeCase = utilities.parsetoSnakeCase(fieldName);
-		String fieldNameInCameCase = utilities.parseToCamelCase(fieldName);
-
-		try {
-			return utilities.getFieldValueOnFieldList(utilities.parseList(this.fields, Field.class),
-					fieldNameInSnakeCase);
-		} catch (ForbiddenOperationException e) {
-			return utilities.getFieldValueOnFieldList(utilities.parseList(this.fields, Field.class),
-					fieldNameInCameCase);
-		}
-	}
-
-	@SuppressWarnings("deprecation")
-	@Override
-	public void loadWithDefaultValues(Connection srcConn, Connection dstConn) throws DBException {
-		if (this.relatedConfiguration == null) {
-			throw new ForbiddenOperationException("The relatedConfiguration  is not set");
-		}
-
-		TableConfiguration conf = getRelatedConfiguration().requireRelatedTableConf();
-
-		for (Field f : this.fields) {
-			if (!f.allowNull()) {
-
-				ParentTable p = conf.getFieldIsRelatedParent(f);
-
-				if (p != null) {
-					EtlDatabaseObject defaultParent = null;
-
-					try {
-						if (!p.hasAlias()) {
-							p.tryToGenerateTableAlias(conf.getRelatedEtlConf());
-						}
-
-						if (!p.isFullLoaded()) {
-							p.fullLoad(dstConn);
-						}
-
-						defaultParent = p.getDefaultObject(dstConn);
-					} catch (Exception e) {
-						e.printStackTrace();
-					}
-
-					if (defaultParent == null) {
-						try {
-							defaultParent = conf.getEtlRecordClass().newInstance();
-							defaultParent.setRelatedConfiguration(p);
-
-							if (defaultParent.checkIfAllRelationshipCanBeresolved(conf, dstConn)) {
-								defaultParent = p.generateAndSaveDefaultObject(srcConn, dstConn);
-							} else {
-								throw new ForbiddenOperationException("There are recursive relationship between "
-										+ conf.getTableName() + " and " + p.getTableName()
-										+ " which cannot automatically resolved...! Please manual create default dstRecord for one of thise table using id '-1'");
-							}
-						} catch (InstantiationException | IllegalAccessException e) {
-							throw new RuntimeException(e);
-						}
-					}
-
-					this.changeParentValue(p, defaultParent);
-				} else {
-					f.loadWithDefaultValue();
-				}
-			}
-		}
-	}
-
-	@Override
-	public void setFieldValue(String fieldName, Object value) {
-		try {
-			super.setFieldValue(fieldName, value);
-		} catch (ForbiddenOperationException e) {
-		}
-
-		for (Field field : this.fields) {
-
-			if (field.getName().equals(fieldName) || field.getNameAsClassAtt().equals(fieldName)) {
-				field.setValue(value);
-
-				return;
-			}
-		}
-
-		throw new MissingFieldException(fieldName, this.getRelatedConfiguration());
-	}
-
-	@Override
-	public void setRelatedConfiguration(EtlObjectConfiguration config) {
-		if (!(config instanceof JsonSimpleOutputDataSource)) {
-			throw new ForbiddenOperationException("The config must be a JsonOutputDataSource");
-		}
-
-		this.relatedConfiguration = (JsonSimpleOutputDataSource) config;
-
-		this.fields = this.getRelatedConfiguration().cloneFields(this);
-	}
-
-	@Override
-	@JsonIgnore
-	public JsonSimpleOutputDataSource getRelatedConfiguration() {
-		return this.relatedConfiguration;
 	}
 
 	@Override
@@ -211,13 +123,7 @@ public class JsonEtlObject extends AbstractDatabaseObject {
 
 	@Override
 	@JsonIgnore
-	public String generateInsertValuesWithoutObjectId() {
-		throw new ForbiddenOperationException("Forbiden method!");
-	}
-
-	@Override
-	@JsonIgnore
-	public String generateInsertValuesWithObjectId() {
+	public String getInsertSQLQuestionMarksWithObjectId() {
 		throw new ForbiddenOperationException("Forbiden method!");
 	}
 
@@ -228,7 +134,7 @@ public class JsonEtlObject extends AbstractDatabaseObject {
 
 	@Override
 	@JsonIgnore
-	public String getInsertSQLQuestionMarksWithObjectId() {
+	public String getInsertSQLQuestionMarksWithoutObjectId() {
 		throw new ForbiddenOperationException("Forbiden method!");
 	}
 
@@ -239,7 +145,122 @@ public class JsonEtlObject extends AbstractDatabaseObject {
 
 	@Override
 	@JsonIgnore
-	public String getInsertSQLQuestionMarksWithoutObjectId() {
+	public String getObjectName() {
+		return this.generateTableName();
+	}
+
+	@Override
+	public void setParentToNull(ParentTableImpl refInfo) {
+
+		for (RefMapping map : refInfo.getRefMapping()) {
+			this.setFieldValue(map.getChildFieldName(), null);
+		}
+	}
+
+	@Override
+	public Object getFieldValue(String fieldName) {
+		String fieldNameInSnakeCase = utilities.parsetoSnakeCase(fieldName);
+		String fieldNameInCameCase = utilities.parseToCamelCase(fieldName);
+
+		try {
+			return utilities.getFieldValueOnFieldList(utilities.parseList(this.fields, Field.class),
+					fieldNameInSnakeCase);
+		} catch (ForbiddenOperationException e) {
+			return utilities.getFieldValueOnFieldList(utilities.parseList(this.fields, Field.class),
+					fieldNameInCameCase);
+		}
+	}
+
+	@SuppressWarnings("deprecation")
+	@Override
+	public void loadWithDefaultValues(Connection srcConn, Connection dstConn) throws DBException {
+		TableConfiguration conf;
+
+		if (this.relatedConfiguration == null) {
+			throw new ForbiddenOperationException("The relatedConfiguration  is not set");
+		}
+
+		conf = this.getRelatedConfiguration().requireRelatedTableConf();
+
+		for (Field f : this.fields) {
+
+			if (!f.allowNull()) {
+
+				ParentTable p = conf.getFieldIsRelatedParent(f);
+
+				if (p != null) {
+					EtlDatabaseObject defaultParent = null;
+
+					try {
+
+						if (!p.hasAlias()) {
+							p.tryToGenerateTableAlias(conf.getRelatedEtlConf());
+						}
+
+						if (!p.isFullLoaded()) {
+							p.fullLoad(dstConn);
+						}
+
+						defaultParent = p.getDefaultObject(dstConn);
+					} catch (Exception e) {
+						e.printStackTrace();
+					}
+
+					if (defaultParent == null) {
+
+						try {
+							defaultParent = conf.getEtlRecordClass().newInstance();
+							defaultParent.setRelatedConfiguration(p);
+
+							if (defaultParent.checkIfAllRelationshipCanBeresolved(conf, dstConn)) {
+								defaultParent = p.generateAndSaveDefaultObject(srcConn, dstConn);
+							} else {
+								throw new ForbiddenOperationException("There are recursive relationship between "
+										+ conf.getTableName() + " and " + p.getTableName()
+										+ " which cannot automatically resolved...! Please manual create default dstRecord for one of thise table using id '-1'");
+							}
+						} catch (InstantiationException | IllegalAccessException e) {
+							throw new RuntimeException(e);
+						}
+					}
+
+					this.changeParentValue(p, defaultParent);
+				} else {
+					f.loadWithDefaultValue();
+				}
+			}
+		}
+	}
+
+	@Override
+	public void setFieldValue(String fieldName, Object value) {
+
+		try {
+			super.setFieldValue(fieldName, value);
+		} catch (ForbiddenOperationException e) {
+		}
+
+		for (Field field : this.fields) {
+
+			if (field.getName().equals(fieldName) || field.getNameAsClassAtt().equals(fieldName)) {
+				field.setValue(value);
+
+				return;
+			}
+		}
+
+		throw new MissingFieldException(fieldName, this.getRelatedConfiguration());
+	}
+
+	@Override
+	@JsonIgnore
+	public String generateInsertValuesWithoutObjectId() {
+		throw new ForbiddenOperationException("Forbiden method!");
+	}
+
+	@Override
+	@JsonIgnore
+	public String generateInsertValuesWithObjectId() {
 		throw new ForbiddenOperationException("Forbiden method!");
 	}
 
@@ -252,12 +273,12 @@ public class JsonEtlObject extends AbstractDatabaseObject {
 	@Override
 	@JsonIgnore
 	public boolean hasParents() {
-		return hasAuxLoadObject();
+		return this.hasAuxLoadObject();
 	}
 
 	@Override
 	public Object getParentValue(String parentFieldName) {
-		return getFieldValue(parentFieldName);
+		return this.getFieldValue(parentFieldName);
 	}
 
 	@Override
@@ -267,38 +288,14 @@ public class JsonEtlObject extends AbstractDatabaseObject {
 	}
 
 	@Override
-	@JsonIgnore
-	public String getObjectName() {
-		return this.generateTableName();
-	}
-
-	public static JsonEtlObject fastCreate(JsonSimpleOutputDataSource etlConf, List<Field> fields) {
-		JsonEtlObject obj = new JsonEtlObject(etlConf);
-		obj.setFields(fields != null ? fields : new ArrayList<>());
-
-		for (Field f : etlConf.getFields()) {
-			if (!utilities.listHasElement(fields) || !obj.contaisField(f.getName())) {
-				obj.getFields().add(Field.fastCreateField(f.getName()));
-			}
-		}
-
-		return obj;
-	}
-
-	@Override
-	public void setParentToNull(ParentTableImpl refInfo) {
-		for (RefMapping map : refInfo.getRefMapping()) {
-			setFieldValue(map.getChildFieldName(), null);
-		}
-	}
-
-	@Override
 	public void changeParentValue(ParentTable refInfo, EtlDatabaseObject newParent) {
+
 		for (RefMapping map : refInfo.getRefMapping()) {
 			String parentFieldName = map.getParentFieldName();
 			String childFieldName = map.getChildFieldName();
 
 			Object parentValue = newParent.getFieldValue(parentFieldName);
+
 			this.setFieldValue(childFieldName, parentValue);
 		}
 
@@ -316,6 +313,7 @@ public class JsonEtlObject extends AbstractDatabaseObject {
 		TableConfiguration relatedTable = this.relatedConfiguration != null
 				? this.relatedConfiguration.retrieveRelatedTableConf()
 				: null;
+
 		if (relatedTable != null) {
 			tableNameAlias = relatedTable.getTableAlias();
 		}
@@ -338,19 +336,21 @@ public class JsonEtlObject extends AbstractDatabaseObject {
 		super.setObjectId(objectId);
 
 		for (Key key : objectId.getFields()) {
-			setFieldValue(key.getName(), key.getValue());
+			this.setFieldValue(key.getName(), key.getValue());
 		}
 
 	}
 
 	@Override
 	public void tryToReplaceFieldValueWithKeyValue(Key k) {
+
 		if (this.hasFields()) {
 			utilities.updateOnArray(this.getFields(), k, k);
 		}
 	}
 
 	public void addParent(JsonEtlObject parent) {
+
 		if (this.parents == null) {
 			this.parents = new ArrayList<>();
 		}
@@ -361,6 +361,21 @@ public class JsonEtlObject extends AbstractDatabaseObject {
 	@Override
 	public EtlDatabaseObject createACopy() {
 		throw new ForbiddenOperationException("Forbiden method!");
+	}
+
+	public static JsonEtlObject fastCreate(JsonSimpleOutputDataSource etlConf, List<Field> fields) {
+		JsonEtlObject obj = new JsonEtlObject(etlConf);
+
+		obj.setFields(fields != null ? fields : new ArrayList<>());
+
+		for (Field f : etlConf.getFields()) {
+
+			if (!utilities.listHasElement(fields) || !obj.contaisField(f.getName())) {
+				obj.getFields().add(Field.fastCreateField(f.getName()));
+			}
+		}
+
+		return obj;
 	}
 
 }

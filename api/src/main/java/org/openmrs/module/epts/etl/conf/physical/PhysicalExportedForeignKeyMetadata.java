@@ -30,29 +30,52 @@ public final class PhysicalExportedForeignKeyMetadata {
 				: Collections.unmodifiableList(new ArrayList<>(mappings));
 	}
 
-	public String getName() { return name; }
-	public String getChildCatalog() { return childCatalog; }
-	public String getChildSchema() { return childSchema; }
-	public String getChildTable() { return childTable; }
-	public List<PhysicalForeignKeyMetadata.PhysicalForeignKeyMapping> getMappings() { return mappings; }
+	public String getName() {
+		return this.name;
+	}
 
-	@Override
-	public boolean equals(Object object) {
-		if (this == object) return true;
-		if (!(object instanceof PhysicalExportedForeignKeyMetadata)) return false;
-		PhysicalExportedForeignKeyMetadata other = (PhysicalExportedForeignKeyMetadata) object;
-		return Objects.equals(name, other.name) && Objects.equals(childCatalog, other.childCatalog)
-				&& Objects.equals(childSchema, other.childSchema) && Objects.equals(childTable, other.childTable)
-				&& Objects.equals(mappings, other.mappings);
+	public String getChildCatalog() {
+		return this.childCatalog;
+	}
+
+	public String getChildSchema() {
+		return this.childSchema;
+	}
+
+	public String getChildTable() {
+		return this.childTable;
+	}
+
+	public List<PhysicalForeignKeyMetadata.PhysicalForeignKeyMapping> getMappings() {
+		return this.mappings;
 	}
 
 	@Override
-	public int hashCode() { return Objects.hash(name, childCatalog, childSchema, childTable, mappings); }
+	public boolean equals(Object object) {
+		PhysicalExportedForeignKeyMetadata other;
+
+		if (this == object) {
+			return true;
+		}
+
+		if (!(object instanceof PhysicalExportedForeignKeyMetadata)) {
+			return false;
+		}
+		other = (PhysicalExportedForeignKeyMetadata) object;
+		return Objects.equals(this.name, other.name) && Objects.equals(this.childCatalog, other.childCatalog)
+				&& Objects.equals(this.childSchema, other.childSchema)
+				&& Objects.equals(this.childTable, other.childTable) && Objects.equals(this.mappings, other.mappings);
+	}
+
+	@Override
+	public int hashCode() {
+		return Objects.hash(this.name, this.childCatalog, this.childSchema, this.childTable, this.mappings);
+	}
 
 	@Override
 	public String toString() {
-		return "PhysicalExportedForeignKeyMetadata{name='" + name + "', childCatalog='" + childCatalog
-				+ "', childSchema='" + childSchema + "', childTable='" + childTable + "', mappings=" + mappings
-				+ "}";
+		return "PhysicalExportedForeignKeyMetadata{name='" + this.name + "', childCatalog='" + this.childCatalog
+				+ "', childSchema='" + this.childSchema + "', childTable='" + this.childTable + "', mappings="
+				+ this.mappings + "}";
 	}
 }

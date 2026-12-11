@@ -7,15 +7,15 @@ import org.openmrs.module.epts.etl.etl.processor.EtlProcessor;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
 
 public class DetectMIssingRecordsProcessor extends EtlProcessor {
-	
+
 	public DetectMIssingRecordsProcessor(Engine<EtlDatabaseObject> monitor, IntervalExtremeRecord limits,
-	    boolean runningInConcurrency) {
+			boolean runningInConcurrency) {
 		super(monitor, limits, runningInConcurrency);
 	}
-	
+
 	@Override
 	public DetectMissingRecordsController getRelatedOperationController() {
 		return (DetectMissingRecordsController) super.getRelatedOperationController();
 	}
-	
+
 }

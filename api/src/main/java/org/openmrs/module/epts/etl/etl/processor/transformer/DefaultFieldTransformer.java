@@ -48,16 +48,6 @@ public class DefaultFieldTransformer extends AbstractEtlFieldTransformer {
 		super(parameters, relatedEtlTransformTarget, field);
 	}
 
-	public static DefaultFieldTransformer getInstance(List<Object> parameters,
-			EtlTransformTarget relatedEtlTransformTarget, TransformableField field) {
-
-		if (INSTANCE == null) {
-			INSTANCE = new DefaultFieldTransformer(parameters, relatedEtlTransformTarget, field);
-		}
-
-		return INSTANCE;
-	}
-
 	@Override
 	public FieldTransformingInfo transform(EtlProcessor processor, EtlDatabaseObject srcObject,
 			EtlDatabaseObject transformedRecord, List<EtlDatabaseObject> additionalSrcObjects,
@@ -67,6 +57,7 @@ public class DefaultFieldTransformer extends AbstractEtlFieldTransformer {
 			throws DBException, EtlTransformationException {
 
 		List<EtlDatabaseObject> availableObjects = new ArrayList<>();
+		FieldTransformingInfo transformingInfo;
 
 		if (srcObject != null) {
 			availableObjects.add(srcObject);
@@ -76,15 +67,16 @@ public class DefaultFieldTransformer extends AbstractEtlFieldTransformer {
 			availableObjects.addAll(additionalSrcObjects);
 		}
 
-		availableObjects.addAll(retrievePreviousDestinationRecordsUsableAsDataSource(srcObject, transformedRecord));
+		availableObjects
+				.addAll(this.retrievePreviousDestinationRecordsUsableAsDataSource(srcObject, transformedRecord));
 
-		FieldTransformingInfo transformingInfo = tryResolveFromAvailableObjects(field, availableObjects);
+		transformingInfo = this.tryResolveFromAvailableObjects(field, availableObjects);
 
 		if (transformingInfo != null) {
 			return transformingInfo;
 		}
 
-		return handleValueNotFound(srcObject, transformedRecord, field);
+		return super.handleValueNotFound(srcObject, transformedRecord, field);
 	}
 
 	private List<EtlDatabaseObject> retrievePreviousDestinationRecordsUsableAsDataSource(EtlDatabaseObject srcObject,
@@ -135,6 +127,10 @@ public class DefaultFieldTransformer extends AbstractEtlFieldTransformer {
 
 		for (EtlDatabaseObject obj : availableObjects) {
 
+			FieldValueResolution resolved;
+			Field srcField;
+			Object value;
+
 			if (obj == null || obj.getRelatedConfiguration() == null) {
 				continue;
 			}
@@ -144,14 +140,14 @@ public class DefaultFieldTransformer extends AbstractEtlFieldTransformer {
 				continue;
 			}
 
-			FieldValueResolution resolved = tryResolveFieldValue(obj, field);
+			resolved = this.tryResolveFieldValue(obj, field);
 
 			if (resolved == null) {
 				continue;
 			}
 
-			Field srcField = resolved.field;
-			Object value = resolved.value;
+			srcField = resolved.field;
+			value = resolved.value;
 
 			if (srcField.getTransformingInfo() != null && srcField.getTransformingInfo().getTransformedValue() != null
 					&& srcField.getTransformingInfo().getTransformedValue().equals(value)) {
@@ -174,6 +170,7 @@ public class DefaultFieldTransformer extends AbstractEtlFieldTransformer {
 		String[] candidateNames = { originalName, snakeName, camelName };
 
 		for (String candidate : candidateNames) {
+
 			try {
 				Field srcField = obj.getField(candidate);
 				Object value = obj.getFieldValue(candidate);
@@ -185,6 +182,16 @@ public class DefaultFieldTransformer extends AbstractEtlFieldTransformer {
 		}
 
 		return null;
+	}
+
+	public static DefaultFieldTransformer getInstance(List<Object> parameters,
+			EtlTransformTarget relatedEtlTransformTarget, TransformableField field) {
+
+		if (INSTANCE == null) {
+			INSTANCE = new DefaultFieldTransformer(parameters, relatedEtlTransformTarget, field);
+		}
+
+		return INSTANCE;
 	}
 
 	private static class FieldValueResolution {

@@ -14,17 +14,22 @@ public final class PhysicalTableMetadata {
 	public static final int CURRENT_FORMAT_VERSION = 2;
 
 	private final int formatVersion;
+
 	private final PhysicalTableKey key;
+
 	private final List<PhysicalColumnMetadata> columns;
+
 	private final PhysicalKeyMetadata primaryKey;
+
 	private final List<PhysicalKeyMetadata> uniqueKeys;
+
 	private final List<PhysicalForeignKeyMetadata> importedForeignKeys;
+
 	private final List<PhysicalExportedForeignKeyMetadata> exportedForeignKeys;
 
 	@JsonCreator
 	public PhysicalTableMetadata(@JsonProperty("formatVersion") int formatVersion,
-			@JsonProperty("key") PhysicalTableKey key,
-			@JsonProperty("columns") List<PhysicalColumnMetadata> columns,
+			@JsonProperty("key") PhysicalTableKey key, @JsonProperty("columns") List<PhysicalColumnMetadata> columns,
 			@JsonProperty("primaryKey") PhysicalKeyMetadata primaryKey,
 			@JsonProperty("uniqueKeys") List<PhysicalKeyMetadata> uniqueKeys,
 			@JsonProperty("importedForeignKeys") List<PhysicalForeignKeyMetadata> importedForeignKeys,
@@ -52,41 +57,68 @@ public final class PhysicalTableMetadata {
 		this(CURRENT_FORMAT_VERSION, key, columns, primaryKey, uniqueKeys, importedForeignKeys, exportedForeignKeys);
 	}
 
-	private static <T> List<T> immutable(List<T> values) {
-		return values == null ? Collections.emptyList()
-				: Collections.unmodifiableList(new ArrayList<>(values));
+	public int getFormatVersion() {
+		return this.formatVersion;
 	}
 
-	public int getFormatVersion() { return formatVersion; }
-	public PhysicalTableKey getKey() { return key; }
-	public List<PhysicalColumnMetadata> getColumns() { return columns; }
-	public PhysicalKeyMetadata getPrimaryKey() { return primaryKey; }
-	public List<PhysicalKeyMetadata> getUniqueKeys() { return uniqueKeys; }
-	public List<PhysicalForeignKeyMetadata> getImportedForeignKeys() { return importedForeignKeys; }
-	public List<PhysicalExportedForeignKeyMetadata> getExportedForeignKeys() { return exportedForeignKeys; }
+	public PhysicalTableKey getKey() {
+		return this.key;
+	}
+
+	public List<PhysicalColumnMetadata> getColumns() {
+		return this.columns;
+	}
+
+	public PhysicalKeyMetadata getPrimaryKey() {
+		return this.primaryKey;
+	}
+
+	public List<PhysicalKeyMetadata> getUniqueKeys() {
+		return this.uniqueKeys;
+	}
+
+	public List<PhysicalForeignKeyMetadata> getImportedForeignKeys() {
+		return this.importedForeignKeys;
+	}
+
+	public List<PhysicalExportedForeignKeyMetadata> getExportedForeignKeys() {
+		return this.exportedForeignKeys;
+	}
 
 	@Override
 	public boolean equals(Object object) {
-		if (this == object) return true;
-		if (!(object instanceof PhysicalTableMetadata)) return false;
-		PhysicalTableMetadata other = (PhysicalTableMetadata) object;
-		return formatVersion == other.formatVersion && Objects.equals(key, other.key)
-				&& Objects.equals(columns, other.columns) && Objects.equals(primaryKey, other.primaryKey)
-				&& Objects.equals(uniqueKeys, other.uniqueKeys)
-				&& Objects.equals(importedForeignKeys, other.importedForeignKeys)
-				&& Objects.equals(exportedForeignKeys, other.exportedForeignKeys);
+		PhysicalTableMetadata other;
+
+		if (this == object) {
+			return true;
+		}
+
+		if (!(object instanceof PhysicalTableMetadata)) {
+			return false;
+		}
+		other = (PhysicalTableMetadata) object;
+		return this.formatVersion == other.formatVersion && Objects.equals(this.key, other.key)
+				&& Objects.equals(this.columns, other.columns) && Objects.equals(this.primaryKey, other.primaryKey)
+				&& Objects.equals(this.uniqueKeys, other.uniqueKeys)
+				&& Objects.equals(this.importedForeignKeys, other.importedForeignKeys)
+				&& Objects.equals(this.exportedForeignKeys, other.exportedForeignKeys);
 	}
 
 	@Override
 	public int hashCode() {
-		return Objects.hash(formatVersion, key, columns, primaryKey, uniqueKeys, importedForeignKeys,
-				exportedForeignKeys);
+		return Objects.hash(this.formatVersion, this.key, this.columns, this.primaryKey, this.uniqueKeys,
+				this.importedForeignKeys, this.exportedForeignKeys);
 	}
 
 	@Override
 	public String toString() {
-		return "PhysicalTableMetadata{formatVersion=" + formatVersion + ", key=" + key + ", columns=" + columns
-				+ ", primaryKey=" + primaryKey + ", uniqueKeys=" + uniqueKeys + ", importedForeignKeys="
-				+ importedForeignKeys + ", exportedForeignKeys=" + exportedForeignKeys + "}";
+		return "PhysicalTableMetadata{formatVersion=" + this.formatVersion + ", key=" + this.key + ", columns="
+				+ this.columns + ", primaryKey=" + this.primaryKey + ", uniqueKeys=" + this.uniqueKeys
+				+ ", importedForeignKeys=" + this.importedForeignKeys + ", exportedForeignKeys="
+				+ this.exportedForeignKeys + "}";
+	}
+
+	private static <T> List<T> immutable(List<T> values) {
+		return values == null ? Collections.emptyList() : Collections.unmodifiableList(new ArrayList<>(values));
 	}
 }

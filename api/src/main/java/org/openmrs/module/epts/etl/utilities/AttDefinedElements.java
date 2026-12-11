@@ -20,6 +20,10 @@ public class AttDefinedElements {
 
 	private static CommonUtilities utilities = CommonUtilities.getInstance();
 
+	public static String aspasAbrir = "\"";
+
+	public static String aspasFechar = "\"";
+
 	private String attDefinition;
 
 	private String setterDefinition;
@@ -53,55 +57,34 @@ public class AttDefinedElements {
 	private boolean isPartOfObjectId;
 
 	private boolean isLast;
+
 	private boolean usesFieldWrapper;
 
 	private EtlObjectConfiguration pojoble;
 
-	public static String aspasAbrir = "\"";
+	private AttDefinedElements(String dbAttName, String dbAttType, boolean isLast, EtlObjectConfiguration pojoble,
+			boolean usesFieldWrapper) {
+		Key key;
 
-	public static String aspasFechar = "\"";
-
-	private AttDefinedElements(String dbAttName, String dbAttType, boolean isLast,
-			EtlObjectConfiguration pojoble, boolean usesFieldWrapper) {
 		this.dbAttName = dbAttName;
 		this.dbAttType = dbAttType;
 		this.isLast = isLast;
 		this.pojoble = pojoble;
 		this.usesFieldWrapper = usesFieldWrapper;
 
-		Key key = new Key(dbAttName);
+		key = new Key(dbAttName);
 
 		if (this.pojoble.getPrimaryKey() != null) {
 			this.isPartOfObjectId = this.pojoble.getPrimaryKey().containsKey(key);
 		}
 	}
 
-	public String getAliasedDbAttName() {
-		return aliasedDbAttName;
-	}
-
-	public void setAliasedDbAttName(String aliasedDbAttName) {
-		this.aliasedDbAttName = aliasedDbAttName;
-	}
-
-	public boolean isLast() {
-		return isLast;
-	}
-
-	public boolean isPartOfObjectId() {
-		return isPartOfObjectId;
-	}
-
 	public String getAttDefinition() {
-		return attDefinition;
-	}
-
-	public void setAttDefinigtion(String attDefinigtion) {
-		this.attDefinition = attDefinigtion;
+		return this.attDefinition;
 	}
 
 	public String getSetterDefinition() {
-		return setterDefinition;
+		return this.setterDefinition;
 	}
 
 	public void setSetterDefinition(String setterDefinition) {
@@ -109,15 +92,19 @@ public class AttDefinedElements {
 	}
 
 	public String getGetterDefinition() {
-		return getterDefinition;
+		return this.getterDefinition;
 	}
 
 	public void setGetterDefinition(String getterDefinition) {
 		this.getterDefinition = getterDefinition;
 	}
 
+	public String getResultSetLoadDefinition() {
+		return this.resultSetLoadDefinition;
+	}
+
 	public String getSqlInsertFirstPartDefinition() {
-		return sqlInsertFirstPartDefinition;
+		return this.sqlInsertFirstPartDefinition;
 	}
 
 	public void setSqlInsertFirstPartDefinition(String sqlInsertFirstPartDefinition) {
@@ -125,7 +112,7 @@ public class AttDefinedElements {
 	}
 
 	public String getSqlInsertLastEndPartDefinition() {
-		return sqlInsertLastEndPartDefinition;
+		return this.sqlInsertLastEndPartDefinition;
 	}
 
 	public void setSqlInsertLastEndPartDefinition(String sqlInsertLastEndPartDefinition) {
@@ -133,7 +120,80 @@ public class AttDefinedElements {
 	}
 
 	public String getSqlUpdateDefinition() {
-		return sqlUpdateDefinition;
+		return this.sqlUpdateDefinition;
+	}
+
+	public void setSqlUpdateDefinition(String sqlUpdateDefinition) {
+		this.sqlUpdateDefinition = sqlUpdateDefinition;
+	}
+
+	public String getSqlInsertParamDefinifion() {
+		return this.sqlInsertParamDefinifion;
+	}
+
+	public void setSqlInsertParamDefinifion(String sqlInsertParamDefinifion) {
+		this.sqlInsertParamDefinifion = sqlInsertParamDefinifion;
+	}
+
+	public String getSqlUpdateParamDefinifion() {
+		return this.sqlUpdateParamDefinifion;
+	}
+
+	public void setSqlUpdateParamDefinifion(String sqlUpdateParamDefinifion) {
+		this.sqlUpdateParamDefinifion = sqlUpdateParamDefinifion;
+	}
+
+	public String getSqlInsertValues() {
+		return this.sqlInsertValues;
+	}
+
+	public String getAttName() {
+		return this.attName;
+	}
+
+	public void setAttName(String attName) {
+		this.attName = attName;
+	}
+
+	public String getAttType() {
+		return this.attType;
+	}
+
+	public void setAttType(String attType) {
+		this.attType = attType;
+	}
+
+	public String getAliasedDbAttName() {
+		return this.aliasedDbAttName;
+	}
+
+	public void setAliasedDbAttName(String aliasedDbAttName) {
+		this.aliasedDbAttName = aliasedDbAttName;
+	}
+
+	public boolean isPartOfObjectId() {
+		return this.isPartOfObjectId;
+	}
+
+	public boolean isLast() {
+		return this.isLast;
+	}
+
+	public void setAttDefinigtion(String attDefinigtion) {
+		this.attDefinition = attDefinigtion;
+	}
+
+	private boolean isDate() {
+		return utilities.isStringIn(this.attType, "java.util.Date", "Date");
+	}
+
+	private boolean isString() {
+		return utilities.isStringIn(this.attType, "java.lang.String", "String");
+	}
+
+	private boolean isNumeric() {
+		return utilities.isStringIn(this.attType.toLowerCase(), "int", "integer", "long", "byte", "short", "double",
+				"float");
 	}
 
 	public String getSqlUpdateDefinition(EtlDatabaseObject obj) {
@@ -147,97 +207,59 @@ public class AttDefinedElements {
 
 		if (value == null) {
 			value = "null";
-		} else if (isNumeric()) {
+		} else if (this.isNumeric()) {
 			value = value.toString();
-		} else if (isDate()) {
+		} else if (this.isDate()) {
 			value = aspasAbrir + DateAndTimeUtilities.formatToYYYYMMDD_HHMISS((Date) value) + aspasFechar;
-		} else if (isString()) {
+		} else if (this.isString()) {
 			value = aspasAbrir + utilities.scapeQuotationMarks(value.toString()) + aspasFechar;
 		} else {
 			value = aspasAbrir + value.toString() + aspasFechar;
 		}
 
-		return sqlUpdateDefinition.replaceAll("\\?", value.toString());
-	}
-
-	public void setSqlUpdateDefinition(String sqlUpdateDefinition) {
-		this.sqlUpdateDefinition = sqlUpdateDefinition;
-	}
-
-	public String getSqlInsertParamDefinifion() {
-		return sqlInsertParamDefinifion;
-	}
-
-	public void setSqlInsertParamDefinifion(String sqlInsertParamDefinifion) {
-		this.sqlInsertParamDefinifion = sqlInsertParamDefinifion;
-	}
-
-	public String getSqlUpdateParamDefinifion() {
-		return sqlUpdateParamDefinifion;
-	}
-
-	public void setSqlUpdateParamDefinifion(String sqlUpdateParamDefinifion) {
-		this.sqlUpdateParamDefinifion = sqlUpdateParamDefinifion;
-	}
-
-	public String getAttName() {
-		return attName;
-	}
-
-	public void setAttName(String attName) {
-		this.attName = attName;
-	}
-
-	public String getAttType() {
-		return attType;
-	}
-
-	public void setAttType(String attType) {
-		this.attType = attType;
-	}
-
-	public String getResultSetLoadDefinition() {
-		return resultSetLoadDefinition;
+		return this.sqlUpdateDefinition.replaceAll("\\?", value.toString());
 	}
 
 	private void generateElemets(boolean useAliasedDbAttName) {
+		String aspasAbrir = "\"\\\"\"+";
+		String aspasFechar = "+\"\\\"\"";
+		String valueExpression;
+
 		try {
-			this.attType = convertDatabaseTypeTOJavaType(this.dbAttName, dbAttType);
+			this.attType = convertDatabaseTypeTOJavaType(this.dbAttName, this.dbAttType);
 		} catch (Exception e) {
 			this.attType = "String";
 		}
 
-		this.attName = convertTableAttNameToClassAttName(dbAttName);
+		this.attName = convertTableAttNameToClassAttName(this.dbAttName);
 
 		if (useAliasedDbAttName) {
-			this.aliasedDbAttName = defineAliasedDbAttName(dbAttName);
+			this.aliasedDbAttName = this.defineAliasedDbAttName(this.dbAttName);
 		}
 
-		this.attDefinition = usesFieldWrapper ? defineAtt(attName, dbAttName, dbAttType) : defineAtt(attName, attType);
-		this.setterDefinition = usesFieldWrapper ? defineSetterMethod(attName, attType)
-				: defineLegacySetterMethod(attName, attType);
-		this.getterDefinition = usesFieldWrapper ? defineGetterMethod(attName)
-				: defineLegacyGetterMethod(attName, attType);
-		this.resultSetLoadDefinition = defineResultSetLoadDefinition(useAliasedDbAttName);
+		this.attDefinition = this.usesFieldWrapper ? defineAtt(this.attName, this.dbAttName, this.dbAttType)
+				: defineAtt(this.attName, this.attType);
+		this.setterDefinition = this.usesFieldWrapper ? defineSetterMethod(this.attName, this.attType)
+				: defineLegacySetterMethod(this.attName, this.attType);
+		this.getterDefinition = this.usesFieldWrapper ? defineGetterMethod(this.attName)
+				: defineLegacyGetterMethod(this.attName, this.attType);
+		this.resultSetLoadDefinition = this.defineResultSetLoadDefinition(useAliasedDbAttName);
 
-		String aspasAbrir = "\"\\\"\"+";
-		String aspasFechar = "+\"\\\"\"";
+		this.sqlInsertFirstPartDefinition = "`" + this.dbAttName + "`" + (this.isLast ? "" : ", ");
+		this.sqlInsertLastEndPartDefinition = "?" + (this.isLast ? "" : ", ");
+		this.sqlUpdateDefinition = "`" + this.dbAttName + "`" + " = ?" + (this.isLast ? "" : ", ");
 
-		this.sqlInsertFirstPartDefinition = "`" + dbAttName + "`" + (isLast ? "" : ", ");
-		this.sqlInsertLastEndPartDefinition = "?" + (isLast ? "" : ", ");
-		this.sqlUpdateDefinition = "`" + dbAttName + "`" + " = ?" + (isLast ? "" : ", ");
+		valueExpression = "this." + this.attName + (this.usesFieldWrapper ? ".getValue()" : "");
+		this.sqlInsertParamDefinifion = valueExpression + (this.isLast ? "" : ", ");
+		this.sqlUpdateParamDefinifion = valueExpression + (this.isLast ? "" : ", ");
 
-		String valueExpression = "this." + attName + (usesFieldWrapper ? ".getValue()" : "");
-		this.sqlInsertParamDefinifion = valueExpression + (isLast ? "" : ", ");
-		this.sqlUpdateParamDefinifion = valueExpression + (isLast ? "" : ", ");
-
-		if (isNumeric()) {
+		if (this.isNumeric()) {
 			this.sqlInsertValues = valueExpression;
-		} else if (isDate()) {
+		} else if (this.isDate()) {
 			this.sqlInsertValues = valueExpression + " != null ? " + aspasAbrir
 					+ " DateAndTimeUtilities.formatToYYYYMMDD_HHMISS((java.util.Date) " + valueExpression + ")  "
 					+ aspasFechar + " : null";
-		} else if (isString()) {
+		} else if (this.isString()) {
 			this.sqlInsertValues = valueExpression + " != null ? " + aspasAbrir + " utilities.scapeQuotationMarks("
 					+ valueExpression + ".toString())  " + aspasFechar + " : null";
 		} else {
@@ -245,7 +267,7 @@ public class AttDefinedElements {
 					+ " : null";
 		}
 
-		this.sqlInsertValues = "(" + this.sqlInsertValues + (isLast ? ")" : ") + \",\" + ");
+		this.sqlInsertValues = "(" + this.sqlInsertValues + (this.isLast ? ")" : ") + \",\" + ");
 	}
 
 	private String defineAliasedDbAttName(String dbAttName) {
@@ -266,11 +288,11 @@ public class AttDefinedElements {
 
 		if (value == null) {
 			sqlInsertValues = "null";
-		} else if (isNumeric()) {
+		} else if (this.isNumeric()) {
 			sqlInsertValues = value.toString();
-		} else if (isDate()) {
+		} else if (this.isDate()) {
 			sqlInsertValues = aspasAbrir + DateAndTimeUtilities.formatToYYYYMMDD_HHMISS((Date) value) + aspasFechar;
-		} else if (isString()) {
+		} else if (this.isString()) {
 			sqlInsertValues = aspasAbrir + utilities.scapeQuotationMarks(value.toString()) + aspasFechar;
 		} else {
 			sqlInsertValues = aspasAbrir + value.toString() + aspasFechar;
@@ -278,17 +300,6 @@ public class AttDefinedElements {
 
 		sqlInsertValues = "(" + sqlInsertValues + (this.isLast ? ")" : ")" + ",");
 
-		return sqlInsertValues;
-	}
-
-	public static String removeStrangeCharactersOnString(String str) {
-		if (!utilities.stringHasValue(str))
-			return str;
-
-		return utilities.removeCharactersOnString(str, "\\\\");
-	}
-
-	public String getSqlInsertValues() {
 		return sqlInsertValues;
 	}
 
@@ -302,16 +313,40 @@ public class AttDefinedElements {
 		String retrieveExpression = "BaseVO.retrieveFieldValue(" + attDefinition + ", \""
 				+ removeStrangeCharactersOnString(this.dbAttType) + "\", rs)";
 
-		if (usesFieldWrapper) {
+		if (this.usesFieldWrapper) {
 			loadStr += "\t\tthis." + this.attName + ".setValue(" + retrieveExpression + ");";
-		} else if (attType.equals("String")) {
+		} else if (this.attType.equals("String")) {
 			loadStr += "\t\tthis." + this.attName + " = AttDefinedElements.removeStrangeCharactersOnString((String) "
 					+ retrieveExpression + ");";
 		} else {
-			loadStr += "\t\tthis." + this.attName + " = (" + attType + ") " + retrieveExpression + ";";
+			loadStr += "\t\tthis." + this.attName + " = (" + this.attType + ") " + retrieveExpression + ";";
 		}
 
 		return loadStr;
+	}
+
+	public String generateCopyToOtherCommand(String otheObjectIdentifier) {
+		return otheObjectIdentifier + "." + this.getAttName() + " = "
+				+ (this.usesFieldWrapper ? "copyGeneratedField(this." + this.getAttName() + ")"
+						: "this." + this.getAttName())
+				+ ";";
+	}
+
+	public String generateCopyToThisCommand(String toCopyFromObjectIdentifier) {
+		return "this." + this.getAttName() + " = "
+				+ (this.usesFieldWrapper
+						? "copyGeneratedField(" + toCopyFromObjectIdentifier + "." + this.getAttName() + ")"
+						: toCopyFromObjectIdentifier + "." + this.getAttName())
+				+ ";";
+	}
+
+	public static String removeStrangeCharactersOnString(String str) {
+
+		if (!utilities.stringHasValue(str)) {
+			return str;
+		}
+
+		return utilities.removeCharactersOnString(str, "\\\\");
 	}
 
 	public static String defineSqlAtribuitionString(String attName, Object attValue) {
@@ -334,19 +369,6 @@ public class AttDefinedElements {
 		return sqlAtribuitionString;
 	}
 
-	private boolean isDate() {
-		return utilities.isStringIn(this.attType, "java.util.Date", "Date");
-	}
-
-	private boolean isString() {
-		return utilities.isStringIn(this.attType, "java.lang.String", "String");
-	}
-
-	private boolean isNumeric() {
-		return utilities.isStringIn(this.attType.toLowerCase(), "int", "integer", "long", "byte", "short", "double",
-				"float");
-	}
-
 	public static boolean isNumeric(String attType) {
 		return utilities.isStringIn(attType.toLowerCase(), "int", "integer", "long", "byte", "short", "double", "float",
 				"tinyint", "bigint", "bigint unsigned", "int unsigned");
@@ -366,6 +388,7 @@ public class AttDefinedElements {
 			EtlObjectConfiguration pojoble, boolean usesFieldWrapper) {
 
 		AttDefinedElements elements = new AttDefinedElements(dbAttName, dbAttType, isLast, pojoble, usesFieldWrapper);
+
 		elements.generateElemets(!(pojoble instanceof QueryDataSourceConfig));
 
 		return elements;
@@ -398,11 +421,13 @@ public class AttDefinedElements {
 
 	private static String defineLegacyGetterMethod(String attName, String attType) {
 		String cAttName = attName.toUpperCase().charAt(0) + attName.substring(1);
+
 		return "	public " + attType + " get" + cAttName + "(){ \n" + "		return this." + attName + ";\n" + "	}";
 	}
 
 	private static String defineLegacySetterMethod(String attName, String attType) {
 		String cAttName = attName.toUpperCase().charAt(0) + attName.substring(1);
+
 		return "	public void set" + cAttName + "(" + attType + " " + attName + "){ \n" + "	 	this." + attName
 				+ " = " + attName + ";\n" + "	}";
 	}
@@ -410,8 +435,9 @@ public class AttDefinedElements {
 	public static String defineDefaultGetterMethod(String attName, String attType) {
 		String cAttName = attName.toUpperCase().charAt(0) + attName.substring(1);
 
-		if (isNumeric(attType))
+		if (isNumeric(attType)) {
 			return "	public " + attType + " get" + cAttName + "(){ \n" + "		return 0;\n" + "	}";
+		}
 
 		return "	public " + attType + " get" + cAttName + "(){ \n" + "		return null;\n" + "	}";
 
@@ -437,26 +463,45 @@ public class AttDefinedElements {
 		 * INT8 to be Integer
 		 */
 		if (utilities.isStringIn(databaseType, "INT", "MEDIUMINT", "INT8", "BIGINT", "SERIAL", "SERIAL4",
-				"INT UNSIGNED"))
+				"INT UNSIGNED")) {
 			return "Integer";
-		if (utilities.isStringIn(databaseType, "TINYINT"))
+		}
+
+		if (utilities.isStringIn(databaseType, "TINYINT")) {
 			return "Byte";
-		if (utilities.isStringIn(databaseType, "BIT"))
+		}
+
+		if (utilities.isStringIn(databaseType, "BIT")) {
 			return "Boolean";
-		if (utilities.isStringIn(databaseType, "YEAR", "SMALLINT", "SMALLINT UNSIGNED"))
+		}
+
+		if (utilities.isStringIn(databaseType, "YEAR", "SMALLINT", "SMALLINT UNSIGNED")) {
 			return "Short";
-		if (utilities.isStringIn(databaseType, "BIGINT", "INT8", "SERIAL", "BIGINT UNSIGNED"))
+		}
+
+		if (utilities.isStringIn(databaseType, "BIGINT", "INT8", "SERIAL", "BIGINT UNSIGNED")) {
 			return "Long";
-		if (utilities.isStringIn(databaseType, "DECIMAL", "NUMERIC", "REAL", "DOUBLE"))
+		}
+
+		if (utilities.isStringIn(databaseType, "DECIMAL", "NUMERIC", "REAL", "DOUBLE")) {
 			return "Double";
-		if (utilities.isStringIn(databaseType, "FLOAT", "NUMERIC"))
+		}
+
+		if (utilities.isStringIn(databaseType, "FLOAT", "NUMERIC")) {
 			return "Float";
-		if (utilities.isStringIn(databaseType, "VARCHAR", "CHAR", "TEXT", "MEDIUMTEXT", "LONGTEXT"))
+		}
+
+		if (utilities.isStringIn(databaseType, "VARCHAR", "CHAR", "TEXT", "MEDIUMTEXT", "LONGTEXT")) {
 			return "String";
-		if (utilities.isStringIn(databaseType, "MEDIUMBLOB", "VARBINARY", "BLOB", "LONGBLOB"))
+		}
+
+		if (utilities.isStringIn(databaseType, "MEDIUMBLOB", "VARBINARY", "BLOB", "LONGBLOB")) {
 			return "byte[]";
-		if (utilities.isStringIn(databaseType, "DATE", "DATETIME", "TIME", "TIMESTAMP"))
+		}
+
+		if (utilities.isStringIn(databaseType, "DATE", "DATETIME", "TIME", "TIMESTAMP")) {
 			return "java.util.Date";
+		}
 
 		throw new ForbiddenOperationException("Unknown data type for field " + fieldName + " [" + databaseType + "]");
 	}
@@ -505,20 +550,6 @@ public class AttDefinedElements {
 	public static boolean isDecimal(String type) {
 		return utilities.isStringIn(type.toUpperCase(), "JAVA.LANG.DOUBLE", "FLOAT", "JAVA.LANG.FLOAT", "DECIMAL",
 				"NUMERIC", "REAL", "DOUBLE");
-	}
-
-	public String generateCopyToOtherCommand(String otheObjectIdentifier) {
-		return otheObjectIdentifier + "." + this.getAttName() + " = "
-				+ (usesFieldWrapper ? "copyGeneratedField(this." + this.getAttName() + ")"
-						: "this." + this.getAttName())
-				+ ";";
-	}
-
-	public String generateCopyToThisCommand(String toCopyFromObjectIdentifier) {
-		return "this." + this.getAttName() + " = "
-				+ (usesFieldWrapper ? "copyGeneratedField(" + toCopyFromObjectIdentifier + "." + this.getAttName() + ")"
-						: toCopyFromObjectIdentifier + "." + this.getAttName())
-				+ ";";
 	}
 
 }

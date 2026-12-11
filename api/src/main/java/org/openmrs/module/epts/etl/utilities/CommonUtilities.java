@@ -52,11 +52,16 @@ public class CommonUtilities implements Serializable {
 		// instancia Utilitarios! Use o metodo Utilitarios.getInstance()!!!!");
 	}
 
-	public static synchronized CommonUtilities getInstance() {
-		if (utilities == null)
-			utilities = new CommonUtilities();
+	public boolean setHasElement(Set<?> set) {
+		return set != null && !set.isEmpty();
+	}
 
-		return utilities;
+	public Date getCurrentDate() {
+		return DateAndTimeUtilities.getCurrentDate();
+	}
+
+	public int getCurrentYear() {
+		return this.extractYear(DateAndTimeUtilities.getCurrentDate());
 	}
 
 	public String removeNewline(String str) {
@@ -68,8 +73,10 @@ public class CommonUtilities implements Serializable {
 	}
 
 	public String garantirXCaracteres(String str, int x) {
-		if (!stringHasValue(str) || str.length() <= x)
+
+		if (!this.stringHasValue(str) || str.length() <= x) {
 			return str;
+		}
 
 		return str.substring(0, x - 3) + "...";
 	}
@@ -86,15 +93,15 @@ public class CommonUtilities implements Serializable {
 	}
 
 	public String addAtributeToValidationString(String currentString, long field, String scapeStr) {
-		return concatStringsWithSeparator(currentString, "" + field, scapeStr);
+		return this.concatStringsWithSeparator(currentString, "" + field, scapeStr);
 	}
 
 	public String addAtributeToValidationString(String currentString, char field, String scapeStr) {
-		return concatStringsWithSeparator(currentString, "" + field, scapeStr);
+		return this.concatStringsWithSeparator(currentString, "" + field, scapeStr);
 	}
 
 	public String addAtributeToValidationString(String currentString, Object field, String scapeStr) {
-		return concatStringsWithSeparator(currentString, "" + field, scapeStr);
+		return this.concatStringsWithSeparator(currentString, "" + field, scapeStr);
 	}
 
 	/**
@@ -119,22 +126,28 @@ public class CommonUtilities implements Serializable {
 	}
 
 	public <T> List<T> parseObjectToList_(Object obj, Class<T> objClass_) {
-		if (obj == null)
-			return null;
+		List<Object> list;
 
-		List<Object> list = new ArrayList<Object>();
+		if (obj == null) {
+			return null;
+		}
+
+		list = new ArrayList<Object>();
 
 		list.add(obj);
 
-		return parseList(list, objClass_);
+		return this.parseList(list, objClass_);
 	}
 
 	@SuppressWarnings("unchecked")
 	public <T> T[] parseObjectToArray(T... objts) {
-		if (objts == null)
-			return null;
+		T[] array;
 
-		T[] array = (T[]) Array.newInstance(objts[0].getClass(), objts.length);
+		if (objts == null) {
+			return null;
+		}
+
+		array = (T[]) Array.newInstance(objts[0].getClass(), objts.length);
 
 		for (int i = 0; i < objts.length; i++) {
 			array[i] = objts[i];
@@ -165,7 +178,7 @@ public class CommonUtilities implements Serializable {
 		int i = 0;
 
 		for (char chr : toParse) {
-			parsed[i] = parseToCharacter(chr);
+			parsed[i] = this.parseToCharacter(chr);
 			i++;
 		}
 
@@ -181,11 +194,14 @@ public class CommonUtilities implements Serializable {
 	 * @return true se a lista contem todos os elementos ou false no caso contrario
 	 */
 	public <T> boolean containsAll(List<T> list, @SuppressWarnings("unchecked") T... o) {
+
 		if (utilities.listHasElement(list)) {
 
 			for (T t : o) {
-				if (!list.contains(t))
+
+				if (!list.contains(t)) {
 					return false;
+				}
 			}
 
 			return true;
@@ -243,17 +259,22 @@ public class CommonUtilities implements Serializable {
 	}
 
 	public String replaceNthOccurrenceWithString(String str, String targetStr, String replacementStr, int n) {
+		int occurrenceIndex = -1;
+		int currentOccurrence = 0;
+		int targetLength;
+		StringBuilder sb;
+
 		if (n <= 0) {
 			throw new IllegalArgumentException("n must be greater than 0");
 		}
 
-		int occurrenceIndex = -1;
-		int currentOccurrence = 0;
-		int targetLength = targetStr.length();
+		targetLength = targetStr.length();
 
 		for (int i = 0; i <= str.length() - targetLength; i++) {
+
 			if (str.substring(i, i + targetLength).equals(targetStr)) {
 				currentOccurrence++;
+
 				if (currentOccurrence == n) {
 					occurrenceIndex = i;
 					break;
@@ -266,7 +287,7 @@ public class CommonUtilities implements Serializable {
 		}
 
 		// Replace the target substring at the occurrenceIndex with the replacementStr
-		StringBuilder sb = new StringBuilder();
+		sb = new StringBuilder();
 		sb.append(str, 0, occurrenceIndex);
 		sb.append(replacementStr);
 		sb.append(str.substring(occurrenceIndex + targetLength));
@@ -358,6 +379,8 @@ public class CommonUtilities implements Serializable {
 
 	public String[] splitByAny(String str, String... tokens) {
 
+		StringBuilder regex;
+
 		if (str == null) {
 			return new String[0];
 		}
@@ -368,7 +391,7 @@ public class CommonUtilities implements Serializable {
 			return new String[0];
 		}
 
-		StringBuilder regex = new StringBuilder();
+		regex = new StringBuilder();
 
 		for (String token : tokens) {
 
@@ -388,6 +411,12 @@ public class CommonUtilities implements Serializable {
 
 	public String[] splitByAnyAtTopLevel(String str, String... tokens) {
 
+		List<String> result;
+		StringBuilder current;
+		boolean inSingleQuote = false;
+		boolean inDoubleQuote = false;
+		int parenthesesLevel = 0;
+
 		if (str == null) {
 			return new String[0];
 		}
@@ -398,12 +427,8 @@ public class CommonUtilities implements Serializable {
 			return new String[0];
 		}
 
-		List<String> result = new ArrayList<>();
-		StringBuilder current = new StringBuilder();
-
-		boolean inSingleQuote = false;
-		boolean inDoubleQuote = false;
-		int parenthesesLevel = 0;
+		result = new ArrayList<>();
+		current = new StringBuilder();
 
 		for (int i = 0; i < str.length(); i++) {
 
@@ -442,10 +467,10 @@ public class CommonUtilities implements Serializable {
 
 				if (parenthesesLevel == 0) {
 
-					String matchedToken = matchTokenAt(str, i, tokens);
+					String matchedToken = this.matchTokenAt(str, i, tokens);
 
 					if (matchedToken != null) {
-						addIfNotBlank(result, current.toString());
+						this.addIfNotBlank(result, current.toString());
 						current.setLength(0);
 
 						i += matchedToken.length() - 1;
@@ -461,7 +486,7 @@ public class CommonUtilities implements Serializable {
 			throw new IllegalArgumentException("Unbalanced parentheses in expression: " + str);
 		}
 
-		addIfNotBlank(result, current.toString());
+		this.addIfNotBlank(result, current.toString());
 
 		return result.toArray(new String[0]);
 	}
@@ -712,12 +737,8 @@ public class CommonUtilities implements Serializable {
 		return FuncoesGenericas.arrayHasElement(list);
 	}
 
-	public boolean setHasElement(Set<?> set) {
-		return set != null && !set.isEmpty();
-	}
-
 	public boolean listHasNoElement(List<?> list) {
-		return !listHasElement(list);
+		return !this.listHasElement(list);
 	}
 
 	public boolean listHasElement(ArrayList<?> list) {
@@ -729,17 +750,22 @@ public class CommonUtilities implements Serializable {
 	}
 
 	public int getPosOfElementOnList(List<?> list, Object toFind) {
-		if (!listHasElement(list))
+
+		if (!this.listHasElement(list)) {
 			return -1;
+		}
 
 		return list.indexOf(toFind);
 	}
 
 	public <T> T findOnList(List<T> list, Object toFind) {
-		if (!listHasElement(list))
-			return null;
+		int pos;
 
-		int pos = getPosOfElementOnList(list, toFind);
+		if (!this.listHasElement(list)) {
+			return null;
+		}
+
+		pos = this.getPosOfElementOnList(list, toFind);
 
 		return pos >= 0 ? list.get(pos) : null;
 	}
@@ -766,36 +792,45 @@ public class CommonUtilities implements Serializable {
 	 *         estiver na lista
 	 */
 	public int getPosOnArray(List<?> list, Object toFind) throws NoSuchElementException {
-		if (list == null)
+
+		if (list == null) {
 			return -1;
+		}
 
 		for (int i = 0; i < list.size(); i++)
-			if (list.get(i).equals(toFind))
+			if (list.get(i).equals(toFind)) {
 				return i;
+			}
 
 		throw new NoSuchElementException("O registo não foi encontrado");
 	}
 
 	public void removeOnArray(List<?> list, Object toRemove) throws NoSuchElementException {
-		if (!FuncoesGenericas.arrayHasElement(list))
+		int pos;
+
+		if (!FuncoesGenericas.arrayHasElement(list)) {
 			throw new NoSuchElementException();
-		int pos = getPosOnArray(list, toRemove);
+		}
+		pos = this.getPosOnArray(list, toRemove);
 
 		list.remove(pos);
 	}
 
 	public void removeOnArray(List<?> list, List<?> toRemove) throws NoSuchElementException {
-		if (toRemove == null)
+
+		if (toRemove == null) {
 			return;
+		}
 
 		for (Object obj : toRemove) {
-			int pos = getPosOnArray(list, obj);
+			int pos = this.getPosOnArray(list, obj);
+
 			list.remove(pos);
 		}
 	}
 
 	public <E> void updateOnArray(List<E> list, E toUpdate, E newReg) throws NoSuchElementException {
-		int pos = getPosOnArray(list, toUpdate);
+		int pos = this.getPosOnArray(list, toUpdate);
 
 		list.set(pos, newReg);
 	}
@@ -808,19 +843,24 @@ public class CommonUtilities implements Serializable {
 	 * @return registo recuperado
 	 */
 	public <T> T findOnArray(List<T> list, Object toFind) {
-		if (list == null || toFind == null)
+
+		if (list == null || toFind == null) {
 			return null;
+		}
 
 		for (T current : list)
-			if (toFind.equals(current))
+			if (toFind.equals(current)) {
 				return current;
+			}
 
 		return null;
 	}
 
 	public <T extends Comparable<? super T>> T getMaxOnList(List<T> list) {
-		if (!listHasElement(list))
+
+		if (!this.listHasElement(list)) {
 			return null;
+		}
 
 		Collections.sort(list);
 
@@ -871,11 +911,14 @@ public class CommonUtilities implements Serializable {
 	}
 
 	public String getFirstCharactersOfString(String originString) {
+		String destinationString;
+
 		originString = originString.toUpperCase();
 
-		String destinationString = "" + originString.charAt(0);
+		destinationString = "" + originString.charAt(0);
 
 		for (int i = 1; i < originString.length() - 1; i++) {
+
 			if (originString.charAt(i) == ' ') {
 				destinationString += originString.charAt(i + 1);
 			}
@@ -886,10 +929,13 @@ public class CommonUtilities implements Serializable {
 
 	@SuppressWarnings("unchecked")
 	public <T extends Object, S extends Object> List<S> parseList(List<T> list, Class<S> classe) {
-		if (list == null)
-			return null;
+		List<S> parsedList;
 
-		List<S> parsedList = new ArrayList<S>();
+		if (list == null) {
+			return null;
+		}
+
+		parsedList = new ArrayList<S>();
 
 		for (T t : list) {
 			parsedList.add((S) t);
@@ -899,8 +945,10 @@ public class CommonUtilities implements Serializable {
 	}
 
 	public <T extends Object> T[] parseListToArray(List<T> list) {
-		if (!listHasElement(list))
+
+		if (!this.listHasElement(list)) {
 			return null;
+		}
 
 		@SuppressWarnings("unchecked")
 		T[] parsedList = (T[]) Array.newInstance(list.get(0).getClass(), list.size());
@@ -913,25 +961,27 @@ public class CommonUtilities implements Serializable {
 	}
 
 	public <T> List<T> cloneList(List<T> list) {
-		if (list == null)
-			return null;
-
 		List<T> parsedList = null;
 
-		if (list instanceof ArrayList)
+		if (list == null) {
+			return null;
+		}
+
+		if (list instanceof ArrayList) {
 			parsedList = new ArrayList<T>();
-		else if (list instanceof LinkedList)
+		} else if (list instanceof LinkedList) {
 			parsedList = new LinkedList<T>();
-		else if (list instanceof CopyOnWriteArrayList)
+		} else if (list instanceof CopyOnWriteArrayList) {
 			parsedList = new CopyOnWriteArrayList<T>();
-		else if (list instanceof Stack)
+		} else if (list instanceof Stack) {
 			parsedList = new Stack<T>();
-		else if (list instanceof Vector)
+		} else if (list instanceof Vector) {
 			parsedList = new Vector<T>();
-		else if (list instanceof CopyOnWriteArrayList)
+		} else if (list instanceof CopyOnWriteArrayList) {
 			parsedList = new CopyOnWriteArrayList<T>();
-		else
+		} else {
 			throw new IllegalArgumentException("List not suppotted");
+		}
 
 		for (T t : list) {
 			parsedList.add((T) t);
@@ -949,25 +999,27 @@ public class CommonUtilities implements Serializable {
 	}
 
 	public <T> List<T> copyList(List<T> list, int start, int end) {
-		if (list == null)
-			return null;
-
 		List<T> parsedList = null;
 
-		if (list instanceof ArrayList)
+		if (list == null) {
+			return null;
+		}
+
+		if (list instanceof ArrayList) {
 			parsedList = new ArrayList<T>();
-		else if (list instanceof LinkedList)
+		} else if (list instanceof LinkedList) {
 			parsedList = new LinkedList<T>();
-		else if (list instanceof CopyOnWriteArrayList)
+		} else if (list instanceof CopyOnWriteArrayList) {
 			parsedList = new CopyOnWriteArrayList<T>();
-		else if (list instanceof Stack)
+		} else if (list instanceof Stack) {
 			parsedList = new Stack<T>();
-		else if (list instanceof Vector)
+		} else if (list instanceof Vector) {
 			parsedList = new Vector<T>();
-		else if (list instanceof CopyOnWriteArrayList)
+		} else if (list instanceof CopyOnWriteArrayList) {
 			parsedList = new CopyOnWriteArrayList<T>();
-		else
+		} else {
 			throw new IllegalArgumentException("List not suppotted");
+		}
 
 		for (int i = start; i <= end; i++) {
 			parsedList.add((T) list.get(i));
@@ -1004,24 +1056,20 @@ public class CommonUtilities implements Serializable {
 		return DateAndTimeUtilities.getMinutes(date);
 	}
 
-	public Date getCurrentDate() {
-		return DateAndTimeUtilities.getCurrentDate();
-	}
-
-	public int getCurrentYear() {
-		return extractYear(DateAndTimeUtilities.getCurrentDate());
-	}
-
 	public String capitalize(String str) {
-		if (!stringHasValue(str))
+
+		if (!this.stringHasValue(str)) {
 			return str;
+		}
 
 		return str.toUpperCase().charAt(0) + str.toLowerCase().substring(1);
 	}
 
 	public String deCapitalize(String str) {
-		if (!stringHasValue(str))
+
+		if (!this.stringHasValue(str)) {
 			return str;
+		}
 
 		return str.toLowerCase().charAt(0) + str.substring(1);
 	}
@@ -1034,6 +1082,7 @@ public class CommonUtilities implements Serializable {
 	 * @return objecto convertido
 	 */
 	public <T> T loadObjectFormJSON(Class<T> clazz, String json) {
+
 		try {
 			return new ObjectMapperProvider().getContext(clazz).readValue(json, clazz);
 		} catch (IOException e) {
@@ -1048,6 +1097,7 @@ public class CommonUtilities implements Serializable {
 	 * @return O JSON correspondente a este objecto
 	 */
 	public String parseToJSON(Object objecto) {
+
 		try {
 			return new ObjectMapperProvider().getContext(objecto.getClass()).writeValueAsString(objecto);
 		} catch (JsonProcessingException e) {
@@ -1062,6 +1112,7 @@ public class CommonUtilities implements Serializable {
 	 * @return O JSON correspondente a este objecto
 	 */
 	public String parseListToJSON(List<? extends Object> objecto) {
+
 		try {
 			return new ObjectMapperProvider().getContext(List.class).writeValueAsString(objecto);
 		} catch (JsonProcessingException e) {
@@ -1071,21 +1122,24 @@ public class CommonUtilities implements Serializable {
 
 	public String parseToJSON(Map<String, Object> map) {
 		List<Map<String, Object>> mapers = new ArrayList<Map<String, Object>>();
+
 		mapers.add(map);
 
-		return parseToJSON(mapers);
+		return this.parseToJSON(mapers);
 	}
 
 	private JsonNode parseToArrayNode(List<Map<String, Object>> maps) {
 		ObjectMapper mapper = new ObjectMapper();
 
 		if (maps.size() == 1) {
-			return createJSONNode(mapper, maps.get(0));
+			return this.createJSONNode(mapper, maps.get(0));
 		} else {
 			ArrayNode arrayNode = mapper.createArrayNode();
+
 			for (Map<String, Object> map : maps) {
 
-				ObjectNode objectNode = createJSONNode(mapper, map);
+				ObjectNode objectNode = this.createJSONNode(mapper, map);
+
 				arrayNode.add(objectNode);
 			}
 			return arrayNode;
@@ -1094,6 +1148,7 @@ public class CommonUtilities implements Serializable {
 
 	@SuppressWarnings("deprecation")
 	public <T extends Object> T createInstance(Class<T> instanceClass) {
+
 		try {
 			return instanceClass.newInstance();
 		} catch (InstantiationException e) {
@@ -1112,24 +1167,27 @@ public class CommonUtilities implements Serializable {
 		ObjectNode objectNode = mapper.createObjectNode();
 
 		for (Map.Entry<String, Object> entry : map.entrySet()) {
+
 			if (entry.getValue() instanceof List) {
-				objectNode.putPOJO(entry.getKey(), parseToArrayNode((List<Map<String, Object>>) entry.getValue()));
+				objectNode.putPOJO(entry.getKey(), this.parseToArrayNode((List<Map<String, Object>>) entry.getValue()));
 			} else if (entry.getValue() instanceof Map) {
-				objectNode.putPOJO(entry.getKey(), parseToArrayNode((Map<String, Object>) entry.getValue()));
-			} else
-				putObjectOnNode(objectNode, entry);
+				objectNode.putPOJO(entry.getKey(), this.parseToArrayNode((Map<String, Object>) entry.getValue()));
+			} else {
+				this.putObjectOnNode(objectNode, entry);
+			}
 		}
 		return objectNode;
 	}
 
 	private JsonNode parseToArrayNode(Map<String, Object> map) {
 		List<Map<String, Object>> mapers = new ArrayList<Map<String, Object>>();
+
 		mapers.add(map);
-		return parseToArrayNode(mapers);
+		return this.parseToArrayNode(mapers);
 	}
 
 	public String parseToJSON(List<Map<String, Object>> maps) {
-		return parseToArrayNode(maps).toString();
+		return this.parseToArrayNode(maps).toString();
 		/*
 		 * ObjectMapper mapper = new ObjectMapper(); try {
 		 * 
@@ -1141,6 +1199,7 @@ public class CommonUtilities implements Serializable {
 	}
 
 	private void putObjectOnNode(ObjectNode objectNode, Map.Entry<String, Object> entry) {
+
 		if (entry.getValue() instanceof String) {
 			objectNode.put(entry.getKey(), entry.getValue().toString());
 		} else if (entry.getValue() instanceof Long) {
@@ -1153,6 +1212,7 @@ public class CommonUtilities implements Serializable {
 	}
 
 	public JsonNode parseToJSONObject(String json) {
+
 		try {
 			return new ObjectMapper().readTree(json);
 		} catch (IOException e) {
@@ -1166,11 +1226,13 @@ public class CommonUtilities implements Serializable {
 		List<org.openmrs.module.epts.etl.model.Field> allFields = firstObj.getFields();
 
 		List<org.openmrs.module.epts.etl.model.Field> fieldsToInclude;
+		List<String> headers;
 
 		if (excludedFields != null) {
 			fieldsToInclude = new ArrayList<>();
 
 			for (org.openmrs.module.epts.etl.model.Field field : allFields) {
+
 				if (utilities.containsAll(excludedFields, field.getName())) {
 					continue;
 				}
@@ -1181,7 +1243,7 @@ public class CommonUtilities implements Serializable {
 			fieldsToInclude = allFields;
 		}
 
-		List<String> headers = org.openmrs.module.epts.etl.model.Field.parseAllToListOfName(fieldsToInclude);
+		headers = org.openmrs.module.epts.etl.model.Field.parseAllToListOfName(fieldsToInclude);
 
 		csvBuilder.append(String.join(delimiter, headers)).append("\n");
 
@@ -1189,11 +1251,13 @@ public class CommonUtilities implements Serializable {
 	}
 
 	public String parseToCSVWithoutHeader(List<? extends VO> objs, List<String> excludedFields, String delimiter) {
+		StringBuilder csvBuilder;
+
 		if (objs == null || objs.isEmpty()) {
 			return "";
 		}
 
-		StringBuilder csvBuilder = new StringBuilder();
+		csvBuilder = new StringBuilder();
 
 		for (VO obj : objs) {
 			List<String> values = obj.getFieldValuesAsString(excludedFields);
@@ -1215,11 +1279,13 @@ public class CommonUtilities implements Serializable {
 	}
 
 	public String parseToTabDelimitedWithoutHeader(List<? extends VO> objs) {
+		StringBuilder tabBuilder;
+
 		if (objs == null || objs.isEmpty()) {
 			return "";
 		}
 
-		StringBuilder tabBuilder = new StringBuilder();
+		tabBuilder = new StringBuilder();
 
 		for (VO obj : objs) {
 			List<String> values = obj.getFieldValuesAsString();
@@ -1232,15 +1298,19 @@ public class CommonUtilities implements Serializable {
 	}
 
 	public String toUpperCase(String str) {
-		if (stringHasValue(str))
+
+		if (this.stringHasValue(str)) {
 			return str.toUpperCase();
+		}
 
 		return str;
 	}
 
 	public String toLowerCase(String str) {
-		if (stringHasValue(str))
+
+		if (this.stringHasValue(str)) {
 			return str.toLowerCase();
+		}
 
 		return str;
 	}
@@ -1258,6 +1328,7 @@ public class CommonUtilities implements Serializable {
 	}
 
 	public boolean isValidUUID(String str) {
+
 		try {
 			UUID.fromString(str);
 			return true;
@@ -1267,8 +1338,10 @@ public class CommonUtilities implements Serializable {
 	}
 
 	public String scapeQuotationMarks(String str) {
-		if (str == null)
+
+		if (str == null) {
 			return null;
+		}
 
 		str = new String(str.replaceAll("\"", "\\\\\""));
 
@@ -1287,7 +1360,7 @@ public class CommonUtilities implements Serializable {
 	}
 
 	public String delemeterWithCotationMarks(String str) {
-		return quote(str);
+		return this.quote(str);
 	}
 
 	public String removeLastChar(String str) {
@@ -1299,8 +1372,10 @@ public class CommonUtilities implements Serializable {
 	}
 
 	public String removeCharactersOnString(String str, String... characters) {
-		if (!stringHasValue(str) || characters == null)
+
+		if (!this.stringHasValue(str) || characters == null) {
 			return str;
+		}
 
 		for (String c : characters) {
 			str = str.replaceAll(c, "");
@@ -1310,17 +1385,20 @@ public class CommonUtilities implements Serializable {
 	}
 
 	public String resolveScapeCharacter(String str) {
-		if (!stringHasValue(str))
-			return str;
-
 		char scapeCaracter = '\\';
-
 		String resolved = "";
 
+		if (!this.stringHasValue(str)) {
+			return str;
+		}
+
 		for (int i = 0; i < str.length(); i++) {
+
 			if (str.charAt(i) == scapeCaracter) {
+
 				if (i + 1 < str.length()) {
-					if (!isSpecialCharacter(str.charAt(i + 1))) {
+
+					if (!this.isSpecialCharacter(str.charAt(i + 1))) {
 						// Force to be scaped
 						resolved += str.charAt(i) + "\\";
 					} else {
@@ -1330,8 +1408,9 @@ public class CommonUtilities implements Serializable {
 					// Force to be scaped
 					resolved += str.charAt(i) + "\\";
 				}
-			} else
+			} else {
 				resolved += str.charAt(i);
+			}
 		}
 
 		return resolved;
@@ -1340,21 +1419,26 @@ public class CommonUtilities implements Serializable {
 	private boolean isSpecialCharacter(char charAt) {
 		char[] spectials = { '\\', '\"' };
 
-		return getPosOnArray(spectials, charAt) >= 0;
+		return this.getPosOnArray(spectials, charAt) >= 0;
 	}
 
 	private int getPosOnArray(char[] array, char toFind) {
+
 		for (int i = 0; i < array.length; i++) {
-			if (array[i] == toFind)
+
+			if (array[i] == toFind) {
 				return i;
+			}
 		}
 
 		return -1;
 	}
 
 	public String quote(String strToQuote) {
-		if (strToQuote == null)
+
+		if (strToQuote == null) {
 			return strToQuote;
+		}
 
 		return "\"" + strToQuote + "\"";
 	}
@@ -1369,12 +1453,16 @@ public class CommonUtilities implements Serializable {
 	 * @throws ForbiddenOperationException when the params array length is not odd
 	 */
 	public Map<String, Object> fastCreateMap(Object... params) throws ForbiddenOperationException {
-		if (params.length % 2 != 0)
+		Map<String, Object> map;
+		int paramsSize;
+
+		if (params.length % 2 != 0) {
 			throw new ForbiddenOperationException("The parameters for fastCreatMap must be pars <K1, V1>, <K2, V2>");
+		}
 
-		Map<String, Object> map = new HashMap<>();
+		map = new HashMap<>();
 
-		int paramsSize = params.length / 2;
+		paramsSize = params.length / 2;
 
 		for (int set = 1; set <= paramsSize; set++) {
 			int pos = set * 2 - 1;
@@ -1388,8 +1476,9 @@ public class CommonUtilities implements Serializable {
 	public Object getFieldValueOnFieldList(List<org.openmrs.module.epts.etl.model.Field> fields, String fieldName)
 			throws ForbiddenOperationException {
 
-		if (!utilities.listHasElement(fields))
+		if (!utilities.listHasElement(fields)) {
 			return null;
+		}
 
 		for (int i = 0; i < fields.size(); i++) {
 			org.openmrs.module.epts.etl.model.Field field = fields.get(i);
@@ -1404,18 +1493,19 @@ public class CommonUtilities implements Serializable {
 	}
 
 	public Object getFieldValue(EtlObject obj, String fieldName) throws ForbiddenOperationException {
-		return getFieldValue(obj.getObjectName(), obj, fieldName);
+		return this.getFieldValue(obj.getObjectName(), obj, fieldName);
 	}
 
 	public Object getFieldValue(Object obj, String fieldName) throws MissingFieldException {
-		return getFieldValue(obj.getClass().getName(), obj, fieldName);
+		return this.getFieldValue(obj.getClass().getName(), obj, fieldName);
 	}
 
 	private Object getFieldValue(String objectName, Object obj, String fieldName) throws MissingFieldException {
 
-		for (Field field : getInstanceFields(obj)) {
+		for (Field field : this.getInstanceFields(obj)) {
 
 			if (utilities.equalsFieldsName(field.getName(), fieldName)) {
+
 				try {
 					return field.get(obj);
 				} catch (IllegalArgumentException e) {
@@ -1430,9 +1520,10 @@ public class CommonUtilities implements Serializable {
 	}
 
 	public void setFieldValue(Object obj, String fieldName, Object fieldValue) {
-		Field f = getField(obj, fieldName);
+		Field f = this.getField(obj, fieldName);
 
 		if (f != null) {
+
 			try {
 				f.set(obj, fieldValue);
 			} catch (IllegalArgumentException | IllegalAccessException e) {
@@ -1445,7 +1536,8 @@ public class CommonUtilities implements Serializable {
 	}
 
 	public Field getField(Object obj, String fieldName) throws ForbiddenOperationException {
-		for (Field field : getInstanceFields(obj)) {
+
+		for (Field field : this.getInstanceFields(obj)) {
 
 			if (field.getName().equals(fieldName)) {
 				return field;
@@ -1458,11 +1550,14 @@ public class CommonUtilities implements Serializable {
 	}
 
 	public Class<?> getFieldType(Object obj, String fieldName) {
-		return getField(obj, fieldName).getType();
+		return this.getField(obj, fieldName).getType();
 	}
 
 	@SuppressWarnings({ "unchecked", "rawtypes" })
 	public Object parseValue(Object value, Class<?> destinationType) {
+
+		String str;
+		boolean isBoolean;
 
 		if (value == null) {
 			return null;
@@ -1473,7 +1568,7 @@ public class CommonUtilities implements Serializable {
 			return value;
 		}
 
-		String str = value.toString().trim();
+		str = value.toString().trim();
 
 		// 🔹 String
 		if (destinationType == String.class) {
@@ -1481,11 +1576,11 @@ public class CommonUtilities implements Serializable {
 		}
 
 		// 🔹 Boolean
-		boolean isBoolean = utilities.isStringIn(value.toString(), "true", "false");// Forcado devido a um bug dificil
-																					// de analiisar
+		isBoolean = utilities.isStringIn(value.toString(), "true", "false");// Forcado devido a um bug dificil
+																			// de analiisar
 
 		if (isBoolean || destinationType == Boolean.class || destinationType == boolean.class) {
-			return parseBoolean(str);
+			return this.parseBoolean(str);
 		}
 
 		// 🔹 Integer
@@ -1509,6 +1604,7 @@ public class CommonUtilities implements Serializable {
 
 		// 🔹 Character
 		if (destinationType == Character.class || destinationType == char.class) {
+
 			if (str.length() != 1) {
 				throw new IllegalArgumentException("Cannot convert to char: " + str);
 			}
@@ -1532,9 +1628,11 @@ public class CommonUtilities implements Serializable {
 
 		// 🔹 Date (java.util.Date)
 		if (destinationType == java.util.Date.class) {
+
 			try {
 				String format = DateAndTimeUtilities.determineDateFormat(str);
 				java.text.SimpleDateFormat sdf = new java.text.SimpleDateFormat(format);
+
 				return sdf.parse(str);
 			} catch (Exception e) {
 				throw new RuntimeException("Error parsing date: " + str, e);
@@ -1568,10 +1666,13 @@ public class CommonUtilities implements Serializable {
 
 		while (cl != null) {
 			Field[] in = cl.getDeclaredFields();
+
 			for (int i = 0; i < in.length; i++) {
 				Field field = in[i];
-				if (Modifier.isStatic(field.getModifiers()))
+
+				if (Modifier.isStatic(field.getModifiers())) {
 					continue;
+				}
 				field.setAccessible(true);
 				fields.add(field);
 			}
@@ -1614,6 +1715,10 @@ public class CommonUtilities implements Serializable {
 
 	public String parseToCamelCase(String token) {
 
+		StringBuilder camelCase;
+		String[] parts;
+		boolean firstPart = true;
+
 		if (token == null || token.isBlank()) {
 			return token;
 		}
@@ -1623,11 +1728,9 @@ public class CommonUtilities implements Serializable {
 			return Character.toLowerCase(token.charAt(0)) + token.substring(1);
 		}
 
-		StringBuilder camelCase = new StringBuilder();
+		camelCase = new StringBuilder();
 
-		String[] parts = token.replace('.', '_').split("_+");
-
-		boolean firstPart = true;
+		parts = token.replace('.', '_').split("_+");
 
 		for (String part : parts) {
 
@@ -1664,6 +1767,7 @@ public class CommonUtilities implements Serializable {
 	public String removeSpacesBeforeAndAfterPeriod(String input) {
 		// Remove spaces before the period
 		String noSpaceBeforePeriod = input.replaceAll("\\s+\\.", ".");
+
 		// Remove spaces after the period
 		return noSpaceBeforePeriod.replaceAll("\\.\\s+", ".");
 	}
@@ -1681,11 +1785,13 @@ public class CommonUtilities implements Serializable {
 	 * @return the input which masked token
 	 */
 	public String maskToken(String input, String token, char maskChar) {
+		String mask;
+
 		if (input == null || token == null || token.isEmpty()) {
 			return input;
 		}
 
-		String mask = new String(new char[token.length()]).replace('\0', maskChar);
+		mask = new String(new char[token.length()]).replace('\0', maskChar);
 
 		return input.replace(token, mask);
 	}
@@ -1705,6 +1811,7 @@ public class CommonUtilities implements Serializable {
 	}
 
 	public <T> T tryToReplacePlaceholders(T toReplace, EtlDatabaseObject src) {
+
 		if (src != null) {
 			return SQLUtilities.tryToReplaceParamsInQuery(toReplace, src);
 		}
@@ -1714,10 +1821,13 @@ public class CommonUtilities implements Serializable {
 
 	public <T> List<T> tryToReplacePlaceholdersAll(List<T> toReplace, EtlDatabaseObject src) {
 
-		if (toReplace == null)
-			return null;
+		List<T> replaced;
 
-		List<T> replaced = new ArrayList<>(toReplace.size());
+		if (toReplace == null) {
+			return null;
+		}
+
+		replaced = new ArrayList<>(toReplace.size());
 
 		for (T r : toReplace) {
 			replaced.add(utilities.tryToReplacePlaceholders(r, src));
@@ -1740,15 +1850,19 @@ public class CommonUtilities implements Serializable {
 
 		while (cl != null) {
 			java.lang.reflect.Field[] in = cl.getDeclaredFields();
+
 			for (int i = 0; i < in.length; i++) {
 				java.lang.reflect.Field instanceField = in[i];
-				if (Modifier.isStatic(instanceField.getModifiers()))
+				org.openmrs.module.epts.etl.model.Field f;
+
+				if (Modifier.isStatic(instanceField.getModifiers())) {
 					continue;
+				}
 
 				instanceField.setAccessible(true);
 
-				org.openmrs.module.epts.etl.model.Field f = org.openmrs.module.epts.etl.model.Field
-						.fastCreateWithType(instanceField.getName(), instanceField.getType().getTypeName());
+				f = org.openmrs.module.epts.etl.model.Field.fastCreateWithType(instanceField.getName(),
+						instanceField.getType().getTypeName());
 
 				f.setAttDefinedElements(null);
 
@@ -1791,7 +1905,7 @@ public class CommonUtilities implements Serializable {
 	}
 
 	public boolean contains(Collection<String> avaliableTableAliases, String str) {
-		return hasElement(avaliableTableAliases) && avaliableTableAliases.contains(str);
+		return this.hasElement(avaliableTableAliases) && avaliableTableAliases.contains(str);
 	}
 
 	public boolean hasElement(Collection<String> avaliableTableAliases) {
@@ -1799,7 +1913,7 @@ public class CommonUtilities implements Serializable {
 	}
 
 	public boolean hasNoElement(Collection<String> avaliableTableAliases) {
-		return !hasElement(avaliableTableAliases);
+		return !this.hasElement(avaliableTableAliases);
 	}
 
 	public boolean equalsFieldsName(String fieldName1, String fieldName2) {
@@ -1807,5 +1921,14 @@ public class CommonUtilities implements Serializable {
 		String snakeFieldName = utilities.parsetoSnakeCase(fieldName1);
 
 		return camelFieldName.equals(fieldName2) || snakeFieldName.equals(fieldName2);
+	}
+
+	public static synchronized CommonUtilities getInstance() {
+
+		if (utilities == null) {
+			utilities = new CommonUtilities();
+		}
+
+		return utilities;
 	}
 }

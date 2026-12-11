@@ -13,7 +13,7 @@ public interface ConnectorResource {
 
 	/** Logical identity; defaults to the physical resource name. */
 	default String getAlias() {
-		return getName();
+		return this.getName();
 	}
 
 	EtlSide getDirection();

@@ -53,6 +53,10 @@ public class Main implements Runnable {
 	/* Cached during the privileged module-startup callback for read-only UI use. */
 	private static volatile boolean openMrsEtlEnabled;
 
+	@Override
+	public void run() {
+	}
+
 	public static void main(String[] synConfigFiles) throws IOException, DBException {
 		ProcessStarter starter = performeInitialization(synConfigFiles);
 
@@ -67,6 +71,7 @@ public class Main implements Runnable {
 			throws ForbiddenOperationException, DBException {
 		List<EtlConfiguration> dynamics = new ArrayList<>();
 		List<EtlConfiguration> statics = new ArrayList<>();
+		ProcessStarter starter = null;
 
 		for (EtlConfiguration etlConfig : loadSyncConfig(synConfigFiles)) {
 
@@ -80,8 +85,6 @@ public class Main implements Runnable {
 
 			}
 		}
-
-		ProcessStarter starter = null;
 
 		if (!statics.isEmpty() && !dynamics.isEmpty()) {
 			throw new ForbiddenOperationException(
@@ -109,6 +112,7 @@ public class Main implements Runnable {
 		 * Check whether automatic ETL startup is enabled.
 		 */
 		String enabledValue = Context.getAdministrationService().getGlobalProperty(ENABLED_GLOBAL_PROPERTY);
+
 		openMrsEtlEnabled = Boolean.parseBoolean(enabledValue);
 
 		/*
@@ -142,16 +146,20 @@ public class Main implements Runnable {
 					DEFAULT_OPENMRS_READINESS_POLL_SECONDS);
 			long startupStabilizationSeconds = getNonNegativeGlobalProperty(
 					STARTUP_STABILIZATION_SECONDS_GLOBAL_PROPERTY, DEFAULT_OPENMRS_STARTUP_STABILIZATION_SECONDS);
-			String openMrsBaseUrl = Context.getAdministrationService().getGlobalProperty(OPENMRS_BASE_URL_GLOBAL_PROPERTY);
+			String openMrsBaseUrl = Context.getAdministrationService()
+					.getGlobalProperty(OPENMRS_BASE_URL_GLOBAL_PROPERTY);
+			String startupFile;
+			Thread etlThread;
 
-			if (openMrsBaseUrl == null || openMrsBaseUrl.trim().isEmpty())
+			if (openMrsBaseUrl == null || openMrsBaseUrl.trim().isEmpty()) {
 				throw new IllegalStateException("The OpenMRS global property '" + OPENMRS_BASE_URL_GLOBAL_PROPERTY
 						+ "' must contain the OpenMRS base URL");
+			}
 
 			/*
 			 * Read the startup configuration.
 			 */
-			String startupFile = Context.getAdministrationService().getGlobalProperty(STARTUP_FILE_GLOBAL_PROPERTY);
+			startupFile = Context.getAdministrationService().getGlobalProperty(STARTUP_FILE_GLOBAL_PROPERTY);
 
 			if (startupFile == null || startupFile.trim().isEmpty()) {
 
@@ -169,17 +177,16 @@ public class Main implements Runnable {
 			 * ProcessStarter.run() contains its own lifecycle and waits until the ETL is
 			 * finalized, so none of this work may execute in the OpenMRS startup thread.
 			 */
-			Thread etlThread = new Thread(
-					() -> startWhenOpenMrsIsReady(startupFiles, readinessTimeoutSeconds, readinessPollSeconds,
-							startupStabilizationSeconds, openMrsBaseUrl.trim()),
-					"epts-etl-starter");
+			etlThread = new Thread(() -> startWhenOpenMrsIsReady(startupFiles, readinessTimeoutSeconds,
+					readinessPollSeconds, startupStabilizationSeconds, openMrsBaseUrl.trim()), "epts-etl-starter");
 
 			etlThread.setDaemon(true);
 			etlThread.start();
 
 			LOG.info("EPTS ETL startup requested successfully. Waiting up to " + readinessTimeoutSeconds
 					+ " second(s) for OpenMRS readiness, checking every " + readinessPollSeconds
-					+ " second(s), with a final stabilization period of " + startupStabilizationSeconds + " second(s).");
+					+ " second(s), with a final stabilization period of " + startupStabilizationSeconds
+					+ " second(s).");
 
 		} catch (Exception e) {
 
@@ -207,13 +214,16 @@ public class Main implements Runnable {
 	private static long getNonNegativeGlobalProperty(String propertyName, long defaultValue) {
 		String configuredValue = Context.getAdministrationService().getGlobalProperty(propertyName);
 
-		if (configuredValue == null || configuredValue.trim().isEmpty())
+		if (configuredValue == null || configuredValue.trim().isEmpty()) {
 			return defaultValue;
+		}
 
 		try {
 			long value = Long.parseLong(configuredValue.trim());
-			if (value < 0)
+
+			if (value < 0) {
 				throw new NumberFormatException("negative value");
+			}
 			return value;
 		} catch (NumberFormatException exception) {
 			throw new IllegalStateException("The OpenMRS global property '" + propertyName
@@ -223,9 +233,11 @@ public class Main implements Runnable {
 
 	private static long getPositiveGlobalProperty(String propertyName, long defaultValue) {
 		long value = getNonNegativeGlobalProperty(propertyName, defaultValue);
-		if (value == 0)
+
+		if (value == 0) {
 			throw new IllegalStateException(
 					"The OpenMRS global property '" + propertyName + "' must be greater than zero");
+		}
 		return value;
 	}
 
@@ -237,33 +249,37 @@ public class Main implements Runnable {
 			long stabilizationNanos = Math.multiplyExact(stabilizationSeconds, 1_000_000_000L);
 			long deadline = System.nanoTime() + timeoutNanos;
 			long readySince = -1L;
+			ProcessStarter processStarter;
 
 			while (true) {
 				long now = System.nanoTime();
-				int connectionTimeoutMillis = (int) Math.min(Integer.MAX_VALUE,
-						Math.multiplyExact(pollSeconds, 1000L));
+				int connectionTimeoutMillis = (int) Math.min(Integer.MAX_VALUE, Math.multiplyExact(pollSeconds, 1000L));
 
 				if (isOpenMrsReady(openMrsBaseUrl, connectionTimeoutMillis)) {
+
 					if (readySince < 0) {
 						readySince = now;
-						LOG.info("OpenMRS context and HTTP connector are available. Waiting for startup stabilization.");
+						LOG.info(
+								"OpenMRS context and HTTP connector are available. Waiting for startup stabilization.");
 					}
 
-					if (now - readySince >= stabilizationNanos)
+					if (now - readySince >= stabilizationNanos) {
 						break;
+					}
 				} else {
 					readySince = -1L;
 				}
 
-				if (timeoutSeconds == 0 || System.nanoTime() - deadline >= 0)
+				if (timeoutSeconds == 0 || System.nanoTime() - deadline >= 0) {
 					throw new IllegalStateException(
 							"OpenMRS did not become ready within " + timeoutSeconds + " second(s)");
+				}
 
 				Thread.sleep(Math.multiplyExact(pollSeconds, 1000L));
 			}
 
 			LOG.info("OpenMRS startup is complete and stable. Initializing EPTS ETL.");
-			ProcessStarter processStarter = performeInitialization(startupFiles);
+			processStarter = performeInitialization(startupFiles);
 
 			if (processStarter == null) {
 				LOG.info("No automatic ETL configurations were found. OpenMRS startup will not launch an ETL process.");
@@ -292,10 +308,11 @@ public class Main implements Runnable {
 	}
 
 	private static boolean isOpenMrsReady(String openMrsBaseUrl, int connectionTimeoutMillis) {
-		if (Context.isRefreshingContext())
-			return false;
-
 		boolean sessionOpenedHere = false;
+
+		if (Context.isRefreshingContext()) {
+			return false;
+		}
 
 		try {
 
@@ -315,8 +332,10 @@ public class Main implements Runnable {
 			LOG.warn("OpenMRS is not ready yet: " + exception.getMessage());
 			return false;
 		} finally {
-			if (sessionOpenedHere)
+
+			if (sessionOpenedHere) {
 				Context.closeSession();
+			}
 		}
 	}
 
@@ -327,6 +346,7 @@ public class Main implements Runnable {
 			String sessionUrl = openMrsBaseUrl.endsWith("/") ? openMrsBaseUrl + "ws/rest/v1/session"
 					: openMrsBaseUrl + "/ws/rest/v1/session";
 			int requestTimeoutMillis = Math.min(connectionTimeoutMillis, 2000);
+			int responseCode;
 
 			connection = (HttpURLConnection) new URL(sessionUrl).openConnection();
 			connection.setRequestMethod("GET");
@@ -336,16 +356,17 @@ public class Main implements Runnable {
 			connection.setInstanceFollowRedirects(false);
 			connection.setRequestProperty("Accept", "application/json");
 
-			int responseCode = connection.getResponseCode();
-			return responseCode == HttpURLConnection.HTTP_OK
-					|| responseCode == HttpURLConnection.HTTP_UNAUTHORIZED
+			responseCode = connection.getResponseCode();
+			return responseCode == HttpURLConnection.HTTP_OK || responseCode == HttpURLConnection.HTTP_UNAUTHORIZED
 					|| responseCode == HttpURLConnection.HTTP_FORBIDDEN;
 		} catch (IOException | IllegalArgumentException exception) {
 			LOG.warn("OpenMRS HTTP application is not ready yet at " + openMrsBaseUrl + ": " + exception.getMessage());
 			return false;
 		} finally {
-			if (connection != null)
+
+			if (connection != null) {
 				connection.disconnect();
+			}
 		}
 	}
 
@@ -359,13 +380,17 @@ public class Main implements Runnable {
 	/** Restarts a completed OpenMRS-managed starter with fresh controllers. */
 	public static synchronized boolean restartFromOpenMRS() throws DBException {
 		ProcessStarter current = openMrsProcessStarter;
-		if (current == null || !current.isFinalized())
-			return false;
+		ProcessStarter replacement;
+		Thread etlThread;
 
-		ProcessStarter replacement = current.recreate();
+		if (current == null || !current.isFinalized()) {
+			return false;
+		}
+
+		replacement = current.recreate();
 		openMrsProcessStarter = replacement;
 
-		Thread etlThread = new Thread(replacement, "epts-etl-starter-restart");
+		etlThread = new Thread(replacement, "epts-etl-starter-restart");
 		etlThread.setDaemon(true);
 		etlThread.start();
 		return true;
@@ -457,9 +482,5 @@ public class Main implements Runnable {
 		ProcessController controller = new ProcessController(null, configuration);
 
 		ThreadPoolService.getInstance().createNewThreadPoolExecutor(controller.getControllerId()).execute(controller);
-	}
-
-	@Override
-	public void run() {
 	}
 }

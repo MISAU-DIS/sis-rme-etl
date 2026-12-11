@@ -16,8 +16,8 @@ import org.openmrs.module.epts.etl.model.pojo.generic.GenericDatabaseObject;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
 
 /**
- * Verifies that JDBC additional sources use the connection exposed by their
- * own connector reader.
+ * Verifies that JDBC additional sources use the connection exposed by their own
+ * connector reader.
  */
 class AdditionalDataSourceLoadingBaselineTest {
 
@@ -27,10 +27,12 @@ class AdditionalDataSourceLoadingBaselineTest {
 		GenericDatabaseObject expected = new GenericDatabaseObject();
 		TrackingPreparedQuery query = new TrackingPreparedQuery(expected);
 		TableDataSourceConfig dataSource = new TrackingTableDataSource();
+		EtlDatabaseObject loaded;
+
 		dataSource.setDefaultPreparedQuery(query);
 
-		EtlDatabaseObject loaded = dataSource.loadRelatedSrcObject(null, null, null,
-				Collections.emptyList(), JdbcConnectorRuntimeAdapters.reader(connection));
+		loaded = dataSource.loadRelatedSrcObject(null, null, null, Collections.emptyList(),
+				JdbcConnectorRuntimeAdapters.reader(connection));
 
 		assertSame(connection, query.connection);
 		assertSame(expected, loaded);
@@ -42,10 +44,12 @@ class AdditionalDataSourceLoadingBaselineTest {
 		GenericDatabaseObject expected = new GenericDatabaseObject();
 		TrackingPreparedQuery query = new TrackingPreparedQuery(expected);
 		QueryDataSourceConfig dataSource = new TrackingQueryDataSource();
+		EtlDatabaseObject loaded;
+
 		dataSource.setQuery("select 1");
 		dataSource.setDefaultPreparedQuery(query);
 
-		EtlDatabaseObject loaded = dataSource.loadRelatedSrcObject(null, null, null, null,
+		loaded = dataSource.loadRelatedSrcObject(null, null, null, null,
 				JdbcConnectorRuntimeAdapters.reader(connection));
 
 		assertSame(connection, query.connection);
@@ -56,12 +60,15 @@ class AdditionalDataSourceLoadingBaselineTest {
 		return (Connection) Proxy.newProxyInstance(Connection.class.getClassLoader(),
 				new Class<?>[] { Connection.class }, (proxy, method, args) -> {
 					Class<?> type = method.getReturnType();
+
 					if (!type.isPrimitive()) {
 						return null;
 					}
+
 					if (type == boolean.class) {
 						return false;
 					}
+
 					if (type == char.class) {
 						return '\0';
 					}
@@ -80,10 +87,10 @@ class AdditionalDataSourceLoadingBaselineTest {
 
 		@Override
 		public List<EtlDatabaseObject> query(EtlConfiguration configuration, EtlProcessor processor,
-				EtlDatabaseObject srcObject, EtlDatabaseObject dstObject,
-				List<EtlDatabaseObject> availableSrcObjects, Connection connection) throws DBException {
+				EtlDatabaseObject srcObject, EtlDatabaseObject dstObject, List<EtlDatabaseObject> availableSrcObjects,
+				Connection connection) throws DBException {
 			this.connection = connection;
-			return Collections.singletonList(result);
+			return Collections.singletonList(this.result);
 		}
 	}
 

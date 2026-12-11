@@ -14,43 +14,45 @@ public class EtlProcessService {
 
 	private volatile ProcessStarter processStarter;
 
-	/**
-	 * Gets the ProcessStarter instance that is actually managed by the OpenMRS ETL
-	 * lifecycle.
-	 */
-	public synchronized void initialize() {
+	public ProcessStarter getProcessStarter() {
+		this.initialize();
 
-		if (this.processStarter != null) {
-			return;
-		}
-
-		ProcessStarter starter = Main.getOpenMrsProcessStarter();
-
-		if (starter != null) {
-			this.processStarter = starter;
-		}
+		return this.processStarter;
 	}
 
 	public boolean isEnabled() {
 		return Main.isOpenMrsEtlEnabled();
 	}
 
-	public boolean isInitialized() {
+	/**
+	 * Gets the ProcessStarter instance that is actually managed by the OpenMRS ETL
+	 * lifecycle.
+	 */
+	public synchronized void initialize() {
 
-		initialize();
+		ProcessStarter starter;
 
-		return processStarter != null;
+		if (this.processStarter != null) {
+			return;
+		}
+
+		starter = Main.getOpenMrsProcessStarter();
+
+		if (starter != null) {
+			this.processStarter = starter;
+		}
 	}
 
-	public ProcessStarter getProcessStarter() {
-		initialize();
+	public boolean isInitialized() {
 
-		return processStarter;
+		this.initialize();
+
+		return this.processStarter != null;
 	}
 
 	public List<ProcessController> getCurrentControllers() {
 
-		ProcessStarter starter = getProcessStarter();
+		ProcessStarter starter = this.getProcessStarter();
 
 		if (starter == null) {
 			return null;
@@ -69,7 +71,8 @@ public class EtlProcessService {
 	 * @throws IOException
 	 */
 	public synchronized void start() throws DBException, IOException {
-		ProcessStarter starter = getProcessStarter();
+		ProcessStarter starter = this.getProcessStarter();
+
 		if (starter == null) {
 			Main.startFromOpenMRS();
 		} else if (starter.isFinalized() && Main.restartFromOpenMRS()) {
@@ -81,7 +84,8 @@ public class EtlProcessService {
 	 * Requests the current ETL controller to stop.
 	 */
 	public synchronized void stop() {
-		ProcessStarter starter = getProcessStarter();
+		ProcessStarter starter = this.getProcessStarter();
+
 		if (starter != null) {
 			starter.requestStop();
 		}

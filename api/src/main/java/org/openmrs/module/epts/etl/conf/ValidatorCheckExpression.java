@@ -8,7 +8,8 @@ import org.openmrs.module.epts.etl.exceptions.EtlConfException;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
 
 /**
- * The expression of a short form validator ("check"). Syntax (keywords case insensitive):
+ * The expression of a short form validator ("check"). Syntax (keywords case
+ * insensitive):
  *
  * <pre>
  *   operand operator operand        e.g. 1 = SQL(select count(*) from location where location_id = 1234)
@@ -17,17 +18,429 @@ import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
  *   [NOT] EXISTS SQL(...)           true if the query returns at least one row
  * </pre>
  *
- * The operators are =, &lt;&gt;, !=, &gt;, &gt;=, &lt;, &lt;=. An operand is a literal (number, 'text', "text",
- * NULL, TRUE, FALSE or a bare word taken as text) or a query: SQL(select ...) or SQL[connector](select
- * ...). A query is worth the first column of its first row (null when there is no row). Without a
- * connector the query runs on the default connection of the validator.
+ * The operators are =, &lt;&gt;, !=, &gt;, &gt;=, &lt;, &lt;=. An operand is a
+ * literal (number, 'text', "text", NULL, TRUE, FALSE or a bare word taken as
+ * text) or a query: SQL(select ...) or SQL[connector](select ...). A query is
+ * worth the first column of its first row (null when there is no row). Without
+ * a connector the query runs on the default connection of the validator.
  */
 public final class ValidatorCheckExpression {
 
-	public enum Operator {
+	// ------------------------------------------------------------------ parsing
 
-		EQ("="), NE("<>"), GT(">"), GE(">="), LT("<"), LE("<="), IN("IN"), NOT_IN("NOT IN"), IS_NULL("IS NULL"),
-		IS_NOT_NULL("IS NOT NULL"), EXISTS("EXISTS"), NOT_EXISTS("NOT EXISTS");
+	// ------------------------------------------------------------------ parsing
+	// (expression)
+
+	// ------------------------------------------------------------------ evaluation
+
+	private final String source;
+
+	private final Operand left;
+
+	private final Operator operator;
+
+	private final Operand right;
+
+	private ValidatorCheckExpression(String source, Operand left, Operator operator, Operand right) {
+		this.source = source;
+		this.left = left;
+		this.operator = operator;
+		this.right = right;
+	}
+
+	public Operand getLeft() {
+		return this.left;
+	}
+
+	public Operator getOperator() {
+		return this.operator;
+	}
+
+	public Operand getRight() {
+		return this.right;
+	}
+
+	/**
+	 * @return the connectors referenced by the queries of this expression
+	 */
+	public List<String> getReferencedConnectors() {
+		List<String> connectors = new ArrayList<>();
+
+		for (Operand o : new Operand[] { this.left, this.right }) {
+
+			if (o != null && o.getConnector() != null && !connectors.contains(o.getConnector())) {
+				connectors.add(o.getConnector());
+			}
+		}
+
+		return connectors;
+	}
+
+	/**
+	 * Replaces the SQL of each query operand by the result of the resolver (e.g. to
+	 * load a SQL file)
+	 */
+	public void resolveQueries(java.util.function.UnaryOperator<String> resolver) {
+
+		for (Operand o : new Operand[] { this.left, this.right }) {
+
+			if (o != null && o.isQuery()) {
+				o.sql = resolver.apply(o.sql);
+			}
+		}
+	}
+
+	public Evaluation evaluate(QueryRunner runner) throws DBException {
+		Object a;
+		Object b;
+		String description;
+		Integer c;
+
+		switch (this.operator) {
+		case EXISTS:
+		case NOT_EXISTS: {
+			boolean hasRow = runner.run(this.right.getConnector(), this.right.getSql()).hasRow();
+
+			boolean valid = this.operator == Operator.EXISTS ? hasRow : !hasRow;
+
+			return new Evaluation(valid, this.operator.getSymbol() + " -> " + (hasRow ? "row found" : "no row"));
+		}
+
+		default:
+			break;
+		}
+
+		a = valueOf(this.left, runner);
+
+		switch (this.operator) {
+		case IS_NULL:
+			return new Evaluation(a == null, show(a) + " IS NULL");
+
+		case IS_NOT_NULL:
+			return new Evaluation(a != null, show(a) + " IS NOT NULL");
+
+		case IN:
+		case NOT_IN: {
+			boolean found = false;
+			boolean valid;
+
+			for (Object v : this.right.getList()) {
+				found = found || ValidatorValues.areEqual(a, v);
+			}
+
+			valid = this.operator == Operator.IN ? found : a != null && !found;
+
+			return new Evaluation(valid, show(a) + " " + this.operator.getSymbol() + " " + this.right);
+		}
+
+		default:
+			break;
+		}
+
+		b = valueOf(this.right, runner);
+
+		description = show(a) + " " + this.operator.getSymbol() + " " + show(b);
+
+		switch (this.operator) {
+		case EQ:
+			return new Evaluation(ValidatorValues.areEqual(a, b), description);
+
+		case NE:
+			return new Evaluation(a != null && b != null && !ValidatorValues.areEqual(a, b), description);
+
+		default:
+			break;
+		}
+
+		c = ValidatorValues.compare(a, b);
+
+		if (c == null) {
+			return new Evaluation(false, description);
+		}
+
+		boolean valid;
+
+		switch (this.operator) {
+		case GT:
+			valid = c > 0;
+			break;
+
+		case GE:
+			valid = c >= 0;
+			break;
+
+		case LT:
+			valid = c < 0;
+			break;
+
+		default:
+			valid = c <= 0;
+		}
+
+		return new Evaluation(valid, description);
+	}
+
+	@Override
+	public String toString() {
+		return this.source;
+	}
+
+	/**
+	 * Builds an expression from its parts (the "comparison" form of a validator).
+	 *
+	 * @param leftOperand  an operand text (literal or SQL(...)), a number or a
+	 *                     boolean
+	 * @param operator     =, &lt;&gt;, !=, &gt;, &gt;=, &lt;, &lt;=, IN, NOT IN, IS
+	 *                     NULL, IS NOT NULL, EXISTS, NOT EXISTS
+	 * @param rightOperand like the leftOperand; a JSON list or "(a, b)" for IN;
+	 *                     absent for IS [NOT] NULL and [NOT] EXISTS
+	 */
+	public static ValidatorCheckExpression of(Object leftOperand, String operator, Object rightOperand) {
+		String source = describe(leftOperand) + " " + (operator == null ? "?" : operator.trim()) + " "
+				+ (rightOperand == null ? "" : describe(rightOperand));
+
+		try {
+			Operator op;
+			Operand left;
+			Operand right;
+			boolean listOperator;
+
+			if (operator == null || operator.trim().isEmpty()) {
+				throw new EtlConfException("the operator is missing");
+			}
+
+			op = toOperator(operator);
+
+			if (leftOperand == null) {
+				throw new EtlConfException("the leftOperand is missing");
+			}
+
+			left = toOperand(leftOperand);
+
+			if (left.isList()) {
+				throw new EtlConfException("the leftOperand cannot be a list");
+			}
+
+			switch (op) {
+			case EXISTS:
+			case NOT_EXISTS:
+				if (!left.isQuery()) {
+					throw new EtlConfException(op.getSymbol() + " requires a query (SQL(...)) on the leftOperand");
+				}
+
+				if (rightOperand != null) {
+					throw new EtlConfException("the rightOperand is not used with " + op.getSymbol());
+				}
+
+				return new ValidatorCheckExpression(op.getSymbol() + " " + left, null, op, left);
+
+			case IS_NULL:
+			case IS_NOT_NULL:
+				if (rightOperand != null) {
+					throw new EtlConfException("the rightOperand is not used with " + op.getSymbol());
+				}
+
+				return new ValidatorCheckExpression(left + " " + op.getSymbol(), left, op, null);
+
+			default:
+				break;
+			}
+
+			if (rightOperand == null) {
+				throw new EtlConfException("the rightOperand is missing");
+			}
+
+			right = toOperand(rightOperand);
+
+			listOperator = op == Operator.IN || op == Operator.NOT_IN;
+
+			if (listOperator && !right.isList()) {
+				throw new EtlConfException("the rightOperand of " + op.getSymbol() + " must be a list");
+			}
+
+			if (!listOperator && right.isList()) {
+				throw new EtlConfException("a list can only be used with IN / NOT IN");
+			}
+
+			return new ValidatorCheckExpression(left + " " + op.getSymbol() + " " + right, left, op, right);
+		} catch (EtlConfException e) {
+			throw new EtlConfException("Invalid comparison '" + source.trim() + "': " + e.getMessage());
+		}
+	}
+
+	private static String describe(Object o) {
+		return o instanceof String ? (String) o : String.valueOf(o);
+	}
+
+	private static Operator toOperator(String operator) {
+		String op = operator.trim().toUpperCase().replaceAll("\\s+", " ");
+
+		switch (op) {
+		case "=":
+			return Operator.EQ;
+
+		case "<>":
+		case "!=":
+			return Operator.NE;
+
+		case ">":
+			return Operator.GT;
+
+		case ">=":
+			return Operator.GE;
+
+		case "<":
+			return Operator.LT;
+
+		case "<=":
+			return Operator.LE;
+
+		case "IN":
+			return Operator.IN;
+
+		case "NOT IN":
+			return Operator.NOT_IN;
+
+		case "IS NULL":
+			return Operator.IS_NULL;
+
+		case "IS NOT NULL":
+			return Operator.IS_NOT_NULL;
+
+		case "EXISTS":
+			return Operator.EXISTS;
+
+		case "NOT EXISTS":
+			return Operator.NOT_EXISTS;
+
+		default:
+			throw new EtlConfException("unknown operator '" + operator
+					+ "' (use =, <>, !=, >, >=, <, <=, IN, NOT IN, IS NULL, IS NOT NULL, EXISTS, NOT EXISTS)");
+		}
+	}
+
+	private static Operand toOperand(Object value) {
+		Parser p;
+
+		if (value instanceof Number) {
+			return new Operand(new BigDecimal(value.toString()), null, null, null, value.toString());
+		}
+
+		if (value instanceof Boolean) {
+			return new Operand(value, null, null, null, value.toString());
+		}
+
+		if (value instanceof List) {
+			List<Object> values = new ArrayList<>();
+			List<String> shown = new ArrayList<>();
+
+			for (Object item : (List<?>) value) {
+				Operand o = toOperand(item == null ? "NULL" : item);
+
+				if (o.isQuery() || o.isList()) {
+					throw new EtlConfException("a list can only hold literals");
+				}
+
+				values.add(o.getLiteral());
+				shown.add(o.toString());
+			}
+
+			if (values.isEmpty()) {
+				throw new EtlConfException("the list is empty");
+			}
+
+			return new Operand(null, values, null, null, "(" + String.join(", ", shown) + ")");
+		}
+
+		p = new Parser(value.toString());
+
+		Operand o = p.parseOperand();
+		p.expectEnd();
+
+		return o;
+	}
+
+	public static ValidatorCheckExpression parse(String expression) {
+		Parser p;
+
+		if (expression == null || expression.trim().isEmpty()) {
+			throw new EtlConfException("Invalid check: the expression is empty");
+		}
+
+		p = new Parser(expression);
+
+		try {
+			return p.parseExpression();
+		} catch (EtlConfException e) {
+			throw new EtlConfException("Invalid check '" + expression + "': " + e.getMessage());
+		}
+	}
+
+	static Object toLiteral(String token) {
+		String t = token.trim();
+
+		if (t.length() >= 2 && ((t.startsWith("'") && t.endsWith("'")) || (t.startsWith("\"") && t.endsWith("\"")))) {
+			char q = t.charAt(0);
+
+			return t.substring(1, t.length() - 1).replace("" + q + q, "" + q);
+		}
+
+		if (t.equalsIgnoreCase("NULL")) {
+			return null;
+		}
+
+		if (t.equalsIgnoreCase("TRUE")) {
+			return Boolean.TRUE;
+		}
+
+		if (t.equalsIgnoreCase("FALSE")) {
+			return Boolean.FALSE;
+		}
+
+		try {
+			return new BigDecimal(t);
+		} catch (NumberFormatException e) {
+			return t;
+		}
+	}
+
+	private static Object valueOf(Operand o, QueryRunner runner) throws DBException {
+
+		if (o.isQuery()) {
+			return runner.run(o.getConnector(), o.getSql()).getValue();
+		}
+
+		return o.getLiteral();
+	}
+
+	private static String show(Object value) {
+
+		if (value == null) {
+			return "NULL";
+		}
+
+		if (value instanceof String) {
+			return "'" + value + "'";
+		}
+
+		return value.toString();
+	}
+
+	public enum Operator {
+		// @formatter:off
+		EQ("="),
+		NE("<>"),
+		GT(">"),
+		GE(">="),
+		LT("<"),
+		LE("<="),
+		IN("IN"),
+		NOT_IN("NOT IN"),
+		IS_NULL("IS NULL"),
+		IS_NOT_NULL("IS NOT NULL"),
+		EXISTS("EXISTS"),
+		NOT_EXISTS("NOT EXISTS");
+		// @formatter:on
 
 		private final String symbol;
 
@@ -36,7 +449,7 @@ public final class ValidatorCheckExpression {
 		}
 
 		public String getSymbol() {
-			return symbol;
+			return this.symbol;
 		}
 	}
 
@@ -54,12 +467,12 @@ public final class ValidatorCheckExpression {
 			this.value = value;
 		}
 
-		public boolean hasRow() {
-			return hasRow;
+		public Object getValue() {
+			return this.value;
 		}
 
-		public Object getValue() {
-			return value;
+		public boolean hasRow() {
+			return this.hasRow;
 		}
 	}
 
@@ -97,38 +510,39 @@ public final class ValidatorCheckExpression {
 			this.source = source;
 		}
 
-		public boolean isQuery() {
-			return sql != null;
+		public Object getLiteral() {
+			return this.literal;
 		}
 
 		public boolean isList() {
-			return list != null;
-		}
-
-		public String getSql() {
-			return sql;
-		}
-
-		public String getConnector() {
-			return connector;
-		}
-
-		public Object getLiteral() {
-			return literal;
+			return this.list != null;
 		}
 
 		public List<Object> getList() {
-			return list;
+			return this.list;
+		}
+
+		public String getSql() {
+			return this.sql;
+		}
+
+		public String getConnector() {
+			return this.connector;
+		}
+
+		public boolean isQuery() {
+			return this.sql != null;
 		}
 
 		@Override
 		public String toString() {
-			return source;
+			return this.source;
 		}
 	}
 
 	/**
-	 * The result of an evaluation: the outcome and a description of the evaluated values
+	 * The result of an evaluation: the outcome and a description of the evaluated
+	 * values
 	 */
 	public static final class Evaluation {
 
@@ -142,241 +556,16 @@ public final class ValidatorCheckExpression {
 		}
 
 		public boolean isValid() {
-			return valid;
+			return this.valid;
 		}
 
 		public String getDescription() {
-			return description;
+			return this.description;
 		}
 
 		@Override
 		public String toString() {
-			return description;
-		}
-	}
-
-	private final String source;
-
-	private final Operand left;
-
-	private final Operator operator;
-
-	private final Operand right;
-
-	private ValidatorCheckExpression(String source, Operand left, Operator operator, Operand right) {
-		this.source = source;
-		this.left = left;
-		this.operator = operator;
-		this.right = right;
-	}
-
-	public Operand getLeft() {
-		return left;
-	}
-
-	public Operator getOperator() {
-		return operator;
-	}
-
-	public Operand getRight() {
-		return right;
-	}
-
-	/**
-	 * @return the connectors referenced by the queries of this expression
-	 */
-	public List<String> getReferencedConnectors() {
-		List<String> connectors = new ArrayList<>();
-
-		for (Operand o : new Operand[] { left, right }) {
-			if (o != null && o.getConnector() != null && !connectors.contains(o.getConnector())) {
-				connectors.add(o.getConnector());
-			}
-		}
-
-		return connectors;
-	}
-
-	/**
-	 * Replaces the SQL of each query operand by the result of the resolver (e.g. to load a SQL file)
-	 */
-	public void resolveQueries(java.util.function.UnaryOperator<String> resolver) {
-		for (Operand o : new Operand[] { left, right }) {
-			if (o != null && o.isQuery()) {
-				o.sql = resolver.apply(o.sql);
-			}
-		}
-	}
-
-	// ------------------------------------------------------------------ parsing
-
-	/**
-	 * Builds an expression from its parts (the "comparison" form of a validator).
-	 *
-	 * @param leftOperand an operand text (literal or SQL(...)), a number or a boolean
-	 * @param operator =, &lt;&gt;, !=, &gt;, &gt;=, &lt;, &lt;=, IN, NOT IN, IS NULL, IS NOT NULL, EXISTS, NOT EXISTS
-	 * @param rightOperand like the leftOperand; a JSON list or "(a, b)" for IN; absent for IS [NOT] NULL
-	 *            and [NOT] EXISTS
-	 */
-	public static ValidatorCheckExpression of(Object leftOperand, String operator, Object rightOperand) {
-		String source = describe(leftOperand) + " " + (operator == null ? "?" : operator.trim()) + " "
-				+ (rightOperand == null ? "" : describe(rightOperand));
-
-		try {
-			if (operator == null || operator.trim().isEmpty()) {
-				throw new EtlConfException("the operator is missing");
-			}
-
-			Operator op = toOperator(operator);
-
-			if (leftOperand == null) {
-				throw new EtlConfException("the leftOperand is missing");
-			}
-
-			Operand left = toOperand(leftOperand);
-
-			if (left.isList()) {
-				throw new EtlConfException("the leftOperand cannot be a list");
-			}
-
-			switch (op) {
-				case EXISTS:
-				case NOT_EXISTS:
-					if (!left.isQuery()) {
-						throw new EtlConfException(op.getSymbol() + " requires a query (SQL(...)) on the leftOperand");
-					}
-
-					if (rightOperand != null) {
-						throw new EtlConfException("the rightOperand is not used with " + op.getSymbol());
-					}
-
-					return new ValidatorCheckExpression(op.getSymbol() + " " + left, null, op, left);
-				case IS_NULL:
-				case IS_NOT_NULL:
-					if (rightOperand != null) {
-						throw new EtlConfException("the rightOperand is not used with " + op.getSymbol());
-					}
-
-					return new ValidatorCheckExpression(left + " " + op.getSymbol(), left, op, null);
-				default:
-					break;
-			}
-
-			if (rightOperand == null) {
-				throw new EtlConfException("the rightOperand is missing");
-			}
-
-			Operand right = toOperand(rightOperand);
-
-			boolean listOperator = op == Operator.IN || op == Operator.NOT_IN;
-
-			if (listOperator && !right.isList()) {
-				throw new EtlConfException("the rightOperand of " + op.getSymbol() + " must be a list");
-			}
-
-			if (!listOperator && right.isList()) {
-				throw new EtlConfException("a list can only be used with IN / NOT IN");
-			}
-
-			return new ValidatorCheckExpression(left + " " + op.getSymbol() + " " + right, left, op, right);
-		}
-		catch (EtlConfException e) {
-			throw new EtlConfException("Invalid comparison '" + source.trim() + "': " + e.getMessage());
-		}
-	}
-
-	private static String describe(Object o) {
-		return o instanceof String ? (String) o : String.valueOf(o);
-	}
-
-	private static Operator toOperator(String operator) {
-		String op = operator.trim().toUpperCase().replaceAll("\\s+", " ");
-
-		switch (op) {
-			case "=":
-				return Operator.EQ;
-			case "<>":
-			case "!=":
-				return Operator.NE;
-			case ">":
-				return Operator.GT;
-			case ">=":
-				return Operator.GE;
-			case "<":
-				return Operator.LT;
-			case "<=":
-				return Operator.LE;
-			case "IN":
-				return Operator.IN;
-			case "NOT IN":
-				return Operator.NOT_IN;
-			case "IS NULL":
-				return Operator.IS_NULL;
-			case "IS NOT NULL":
-				return Operator.IS_NOT_NULL;
-			case "EXISTS":
-				return Operator.EXISTS;
-			case "NOT EXISTS":
-				return Operator.NOT_EXISTS;
-			default:
-				throw new EtlConfException("unknown operator '" + operator
-						+ "' (use =, <>, !=, >, >=, <, <=, IN, NOT IN, IS NULL, IS NOT NULL, EXISTS, NOT EXISTS)");
-		}
-	}
-
-	private static Operand toOperand(Object value) {
-		if (value instanceof Number) {
-			return new Operand(new BigDecimal(value.toString()), null, null, null, value.toString());
-		}
-
-		if (value instanceof Boolean) {
-			return new Operand(value, null, null, null, value.toString());
-		}
-
-		if (value instanceof List) {
-			List<Object> values = new ArrayList<>();
-			List<String> shown = new ArrayList<>();
-
-			for (Object item : (List<?>) value) {
-				Operand o = toOperand(item == null ? "NULL" : item);
-
-				if (o.isQuery() || o.isList()) {
-					throw new EtlConfException("a list can only hold literals");
-				}
-
-				values.add(o.getLiteral());
-				shown.add(o.toString());
-			}
-
-			if (values.isEmpty()) {
-				throw new EtlConfException("the list is empty");
-			}
-
-			return new Operand(null, values, null, null, "(" + String.join(", ", shown) + ")");
-		}
-
-		Parser p = new Parser(value.toString());
-
-		Operand o = p.parseOperand();
-		p.expectEnd();
-
-		return o;
-	}
-
-	// ------------------------------------------------------------------ parsing (expression)
-
-	public static ValidatorCheckExpression parse(String expression) {
-		if (expression == null || expression.trim().isEmpty()) {
-			throw new EtlConfException("Invalid check: the expression is empty");
-		}
-
-		Parser p = new Parser(expression);
-
-		try {
-			return p.parseExpression();
-		}
-		catch (EtlConfException e) {
-			throw new EtlConfException("Invalid check '" + expression + "': " + e.getMessage());
+			return this.description;
 		}
 	}
 
@@ -391,229 +580,253 @@ public final class ValidatorCheckExpression {
 		}
 
 		ValidatorCheckExpression parseExpression() {
-			skipWs();
-
-			if (acceptKeywords("NOT", "EXISTS")) {
-				return unaryExists(Operator.NOT_EXISTS);
-			}
-
-			if (acceptKeywords("EXISTS")) {
-				return unaryExists(Operator.EXISTS);
-			}
-
-			Operand left = parseOperand();
-
-			if (left.isList()) {
-				throw error("a list can only be used on the right side of IN / NOT IN");
-			}
-
-			skipWs();
-
-			if (atEnd()) {
-				throw error("an operator is expected after '" + left + "' (=, <>, >, >=, <, <=, IN, IS NULL, ...)");
-			}
-
+			Operand left;
 			Operator op;
 			Operand right = null;
 
-			if (acceptKeywords("IS", "NOT", "NULL")) {
+			this.skipWs();
+
+			if (this.acceptKeywords("NOT", "EXISTS")) {
+				return this.unaryExists(Operator.NOT_EXISTS);
+			}
+
+			if (this.acceptKeywords("EXISTS")) {
+				return this.unaryExists(Operator.EXISTS);
+			}
+
+			left = this.parseOperand();
+
+			if (left.isList()) {
+				throw this.error("a list can only be used on the right side of IN / NOT IN");
+			}
+
+			this.skipWs();
+
+			if (this.atEnd()) {
+				throw this
+						.error("an operator is expected after '" + left + "' (=, <>, >, >=, <, <=, IN, IS NULL, ...)");
+			}
+
+			if (this.acceptKeywords("IS", "NOT", "NULL")) {
 				op = Operator.IS_NOT_NULL;
-			} else if (acceptKeywords("IS", "NULL")) {
+			} else if (this.acceptKeywords("IS", "NULL")) {
 				op = Operator.IS_NULL;
-			} else if (acceptKeywords("NOT", "IN")) {
+			} else if (this.acceptKeywords("NOT", "IN")) {
 				op = Operator.NOT_IN;
-				right = parseList();
-			} else if (acceptKeywords("IN")) {
+				right = this.parseList();
+			} else if (this.acceptKeywords("IN")) {
 				op = Operator.IN;
-				right = parseList();
+				right = this.parseList();
 			} else {
-				op = parseComparisonOperator();
-				right = parseOperand();
+				op = this.parseComparisonOperator();
+				right = this.parseOperand();
 
 				if (right.isList()) {
-					throw error("a list can only be used with IN / NOT IN");
+					throw this.error("a list can only be used with IN / NOT IN");
 				}
 			}
 
-			expectEnd();
+			this.expectEnd();
 
-			return new ValidatorCheckExpression(text.trim(), left, op, right);
+			return new ValidatorCheckExpression(this.text.trim(), left, op, right);
 		}
 
 		private ValidatorCheckExpression unaryExists(Operator op) {
-			skipWs();
+			Operand query;
 
-			Operand query = parseOperand();
+			this.skipWs();
+
+			query = this.parseOperand();
 
 			if (!query.isQuery()) {
-				throw error(op.getSymbol() + " requires a query: " + op.getSymbol() + " SQL(select ...)");
+				throw this.error(op.getSymbol() + " requires a query: " + op.getSymbol() + " SQL(select ...)");
 			}
 
-			expectEnd();
+			this.expectEnd();
 
-			return new ValidatorCheckExpression(text.trim(), null, op, query);
+			return new ValidatorCheckExpression(this.text.trim(), null, op, query);
 		}
 
 		private Operator parseComparisonOperator() {
-			skipWs();
+			this.skipWs();
 
 			String[] ops = { ">=", "<=", "<>", "!=", "=", ">", "<" };
 
 			for (String o : ops) {
-				if (text.startsWith(o, pos)) {
-					pos += o.length();
+
+				if (this.text.startsWith(o, this.pos)) {
+					this.pos += o.length();
 
 					switch (o) {
-						case ">=":
-							return Operator.GE;
-						case "<=":
-							return Operator.LE;
-						case "<>":
-						case "!=":
-							return Operator.NE;
-						case "=":
-							return Operator.EQ;
-						case ">":
-							return Operator.GT;
-						default:
-							return Operator.LT;
+					case ">=":
+						return Operator.GE;
+
+					case "<=":
+						return Operator.LE;
+
+					case "<>":
+					case "!=":
+						return Operator.NE;
+
+					case "=":
+						return Operator.EQ;
+
+					case ">":
+						return Operator.GT;
+
+					default:
+						return Operator.LT;
 					}
 				}
 			}
 
-			throw error("unknown operator at '" + rest() + "' (use =, <>, !=, >, >=, <, <=, IN, NOT IN, IS [NOT] NULL)");
+			throw this.error("unknown operator at '" + this.rest()
+					+ "' (use =, <>, !=, >, >=, <, <=, IN, NOT IN, IS [NOT] NULL)");
 		}
 
 		private Operand parseList() {
-			skipWs();
+			Operand list;
 
-			if (atEnd() || text.charAt(pos) != '(') {
-				throw error("a list '(a, b, ...)' is expected after IN");
+			this.skipWs();
+
+			if (this.atEnd() || this.text.charAt(this.pos) != '(') {
+				throw this.error("a list '(a, b, ...)' is expected after IN");
 			}
 
-			Operand list = parseOperand();
+			list = this.parseOperand();
 
 			if (!list.isList()) {
-				throw error("a list '(a, b, ...)' is expected after IN");
+				throw this.error("a list '(a, b, ...)' is expected after IN");
 			}
 
 			return list;
 		}
 
 		private Operand parseOperand() {
-			skipWs();
+			int start;
+			char c;
+			String token;
 
-			if (atEnd()) {
-				throw error("an operand is missing");
+			this.skipWs();
+
+			if (this.atEnd()) {
+				throw this.error("an operand is missing");
 			}
 
-			int start = pos;
+			start = this.pos;
 
-			if (isSqlStart()) {
-				pos += 3;
-				skipWs();
-
+			if (this.isSqlStart()) {
 				String connector = null;
+				String body;
 
-				if (text.charAt(pos) == '[') {
-					int close = text.indexOf(']', pos);
+				this.pos += 3;
+				this.skipWs();
+
+				if (this.text.charAt(this.pos) == '[') {
+					int close = this.text.indexOf(']', this.pos);
 
 					if (close < 0) {
-						throw error("']' is missing after the connector");
+						throw this.error("']' is missing after the connector");
 					}
 
-					connector = text.substring(pos + 1, close).trim();
+					connector = this.text.substring(this.pos + 1, close).trim();
 
 					if (connector.isEmpty()) {
-						throw error("the connector in SQL[...] is empty");
+						throw this.error("the connector in SQL[...] is empty");
 					}
 
-					pos = close + 1;
-					skipWs();
+					this.pos = close + 1;
+					this.skipWs();
 				}
 
-				if (atEnd() || text.charAt(pos) != '(') {
-					throw error("'(' is expected after SQL");
+				if (this.atEnd() || this.text.charAt(this.pos) != '(') {
+					throw this.error("'(' is expected after SQL");
 				}
 
-				String body = readBalanced().trim();
+				body = this.readBalanced().trim();
 
 				if (body.isEmpty()) {
-					throw error("the query in SQL(...) is empty");
+					throw this.error("the query in SQL(...) is empty");
 				}
 
-				return new Operand(null, null, body, connector, text.substring(start, pos).trim());
+				return new Operand(null, null, body, connector, this.text.substring(start, this.pos).trim());
 			}
 
-			char c = text.charAt(pos);
+			c = this.text.charAt(this.pos);
 
 			if (c == '(') {
-				String body = readBalanced();
+				String body = this.readBalanced();
 				List<Object> values = new ArrayList<>();
 
-				for (String item : splitTopLevel(body)) {
+				for (String item : this.splitTopLevel(body)) {
+
 					if (item.trim().isEmpty()) {
-						throw error("empty item in list '(" + body + ")'");
+						throw this.error("empty item in list '(" + body + ")'");
 					}
 
 					values.add(toLiteral(item.trim()));
 				}
 
-				return new Operand(null, values, null, null, text.substring(start, pos).trim());
+				return new Operand(null, values, null, null, this.text.substring(start, this.pos).trim());
 			}
 
 			if (c == '\'' || c == '"') {
-				int close = findClosingQuote(pos);
+				int close = this.findClosingQuote(this.pos);
+				String quoted;
 
-				pos = close + 1;
+				this.pos = close + 1;
 
-				String quoted = text.substring(start, pos);
+				quoted = this.text.substring(start, this.pos);
 
 				return new Operand(toLiteral(quoted), null, null, null, quoted);
 			}
 
-			while (!atEnd() && !Character.isWhitespace(text.charAt(pos)) && "=<>!()".indexOf(text.charAt(pos)) < 0) {
-				pos++;
+			while (!this.atEnd() && !Character.isWhitespace(this.text.charAt(this.pos))
+					&& "=<>!()".indexOf(this.text.charAt(this.pos)) < 0) {
+				this.pos++;
 			}
 
-			if (pos == start) {
-				throw error("an operand is expected at '" + rest() + "'");
+			if (this.pos == start) {
+				throw this.error("an operand is expected at '" + this.rest() + "'");
 			}
 
-			String token = text.substring(start, pos);
+			token = this.text.substring(start, this.pos);
 
 			return new Operand(toLiteral(token), null, null, null, token);
 		}
 
 		private boolean isSqlStart() {
-			if (!text.regionMatches(true, pos, "SQL", 0, 3)) {
+			int i;
+
+			if (!this.text.regionMatches(true, this.pos, "SQL", 0, 3)) {
 				return false;
 			}
 
-			int i = pos + 3;
+			i = this.pos + 3;
 
-			while (i < text.length() && Character.isWhitespace(text.charAt(i))) {
+			while (i < this.text.length() && Character.isWhitespace(this.text.charAt(i))) {
 				i++;
 			}
 
-			return i < text.length() && (text.charAt(i) == '(' || text.charAt(i) == '[');
+			return i < this.text.length() && (this.text.charAt(i) == '(' || this.text.charAt(i) == '[');
 		}
 
 		/**
-		 * Reads a balanced '( ... )' starting at pos, ignoring parentheses inside quotes and comments
+		 * Reads a balanced '( ... )' starting at pos, ignoring parentheses inside
+		 * quotes and comments
 		 *
 		 * @return the content between the outer parentheses
 		 */
 		private String readBalanced() {
-			int open = pos;
+			int open = this.pos;
 			int depth = 0;
-			int i = pos;
+			int i = this.pos;
 
-			while (i < text.length()) {
-				char ch = text.charAt(i);
+			while (i < this.text.length()) {
+				char ch = this.text.charAt(i);
 
 				if (ch == '\'' || ch == '"' || ch == '`') {
-					i = findClosingQuote(i) + 1;
+					i = this.findClosingQuote(i) + 1;
 					continue;
 				}
 
@@ -623,24 +836,24 @@ public final class ValidatorCheckExpression {
 					depth--;
 
 					if (depth == 0) {
-						pos = i + 1;
+						this.pos = i + 1;
 
-						return text.substring(open + 1, i);
+						return this.text.substring(open + 1, i);
 					}
 				}
 
 				i++;
 			}
 
-			throw error("')' is missing for the '(' at position " + (open + 1));
+			throw this.error("')' is missing for the '(' at position " + (open + 1));
 		}
 
 		private int findClosingQuote(int openAt) {
-			char q = text.charAt(openAt);
+			char q = this.text.charAt(openAt);
 			int i = openAt + 1;
 
-			while (i < text.length()) {
-				char ch = text.charAt(i);
+			while (i < this.text.length()) {
+				char ch = this.text.charAt(i);
 
 				if (ch == '\\') {
 					i += 2;
@@ -648,7 +861,8 @@ public final class ValidatorCheckExpression {
 				}
 
 				if (ch == q) {
-					if (i + 1 < text.length() && text.charAt(i + 1) == q) {
+
+					if (i + 1 < this.text.length() && this.text.charAt(i + 1) == q) {
 						i += 2;
 						continue;
 					}
@@ -659,7 +873,7 @@ public final class ValidatorCheckExpression {
 				i++;
 			}
 
-			throw error("unclosed quote " + q + " at position " + (openAt + 1));
+			throw this.error("unclosed quote " + q + " at position " + (openAt + 1));
 		}
 
 		private List<String> splitTopLevel(String body) {
@@ -690,49 +904,52 @@ public final class ValidatorCheckExpression {
 		}
 
 		private boolean acceptKeywords(String... words) {
-			int i = pos;
+			int i = this.pos;
 
 			for (String w : words) {
-				while (i < text.length() && Character.isWhitespace(text.charAt(i))) {
+
+				while (i < this.text.length() && Character.isWhitespace(this.text.charAt(i))) {
 					i++;
 				}
 
-				if (!text.regionMatches(true, i, w, 0, w.length())) {
+				if (!this.text.regionMatches(true, i, w, 0, w.length())) {
 					return false;
 				}
 
 				i += w.length();
 
-				if (i < text.length() && (Character.isLetterOrDigit(text.charAt(i)) || text.charAt(i) == '_')) {
+				if (i < this.text.length()
+						&& (Character.isLetterOrDigit(this.text.charAt(i)) || this.text.charAt(i) == '_')) {
 					return false;
 				}
 			}
 
-			pos = i;
+			this.pos = i;
 
 			return true;
 		}
 
 		private void expectEnd() {
-			skipWs();
+			this.skipWs();
 
-			if (!atEnd()) {
-				throw error("unexpected text '" + rest() + "'");
+			if (!this.atEnd()) {
+				throw this.error("unexpected text '" + this.rest() + "'");
 			}
 		}
 
 		private void skipWs() {
-			while (!atEnd() && Character.isWhitespace(text.charAt(pos))) {
-				pos++;
+
+			while (!this.atEnd() && Character.isWhitespace(this.text.charAt(this.pos))) {
+				this.pos++;
 			}
 		}
 
 		private boolean atEnd() {
-			return pos >= text.length();
+			return this.pos >= this.text.length();
 		}
 
 		private String rest() {
-			String r = text.substring(Math.min(pos, text.length())).trim();
+			String r = this.text.substring(Math.min(this.pos, this.text.length())).trim();
 
 			return r.length() > 40 ? r.substring(0, 40) + "..." : r;
 		}
@@ -740,136 +957,5 @@ public final class ValidatorCheckExpression {
 		private EtlConfException error(String msg) {
 			return new EtlConfException(msg);
 		}
-	}
-
-	static Object toLiteral(String token) {
-		String t = token.trim();
-
-		if (t.length() >= 2 && ((t.startsWith("'") && t.endsWith("'")) || (t.startsWith("\"") && t.endsWith("\"")))) {
-			char q = t.charAt(0);
-
-			return t.substring(1, t.length() - 1).replace("" + q + q, "" + q);
-		}
-
-		if (t.equalsIgnoreCase("NULL")) {
-			return null;
-		}
-
-		if (t.equalsIgnoreCase("TRUE")) {
-			return Boolean.TRUE;
-		}
-
-		if (t.equalsIgnoreCase("FALSE")) {
-			return Boolean.FALSE;
-		}
-
-		try {
-			return new BigDecimal(t);
-		}
-		catch (NumberFormatException e) {
-			return t;
-		}
-	}
-
-	// ------------------------------------------------------------------ evaluation
-
-	private static Object valueOf(Operand o, QueryRunner runner) throws DBException {
-		if (o.isQuery()) {
-			return runner.run(o.getConnector(), o.getSql()).getValue();
-		}
-
-		return o.getLiteral();
-	}
-
-	private static String show(Object value) {
-		if (value == null) {
-			return "NULL";
-		}
-
-		if (value instanceof String) {
-			return "'" + value + "'";
-		}
-
-		return value.toString();
-	}
-
-	public Evaluation evaluate(QueryRunner runner) throws DBException {
-		switch (operator) {
-			case EXISTS:
-			case NOT_EXISTS: {
-				boolean hasRow = runner.run(right.getConnector(), right.getSql()).hasRow();
-
-				boolean valid = operator == Operator.EXISTS ? hasRow : !hasRow;
-
-				return new Evaluation(valid, operator.getSymbol() + " -> " + (hasRow ? "row found" : "no row"));
-			}
-			default:
-				break;
-		}
-
-		Object a = valueOf(left, runner);
-
-		switch (operator) {
-			case IS_NULL:
-				return new Evaluation(a == null, show(a) + " IS NULL");
-			case IS_NOT_NULL:
-				return new Evaluation(a != null, show(a) + " IS NOT NULL");
-			case IN:
-			case NOT_IN: {
-				boolean found = false;
-
-				for (Object v : right.getList()) {
-					found = found || ValidatorValues.areEqual(a, v);
-				}
-
-				boolean valid = operator == Operator.IN ? found : a != null && !found;
-
-				return new Evaluation(valid, show(a) + " " + operator.getSymbol() + " " + right);
-			}
-			default:
-				break;
-		}
-
-		Object b = valueOf(right, runner);
-
-		String description = show(a) + " " + operator.getSymbol() + " " + show(b);
-
-		switch (operator) {
-			case EQ:
-				return new Evaluation(ValidatorValues.areEqual(a, b), description);
-			case NE:
-				return new Evaluation(a != null && b != null && !ValidatorValues.areEqual(a, b), description);
-			default:
-				break;
-		}
-
-		Integer c = ValidatorValues.compare(a, b);
-
-		if (c == null) {
-			return new Evaluation(false, description);
-		}
-
-		boolean valid;
-
-		switch (operator) {
-			case GT:
-				valid = c > 0;
-				break;
-			case GE:
-				valid = c >= 0;
-				break;
-			case LT:
-				valid = c < 0;
-				break;
-			default:
-				valid = c <= 0;
-		}
-
-		return new Evaluation(valid, description);
-	}
-
-	@Override
-	public String toString() {
-		return source;
 	}
 }

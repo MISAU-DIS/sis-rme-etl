@@ -18,15 +18,6 @@ public abstract class AbstractEtlDataConfiguration extends AbstractBaseConfigura
 
 	private transient java.util.Map<String, Object> effectiveTemplateParameters;
 
-	@JsonIgnore
-	public java.util.Map<String, Object> getEffectiveTemplateParameters() {
-		return effectiveTemplateParameters;
-	}
-
-	public void setEffectiveTemplateParameters(java.util.Map<String, Object> parameters) {
-		this.effectiveTemplateParameters = parameters == null ? null : new java.util.HashMap<>(parameters);
-	}
-
 	private List<EtlFragmentInclude> include;
 
 	private List<String> dynamicElements;
@@ -35,29 +26,23 @@ public abstract class AbstractEtlDataConfiguration extends AbstractBaseConfigura
 
 	private transient EtlSide etlSide;
 
+	@Override
+	public EtlTemplateInfo getTemplate() {
+		return this.template;
+	}
+
+	@Override
+	public void setTemplate(EtlTemplateInfo template) {
+		this.template = template;
+	}
+
 	@JsonIgnore
-	public EtlSide getEtlSide() {
-		return etlSide;
+	public java.util.Map<String, Object> getEffectiveTemplateParameters() {
+		return this.effectiveTemplateParameters;
 	}
 
-	public void setEtlSide(EtlSide etlSide) {
-		this.etlSide = etlSide;
-	}
-
-	public Boolean isInitialized() {
-		return isTrue(initialized);
-	}
-
-	public Boolean getInitialized() {
-		return isTrue(initialized);
-	}
-
-	public void setInitialized(Boolean initialized) {
-		this.initialized = initialized;
-	}
-
-	public void markAsInitialized() {
-		setInitialized(true);
+	public void setEffectiveTemplateParameters(java.util.Map<String, Object> parameters) {
+		this.effectiveTemplateParameters = parameters == null ? null : new java.util.HashMap<>(parameters);
 	}
 
 	@Override
@@ -70,36 +55,55 @@ public abstract class AbstractEtlDataConfiguration extends AbstractBaseConfigura
 	}
 
 	@Override
-	public EtlTemplateInfo getTemplate() {
-		return template;
-	}
-
-	@Override
-	public void setTemplate(EtlTemplateInfo template) {
-		this.template = template;
-	}
-
-	@Override
-	public ActionOnEtlIssue getGeneralBehaviourOnEtlException() {
-		return getRelatedEtlConf().getGeneralBehaviourOnEtlException();
-	}
-
-	@Override
 	public List<String> getDynamicElements() {
-		return dynamicElements;
+		return this.dynamicElements;
 	}
 
 	public void setDynamicElements(List<String> dynamicElements) {
 		this.dynamicElements = dynamicElements;
 	}
 
+	public Boolean isInitialized() {
+		return isTrue(this.initialized);
+	}
+
+	public Boolean getInitialized() {
+		return isTrue(this.initialized);
+	}
+
+	public void setInitialized(Boolean initialized) {
+		this.initialized = initialized;
+	}
+
+	@JsonIgnore
+	public EtlSide getEtlSide() {
+		return this.etlSide;
+	}
+
+	public void setEtlSide(EtlSide etlSide) {
+		this.etlSide = etlSide;
+	}
+
+	@Override
+	public ActionOnEtlIssue getGeneralBehaviourOnEtlException() {
+		return this.getRelatedEtlConf().getGeneralBehaviourOnEtlException();
+	}
+
+	public void markAsInitialized() {
+		this.setInitialized(true);
+	}
+
 	public static boolean isTransformerExpression(EtlConfiguration etlConfiguration, String value)
 			throws FieldAvaliableInMultipleDataSources, DBException {
+		String transformer;
+		FieldsMapping map;
+		FieldTransformerType type = null;
+
 		if (value == null) {
 			return false;
 		}
 
-		String transformer = value.contains("(") ? value.split("\\(")[0] : "";
+		transformer = value.contains("(") ? value.split("\\(")[0] : "";
 
 		transformer = transformer.trim().strip();
 
@@ -107,12 +111,9 @@ public abstract class AbstractEtlDataConfiguration extends AbstractBaseConfigura
 			return false;
 		}
 
-		FieldsMapping map = FieldsMapping.fastCreate(FastEtlTransformingTarget.fastCreate(etlConfiguration, null, null),
-				"tmp");
+		map = FieldsMapping.fastCreate(FastEtlTransformingTarget.fastCreate(etlConfiguration, null, null), "tmp");
 
 		map.setTransformer(transformer);
-
-		FieldTransformerType type = null;
 
 		try {
 			type = FieldTransformerType.resolveType(map);

@@ -39,18 +39,20 @@ public interface EtlObjectConfiguration extends EtlDataConfiguration {
 
 	Boolean isFullLoaded();
 
-	void fullLoad() throws DBException;
-
-	void fullLoad(Connection conn) throws DBException;
-
-	TableConfiguration findFullConfiguredConfInAllRelatedTable(String fullTableName,
-			List<Integer> alreadyCheckedObjects);
-
 	ConnectorResourceConfiguration getResource();
 
 	void setResource(ConnectorResourceConfiguration resource);
 
 	List<String> getIgnorableFields();
+
+	/**
+	 * Returns the connector resource resolved for this object, when available.
+	 * Legacy configurations may rely exclusively on {@link #getRelatedConnInfo()}.
+	 */
+	@JsonIgnore
+	default ConnectorResource getResolvedResource() {
+		return null;
+	}
 
 	@JsonIgnore
 	void setResolvedResource(ConnectorResource resource);
@@ -61,107 +63,28 @@ public interface EtlObjectConfiguration extends EtlDataConfiguration {
 	void setEtlSide(EtlSide side);
 
 	@JsonIgnore
-	default EtlSide requireEtlSide() {
-
-		if (getEtlSide() == null) {
-			throw new MissingEtlSideException(
-					"The ETL side is not initialized for object configuration '" + getObjectName() + "'");
-		}
-		return getEtlSide();
-	}
-
-	@JsonIgnore
 	default File getPOJOCopiledFilesDirectory() {
-		return getRelatedEtlConf().getPOJOCompiledFilesDirectory();
+		return this.getRelatedEtlConf().getPOJOCompiledFilesDirectory();
 	}
 
 	@JsonIgnore
 	default File getPOJOSourceFilesDirectory() {
-		return getRelatedEtlConf().getPOJOSourceFilesDirectory();
+		return this.getRelatedEtlConf().getPOJOSourceFilesDirectory();
 	}
 
 	default DBConnectionInfo getSrcConnInfo() {
-		return getRelatedEtlConf().getSrcConnInfo();
-	}
-
-	@JsonIgnore
-	default String generateFullPackageName(EtlSide side) {
-		String rootPackageName = "org.openmrs.module.epts.etl.model.pojo";
-
-		String packageName = getClassPackage(side);
-
-		String fullPackageName = utilities.concatStringsWithSeparator(rootPackageName, packageName, ".");
-
-		return fullPackageName;
-	}
-
-	@JsonIgnore
-	default String generateFullPackageName(DatabaseModelGenerationContext context) {
-		return utilities.concatStringsWithSeparator("org.openmrs.module.epts.etl.model.pojo",
-				context.getPojoPackageName(), ".");
+		return this.getRelatedEtlConf().getSrcConnInfo();
 	}
 
 	@JsonIgnore
 	default String getOriginAppLocationCode() {
-		return getRelatedEtlConf().getOriginAppLocationCode();
-	}
-
-	@JsonIgnore
-	default String getClassPackage(EtlSide side) {
-
-		if (side == null) {
-			throw new ForbiddenOperationException(
-					"Cannot resolve the POJO package without an ETL side for '" + getObjectName() + "'");
-		}
-		setEtlSide(side);
-		return getRelatedEtlConf().getPojoPackage(side);
-	}
-
-	@JsonIgnore
-	default String getClassPackage(DatabaseModelGenerationContext context) {
-		return context.getPojoPackageName();
-	}
-
-	default String getClassPackageForForder(EtlSide side) {
-		String packageS = this.getClassPackage(side);
-
-		String[] packageParts = packageS.split("\\.");
-
-		String pF = "";
-
-		for (String p : packageParts) {
-			pF = utilities.concatStringsWithSeparator(pF, p, "" + File.separatorChar);
-		}
-
-		return pF;
-	}
-
-	default String getClassPackageForForder(DatabaseModelGenerationContext context) {
-		return getClassPackage(context).replace('.', File.separatorChar);
-	}
-
-	@JsonIgnore
-	default String generateFullClassName(EtlSide side) {
-		String rootPackageName = "org.openmrs.module.epts.etl.model.pojo";
-
-		String packageName = getClassPackage(side);
-
-		String fullPackageName = utilities.concatStringsWithSeparator(rootPackageName, packageName, ".");
-
-		return utilities.concatStringsWithSeparator(fullPackageName, generateClassName(), ".");
-	}
-
-	@JsonIgnore
-	default String generateFullClassName(DatabaseModelGenerationContext context) {
-		return utilities.concatStringsWithSeparator(generateFullPackageName(context), generateClassName(), ".");
+		return this.getRelatedEtlConf().getOriginAppLocationCode();
 	}
 
 	@JsonIgnore
 	default List<File> getClassPath() {
 		return this.getParentConf().getRelatedEtlConf().getClassPathAsFiles();
 	}
-
-	String generateClassName();
 
 	EtlDataConfiguration getParentConf();
 
@@ -184,20 +107,122 @@ public interface EtlObjectConfiguration extends EtlDataConfiguration {
 
 	String getSharePkWith();
 
+	Boolean isMetadata();
+
+	default Class<? extends EtlDatabaseObject> getEtlRecordClass() throws ForbiddenOperationException {
+		throw new ForbiddenOperationException("Forbiden method! Please implement your own method!");
+	}
+
+	void setEtlRecordClass(Class<? extends EtlDatabaseObject> syncRecordClass);
+
+	Boolean isDestinationInstallationType();
+
+	List<ParentTable> getParentRefInfo();
+
+	List<ChildTable> getChildRefInfo();
+
+	DatabaseObjectLoaderHelper getLoadHealper();
+
+	String getAlias();
+
+	List<String> getExcludedFieldsFromObjectDesc();
+
+	default EtlConfiguration getRelatedEtlConf() {
+		return this.getParentConf() != null ? this.getParentConf().getRelatedEtlConf() : null;
+	}
+
+	Boolean isMustLoadChildrenInfo();
+
+	void fullLoad() throws DBException;
+
+	void fullLoad(Connection conn) throws DBException;
+
+	TableConfiguration findFullConfiguredConfInAllRelatedTable(String fullTableName,
+			List<Integer> alreadyCheckedObjects);
+
+	@JsonIgnore
+	default EtlSide requireEtlSide() {
+
+		if (this.getEtlSide() == null) {
+			throw new MissingEtlSideException(
+					"The ETL side is not initialized for object configuration '" + this.getObjectName() + "'");
+		}
+		return this.getEtlSide();
+	}
+
+	@JsonIgnore
+	default String generateFullPackageName(EtlSide side) {
+		String rootPackageName = "org.openmrs.module.epts.etl.model.pojo";
+
+		String packageName = this.getClassPackage(side);
+
+		String fullPackageName = utilities.concatStringsWithSeparator(rootPackageName, packageName, ".");
+
+		return fullPackageName;
+	}
+
+	@JsonIgnore
+	default String generateFullPackageName(DatabaseModelGenerationContext context) {
+		return utilities.concatStringsWithSeparator("org.openmrs.module.epts.etl.model.pojo",
+				context.getPojoPackageName(), ".");
+	}
+
+	@JsonIgnore
+	default String getClassPackage(EtlSide side) {
+
+		if (side == null) {
+			throw new ForbiddenOperationException(
+					"Cannot resolve the POJO package without an ETL side for '" + this.getObjectName() + "'");
+		}
+		this.setEtlSide(side);
+		return this.getRelatedEtlConf().getPojoPackage(side);
+	}
+
+	@JsonIgnore
+	default String getClassPackage(DatabaseModelGenerationContext context) {
+		return context.getPojoPackageName();
+	}
+
+	default String getClassPackageForForder(EtlSide side) {
+		String packageS = this.getClassPackage(side);
+
+		String[] packageParts = packageS.split("\\.");
+
+		String pF = "";
+
+		for (String p : packageParts) {
+			pF = utilities.concatStringsWithSeparator(pF, p, "" + File.separatorChar);
+		}
+
+		return pF;
+	}
+
+	default String getClassPackageForForder(DatabaseModelGenerationContext context) {
+		return this.getClassPackage(context).replace('.', File.separatorChar);
+	}
+
+	@JsonIgnore
+	default String generateFullClassName(EtlSide side) {
+		String rootPackageName = "org.openmrs.module.epts.etl.model.pojo";
+
+		String packageName = this.getClassPackage(side);
+
+		String fullPackageName = utilities.concatStringsWithSeparator(rootPackageName, packageName, ".");
+
+		return utilities.concatStringsWithSeparator(fullPackageName, this.generateClassName(), ".");
+	}
+
+	@JsonIgnore
+	default String generateFullClassName(DatabaseModelGenerationContext context) {
+		return utilities.concatStringsWithSeparator(this.generateFullPackageName(context), this.generateClassName(),
+				".");
+	}
+
+	String generateClassName();
+
 	Boolean hasPK();
 
 	Boolean hasPK(Connection conn) throws DBException;
-
-	Boolean isMetadata();
-
-	/**
-	 * Returns the connector resource resolved for this object, when available.
-	 * Legacy configurations may rely exclusively on {@link #getRelatedConnInfo()}.
-	 */
-	@JsonIgnore
-	default ConnectorResource getResolvedResource() {
-		return null;
-	}
 
 	/**
 	 * Opens the JDBC connection owned by this object configuration. The resolved
@@ -212,38 +237,35 @@ public interface EtlObjectConfiguration extends EtlDataConfiguration {
 
 		if (connectionInfo == null) {
 			throw new RequireJdbcException(
-					"No JDBC connection is available for object configuration '" + getObjectName() + "'");
+					"No JDBC connection is available for object configuration '" + this.getObjectName() + "'");
 		}
 		return connectionInfo.openConnection(openedFrom);
 	}
 
 	default DBConnectionInfo getRelatedConnInfo() {
 		ConnectorResource resolvedResource = this.getResolvedResource();
+		DBConnectionInfo connectionInfo;
 
 		if (resolvedResource != null && resolvedResource.getEndpoint() != null
 				&& resolvedResource.getEndpoint().getType() != ConnectorType.JDBC) {
 			throw new RequireJdbcException(
-					"Object configuration '" + getObjectName() + "' is bound to a non-JDBC resource");
+					"Object configuration '" + this.getObjectName() + "' is bound to a non-JDBC resource");
 		}
 
 		if (resolvedResource == null || resolvedResource.getEndpoint() == null) {
-			throw new RequireJdbcException(
-					"The connector resource is not initialized for object configuration '" + getObjectName() + "'");
+			throw new RequireJdbcException("The connector resource is not initialized for object configuration '"
+					+ this.getObjectName() + "'");
 		}
 
-		DBConnectionInfo connectionInfo = resolvedResource.getEndpoint().unwrap(DBConnectionInfo.class);
+		connectionInfo = resolvedResource.getEndpoint().unwrap(DBConnectionInfo.class);
 
 		if (connectionInfo == null) {
-			throw new RequireJdbcException(
-					"No JDBC connection information is available for object configuration '" + getObjectName() + "'");
+			throw new RequireJdbcException("No JDBC connection information is available for object configuration '"
+					+ this.getObjectName() + "'");
 		}
 
 		return connectionInfo;
 	}
-
-	void setEtlRecordClass(Class<? extends EtlDatabaseObject> syncRecordClass);
-
-	Boolean isDestinationInstallationType();
 
 	void generateRelatedPojoClass(EtlSide side, Boolean fullClass);
 
@@ -252,7 +274,7 @@ public interface EtlObjectConfiguration extends EtlDataConfiguration {
 		try {
 
 			if (fullClass) {
-				setEtlRecordClass(DatabaseEntityPOJOGenerator.generate(this, context));
+				this.setEtlRecordClass(DatabaseEntityPOJOGenerator.generate(this, context));
 			} else {
 				throw new ForbiddenOperationException(
 						"Skeleton generation is only supported by the legacy DBConnectionInfo contract");
@@ -264,26 +286,12 @@ public interface EtlObjectConfiguration extends EtlDataConfiguration {
 		}
 	}
 
-	List<ParentTable> getParentRefInfo();
-
-	List<ChildTable> getChildRefInfo();
-
-	DatabaseObjectLoaderHelper getLoadHealper();
-
-	String getAlias();
-
 	/**
 	 * Generates a full dump select from query.
 	 * 
 	 * @return the generated select dump query
 	 */
 	String generateSelectFromQuery();
-
-	List<String> getExcludedFieldsFromObjectDesc();
-
-	default EtlConfiguration getRelatedEtlConf() {
-		return this.getParentConf() != null ? this.getParentConf().getRelatedEtlConf() : null;
-	}
 
 	default Boolean hasDateFields() {
 
@@ -297,46 +305,43 @@ public interface EtlObjectConfiguration extends EtlDataConfiguration {
 		return false;
 	}
 
-	default Class<? extends EtlDatabaseObject> getEtlRecordClass() throws ForbiddenOperationException {
-		throw new ForbiddenOperationException("Forbiden method! Please implement your own method!");
-	}
-
 	/**
 	 * Creates a record using the class selected by the configured data-model mode
 	 * and associates this configuration with the new object.
 	 */
 	default EtlDatabaseObject createRecordInstance() {
-		Class<? extends EtlDatabaseObject> recordClass = getEtlRecordClass();
+		Class<? extends EtlDatabaseObject> recordClass = this.getEtlRecordClass();
 
 		if (recordClass == null) {
-			recordClass = this.generateEtlRecordClass(requireEtlSide());
+			recordClass = this.generateEtlRecordClass(this.requireEtlSide());
 		}
 
 		try {
 			EtlDatabaseObject record = recordClass.getDeclaredConstructor().newInstance();
+
 			record.setRelatedConfiguration(this);
 			return record;
 		} catch (ReflectiveOperationException exception) {
 			throw new PojoNotFoundException(
-					"Could not instantiate ETL record class " + recordClass.getName() + " for " + getObjectName(),
+					"Could not instantiate ETL record class " + recordClass.getName() + " for " + this.getObjectName(),
 					exception);
 		}
 	}
 
 	@JsonIgnore
 	default Class<? extends EtlDatabaseObject> generateEtlRecordClass(EtlSide side) throws PojoNotFoundException {
-		return resolveEtlRecordClass(generateFullClassName(side));
+		return this.resolveEtlRecordClass(this.generateFullClassName(side));
 	}
 
 	@JsonIgnore
 	default Class<? extends EtlDatabaseObject> generateEtlRecordClass(DatabaseModelGenerationContext context)
 			throws PojoNotFoundException {
-		return resolveEtlRecordClass(generateFullClassName(context));
+		return this.resolveEtlRecordClass(this.generateFullClassName(context));
 	}
 
 	private Class<? extends EtlDatabaseObject> resolveEtlRecordClass(String fullClassName) {
 		Class<? extends EtlDatabaseObject> recordClass;
-		EtlConfiguration etlConfiguration = getRelatedEtlConf();
+		EtlConfiguration etlConfiguration = this.getRelatedEtlConf();
 
 		if (etlConfiguration.usesPrecompiledPojoObjects()
 				|| etlConfiguration.usesPrecompiledPojoObjectsWithFallBack()) {
@@ -358,14 +363,14 @@ public interface EtlObjectConfiguration extends EtlDataConfiguration {
 			recordClass = GenericDatabaseObject.class;
 		}
 
-		setEtlRecordClass(recordClass);
+		this.setEtlRecordClass(recordClass);
 		return recordClass;
 	}
 
 	default List<String> getParentRefInfoAsString() {
 		List<String> parents = new ArrayList<>();
 
-		if (hasParentRefInfo()) {
+		if (this.hasParentRefInfo()) {
 
 			for (ParentTable p : this.getParentRefInfo()) {
 				parents.add(p.getTableName());
@@ -380,10 +385,8 @@ public interface EtlObjectConfiguration extends EtlDataConfiguration {
 	}
 
 	default Boolean hasChildRefInfo() {
-		return isMustLoadChildrenInfo() && utilities.listHasElement(this.getChildRefInfo());
+		return this.isMustLoadChildrenInfo() && utilities.listHasElement(this.getChildRefInfo());
 	}
-
-	Boolean isMustLoadChildrenInfo();
 
 	default Boolean containsField(String fieldName) {
 
@@ -427,7 +430,8 @@ public interface EtlObjectConfiguration extends EtlDataConfiguration {
 	}
 
 	default boolean fieldIsExcludedFromObjectDesc(Field field) {
-		return hasExcludedFieldsFromObjectDesc() && this.getExcludedFieldsFromObjectDesc().contains(field.getName());
+		return this.hasExcludedFieldsFromObjectDesc()
+				&& this.getExcludedFieldsFromObjectDesc().contains(field.getName());
 	}
 
 	default boolean hasExcludedFieldsFromObjectDesc() {
@@ -439,8 +443,10 @@ public interface EtlObjectConfiguration extends EtlDataConfiguration {
 	}
 
 	default Boolean containsAllFields(List<Field> fields, List<String> ignoredFields) {
-		if (!this.hasFields() || fields == null)
+
+		if (!this.hasFields() || fields == null) {
 			return false;
+		}
 
 		for (Field f : fields) {
 
@@ -469,7 +475,7 @@ public interface EtlObjectConfiguration extends EtlDataConfiguration {
 	 * generic connector.
 	 */
 	default TableConfiguration requireRelatedTableConf() {
-		TableConfiguration table = retrieveRelatedTableConf();
+		TableConfiguration table = this.retrieveRelatedTableConf();
 
 		if (table == null) {
 			throw new RequireJdbcException("Object configuration of type '" + getClass().getSimpleName()

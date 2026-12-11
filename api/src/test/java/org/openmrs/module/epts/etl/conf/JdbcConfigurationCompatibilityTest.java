@@ -22,17 +22,12 @@ class JdbcConfigurationCompatibilityTest {
 
 	@Test
 	void shouldKeepReadingTheExistingJdbcConnectionProperties() throws Exception {
-		String json = "{" +
-				"\"dataBaseUserName\":\"etl-user\"," +
-				"\"dataBaseUserPassword\":\"etl-password\"," +
-				"\"connectionURI\":\"jdbc:mysql://localhost:3306/openmrs\"," +
-				"\"driveClassName\":\"com.mysql.cj.jdbc.Driver\"," +
-				"\"schema\":\"openmrs\"," +
-				"\"defaultAutoCommit\":false," +
-				"\"maxActiveConnections\":12" +
-				"}";
+		String json = "{" + "\"dataBaseUserName\":\"etl-user\"," + "\"dataBaseUserPassword\":\"etl-password\","
+				+ "\"connectionURI\":\"jdbc:mysql://localhost:3306/openmrs\","
+				+ "\"driveClassName\":\"com.mysql.cj.jdbc.Driver\"," + "\"schema\":\"openmrs\","
+				+ "\"defaultAutoCommit\":false," + "\"maxActiveConnections\":12" + "}";
 
-		DBConnectionInfo connection = mapper.readValue(json, DBConnectionInfo.class);
+		DBConnectionInfo connection = this.mapper.readValue(json, DBConnectionInfo.class);
 
 		assertEquals("etl-user", connection.getDataBaseUserName());
 		assertEquals("etl-password", connection.getDataBaseUserPassword());
@@ -45,8 +40,10 @@ class JdbcConfigurationCompatibilityTest {
 
 	@Test
 	void shouldKeepTableNameAsTheConfiguredJdbcResourceName() throws Exception {
-		JdbcTablePrimaryDataSourceConfiguration source = mapper.readValue("{\"tableName\":\"patient\"}", JdbcTablePrimaryDataSourceConfiguration.class);
-		JdbcTableDestinationConfiguration destination = mapper.readValue("{\"tableName\":\"patient_stage\"}", JdbcTableDestinationConfiguration.class);
+		JdbcTablePrimaryDataSourceConfiguration source = this.mapper.readValue("{\"tableName\":\"patient\"}",
+				JdbcTablePrimaryDataSourceConfiguration.class);
+		JdbcTableDestinationConfiguration destination = this.mapper.readValue("{\"tableName\":\"patient_stage\"}",
+				JdbcTableDestinationConfiguration.class);
 
 		assertEquals("patient", source.getTableName());
 		assertEquals("patient", source.getName());

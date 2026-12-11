@@ -43,7 +43,7 @@ public class ReloadRecordsWithDefaultParentProcessor extends EtlProcessor {
 	}
 
 	public EtlProcessor getRelatedEtlProcessor() {
-		return relatedEtlProcessor;
+		return this.relatedEtlProcessor;
 	}
 
 	public void setRelatedEtlProcessor(EtlProcessor relatedEtlProcessor) {
@@ -51,7 +51,7 @@ public class ReloadRecordsWithDefaultParentProcessor extends EtlProcessor {
 	}
 
 	public EtlItemConfiguration getRelatedEtlItemConfiguration() {
-		return relatedEtlProcessor.getEtlItemConfiguration();
+		return this.relatedEtlProcessor.getEtlItemConfiguration();
 	}
 
 	@Override
@@ -80,7 +80,7 @@ public class ReloadRecordsWithDefaultParentProcessor extends EtlProcessor {
 
 		try {
 
-			PrimaryDataSourceConfiguration primarySource = getRelatedEtlItemConfiguration().getPrimaryDataSource();
+			PrimaryDataSourceConfiguration primarySource = this.getRelatedEtlItemConfiguration().getPrimaryDataSource();
 
 			if (!primarySource.isFullLoaded()) {
 				primarySource.fullLoad(srcConn);
@@ -90,10 +90,11 @@ public class ReloadRecordsWithDefaultParentProcessor extends EtlProcessor {
 				this.reloadDefaultsParents(primarySource, etlObj, readers, writers);
 			}
 		} catch (Exception e) {
-			logWarn("Error ocurred on thread " + getProcessorId() + " On Records [" + getLimits() + "]... \n");
-			logError(e.getLocalizedMessage(), e);
+			super.logWarn("Error ocurred on thread " + super.getProcessorId() + " On Records [" + super.getLimits()
+					+ "]... \n");
+			super.logError(e.getLocalizedMessage(), e);
 
-			getTaskResultInfo().setFatalException(e);
+			super.getTaskResultInfo().setFatalException(e);
 		}
 
 	}
@@ -111,11 +112,16 @@ public class ReloadRecordsWithDefaultParentProcessor extends EtlProcessor {
 
 		for (RecordWithDefaultParentInfo recWithDefaultParentInfo : rcs) {
 
+			ParentTable parentRefInfo;
+			List<PrimaryDataSourceConfiguration> availableSourcesForCurrentParent;
+			EtlDestinationConfiguration destination;
+
 			try {
 				recWithDefaultParentInfo.loadChildRecords(this.getRelatedEtlItemConfiguration(),
-						getRelatedEtlOperationConfig(), readers, writers);
+						super.getRelatedEtlOperationConfig(), readers, writers);
 			} catch (RecordNotFoundException e) {
-				logWarn("A issue happened while processing record with default values: " + e.getLocalizedMessage());
+				super.logWarn(
+						"A issue happened while processing record with default values: " + e.getLocalizedMessage());
 
 				recWithDefaultParentInfo.setFieldValue("status", "ERR");
 				recWithDefaultParentInfo.setFieldValue("last_err", e.getLocalizedMessage());
@@ -130,10 +136,10 @@ public class ReloadRecordsWithDefaultParentProcessor extends EtlProcessor {
 
 			dstObject = recWithDefaultParentInfo.getDstRelatedObject();
 
-			ParentTable parentRefInfo = recWithDefaultParentInfo.getParentRefInfo();
+			parentRefInfo = recWithDefaultParentInfo.getParentRefInfo();
 
-			List<PrimaryDataSourceConfiguration> availableSourcesForCurrentParent = parentRefInfo
-					.findRelatedPrimaryDataSourcesWithMatchingDestination(getRelatedEtlOperationConfig());
+			availableSourcesForCurrentParent = parentRefInfo
+					.findRelatedPrimaryDataSourcesWithMatchingDestination(super.getRelatedEtlOperationConfig());
 
 			if (utilities.listHasNoElement(availableSourcesForCurrentParent)) {
 				throw new ForbiddenOperationException(
@@ -142,7 +148,7 @@ public class ReloadRecordsWithDefaultParentProcessor extends EtlProcessor {
 			}
 
 			for (PrimaryDataSourceConfiguration source : availableSourcesForCurrentParent) {
-				EtlDatabaseObject dstParent = reloadParent(source, recWithDefaultParentInfo, parentRefInfo);
+				EtlDatabaseObject dstParent = this.reloadParent(source, recWithDefaultParentInfo, parentRefInfo);
 
 				if (dstParent != null) {
 					dstObject.changeParentValue(parentRefInfo, dstParent);
@@ -151,10 +157,11 @@ public class ReloadRecordsWithDefaultParentProcessor extends EtlProcessor {
 						String msg = "The parent for default for parent ["
 								+ recWithDefaultParentInfo.getParentRecordInOrigin()
 								+ "] could not be loaded. The dstRecord [" + dstObject + "]";
+						InconsistenceInfo incInfo;
 
-						logDebug(msg);
+						super.logDebug(msg);
 
-						InconsistenceInfo incInfo = InconsistenceInfo.generate(dstObject, parentRefInfo,
+						incInfo = InconsistenceInfo.generate(dstObject, parentRefInfo,
 								primarySource.getParentItemConfiguration().getOriginAppLocationCode());
 
 						incInfo.save(primarySource.requireJdbc(), srcConn);
@@ -166,7 +173,7 @@ public class ReloadRecordsWithDefaultParentProcessor extends EtlProcessor {
 				}
 
 			}
-			EtlDestinationConfiguration destination = dstObject.getRelatedConfiguration() instanceof JdbcTableDestinationConfiguration
+			destination = dstObject.getRelatedConfiguration() instanceof JdbcTableDestinationConfiguration
 					? ((JdbcTableDestinationConfiguration) dstObject.getRelatedConfiguration()).getMainDestination()
 					: (EtlDestinationConfiguration) dstObject.getRelatedConfiguration();
 			dstObject.update(dstObject.getRelatedConfiguration().requireRelatedTableConf(),
@@ -184,23 +191,30 @@ public class ReloadRecordsWithDefaultParentProcessor extends EtlProcessor {
 		ConnectorRecordReadersAggregator parentReaders = null;
 
 		try {
+			EtlDatabaseObject parentAsSrc;
+			ConnectorRecordWriter<?> parentWriter;
+			EtlDatabaseObject parent;
+
 			parentReaders = parentItem.createSourceReaders(new EtlDatabaseObjectSearchParams(source, null), this,
 					parentWriters);
 			var parentReader = parentReaders.get(source);
-			EtlDatabaseObject parentAsSrc = record.loadParentRecordInOrigin(source.requireJdbc(),
-					parentReader.unwrap(Connection.class));
+			parentAsSrc = record.loadParentRecordInOrigin(source.requireJdbc(), parentReader.unwrap(Connection.class));
+
 			if (parentAsSrc == null) {
 				return null;
 			}
-			ConnectorRecordWriter<?> parentWriter = parentWriters.get(destination);
-			EtlDatabaseObject parent = destination.getTransformerInstance().transform(this, parentAsSrc, destination,
-					null, TransformationType.INNER, parentReader, parentWriter);
+			parentWriter = parentWriters.get(destination);
+			parent = destination.getTransformerInstance().transform(this, parentAsSrc, destination, null,
+					TransformationType.INNER, parentReader, parentWriter);
+
 			if (parent != null) {
 				parentAsSrc.addDestinationRecord(parent);
+
 				try {
 					EtlLoadHelper.performeParentLoading(parentAsSrc, parentReaders, parentWriters);
 					parent = parentAsSrc.getDestinationObjects().get(0);
 				} catch (DBException e) {
+
 					if (!e.isDuplicatePrimaryOrUniqueKeyException()) {
 						throw new EtlExceptionImpl(e);
 					}
@@ -211,7 +225,9 @@ public class ReloadRecordsWithDefaultParentProcessor extends EtlProcessor {
 			parentWriters.markAvaliableCapabilitiesAsSuccessifullyTerminected();
 			return parent;
 		} finally {
+
 			try {
+
 				if (parentReaders != null) {
 					parentReaders.finalizeAvaliableCapabilities(this);
 				}

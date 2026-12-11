@@ -18,17 +18,21 @@ class GenericDatabaseObjectDestinationConfigurationTest {
 	void shouldKeepLogicalDestinationAsRelatedConfigurationAndDelegateJdbcCapabilitiesToItsAdapter() {
 		Field id = Field.fastCreateField("id");
 		JdbcTableDestinationConfiguration table = new JdbcTableDestinationConfiguration("patient");
+		EtlDestinationConfiguration destination;
+		ConnectorResourceConfiguration resource;
+		GenericDatabaseObject record;
+
 		table.setFields(Collections.singletonList(id));
 
-		EtlDestinationConfiguration destination = new EtlDestinationConfiguration();
-		ConnectorResourceConfiguration resource = new ConnectorResourceConfiguration();
+		destination = new EtlDestinationConfiguration();
+		resource = new ConnectorResourceConfiguration();
 		resource.setName("patient");
 		destination.setResource(resource);
 		destination.setFields(Collections.singletonList(id));
 		destination.setTableDataDestination(table);
 		destination.initialize(new EtlItemConfiguration());
 
-		GenericDatabaseObject record = new GenericDatabaseObject(destination);
+		record = new GenericDatabaseObject(destination);
 		record.setInsertSQLQuestionMarksWithObjectId("?, ?");
 
 		assertSame(destination, record.getRelatedConfiguration());

@@ -29,12 +29,15 @@ public final class ConnectorRegistry {
 		List<String> explicitIds = new ArrayList<>();
 
 		if (configurations != null) {
+
 			for (ConnectorEndpointConfiguration configuration : configurations) {
+				String id;
+
 				if (configuration == null || !UTILITIES.stringHasValue(configuration.getId())) {
 					throw new IllegalArgumentException("Every connector must define a non-empty id");
 				}
 
-				String id = configuration.getId();
+				id = configuration.getId();
 
 				if (isLegacyId(id)) {
 					throw new IllegalArgumentException(
@@ -64,19 +67,19 @@ public final class ConnectorRegistry {
 	}
 
 	public Map<String, ConnectorEndpoint> getEndpoints() {
-		return endpoints;
+		return this.endpoints;
 	}
 
 	public ConnectorEndpoint get(String id) {
-		ConnectorEndpoint endpoint = endpoints.get(id);
+		ConnectorEndpoint endpoint = this.endpoints.get(id);
+
 		if (endpoint == null) {
 			throw new IllegalArgumentException("Unknown connector id '" + id + "'");
 		}
 		return endpoint;
 	}
 
-	public ConnectorEndpoint select(String requestedId, String defaultId, EtlSide direction,
-			boolean preferLegacy) {
+	public ConnectorEndpoint select(String requestedId, String defaultId, EtlSide direction, boolean preferLegacy) {
 
 		String selectedId = requestedId;
 
@@ -86,18 +89,22 @@ public final class ConnectorRegistry {
 
 		if (!UTILITIES.stringHasValue(selectedId) && preferLegacy) {
 			String legacyId = legacyId(direction);
-			if (endpoints.containsKey(legacyId))
+
+			if (this.endpoints.containsKey(legacyId)) {
 				selectedId = legacyId;
+			}
 		}
 
-		if (!UTILITIES.stringHasValue(selectedId) && configuredIds.size() == 1) {
-			selectedId = configuredIds.get(0);
+		if (!UTILITIES.stringHasValue(selectedId) && this.configuredIds.size() == 1) {
+			selectedId = this.configuredIds.get(0);
 		}
 
 		if (!UTILITIES.stringHasValue(selectedId)) {
 			String legacyId = legacyId(direction);
-			if (configuredIds.isEmpty() && endpoints.containsKey(legacyId))
+
+			if (this.configuredIds.isEmpty() && this.endpoints.containsKey(legacyId)) {
 				selectedId = legacyId;
+			}
 		}
 
 		if (!UTILITIES.stringHasValue(selectedId)) {
@@ -105,7 +112,7 @@ public final class ConnectorRegistry {
 					+ "; specify the resource connector or a default connector");
 		}
 
-		return ConnectorConfigurationResolver.requireDirectionCapability(get(selectedId), direction);
+		return ConnectorConfigurationResolver.requireDirectionCapability(this.get(selectedId), direction);
 	}
 
 	private static boolean isLegacyId(String id) {

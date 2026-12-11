@@ -16,11 +16,11 @@ class ConditionalEtlElementContractTest {
 	@Test
 	void shouldExposeOnlyReaderAndWriterBasedProcessingContract() {
 		Method[] methods = Arrays.stream(ConditionalEtlElement.class.getMethods())
-				.filter(method -> method.getName().equals("shouldBeProcessed"))
-				.toArray(Method[]::new);
+				.filter(method -> method.getName().equals("shouldBeProcessed")).toArray(Method[]::new);
+		Class<?>[] parameterTypes;
 
 		assertEquals(1, methods.length);
-		Class<?>[] parameterTypes = methods[0].getParameterTypes();
+		parameterTypes = methods[0].getParameterTypes();
 		assertEquals(ConnectorRecordReader.class, parameterTypes[2]);
 		assertEquals(ConnectorRecordWriter.class, parameterTypes[3]);
 		assertFalse(Arrays.asList(parameterTypes).contains(Connection.class));

@@ -83,19 +83,174 @@ public class OnDemandInfo extends AbstractEtlDataConfiguration {
 
 	private transient ConnectorResource resolvedSourceResource;
 
-	public static OnDemandInfo create(List<Object> parameters, EtlDestinationConfiguration relatedEtlTransformTarget,
-			TransformableField field) throws FieldAvaliableInMultipleDataSources, DBException {
+	public String getParentTableName() {
+		return this.parentTableName;
+	}
 
-		OnDemandInfo o = new OnDemandInfo();
+	public void setParentTableName(String parentTableName) {
+		this.parentTableName = parentTableName;
+	}
 
-		o.init(parameters, relatedEtlTransformTarget, field);
+	public String getParentSourceField() {
+		return this.parentSourceField;
+	}
 
-		return o;
+	public void setParentSourceField(String parentSourceField) {
+		this.parentSourceField = parentSourceField;
+	}
+
+	public EtlItemConfiguration getOnDemandCreateParentItemConf() {
+		return this.onDemandCreateParentItemConf;
+	}
+
+	public void setOnDemandCreateParentItemConf(EtlItemConfiguration onDemandCreateParentItemConf) {
+		this.onDemandCreateParentItemConf = onDemandCreateParentItemConf;
+	}
+
+	public EtlItemConfiguration getExistingParentItemConf() {
+		return this.existingParentItemConf;
+	}
+
+	public void setExistingParentItemConf(EtlItemConfiguration existingParentItemConf) {
+		this.existingParentItemConf = existingParentItemConf;
+	}
+
+	public FieldsMapping getParentSourceIdMapping() {
+		return this.parentSourceIdMapping;
+	}
+
+	public void setParentSourceIdMapping(FieldsMapping parentSourceIdMapping) {
+		this.parentSourceIdMapping = parentSourceIdMapping;
+	}
+
+	public List<String> getRawParameterDefinitions() {
+		return this.rawParameterDefinitions;
+	}
+
+	public void setRawParameterDefinitions(List<String> rawParameterDefinitions) {
+		this.rawParameterDefinitions = rawParameterDefinitions;
+	}
+
+	public List<FieldsMapping> getOnDemandParentFieldMappings() {
+		return this.onDemandParentFieldMappings;
+	}
+
+	public void setOnDemandParentFieldMappings(List<FieldsMapping> onDemandParentFieldMappings) {
+		this.onDemandParentFieldMappings = onDemandParentFieldMappings;
+	}
+
+	public List<FieldsMapping> getOverrideFields() {
+		return this.overrideFields;
+	}
+
+	public void setOverrideFields(List<FieldsMapping> overrideFields) {
+		this.overrideFields = overrideFields;
+	}
+
+	public String getOverrideFieldsStr() {
+		return this.overrideFieldsStr;
+	}
+
+	public void setOverrideFieldsStr(String overrideFieldsStr) {
+		this.overrideFieldsStr = overrideFieldsStr;
+	}
+
+	public String getOnDemandCheckCondition() {
+		return this.onDemandCheckCondition;
+	}
+
+	public void setOnDemandCheckCondition(String onDemandCheckCondition) {
+		this.onDemandCheckCondition = onDemandCheckCondition;
+	}
+
+	public String getTemplateName() {
+		return this.templateName;
+	}
+
+	public void setTemplateName(String templateName) {
+		this.templateName = templateName;
+	}
+
+	public Map<String, Object> getTemplateParams() {
+		return this.templateParams;
+	}
+
+	public void setTemplateParams(Map<String, Object> templateParams) {
+		this.templateParams = templateParams;
+	}
+
+	public EtlDestinationConfiguration getRelatedEtlTransformTarget() {
+		return this.relatedEtlTransformTarget;
+	}
+
+	public void setRelatedEtlTransformTarget(EtlDestinationConfiguration relatedEtlTransformTarget) {
+		this.relatedEtlTransformTarget = relatedEtlTransformTarget;
+	}
+
+	public TransformableField getField() {
+		return this.field;
+	}
+
+	public void setField(TransformableField field) {
+		this.field = field;
+	}
+
+	public List<Object> getOriginalParameters() {
+		return this.originalParameters;
+	}
+
+	public void setOriginalParameters(List<Object> originalParameters) {
+		this.originalParameters = originalParameters;
+	}
+
+	public FieldMappingResolutionStrategy getMappingResolutionStrategy() {
+		return this.mappingResolutionStrategy;
+	}
+
+	public void setMappingResolutionStrategy(FieldMappingResolutionStrategy mappingResolutionStrategy) {
+		this.mappingResolutionStrategy = mappingResolutionStrategy;
+	}
+
+	public AutoIncrementHandlingType getAutoIncrementHandlingType() {
+		return this.autoIncrementHandlingType;
+	}
+
+	public String getTableAlias() {
+		return this.tableAlias;
+	}
+
+	public List<String> getSkipRelationshipResolutionForFields() {
+		return this.skipRelationshipResolutionForFields;
+	}
+
+	public void setSkipRelationshipResolutionForFields(List<String> skipRelationshipResolutionForFields) {
+		this.skipRelationshipResolutionForFields = skipRelationshipResolutionForFields;
+	}
+
+	public ConnectorResourceConfiguration getSourceResource() {
+		return this.sourceResource();
+	}
+
+	@Override
+	public EtlConfiguration getRelatedEtlConf() {
+		return this.relatedEtlTransformTarget.getRelatedEtlConf();
+	}
+
+	public String getTransformerDsc() {
+		return this.field.getTransformer();
+	}
+
+	@Override
+	public EtlDataConfiguration getParentConf() {
+		return null;
 	}
 
 	@SuppressWarnings({ "rawtypes", "unchecked" })
 	public void init(List<Object> parameters, EtlDestinationConfiguration relatedEtlTransformTarget,
 			TransformableField field) throws FieldAvaliableInMultipleDataSources, DBException {
+
+		Map<String, Object> params;
+		OpenConnection conn;
 
 		this.relatedEtlTransformTarget = relatedEtlTransformTarget;
 		this.field = field;
@@ -122,18 +277,18 @@ public class OnDemandInfo extends AbstractEtlDataConfiguration {
 
 				if (mapping.length != 2) {
 
-					if (isListOfStringsParam(previousParam)) {
+					if (this.isListOfStringsParam(previousParam)) {
 						// Use case: skip_relationship_resolution_for_fields:value_coded,concept_id
 
 						((List) previousValue).add(mapping[0]);
 
 						continue;
-					} else if (isOverrideField(previousParam)) {
+					} else if (this.isOverrideField(previousParam)) {
 						this.overrideFieldsStr += "," + mapping[0];
 					} else {
-						throw new EtlExceptionImpl(
-								"Wrong format for newObjectData(" + fieldData + ") within the " + getTransformerDsc()
-										+ "\n" + "Each object param must be specified as filedName:srcFieldOrValue");
+						throw new EtlExceptionImpl("Wrong format for newObjectData(" + fieldData + ") within the "
+								+ this.getTransformerDsc() + "\n"
+								+ "Each object param must be specified as filedName:srcFieldOrValue");
 					}
 				} else {
 					String dstField = mapping[0];
@@ -205,7 +360,7 @@ public class OnDemandInfo extends AbstractEtlDataConfiguration {
 							throw new ForbiddenOperationException("Invalid template_param key: " + dstField);
 						}
 
-						templateParams.put(paramName, srcFieldOrValue);
+						this.templateParams.put(paramName, srcFieldOrValue);
 					} else if (dstField.equals("override_fields")) {
 						this.overrideFieldsStr = srcFieldOrValue;
 					} else if (dstField.equals("auto_increment_handling_type")) {
@@ -214,11 +369,11 @@ public class OnDemandInfo extends AbstractEtlDataConfiguration {
 					} else if (dstField.equals("table_alias")) {
 						this.tableAlias = srcFieldOrValue;
 					} else if (dstField.equals("source_connector")) {
-						sourceResource().setConnector(srcFieldOrValue);
+						this.sourceResource().setConnector(srcFieldOrValue);
 					} else if (dstField.equals("source_resource_name")) {
-						sourceResource().setName(srcFieldOrValue);
+						this.sourceResource().setName(srcFieldOrValue);
 					} else if (dstField.equals("source_resource_alias")) {
-						sourceResource().setAlias(srcFieldOrValue);
+						this.sourceResource().setAlias(srcFieldOrValue);
 
 					} else if (dstField.equals("skip_relationship_resolution_for_fields")) {
 						this.skipRelationshipResolutionForFields = utilities
@@ -242,7 +397,7 @@ public class OnDemandInfo extends AbstractEtlDataConfiguration {
 								fm = FieldsMapping.fastCreateWithTransformer(relatedEtlTransformTarget, dstField,
 										srcFieldOrValue);
 							} else {
-								fm = fastCreateFieldMap(srcFieldOrValue, dstField, relatedEtlTransformTarget);
+								fm = this.fastCreateFieldMap(srcFieldOrValue, dstField, relatedEtlTransformTarget);
 							}
 
 							if (srcFieldOrValue == null) {
@@ -250,8 +405,8 @@ public class OnDemandInfo extends AbstractEtlDataConfiguration {
 										FieldTransformerType.NULL_VALUE_TRANSFORMER);
 							}
 
-							if (onDemandParentFieldMappings == null) {
-								onDemandParentFieldMappings = new ArrayList<>();
+							if (this.onDemandParentFieldMappings == null) {
+								this.onDemandParentFieldMappings = new ArrayList<>();
 							}
 
 							this.onDemandParentFieldMappings.add(fm);
@@ -260,8 +415,9 @@ public class OnDemandInfo extends AbstractEtlDataConfiguration {
 							if (this.onMultipleDataSourceForSameMapping != null
 									&& this.onMultipleDataSourceForSameMapping.ignore()) {
 
-							} else
+							} else {
 								throw e;
+							}
 						}
 					}
 				}
@@ -280,10 +436,10 @@ public class OnDemandInfo extends AbstractEtlDataConfiguration {
 		if (!this.templateParams.isEmpty() && !utilities.stringHasValue(this.templateName)) {
 			throw new ForbiddenOperationException(
 					"Template parameters specified but no templated was defined with transformer: \n"
-							+ getTransformerDsc());
+							+ this.getTransformerDsc());
 		}
 
-		Map<String, Object> params = relatedEtlTransformTarget.retrieveAllAvailableTemplateParameters();
+		params = relatedEtlTransformTarget.retrieveAllAvailableTemplateParameters();
 
 		if (this.tableAlias != null) {
 			this.dynamicElements.put("table_alias", this.tableAlias);
@@ -303,10 +459,10 @@ public class OnDemandInfo extends AbstractEtlDataConfiguration {
 			}
 		}
 
-		OpenConnection conn = relatedEtlTransformTarget.openConnection(this);
+		conn = relatedEtlTransformTarget.openConnection(this);
 
 		try {
-			this.tryToLoadDumpScriptContentToFieldAndValidate("onDemandCheckCondition", dynamicElements, conn);
+			this.tryToLoadDumpScriptContentToFieldAndValidate("onDemandCheckCondition", this.dynamicElements, conn);
 		} finally {
 			conn.finalizeConnection(this);
 		}
@@ -316,52 +472,37 @@ public class OnDemandInfo extends AbstractEtlDataConfiguration {
 		return utilities.isStringIn(previusParam, "skip_relationship_resolution_for_fields");
 	}
 
-	public List<String> getSkipRelationshipResolutionForFields() {
-		return skipRelationshipResolutionForFields;
-	}
-
-	public void setSkipRelationshipResolutionForFields(List<String> skipRelationshipResolutionForFields) {
-		this.skipRelationshipResolutionForFields = skipRelationshipResolutionForFields;
-	}
-
-	public AutoIncrementHandlingType getAutoIncrementHandlingType() {
-		return autoIncrementHandlingType;
-	}
-
-	public ConnectorResourceConfiguration getSourceResource() {
-		return sourceResource();
-	}
-
-	public String getTableAlias() {
-		return tableAlias;
-	}
-
 	private ConnectorResourceConfiguration sourceResource() {
 
-		if (sourceResource == null) {
-			sourceResource = new ConnectorResourceConfiguration();
+		if (this.sourceResource == null) {
+			this.sourceResource = new ConnectorResourceConfiguration();
 		}
 
-		if (!utilities.stringHasValue(sourceResource.getName())) {
-			sourceResource.setName(parentTableName);
+		if (!utilities.stringHasValue(this.sourceResource.getName())) {
+			this.sourceResource.setName(this.parentTableName);
 		}
-		return sourceResource;
+		return this.sourceResource;
 	}
 
 	public synchronized ConnectorResource resolveSourceResource() {
 
-		if (resolvedSourceResource != null) {
-			return resolvedSourceResource;
-		}
-
-		ConnectorResourceConfiguration configured = sourceResource();
-		EtlConfiguration etl = getRelatedEtlConf();
-		String connectorId = configured.getConnector();
-		String defaultConnector = etl.getDefaultSourceConnector();
+		ConnectorResourceConfiguration configured;
+		EtlConfiguration etl;
+		String connectorId;
+		String defaultConnector;
 		ConnectorEndpoint endpoint = null;
 
-		if (!utilities.stringHasValue(connectorId) && relatedEtlTransformTarget.getParentEtlItemConf() != null) {
-			ConnectorResource primaryResource = relatedEtlTransformTarget.getParentEtlItemConf()
+		if (this.resolvedSourceResource != null) {
+			return this.resolvedSourceResource;
+		}
+
+		configured = this.sourceResource();
+		etl = this.getRelatedEtlConf();
+		connectorId = configured.getConnector();
+		defaultConnector = etl.getDefaultSourceConnector();
+
+		if (!utilities.stringHasValue(connectorId) && this.relatedEtlTransformTarget.getParentEtlItemConf() != null) {
+			ConnectorResource primaryResource = this.relatedEtlTransformTarget.getParentEtlItemConf()
 					.getResolvedSrcResource();
 
 			if (primaryResource != null && primaryResource.getEndpoint().getType() == ConnectorType.JDBC) {
@@ -378,25 +519,23 @@ public class OnDemandInfo extends AbstractEtlDataConfiguration {
 					+ "' requires a JDBC connector; resolved " + endpoint.getType());
 		}
 
-		resolvedSourceResource = ConnectorConfigurationResolver.resolveResource(configured, null, EtlSide.SRC,
+		this.resolvedSourceResource = ConnectorConfigurationResolver.resolveResource(configured, null, EtlSide.SRC,
 				endpoint);
-		return resolvedSourceResource;
-	}
-
-	@Override
-	public EtlConfiguration getRelatedEtlConf() {
-		return this.relatedEtlTransformTarget.getRelatedEtlConf();
+		return this.resolvedSourceResource;
 	}
 
 	public ActionOnEtlIssue unmappedFieldBehavior() {
-		return unmappedFieldBehavior;
+		return this.unmappedFieldBehavior;
 	}
 
 	private boolean isOverrideField(String fieldData) {
-		if (fieldData == null)
-			return false;
+		String[] map;
 
-		String[] map = fieldData.split(":");
+		if (fieldData == null) {
+			return false;
+		}
+
+		map = fieldData.split(":");
 
 		return "override_fields".equals(map[0]);
 	}
@@ -430,144 +569,17 @@ public class OnDemandInfo extends AbstractEtlDataConfiguration {
 		return this.parentSourceIdMapping != null;
 	}
 
-	public String getTransformerDsc() {
-		return field.getTransformer();
-	}
-
-	public String getParentTableName() {
-		return parentTableName;
-	}
-
-	public void setParentTableName(String parentTableName) {
-		this.parentTableName = parentTableName;
-	}
-
-	public String getParentSourceField() {
-		return parentSourceField;
-	}
-
-	public void setParentSourceField(String parentSourceField) {
-		this.parentSourceField = parentSourceField;
-	}
-
-	public EtlItemConfiguration getOnDemandCreateParentItemConf() {
-		return onDemandCreateParentItemConf;
-	}
-
-	public void setOnDemandCreateParentItemConf(EtlItemConfiguration onDemandCreateParentItemConf) {
-		this.onDemandCreateParentItemConf = onDemandCreateParentItemConf;
-	}
-
-	public EtlItemConfiguration getExistingParentItemConf() {
-		return existingParentItemConf;
-	}
-
-	public void setExistingParentItemConf(EtlItemConfiguration existingParentItemConf) {
-		this.existingParentItemConf = existingParentItemConf;
-	}
-
-	public FieldsMapping getParentSourceIdMapping() {
-		return parentSourceIdMapping;
-	}
-
-	public void setParentSourceIdMapping(FieldsMapping parentSourceIdMapping) {
-		this.parentSourceIdMapping = parentSourceIdMapping;
-	}
-
-	public List<String> getRawParameterDefinitions() {
-		return rawParameterDefinitions;
-	}
-
-	public void setRawParameterDefinitions(List<String> rawParameterDefinitions) {
-		this.rawParameterDefinitions = rawParameterDefinitions;
-	}
-
-	public List<FieldsMapping> getOnDemandParentFieldMappings() {
-		return onDemandParentFieldMappings;
-	}
-
-	public void setOnDemandParentFieldMappings(List<FieldsMapping> onDemandParentFieldMappings) {
-		this.onDemandParentFieldMappings = onDemandParentFieldMappings;
-	}
-
-	public List<FieldsMapping> getOverrideFields() {
-		return overrideFields;
-	}
-
-	public void setOverrideFields(List<FieldsMapping> overrideFields) {
-		this.overrideFields = overrideFields;
-	}
-
-	public String getOverrideFieldsStr() {
-		return overrideFieldsStr;
-	}
-
-	public void setOverrideFieldsStr(String overrideFieldsStr) {
-		this.overrideFieldsStr = overrideFieldsStr;
-	}
-
-	public String getOnDemandCheckCondition() {
-		return onDemandCheckCondition;
-	}
-
-	public void setOnDemandCheckCondition(String onDemandCheckCondition) {
-		this.onDemandCheckCondition = onDemandCheckCondition;
-	}
-
-	public String getTemplateName() {
-		return templateName;
-	}
-
-	public void setTemplateName(String templateName) {
-		this.templateName = templateName;
-	}
-
-	public Map<String, Object> getTemplateParams() {
-		return templateParams;
-	}
-
-	public void setTemplateParams(Map<String, Object> templateParams) {
-		this.templateParams = templateParams;
-	}
-
-	public EtlDestinationConfiguration getRelatedEtlTransformTarget() {
-		return relatedEtlTransformTarget;
-	}
-
-	public void setRelatedEtlTransformTarget(EtlDestinationConfiguration relatedEtlTransformTarget) {
-		this.relatedEtlTransformTarget = relatedEtlTransformTarget;
-	}
-
-	public TransformableField getField() {
-		return field;
-	}
-
-	public void setField(TransformableField field) {
-		this.field = field;
-	}
-
-	public List<Object> getOriginalParameters() {
-		return originalParameters;
-	}
-
-	public void setOriginalParameters(List<Object> originalParameters) {
-		this.originalParameters = originalParameters;
-	}
-
-	public FieldMappingResolutionStrategy getMappingResolutionStrategy() {
-		return mappingResolutionStrategy;
-	}
-
-	public void setMappingResolutionStrategy(FieldMappingResolutionStrategy mappingResolutionStrategy) {
-		this.mappingResolutionStrategy = mappingResolutionStrategy;
-	}
-
-	@Override
-	public EtlDataConfiguration getParentConf() {
-		return null;
-	}
-
 	@Override
 	public void tryToReplacePlaceholders(EtlDatabaseObject schemaInfoSrc) {
+	}
+
+	public static OnDemandInfo create(List<Object> parameters, EtlDestinationConfiguration relatedEtlTransformTarget,
+			TransformableField field) throws FieldAvaliableInMultipleDataSources, DBException {
+
+		OnDemandInfo o = new OnDemandInfo();
+
+		o.init(parameters, relatedEtlTransformTarget, field);
+
+		return o;
 	}
 }

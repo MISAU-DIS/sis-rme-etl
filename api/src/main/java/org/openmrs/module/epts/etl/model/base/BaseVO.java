@@ -52,8 +52,9 @@ public abstract class BaseVO implements VO {
 	 * @see #load(List)
 	 */
 	public BaseVO(ResultSet resultSet) {
+
 		try {
-			load(resultSet);
+			this.load(resultSet);
 
 			this.loadedFromDb = true;
 		} catch (SQLException e) {
@@ -66,82 +67,45 @@ public abstract class BaseVO implements VO {
 		}
 	}
 
-	public boolean isLoadedFromDb() {
-		return loadedFromDb;
-	}
-
-	public void setLoadedFromDb(boolean loadedFromDb) {
-		this.loadedFromDb = loadedFromDb;
-	}
-
-	public Date getDateChanged() {
-		return dateChanged;
-	}
-
-	public void setDateChanged(Date dateChanged) {
-		this.dateChanged = dateChanged;
-	}
-
 	public Date getDateCreated() {
-		return dateCreated;
+		return this.dateCreated;
 	}
 
 	public void setDateCreated(Date dateCreated) {
 		this.dateCreated = dateCreated;
 	}
 
+	public Date getDateChanged() {
+		return this.dateChanged;
+	}
+
+	public void setDateChanged(Date dateChanged) {
+		this.dateChanged = dateChanged;
+	}
+
 	public Date getDateVoided() {
-		return dateVoided;
+		return this.dateVoided;
 	}
 
 	public void setDateVoided(Date dateVoided) {
 		this.dateVoided = dateVoided;
 	}
 
-	/**
-	 * Converte o atributo para uma coluna na BD Por exemplo: imageFile =>
-	 * image_file
-	 * 
-	 * @param fieldName nome do atributo
-	 * @return nome da coluna correspondente ao atributo
-	 */
-	private static String toColumnName(String fieldName) {
-		return fieldName.replaceAll("([a-z])([A-Z])", "$1_$2").toLowerCase();
-	}
-
-	/**
-	 * COnverte o nome de uma classe java (classe VO) para nome de uma
-	 * correspondente tabela na BD. Por exemplo: RigthTypeVO => rigth_type O nome
-	 * gerado n�o ir� incluir a sufixo VO (caso exista)
-	 * 
-	 * @param classeName nome da classe
-	 * @return nome da tabela gerado
-	 * @throws OperacaoProibidaException se o nome da classe n�o tiver o sufixo
-	 *                                   <code>"VO"</code>
-	 */
-	protected static String toTableName(String classeName) {
-		// Verificar se tem sufixo VO
-
-		if (classeName.length() < 3 || !classeName.substring(classeName.length() - 2, classeName.length()).equals("VO"))
-			throw new ForbiddenOperationException(
-					"Nome da classe nao suportado. Deve passar uma classe com terminacao VO");
-
-		String classeNameWithout_VO = classeName.substring(0, classeName.length() - 2);
-
-		return classeNameWithout_VO.replaceAll("([a-z])([A-Z])", "$1_$2").toLowerCase();
-	}
-
-	/**
-	 * Retorna o nome da tabela correspodente a esta classe. Por exemplo: Se o nome
-	 * da classe For PedidoPareceVO retornará pedido_parecer Note que se a classe VO
-	 * tiver um nome cujo nome da tabela nao concide com o nome gerado por este
-	 * metodo, entao a classe em causa devera reescrever o seu proprio metodo
-	 * 
-	 * @author JPBOANE
-	 */
 	@JsonIgnore
-	public String generateTableName() {
-		return toTableName(getClass().getSimpleName());
+	public boolean isExcluded() {
+		return this.excluded;
+	}
+
+	public void setExcluded(boolean excluded) {
+		this.excluded = excluded;
+	}
+
+	public boolean isLoadedFromDb() {
+		return this.loadedFromDb;
+	}
+
+	public void setLoadedFromDb(boolean loadedFromDb) {
+		this.loadedFromDb = loadedFromDb;
 	}
 
 	/**
@@ -158,16 +122,20 @@ public abstract class BaseVO implements VO {
 
 	@Override
 	public List<Field> getFields() {
-		return generateFields();
+		return this.generateFields();
 	}
 
+	/**
+	 * Retorna o nome da tabela correspodente a esta classe. Por exemplo: Se o nome
+	 * da classe For PedidoPareceVO retornará pedido_parecer Note que se a classe VO
+	 * tiver um nome cujo nome da tabela nao concide com o nome gerado por este
+	 * metodo, entao a classe em causa devera reescrever o seu proprio metodo
+	 * 
+	 * @author JPBOANE
+	 */
 	@JsonIgnore
-	public boolean isExcluded() {
-		return excluded;
-	}
-
-	public void setExcluded(boolean excluded) {
-		this.excluded = excluded;
+	public String generateTableName() {
+		return toTableName(this.getClass().getSimpleName());
 	}
 
 	/**
@@ -177,8 +145,10 @@ public abstract class BaseVO implements VO {
 	 * @param resultSet contendo os valores a copiar
 	 */
 	public void load(ResultSet resultSet) throws SQLException {
+
 		for (java.lang.reflect.Field field : this.getInstanceFields()) {
 			String name = toColumnName(field.getName());
+
 			try {
 				Object value = resultSet.getObject(name);
 
@@ -229,29 +199,92 @@ public abstract class BaseVO implements VO {
 		this.setLoadedFromDb(true);
 	}
 
+	public boolean checkIfAttExists(String attName) {
+
+		for (Object obj : this.getInstanceFields()) {
+			Field field = (Field) obj;
+
+			if (utilities.equalsFieldsName(field.getName(), attName)) {
+				return true;
+			}
+		}
+
+		for (Method method : this.getClass().getMethods()) {
+
+			if (method.getName().startsWith("get") && method.getParameterCount() == 0) {
+				String name = utilities.deCapitalize(method.getName().substring(3));
+
+				if (utilities.equalsFieldsName(name, attName)) {
+					return true;
+				}
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Converte o atributo para uma coluna na BD Por exemplo: imageFile =>
+	 * image_file
+	 * 
+	 * @param fieldName nome do atributo
+	 * @return nome da coluna correspondente ao atributo
+	 */
+	private static String toColumnName(String fieldName) {
+		return fieldName.replaceAll("([a-z])([A-Z])", "$1_$2").toLowerCase();
+	}
+
+	/**
+	 * COnverte o nome de uma classe java (classe VO) para nome de uma
+	 * correspondente tabela na BD. Por exemplo: RigthTypeVO => rigth_type O nome
+	 * gerado n�o ir� incluir a sufixo VO (caso exista)
+	 * 
+	 * @param classeName nome da classe
+	 * @return nome da tabela gerado
+	 * @throws OperacaoProibidaException se o nome da classe n�o tiver o sufixo
+	 *                                   <code>"VO"</code>
+	 */
+	protected static String toTableName(String classeName) {
+		// Verificar se tem sufixo VO
+
+		String classeNameWithout_VO;
+
+		if (classeName.length() < 3
+				|| !classeName.substring(classeName.length() - 2, classeName.length()).equals("VO")) {
+			throw new ForbiddenOperationException(
+					"Nome da classe nao suportado. Deve passar uma classe com terminacao VO");
+		}
+
+		classeNameWithout_VO = classeName.substring(0, classeName.length() - 2);
+
+		return classeNameWithout_VO.replaceAll("([a-z])([A-Z])", "$1_$2").toLowerCase();
+	}
+
 	public static Object retrieveFieldValue(String fieldName, String type, ResultSet resultSet) throws SQLException {
 
-		if (utilities.isStringIn(type.toUpperCase(), "INT", "MEDIUMINT", "INT8", "BIGINT", "SERIAL", "SERIAL4"))
-			type = "java.lang.Integer";
-		else if (utilities.isStringIn(type.toUpperCase(), "TINYINT"))
-			type = "java.lang.Byte";
-		else if (utilities.isStringIn(type.toUpperCase(), "BIT", "BOOLEAN"))
-			type = "java.lang.Boolean";
-		else if (utilities.isStringIn(type.toUpperCase(), "YEAR", "SMALLINT"))
-			type = "java.lang.Short";
-		else if (utilities.isStringIn(type.toUpperCase(), "BIGINT", "INT8", "SERIAL"))
-			type = "java.lang.Long";
-		else if (utilities.isStringIn(type.toUpperCase(), "DECIMAL", "NUMERIC", "SMALLINT", "REAL", "DOUBLE"))
-			type = "java.lang.Double";
-		else if (utilities.isStringIn(type.toUpperCase(), "FLOAT", "NUMERIC", "SMALLINT"))
-			type = "java.lang.Float";
-		else if (utilities.isStringIn(type.toUpperCase(), "VARCHAR", "CHAR", "TEXT", "MEDIUMTEXT"))
-			type = "java.lang.String";
-		else if (utilities.isStringIn(type.toUpperCase(), "VARBINARY", "BLOB", "LONGBLOB"))
-			type = "[B";
-		else if (utilities.isStringIn(type.toUpperCase(), "DATE", "DATETIME", "TIME", "TIMESTAMP"))
-			type = "java.util.Date";
 		Object value = null;
+
+		if (utilities.isStringIn(type.toUpperCase(), "INT", "MEDIUMINT", "INT8", "BIGINT", "SERIAL", "SERIAL4")) {
+			type = "java.lang.Integer";
+		} else if (utilities.isStringIn(type.toUpperCase(), "TINYINT")) {
+			type = "java.lang.Byte";
+		} else if (utilities.isStringIn(type.toUpperCase(), "BIT", "BOOLEAN")) {
+			type = "java.lang.Boolean";
+		} else if (utilities.isStringIn(type.toUpperCase(), "YEAR", "SMALLINT")) {
+			type = "java.lang.Short";
+		} else if (utilities.isStringIn(type.toUpperCase(), "BIGINT", "INT8", "SERIAL")) {
+			type = "java.lang.Long";
+		} else if (utilities.isStringIn(type.toUpperCase(), "DECIMAL", "NUMERIC", "SMALLINT", "REAL", "DOUBLE")) {
+			type = "java.lang.Double";
+		} else if (utilities.isStringIn(type.toUpperCase(), "FLOAT", "NUMERIC", "SMALLINT")) {
+			type = "java.lang.Float";
+		} else if (utilities.isStringIn(type.toUpperCase(), "VARCHAR", "CHAR", "TEXT", "MEDIUMTEXT")) {
+			type = "java.lang.String";
+		} else if (utilities.isStringIn(type.toUpperCase(), "VARBINARY", "BLOB", "LONGBLOB")) {
+			type = "[B";
+		} else if (utilities.isStringIn(type.toUpperCase(), "DATE", "DATETIME", "TIME", "TIMESTAMP")) {
+			type = "java.util.Date";
+		}
 
 		try {
 			value = resultSet.getObject(fieldName);
@@ -264,43 +297,72 @@ public abstract class BaseVO implements VO {
 
 		}
 
-		if (value == null)
+		if (value == null) {
 			return null;
+		}
 
 		if (type.equals("java.lang.Boolean")) {
-			if (value instanceof Boolean)
+
+			if (value instanceof Boolean) {
 				return value;
-			if (value instanceof Number)
+			}
+
+			if (value instanceof Number) {
 				return ((Number) value).intValue() > 0;
+			}
 			return Boolean.valueOf(value.toString());
 		}
+
 		if (value instanceof Number) {
 			Number number = (Number) value;
-			if (type.equals("java.lang.Byte"))
+
+			if (type.equals("java.lang.Byte")) {
 				return number.byteValue();
-			if (type.equals("java.lang.Short"))
+			}
+
+			if (type.equals("java.lang.Short")) {
 				return number.shortValue();
-			if (type.equals("java.lang.Integer"))
+			}
+
+			if (type.equals("java.lang.Integer")) {
 				return number.intValue();
-			if (type.equals("java.lang.Long"))
+			}
+
+			if (type.equals("java.lang.Long")) {
 				return number.longValue();
-			if (type.equals("java.lang.Float"))
+			}
+
+			if (type.equals("java.lang.Float")) {
 				return number.floatValue();
-			if (type.equals("java.lang.Double"))
+			}
+
+			if (type.equals("java.lang.Double")) {
 				return number.doubleValue();
+			}
 		}
-		if (type.equals("java.lang.String"))
+
+		if (type.equals("java.lang.String")) {
 			return value.toString().trim();
-		if (type.equals("java.util.Date")) {
-			if (value instanceof java.util.Date)
-				return new java.util.Date(((java.util.Date) value).getTime());
-			if (value instanceof LocalDateTime)
-				return Timestamp.valueOf((LocalDateTime) value);
 		}
-		if (type.equals("java.io.InputStream") && value instanceof Blob)
+
+		if (type.equals("java.util.Date")) {
+
+			if (value instanceof java.util.Date) {
+				return new java.util.Date(((java.util.Date) value).getTime());
+			}
+
+			if (value instanceof LocalDateTime) {
+				return Timestamp.valueOf((LocalDateTime) value);
+			}
+		}
+
+		if (type.equals("java.io.InputStream") && value instanceof Blob) {
 			return ((Blob) value).getBinaryStream();
-		if (type.equals("[B") && value instanceof Blob)
+		}
+
+		if (type.equals("[B") && value instanceof Blob) {
 			return ((Blob) value).getBytes(1, (int) ((Blob) value).length());
+		}
 
 		return value;
 
@@ -315,12 +377,15 @@ public abstract class BaseVO implements VO {
 	public static List<String> toString(List<?> voToParse) {
 		List<String> parsed = new ArrayList<String>();
 
-		if (voToParse == null)
+		if (voToParse == null) {
 			return null;
+		}
 
 		for (Object o : voToParse) {
-			if (o instanceof BaseVO)
+
+			if (o instanceof BaseVO) {
 				throw new ClassCastException();
+			}
 
 			parsed.add(o.toString());
 		}
@@ -329,6 +394,7 @@ public abstract class BaseVO implements VO {
 	}
 
 	public static <T extends BaseVO> T createInstance(Class<T> classe) {
+
 		try {
 			return classe.getConstructor().newInstance();
 		} catch (Exception e) {
@@ -356,27 +422,5 @@ public abstract class BaseVO implements VO {
 		}
 
 		return obj;
-	}
-
-	public boolean checkIfAttExists(String attName) {
-		for (Object obj : getInstanceFields()) {
-			Field field = (Field) obj;
-
-			if (utilities.equalsFieldsName(field.getName(), attName)) {
-				return true;
-			}
-		}
-
-		for (Method method : this.getClass().getMethods()) {
-			if (method.getName().startsWith("get") && method.getParameterCount() == 0) {
-				String name = utilities.deCapitalize(method.getName().substring(3));
-
-				if (utilities.equalsFieldsName(name, attName)) {
-					return true;
-				}
-			}
-		}
-
-		return false;
 	}
 }

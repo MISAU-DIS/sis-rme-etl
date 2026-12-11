@@ -39,7 +39,7 @@ public final class FileConnectorRecordWriter<T extends EtlDatabaseObject> extend
 
 	@Override
 	public ConnectorResource getResource() {
-		return resource;
+		return this.resource;
 	}
 
 	@Override
@@ -54,24 +54,24 @@ public final class FileConnectorRecordWriter<T extends EtlDatabaseObject> extend
 		}
 
 		try {
-			Path parent = path.getParent();
+			Path parent = this.path.getParent();
 
 			if (parent != null) {
 				Files.createDirectories(parent);
 			}
 
-			try (BufferedWriter output = Files.newBufferedWriter(path, StandardCharsets.UTF_8,
+			try (BufferedWriter output = Files.newBufferedWriter(this.path, StandardCharsets.UTF_8,
 					StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.APPEND)) {
 
 				for (T record : request.getRecords()) {
-					output.write(mapper.writeValueAsString(toDocument(record)));
+					output.write(this.mapper.writeValueAsString(this.toDocument(record)));
 					output.newLine();
 				}
 			}
 
-			return result(request.getRecords());
+			return this.result(request.getRecords());
 		} catch (IOException e) {
-			throw new FileConnectorWriteException("Unable to write destination resource " + path, e);
+			throw new FileConnectorWriteException("Unable to write destination resource " + this.path, e);
 		}
 	}
 
@@ -106,8 +106,8 @@ public final class FileConnectorRecordWriter<T extends EtlDatabaseObject> extend
 	@Override
 	public <N> N unwrap(Class<N> nativeType) {
 
-		if (nativeType != null && nativeType.isInstance(path)) {
-			return nativeType.cast(path);
+		if (nativeType != null && nativeType.isInstance(this.path)) {
+			return nativeType.cast(this.path);
 		}
 
 		throw new IllegalArgumentException(

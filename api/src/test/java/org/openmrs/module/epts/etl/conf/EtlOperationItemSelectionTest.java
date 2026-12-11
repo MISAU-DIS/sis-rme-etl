@@ -14,42 +14,47 @@ class EtlOperationItemSelectionTest {
 
 	@Test
 	void shouldApplyWhiteListAndThenBlackListToRootItems() {
-		EtlConfiguration configuration = configurationWithItems("patient", "encounter", "observation");
-		EtlOperationConfig operation = operation(EtlOperationType.ETL);
+		EtlConfiguration configuration = this.configurationWithItems("patient", "encounter", "observation");
+		EtlOperationConfig operation = this.operation(EtlOperationType.ETL);
+
 		operation.setEtlItemConfigCodeWhiteList(Arrays.asList("patient", "encounter", "observation"));
 		operation.setEtlItemConfigCodeBlackList(Arrays.asList("observation"));
 
-		assertEquals(Arrays.asList("patient", "encounter"), codes(configuration.resolveEtlItems(operation)));
+		assertEquals(Arrays.asList("patient", "encounter"), this.codes(configuration.resolveEtlItems(operation)));
 	}
 
 	@Test
 	void shouldUseAllItemsWhenNoSelectionWasConfigured() {
-		EtlConfiguration configuration = configurationWithItems("patient", "encounter");
+		EtlConfiguration configuration = this.configurationWithItems("patient", "encounter");
 
 		assertEquals(Arrays.asList("patient", "encounter"),
-				codes(configuration.resolveEtlItems(operation(EtlOperationType.ETL))));
+				this.codes(configuration.resolveEtlItems(this.operation(EtlOperationType.ETL))));
 	}
 
 	@Test
 	void shouldInheritListsFromParentOperation() {
-		EtlConfiguration configuration = configurationWithItems("patient", "encounter", "observation");
-		EtlOperationConfig parent = operation(EtlOperationType.ETL);
+		EtlConfiguration configuration = this.configurationWithItems("patient", "encounter", "observation");
+		EtlOperationConfig parent = this.operation(EtlOperationType.ETL);
+		EtlOperationConfig child;
+
 		parent.setEtlItemConfigCodeWhiteList(Arrays.asList("patient", "encounter"));
 		parent.setEtlItemConfigCodeBlackList(Arrays.asList("encounter"));
-		EtlOperationConfig child = operation(EtlOperationType.DB_EXTRACT);
+		child = this.operation(EtlOperationType.DB_EXTRACT);
 		child.setParent(parent);
 
-		assertEquals(Arrays.asList("patient"), codes(configuration.resolveEtlItems(child)));
+		assertEquals(Arrays.asList("patient"), this.codes(configuration.resolveEtlItems(child)));
 	}
 
 	@Test
 	void shouldValidateUnknownAndDuplicatedRootCodesBeforeExecution() {
-		EtlConfiguration configuration = configurationWithItems("patient", "patient");
-		EtlOperationConfig operation = operation(EtlOperationType.ETL);
+		EtlConfiguration configuration = this.configurationWithItems("patient", "patient");
+		EtlOperationConfig operation = this.operation(EtlOperationType.ETL);
+		List<String> issues;
+
 		operation.setEtlItemConfigCodeWhiteList(Arrays.asList("missing"));
 		configuration.setOperations(Arrays.asList(operation));
 
-		List<String> issues = configuration.validateEtlItemOperationSelections();
+		issues = configuration.validateEtlItemOperationSelections();
 
 		assertTrue(issues.stream().anyMatch(issue -> issue.contains("'patient' is duplicated")));
 		assertTrue(issues.stream().anyMatch(issue -> issue.contains("unknown") && issue.contains("'missing'")));
@@ -67,8 +72,10 @@ class EtlOperationItemSelectionTest {
 
 	private EtlConfiguration configurationWithItems(String... configCodes) {
 		EtlConfiguration configuration = new EtlConfiguration();
+
 		configuration.setEtlItemConfiguration(Arrays.stream(configCodes).map(code -> {
 			EtlItemConfiguration item = new EtlItemConfiguration();
+
 			item.setConfigCode(code);
 			return item;
 		}).collect(Collectors.toList()));
@@ -77,6 +84,7 @@ class EtlOperationItemSelectionTest {
 
 	private EtlOperationConfig operation(EtlOperationType type) {
 		EtlOperationConfig operation = new EtlOperationConfig();
+
 		operation.setOperationType(type);
 		return operation;
 	}

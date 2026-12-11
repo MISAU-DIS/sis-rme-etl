@@ -40,57 +40,71 @@ public abstract class AbstractGeneratedDatabaseObject extends AbstractDatabaseOb
 	private final Field uuidField;
 
 	protected AbstractGeneratedDatabaseObject() {
-		dateCreatedField = Field.fastCreateWithType("date_created", "DATETIME");
-		dateChangedField = Field.fastCreateWithType("date_changed", "DATETIME");
-		dateVoidedField = Field.fastCreateWithType("date_voided", "DATETIME");
-		uuidField = Field.fastCreateWithType("uuid", "VARCHAR");
+		this.dateCreatedField = Field.fastCreateWithType("date_created", "DATETIME");
+		this.dateChangedField = Field.fastCreateWithType("date_changed", "DATETIME");
+		this.dateVoidedField = Field.fastCreateWithType("date_voided", "DATETIME");
+		this.uuidField = Field.fastCreateWithType("uuid", "VARCHAR");
 
-		fields.add(dateCreatedField);
-		fields.add(dateChangedField);
-		fields.add(dateVoidedField);
-		fields.add(uuidField);
+		this.fields.add(this.dateCreatedField);
+		this.fields.add(this.dateChangedField);
+		this.fields.add(this.dateVoidedField);
+		this.fields.add(this.uuidField);
 	}
 
 	@Override
 	@JsonIgnore
 	public EtlObjectConfiguration getRelatedConfiguration() {
-		return relatedConfiguration;
+		return this.relatedConfiguration;
 	}
 
 	@Override
 	public void setRelatedConfiguration(EtlObjectConfiguration configuration) {
 		this.relatedConfiguration = configuration;
 
-		attachMissingPhysicalFields(configuration);
-		enrichGeneratedFields(configuration);
-		enrichInheritedFields(configuration);
+		this.attachMissingPhysicalFields(configuration);
+		super.enrichGeneratedFields(configuration);
+		this.enrichInheritedFields(configuration);
 
-		refreshFields();
+		this.refreshFields();
 	}
 
 	@Override
 	public List<Field> getFields() {
-		refreshFields();
+		this.refreshFields();
 
-		return fields;
+		return this.fields;
 	}
 
 	@Override
 	public Object getFieldValue(String fieldName) {
-		if (utilities.equalsFieldsName(fieldName, "date_created"))
+		TableConfiguration tableConfiguration;
+
+		if (utilities.equalsFieldsName(fieldName, "date_created")) {
 			return this.dateCreated;
-		if (utilities.equalsFieldsName(fieldName, "date_changed"))
-			return this.dateChanged;
-		if (utilities.equalsFieldsName(fieldName, "date_voided"))
-			return this.dateVoided;
-		if (utilities.equalsFieldsName(fieldName, "uuid"))
-			return this.uuid;
-		for (Field field : dynamicallyAttachedPhysicalFields) {
-			if (utilities.equalsFieldsName(fieldName, field.getName()))
-				return field.getValue();
 		}
-		TableConfiguration tableConfiguration = physicalTableConfiguration();
+
+		if (utilities.equalsFieldsName(fieldName, "date_changed")) {
+			return this.dateChanged;
+		}
+
+		if (utilities.equalsFieldsName(fieldName, "date_voided")) {
+			return this.dateVoided;
+		}
+
+		if (utilities.equalsFieldsName(fieldName, "uuid")) {
+			return this.uuid;
+		}
+
+		for (Field field : this.dynamicallyAttachedPhysicalFields) {
+
+			if (utilities.equalsFieldsName(fieldName, field.getName())) {
+				return field.getValue();
+			}
+		}
+		tableConfiguration = this.physicalTableConfiguration();
+
 		if (tableConfiguration != null && tableConfiguration.useSharedPKKey()) {
+
 			if (this.getSharedPkObj() == null) {
 				throw new ForbiddenOperationException("The sharedPkObj pk is not loaded");
 			}
@@ -101,72 +115,96 @@ public abstract class AbstractGeneratedDatabaseObject extends AbstractDatabaseOb
 	}
 
 	private void attachMissingPhysicalFields(EtlObjectConfiguration configuration) {
-		TableConfiguration physical = physicalTableConfiguration(configuration);
-		if (!(physical instanceof AbstractTableConfiguration))
-			return;
+		TableConfiguration physical = this.physicalTableConfiguration(configuration);
+		AbstractTableConfiguration table;
 
-		AbstractTableConfiguration table = (AbstractTableConfiguration) physical;
-		if (table.getPhysicalTableConfiguration() == null || !table.getPhysicalTableConfiguration().hasFields())
+		if (!(physical instanceof AbstractTableConfiguration)) {
 			return;
+		}
+
+		table = (AbstractTableConfiguration) physical;
+
+		if (table.getPhysicalTableConfiguration() == null || !table.getPhysicalTableConfiguration().hasFields()) {
+			return;
+		}
 
 		for (Field physicalField : table.getPhysicalTableConfiguration().copyFields()) {
-			if (findField(fields, physicalField.getName()) != null)
+			Field attached;
+
+			if (this.findField(this.fields, physicalField.getName()) != null) {
 				continue;
-			Field attached = new Field();
+			}
+			attached = new Field();
 			attached.copyFrom(physicalField);
-			fields.add(attached);
-			dynamicallyAttachedPhysicalFields.add(attached);
+			this.fields.add(attached);
+			this.dynamicallyAttachedPhysicalFields.add(attached);
 		}
 	}
 
 	private Field findField(List<Field> source, String fieldName) {
+
 		for (Field field : source) {
-			if (utilities.equalsFieldsName(field.getName(), fieldName))
+
+			if (utilities.equalsFieldsName(field.getName(), fieldName)) {
 				return field;
+			}
 		}
 		return null;
 	}
 
 	@Override
 	public void setFieldValue(String fieldName, Object value) {
-		Field inheritedField = findInheritedField(fieldName);
+		Field inheritedField = this.findInheritedField(fieldName);
+		Field field;
+
 		if (inheritedField != null) {
-			setInheritedFieldValue(inheritedField, value instanceof Field ? ((Field) value).getValue() : value);
-			regenerateObjectIdIfKeyField(fieldName);
+			this.setInheritedFieldValue(inheritedField, value instanceof Field ? ((Field) value).getValue() : value);
+			this.regenerateObjectIdIfKeyField(fieldName);
 			return;
 		}
 
 		try {
 			super.setFieldValue(fieldName, value);
-			regenerateObjectIdIfKeyField(fieldName);
+			this.regenerateObjectIdIfKeyField(fieldName);
 			return;
 		} catch (ForbiddenOperationException ignored) {
 			// Compatibility path for POJOs compiled before this physical field was known.
 		}
 
-		Field field = findField(dynamicallyAttachedPhysicalFields, fieldName);
+		field = this.findField(this.dynamicallyAttachedPhysicalFields, fieldName);
+
 		if (field == null) {
 			throw new ForbiddenOperationException(
 					"The field " + fieldName + " was not found on entity " + this.getClass().getName());
 		}
 		field.setValue(value instanceof Field ? ((Field) value).getValue() : value);
-		regenerateObjectIdIfKeyField(fieldName);
+		this.regenerateObjectIdIfKeyField(fieldName);
 	}
 
 	protected final void regenerateObjectIdIfKeyField(String fieldName) {
-		TableConfiguration tableConfiguration = physicalTableConfiguration();
-		if (regeneratingObjectId || tableConfiguration == null) return;
+		TableConfiguration tableConfiguration = this.physicalTableConfiguration();
 
-		if (!Boolean.TRUE.equals(tableConfiguration.isPrimaryKeyInfoLoaded())) return;
-		if (tableConfiguration.getPrimaryKey() == null || tableConfiguration.getPrimaryKey().getFields() == null) return;
+		if (this.regeneratingObjectId || tableConfiguration == null) {
+			return;
+		}
+
+		if (!Boolean.TRUE.equals(tableConfiguration.isPrimaryKeyInfoLoaded())) {
+			return;
+		}
+
+		if (tableConfiguration.getPrimaryKey() == null || tableConfiguration.getPrimaryKey().getFields() == null) {
+			return;
+		}
 
 		for (org.openmrs.module.epts.etl.conf.Key key : tableConfiguration.getPrimaryKey().getFields()) {
+
 			if (utilities.equalsFieldsName(fieldName, key.getName())) {
+
 				try {
-					regeneratingObjectId = true;
-					loadObjectIdData(tableConfiguration);
+					this.regeneratingObjectId = true;
+					this.loadObjectIdData(tableConfiguration);
 				} finally {
-					regeneratingObjectId = false;
+					this.regeneratingObjectId = false;
 				}
 				return;
 			}
@@ -174,64 +212,78 @@ public abstract class AbstractGeneratedDatabaseObject extends AbstractDatabaseOb
 	}
 
 	private void refreshFields() {
-		dateCreatedField.setValue(this.dateCreated);
-		dateChangedField.setValue(this.dateChanged);
-		dateVoidedField.setValue(this.dateVoided);
-		uuidField.setValue(this.uuid);
+		this.dateCreatedField.setValue(this.dateCreated);
+		this.dateChangedField.setValue(this.dateChanged);
+		this.dateVoidedField.setValue(this.dateVoided);
+		this.uuidField.setValue(this.uuid);
 	}
 
 	private void enrichInheritedFields(EtlObjectConfiguration configuration) {
-		if (configuration == null || configuration.getFields() == null)
+
+		if (configuration == null || configuration.getFields() == null) {
 			return;
+		}
 
 		for (Field configured : configuration.getFields()) {
-			Field inherited = findInheritedField(configured.getName());
-			if (inherited == null)
+			Field inherited = this.findInheritedField(configured.getName());
+			Object value;
+
+			if (inherited == null) {
 				continue;
-			Object value = inherited.getValue();
+			}
+			value = inherited.getValue();
 			inherited.copyFrom(configured);
 			inherited.setValue(value);
 		}
 	}
 
 	private Field findInheritedField(String name) {
-		if (utilities.equalsFieldsName(name, "date_created"))
-			return dateCreatedField;
-		if (utilities.equalsFieldsName(name, "date_changed"))
-			return dateChangedField;
-		if (utilities.equalsFieldsName(name, "date_voided"))
-			return dateVoidedField;
-		if (utilities.equalsFieldsName(name, "uuid"))
-			return uuidField;
+
+		if (utilities.equalsFieldsName(name, "date_created")) {
+			return this.dateCreatedField;
+		}
+
+		if (utilities.equalsFieldsName(name, "date_changed")) {
+			return this.dateChangedField;
+		}
+
+		if (utilities.equalsFieldsName(name, "date_voided")) {
+			return this.dateVoidedField;
+		}
+
+		if (utilities.equalsFieldsName(name, "uuid")) {
+			return this.uuidField;
+		}
 		return null;
 	}
 
 	private void setInheritedFieldValue(Field field, Object value) {
 		field.setValue(value);
 
-		if (field == dateCreatedField) {
+		if (field == this.dateCreatedField) {
 			this.dateCreated = (Date) value;
-		} else if (field == dateChangedField) {
+		} else if (field == this.dateChangedField) {
 			this.dateChanged = (Date) value;
-		} else if (field == dateVoidedField) {
+		} else if (field == this.dateVoidedField) {
 			this.dateVoided = (Date) value;
-		} else if (field == uuidField) {
+		} else if (field == this.uuidField) {
 			this.uuid = value == null ? null : value.toString();
 		}
 	}
 
 	@Override
 	public void loadWithDefaultValues(Connection srcConn, Connection dstConn) throws DBException {
-		EtlObjectConfiguration configuration = requireRelatedConfiguration();
+		EtlObjectConfiguration configuration = this.requireRelatedConfiguration();
 
-		this.loadInheritedFieldWithDefaultValue(configuration, dateCreatedField, srcConn, dstConn);
-		this.loadInheritedFieldWithDefaultValue(configuration, dateChangedField, srcConn, dstConn);
-		this.loadInheritedFieldWithDefaultValue(configuration, dateVoidedField, srcConn, dstConn);
-		this.loadInheritedFieldWithDefaultValue(configuration, uuidField, srcConn, dstConn);
+		this.loadInheritedFieldWithDefaultValue(configuration, this.dateCreatedField, srcConn, dstConn);
+		this.loadInheritedFieldWithDefaultValue(configuration, this.dateChangedField, srcConn, dstConn);
+		this.loadInheritedFieldWithDefaultValue(configuration, this.dateVoidedField, srcConn, dstConn);
+		this.loadInheritedFieldWithDefaultValue(configuration, this.uuidField, srcConn, dstConn);
 
-		for (Field field : dynamicallyAttachedPhysicalFields) {
+		for (Field field : this.dynamicallyAttachedPhysicalFields) {
+
 			if (configuration.containsField(field.getName())) {
-				loadGeneratedFieldWithDefaultValue(field, srcConn, dstConn);
+				this.loadGeneratedFieldWithDefaultValue(field, srcConn, dstConn);
 			}
 		}
 	}
@@ -239,26 +291,28 @@ public abstract class AbstractGeneratedDatabaseObject extends AbstractDatabaseOb
 	protected final void loadGeneratedFieldWithDefaultValue(Field field, Connection srcConn, Connection dstConn)
 			throws DBException {
 
-		EtlObjectConfiguration configuration = requireRelatedConfiguration();
+		EtlObjectConfiguration configuration = this.requireRelatedConfiguration();
 
-		TableConfiguration tableConfiguration = physicalTableConfiguration(configuration);
+		TableConfiguration tableConfiguration = this.physicalTableConfiguration(configuration);
 
 		if (tableConfiguration != null) {
 			ParentTable parent = tableConfiguration.getFieldIsRelatedParent(field);
 
 			if (parent != null) {
-				loadDefaultParentValue(tableConfiguration, parent, srcConn, dstConn);
+				this.loadDefaultParentValue(tableConfiguration, parent, srcConn, dstConn);
 				return;
 			}
 		}
 
-		if (applyKnownDefaultValue(field) || field.allowNull())
+		if (this.applyKnownDefaultValue(field) || field.allowNull()) {
 			return;
+		}
 
 		field.loadWithDefaultValue();
 	}
 
 	private EtlObjectConfiguration requireRelatedConfiguration() {
+
 		if (this.relatedConfiguration == null) {
 			throw new ForbiddenOperationException("The relatedConfiguration is not set");
 		}
@@ -269,22 +323,27 @@ public abstract class AbstractGeneratedDatabaseObject extends AbstractDatabaseOb
 			Connection srcConn, Connection dstConn) throws DBException {
 
 		if (configuration.getField(field.getName()) != null) {
-			loadGeneratedFieldWithDefaultValue(field, srcConn, dstConn);
-			setInheritedFieldValue(field, field.getValue());
+			this.loadGeneratedFieldWithDefaultValue(field, srcConn, dstConn);
+			this.setInheritedFieldValue(field, field.getValue());
 		}
 	}
 
 	private boolean applyKnownDefaultValue(Field field) {
-		if (field == null || field.getName() == null || getRelatedConfiguration().getRelatedEtlConf() == null
-				|| !getRelatedConfiguration().getRelatedEtlConf().hasDefaultFieldsValues())
+		String fieldName;
+		Object defaultValue;
+
+		if (field == null || field.getName() == null || this.getRelatedConfiguration().getRelatedEtlConf() == null
+				|| !this.getRelatedConfiguration().getRelatedEtlConf().hasDefaultFieldsValues()) {
 			return false;
+		}
 
-		String fieldName = field.getName().toLowerCase();
+		fieldName = field.getName().toLowerCase();
 
-		if (!getRelatedConfiguration().getRelatedEtlConf().getDefaultFieldValues().containsKey(fieldName))
+		if (!this.getRelatedConfiguration().getRelatedEtlConf().getDefaultFieldValues().containsKey(fieldName)) {
 			return false;
+		}
 
-		Object defaultValue = getRelatedConfiguration().getRelatedEtlConf().getDefaultFieldValues().get(fieldName);
+		defaultValue = this.getRelatedConfiguration().getRelatedEtlConf().getDefaultFieldValues().get(fieldName);
 
 		field.setValue(utilities.parseValue(defaultValue, field.getTypeClass()));
 
@@ -293,15 +352,18 @@ public abstract class AbstractGeneratedDatabaseObject extends AbstractDatabaseOb
 
 	private void loadDefaultParentValue(TableConfiguration configuration, ParentTable parent, Connection srcConn,
 			Connection dstConn) throws DBException {
-		
+
 		EtlDatabaseObject defaultParent;
 
 		try {
-			if (!parent.hasAlias())
-				parent.tryToGenerateTableAlias(configuration.getRelatedEtlConf());
 
-			if (!parent.isFullLoaded())
+			if (!parent.hasAlias()) {
+				parent.tryToGenerateTableAlias(configuration.getRelatedEtlConf());
+			}
+
+			if (!parent.isFullLoaded()) {
 				parent.fullLoad(dstConn);
+			}
 
 			defaultParent = parent.getDefaultObject(dstConn);
 		} catch (Exception exception) {
@@ -309,7 +371,7 @@ public abstract class AbstractGeneratedDatabaseObject extends AbstractDatabaseOb
 		}
 
 		if (defaultParent == null) {
-			defaultParent = generateDefaultParent(configuration, parent, srcConn, dstConn);
+			defaultParent = this.generateDefaultParent(configuration, parent, srcConn, dstConn);
 		}
 
 		this.changeParentValue(parent, defaultParent);
@@ -317,8 +379,10 @@ public abstract class AbstractGeneratedDatabaseObject extends AbstractDatabaseOb
 
 	private EtlDatabaseObject generateDefaultParent(TableConfiguration configuration, ParentTable parent,
 			Connection srcConn, Connection dstConn) throws DBException {
+
 		try {
 			EtlDatabaseObject defaultParent = configuration.getEtlRecordClass().getDeclaredConstructor().newInstance();
+
 			defaultParent.setRelatedConfiguration(parent);
 
 			if (defaultParent.checkIfAllRelationshipCanBeresolved(configuration, dstConn)) {
@@ -336,14 +400,17 @@ public abstract class AbstractGeneratedDatabaseObject extends AbstractDatabaseOb
 
 	@Override
 	public void copyFrom(EtlDatabaseObject source) {
+		TableConfiguration destinationConfiguration;
+
 		if (source == null) {
 			throw new ForbiddenOperationException("You cannot copy from empty record!!!");
 		}
 
-		TableConfiguration destinationConfiguration = this.getDestinationTableConfiguration();
+		destinationConfiguration = this.getDestinationTableConfiguration();
 
-		for (Field destinationField : getFields()) {
-			if (isIgnorableField(destinationField, destinationConfiguration)) {
+		for (Field destinationField : this.getFields()) {
+
+			if (this.isIgnorableField(destinationField, destinationConfiguration)) {
 				continue;
 			}
 
@@ -357,14 +424,18 @@ public abstract class AbstractGeneratedDatabaseObject extends AbstractDatabaseOb
 	}
 
 	private TableConfiguration getDestinationTableConfiguration() {
+		TableConfiguration configuration;
+
 		if (!this.hasRelatedConfiguration()) {
 			throw new ForbiddenOperationException("The relatedConfiguration is not set for dstRecord [" + this + "]");
 		}
-		TableConfiguration configuration = physicalTableConfiguration();
+		configuration = this.physicalTableConfiguration();
+
 		if (configuration == null) {
 			throw new ForbiddenOperationException(
 					"The relatedConfiguration does not provide a physical table configuration");
 		}
+
 		if (!this.getRelatedConfiguration().isFullLoaded()) {
 			throw new ForbiddenOperationException("The relatedConfiguration is not full loaded");
 		}
@@ -381,7 +452,7 @@ public abstract class AbstractGeneratedDatabaseObject extends AbstractDatabaseOb
 	}
 
 	private TableConfiguration physicalTableConfiguration() {
-		return physicalTableConfiguration(this.getRelatedConfiguration());
+		return this.physicalTableConfiguration(this.getRelatedConfiguration());
 	}
 
 	private TableConfiguration physicalTableConfiguration(EtlObjectConfiguration configuration) {
@@ -389,11 +460,14 @@ public abstract class AbstractGeneratedDatabaseObject extends AbstractDatabaseOb
 	}
 
 	private void copyCompatibleFieldValue(EtlDatabaseObject source, Field destinationField) {
+
 		try {
-			setFieldValue(destinationField.getName(), source.getFieldValue(destinationField.getName()));
+			this.setFieldValue(destinationField.getName(), source.getFieldValue(destinationField.getName()));
 		} catch (ForbiddenOperationException noPhysicalNameMatch) {
+
 			try {
-				setFieldValue(destinationField.getName(), source.getFieldValue(destinationField.getNameAsClassAtt()));
+				this.setFieldValue(destinationField.getName(),
+						source.getFieldValue(destinationField.getNameAsClassAtt()));
 			} catch (ForbiddenOperationException noClassAttributeMatch) {
 				// Source and destination models need not expose exactly the same fields.
 			}
@@ -401,8 +475,9 @@ public abstract class AbstractGeneratedDatabaseObject extends AbstractDatabaseOb
 	}
 
 	private void copySharedPkFrom(EtlDatabaseObject source) {
-		if (getSharedPkObj() != null && source.getSharedPkObj() != null) {
-			getSharedPkObj().copyFrom(source.getSharedPkObj());
+
+		if (super.getSharedPkObj() != null && source.getSharedPkObj() != null) {
+			super.getSharedPkObj().copyFrom(source.getSharedPkObj());
 		}
 	}
 }

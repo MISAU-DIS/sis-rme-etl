@@ -18,16 +18,20 @@ import org.openmrs.module.epts.etl.connector.jdbc.JdbcConnectorEndpoint;
 import org.openmrs.module.epts.etl.utilities.CommonUtilities;
 
 /**
- * Translates the required extra data sources of an etl item into SQL conditions (EXISTS) to be added
- * to the count of records. Used by {@link ExtraDataSourcesCountMode#SQL}.
+ * Translates the required extra data sources of an etl item into SQL conditions
+ * (EXISTS) to be added to the count of records. Used by
+ * {@link ExtraDataSourcesCountMode#SQL}.
  * <p>
- * Only the data sources below are translated, the others are reported as not considered:
+ * Only the data sources below are translated, the others are reported as not
+ * considered:
  * <ul>
- * <li>extraTableDataSource with join fields, without parameters on the joinExtraCondition;</li>
- * <li>extraQueryDataSource whose parameters (@field) are all fields of the main source;</li>
+ * <li>extraTableDataSource with join fields, without parameters on the
+ * joinExtraCondition;</li>
+ * <li>extraQueryDataSource whose parameters (@field) are all fields of the main
+ * source;</li>
  * </ul>
- * In both cases the data source must be required, must have no applyCondition and must be on the same
- * database server of the main source.
+ * In both cases the data source must be required, must have no applyCondition
+ * and must be on the same database server of the main source.
  */
 public class ExtraDataSourcesCountSqlFilter {
 
@@ -48,21 +52,23 @@ public class ExtraDataSourcesCountSqlFilter {
 	}
 
 	/**
-	 * @return the SQL condition to be added to the count query or null if no data source was translated
+	 * @return the SQL condition to be added to the count query or null if no data
+	 *         source was translated
 	 */
 	public String getCondition() {
-		return condition;
+		return this.condition;
 	}
 
 	public List<String> getTranslated() {
-		return translated;
+		return this.translated;
 	}
 
 	/**
-	 * @return the required data sources which could not be translated, with the reason
+	 * @return the required data sources which could not be translated, with the
+	 *         reason
 	 */
 	public List<String> getNotConsidered() {
-		return notConsidered;
+		return this.notConsidered;
 	}
 
 	public static ExtraDataSourcesCountSqlFilter generate(EtlItemConfiguration item) {
@@ -71,22 +77,28 @@ public class ExtraDataSourcesCountSqlFilter {
 		List<String> notConsidered = new ArrayList<>();
 
 		PrimaryDataSourceConfiguration primary = item.getPrimaryDataSource();
+		JdbcTablePrimaryDataSourceConfiguration jdbcPrimary;
+		ConnectorResource primaryResource;
+		String condition;
 
 		if (!(primary instanceof JdbcTablePrimaryDataSourceConfiguration) || primary.getParentSource() == null) {
 			return new ExtraDataSourcesCountSqlFilter(null, translated, notConsidered);
 		}
 
-		JdbcTablePrimaryDataSourceConfiguration jdbcPrimary = (JdbcTablePrimaryDataSourceConfiguration) primary;
+		jdbcPrimary = (JdbcTablePrimaryDataSourceConfiguration) primary;
 
-		ConnectorResource primaryResource = item.getResolvedSrcResource();
+		primaryResource = item.getResolvedSrcResource();
 
 		for (EtlAdditionalDataSource ds : primary.getParentSource().getAvailableAdditionalDataSources()) {
+
+			String dsName;
+			String dsCondition = null;
 
 			if (!Boolean.TRUE.equals(ds.isRequired())) {
 				continue;
 			}
 
-			String dsName = ds.getName();
+			dsName = ds.getName();
 
 			if (ds.hasCondition()) {
 				notConsidered.add(dsName + " (has applyCondition)");
@@ -97,8 +109,6 @@ public class ExtraDataSourcesCountSqlFilter {
 				notConsidered.add(dsName + " (is on other server/connector)");
 				continue;
 			}
-
-			String dsCondition = null;
 
 			if (ds instanceof TableDataSourceConfig) {
 				dsCondition = translateTableDataSource((TableDataSourceConfig) ds);
@@ -114,7 +124,7 @@ public class ExtraDataSourcesCountSqlFilter {
 			}
 		}
 
-		String condition = conditions.isEmpty() ? null : String.join("\n AND ", conditions);
+		condition = conditions.isEmpty() ? null : String.join("\n AND ", conditions);
 
 		return new ExtraDataSourcesCountSqlFilter(condition, translated, notConsidered);
 	}
@@ -135,6 +145,9 @@ public class ExtraDataSourcesCountSqlFilter {
 
 	static String translateQueryDataSource(QueryDataSourceConfig ds, JdbcTablePrimaryDataSourceConfiguration primary) {
 		String query = ds.getQuery();
+		String primaryAlias;
+		Matcher matcher;
+		StringBuffer translatedQuery;
 
 		if (!utilities.stringHasValue(query)) {
 			return null;
@@ -146,15 +159,15 @@ public class ExtraDataSourcesCountSqlFilter {
 			query = query.substring(0, query.length() - 1).trim();
 		}
 
-		String primaryAlias = primary.getTableAlias();
+		primaryAlias = primary.getTableAlias();
 
 		// The main source alias cannot be shadowed by an alias of the query itself
 		if (Pattern.compile("(?i)\\b" + Pattern.quote(primaryAlias) + "\\b").matcher(query).find()) {
 			return null;
 		}
 
-		Matcher matcher = PARAM_PATTERN.matcher(query);
-		StringBuffer translatedQuery = new StringBuffer();
+		matcher = PARAM_PATTERN.matcher(query);
+		translatedQuery = new StringBuffer();
 
 		while (matcher.find()) {
 			String param = matcher.group(1);
@@ -173,12 +186,15 @@ public class ExtraDataSourcesCountSqlFilter {
 
 	static boolean isOnSameServer(ConnectorResource resource, ConnectorResource primaryResource) {
 
+		ConnectorEndpoint endpoint;
+		ConnectorEndpoint primaryEndpoint;
+
 		if (resource == null || primaryResource == null) {
 			return resource == null;
 		}
 
-		ConnectorEndpoint endpoint = resource.getEndpoint();
-		ConnectorEndpoint primaryEndpoint = primaryResource.getEndpoint();
+		endpoint = resource.getEndpoint();
+		primaryEndpoint = primaryResource.getEndpoint();
 
 		if (endpoint == primaryEndpoint) {
 			return true;
@@ -200,11 +216,13 @@ public class ExtraDataSourcesCountSqlFilter {
 	 */
 	static String extractServer(String jdbcUrl) {
 
+		Matcher m;
+
 		if (jdbcUrl == null) {
 			return null;
 		}
 
-		Matcher m = Pattern.compile("//([^/?;]+)").matcher(jdbcUrl);
+		m = Pattern.compile("//([^/?;]+)").matcher(jdbcUrl);
 
 		return m.find() ? m.group(1) : null;
 	}

@@ -22,57 +22,60 @@ import org.openmrs.module.epts.etl.model.base.EtlObject;
 import org.openmrs.module.epts.etl.processor.TaskProcessor;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
 
-public class DataBasesMergeFromSourceProcessor extends org.openmrs.module.epts.etl.processor.JdbcTaskProcessor<EtlDatabaseObject> {
-	
+public class DataBasesMergeFromSourceProcessor
+		extends org.openmrs.module.epts.etl.processor.JdbcTaskProcessor<EtlDatabaseObject> {
+
 	public DataBasesMergeFromSourceProcessor(Engine<EtlDatabaseObject> monitor, IntervalExtremeRecord limits,
-	    boolean runningInConcurrency) {
+			boolean runningInConcurrency) {
 		super(monitor, limits, runningInConcurrency);
 	}
-	
+
 	@Override
 	public DataBaseMergeFromSourceDBController getRelatedOperationController() {
 		return (DataBaseMergeFromSourceDBController) super.getRelatedOperationController();
 	}
-	
+
 	@Override
 	public void transformAndLoad(List<EtlDatabaseObject> etlObjects, Connection srcConn, Connection dstConn)
-	        throws DBException {
-		logInfo("PERFORMING MERGE ON " + etlObjects.size() + "' " + getMainSrcTableName());
-		
+			throws DBException {
 		int i = 1;
-		
+
+		super.logInfo("PERFORMING MERGE ON " + etlObjects.size() + "' " + super.getMainSrcTableName());
+
 		for (EtlObject record : etlObjects) {
 			String startingStrLog = utilities.garantirXCaracterOnNumber(i,
-			    ("" + getSearchParams().getQtdRecordPerSelected()).length()) + "/" + etlObjects.size();
-			
-			logDebug(startingStrLog + ": Merging Record: [" + record + "]");
-			
-			MergingRecord data = new MergingRecord((EtlStageRecordVO) record, getJdbcPrimaryDataSource(),
-			        getRelatedOperationController().getSrcConnInfo(), getRelatedOperationController().getDstConnInfo());
-			
+					("" + super.getSearchParams().getQtdRecordPerSelected()).length()) + "/" + etlObjects.size();
+			MergingRecord data;
+
+			super.logDebug(startingStrLog + ": Merging Record: [" + record + "]");
+
+			data = new MergingRecord((EtlStageRecordVO) record, super.getJdbcPrimaryDataSource(),
+					this.getRelatedOperationController().getSrcConnInfo(),
+					this.getRelatedOperationController().getDstConnInfo());
+
 			try {
 				data.merge(srcConn);
+			} catch (MissingParentException e) {
+				super.logWarn(record + " - " + e.getMessage() + " The dstRecord will be skipped");
 			}
-			catch (MissingParentException e) {
-				logWarn(record + " - " + e.getMessage() + " The dstRecord will be skipped");
-			}
-			
+
 			i++;
 		}
-		getTaskResultInfo().addSuccessfulRecords(etlObjects);
-		
+		super.getTaskResultInfo().addSuccessfulRecords(etlObjects);
+
 	}
-	
+
 	@Override
-	public TaskProcessor<EtlDatabaseObject> initReloadRecordsWithDefaultParentsTaskProcessor(IntervalExtremeRecord limits) {
+	public TaskProcessor<EtlDatabaseObject> initReloadRecordsWithDefaultParentsTaskProcessor(
+			IntervalExtremeRecord limits) {
 		throw new ForbiddenOperationException("Forbiden Method");
 	}
-	
+
 	@Override
 	public void transform(EtlItemConfiguration etlItemConf, List<EtlDatabaseObject> etlObjects,
-	        EtlDatabaseObject parentMigratedRec, LoadingType loadingType, Connection srcConn, Connection dstConn)
-	        throws DBException {
-		
+			EtlDatabaseObject parentMigratedRec, LoadingType loadingType, Connection srcConn, Connection dstConn)
+			throws DBException {
+
 		throw new ForbiddenOperationException("Unsupported method!");
 	}
 }

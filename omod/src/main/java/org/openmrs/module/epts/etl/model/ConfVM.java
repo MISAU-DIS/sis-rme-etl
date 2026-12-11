@@ -17,13 +17,13 @@ import org.openmrs.util.OpenmrsUtil;
 
 public class ConfVM {
 
-	private static ConfVM sourceConfVM;
-
-	private static ConfVM destConfVM;
-
 	private static final String INSTALATION_TAB = "1";
 
 	private static final String OPERATIONS_TAB = "2";
+
+	private static ConfVM sourceConfVM;
+
+	private static ConfVM destConfVM;
 
 	private static String TABLES_TAB = "3";
 
@@ -47,23 +47,23 @@ public class ConfVM {
 		this.installationType = installationType;
 		this.etlConfiguration = new EtlConfiguration();
 
-		reset();
+		this.reset();
+	}
+
+	public String getActiveTab() {
+		return this.activeTab;
 	}
 
 	public EtlOperationConfig getSelectedOperation() {
-		return selectedOperation;
-	}
-
-	public AbstractTableConfiguration getSelectedTable() {
-		return selectedTable;
-	}
-
-	public void setSyncConfiguration(EtlConfiguration etlConfiguration) {
-		this.etlConfiguration = etlConfiguration;
+		return this.selectedOperation;
 	}
 
 	public void setSelectedOperation(EtlOperationConfig selectedOperation) {
 		this.selectedOperation = selectedOperation;
+	}
+
+	public AbstractTableConfiguration getSelectedTable() {
+		return this.selectedTable;
 	}
 
 	public void setSelectedTable(AbstractTableConfiguration selectedTable) {
@@ -71,11 +71,156 @@ public class ConfVM {
 	}
 
 	public String getStatusMessage() {
-		return statusMessage;
+		return this.statusMessage;
 	}
 
 	public void setStatusMessage(String statusMessage) {
 		this.statusMessage = statusMessage;
+	}
+
+	public EtlConfiguration getSyncConfiguration() {
+		return this.etlConfiguration;
+	}
+
+	public void setSyncConfiguration(EtlConfiguration etlConfiguration) {
+		this.etlConfiguration = etlConfiguration;
+	}
+
+	private boolean isSourceInstallation() {
+		return "source".equalsIgnoreCase(this.installationType);
+	}
+
+	public boolean isInstallationTabActive() {
+		return this.activeTab.equals(ConfVM.INSTALATION_TAB);
+	}
+
+	public boolean isOperationsTabActive() {
+		return this.activeTab.equals(ConfVM.OPERATIONS_TAB);
+	}
+
+	public boolean isTablesTabActive() {
+		return this.activeTab.equals(ConfVM.TABLES_TAB);
+	}
+
+	private void determineOtherSyncConfiguration() throws DBException {
+		String rootDirectory = OpenmrsUtil.getApplicationDataDirectory();
+
+		String otherConfFile = this.isSourceInstallation() ? "dest_sync_config.json" : "source_sync_config.json";
+
+		File otherConfigFile = new File(rootDirectory + FileUtilities.getPathSeparator() + "resources"
+				+ FileUtilities.getPathSeparator() + otherConfFile);
+
+		if (otherConfigFile.exists()) {
+
+			try {
+				this.otherSyncConfiguration = ConfVM.getInstance(this.isSourceInstallation() ? "destination" : "source")
+						.getSyncConfiguration();
+			} catch (IOException e) {
+				throw new ForbiddenOperationException(e);
+			}
+		}
+	}
+
+	private void reset() throws IOException, DBException {
+		EtlConfiguration reloadedSyncConfiguration = null;
+		String rootDirectory;
+		String configFileName;
+
+		this.activeTab = ConfVM.INSTALATION_TAB;
+
+		rootDirectory = OpenmrsUtil.getApplicationDataDirectory();
+
+		configFileName = this.isSourceInstallation() ? "source_sync_config.json" : "dest_sync_config.json";
+
+		this.configFile = new File(rootDirectory + FileUtilities.getPathSeparator() + "sync"
+				+ FileUtilities.getPathSeparator() + "conf" + FileUtilities.getPathSeparator() + configFileName);
+
+		if (this.configFile.exists()) {
+			reloadedSyncConfiguration = EtlConfiguration.loadFromFile(this.configFile);
+		} else {
+			String json = this.isSourceInstallation() ? ConfigData.generateDefaultSourcetConfig()
+					: ConfigData.generateDefaultDestinationConfig();
+			Properties properties;
+			File openMrsRuntimePropertyFile;
+
+			reloadedSyncConfiguration = EtlConfiguration.loadFromJSON(json, new File(""));
+
+			reloadedSyncConfiguration.setEtlRootDirectory(rootDirectory + FileUtilities.getPathSeparator() + "sync"
+					+ FileUtilities.getPathSeparator() + "data");
+			reloadedSyncConfiguration.setRelatedConfFile(this.configFile);
+
+			properties = new Properties();
+
+			openMrsRuntimePropertyFile = new File(
+					rootDirectory + FileUtilities.getPathSeparator() + "openmrs-runtime.properties");
+
+			properties.load(FileUtilities.createStreamFromFile(openMrsRuntimePropertyFile));
+
+			reloadedSyncConfiguration.getSrcConnInfo().setConnectionURI(properties.getProperty("connection.url"));
+			reloadedSyncConfiguration.getSrcConnInfo()
+					.setDataBaseUserName(properties.getProperty("connection.username"));
+			reloadedSyncConfiguration.getSrcConnInfo()
+					.setDataBaseUserPassword(properties.getProperty("connection.password"));
+		}
+
+		reloadedSyncConfiguration.setRelatedController(this.etlConfiguration.getRelatedController() == null
+				? new ProcessController(null, reloadedSyncConfiguration)
+				: this.etlConfiguration.getRelatedController());
+
+		reloadedSyncConfiguration.setClassPath(java.util.Collections.singletonList(retrieveClassPath()));
+		reloadedSyncConfiguration.setModuleRootDirectory(retrieveModuleFolder());
+
+		this.etlConfiguration = reloadedSyncConfiguration;
+
+		if (this.isSourceInstallation()) {
+
+			if (this.etlConfiguration.getOriginAppLocationCode() == null) {
+				// this.syncConfiguration.tryToDetermineOriginAppLocationCode();
+			}
+		}
+
+	}
+
+	public void selectOperation(EtlOperationType operationType) {
+
+		if (operationType != null) {
+			this.selectedOperation = this.etlConfiguration.findOperation(operationType);
+		} else {
+			this.selectedOperation = null;
+		}
+	}
+
+	public void selectTable(String tableName) {
+		this.selectedTable = this.etlConfiguration.findSyncTableConfigurationOnAllTables(tableName);
+
+		if (this.etlConfiguration.find(this.selectedTable) == null || !this.selectedTable.isFullLoaded()) {
+
+			try {
+				this.selectedTable.fullLoad();
+			} catch (DBException e) {
+				throw new RuntimeException(e);
+			}
+		}
+	}
+
+	public void activateTab(String tab) {
+		this.activeTab = tab;
+	}
+
+	public void save() {
+		FileUtilities.removeFile(this.configFile.getAbsolutePath());
+
+		FileUtilities.write(this.configFile.getAbsolutePath(), this.etlConfiguration.parseToJSON());
+
+		// Make others not automcatic start
+
+		if (this.otherSyncConfiguration != null && this.otherSyncConfiguration.getRelatedConfFile().exists()) {
+
+			FileUtilities.removeFile(this.otherSyncConfiguration.getRelatedConfFile().getAbsolutePath());
+
+			FileUtilities.write(this.otherSyncConfiguration.getRelatedConfFile().getAbsolutePath(),
+					this.otherSyncConfiguration.parseToJSON());
+		}
 	}
 
 	protected static String retrieveClassPath() {
@@ -91,6 +236,7 @@ public class ConfVM {
 		ConfVM vm = null;
 
 		if (installationType.equals("source")) {
+
 			if (sourceConfVM != null) {
 				vm = sourceConfVM;
 
@@ -106,6 +252,7 @@ public class ConfVM {
 			}
 
 		} else {
+
 			if (destConfVM != null) {
 				vm = destConfVM;
 
@@ -127,145 +274,5 @@ public class ConfVM {
 		}
 
 		return vm;
-	}
-
-	private void determineOtherSyncConfiguration() throws DBException {
-		String rootDirectory = OpenmrsUtil.getApplicationDataDirectory();
-
-		String otherConfFile = isSourceInstallation() ? "dest_sync_config.json"
-				: "source_sync_config.json";
-
-		File otherConfigFile = new File(rootDirectory + FileUtilities.getPathSeparator() + "resources"
-				+ FileUtilities.getPathSeparator() + otherConfFile);
-
-		if (otherConfigFile.exists()) {
-			try {
-				this.otherSyncConfiguration = ConfVM.getInstance(isSourceInstallation() ? "destination" : "source")
-						.getSyncConfiguration();
-			} catch (IOException e) {
-				throw new ForbiddenOperationException(e);
-			}
-		}
-	}
-
-	private void reset() throws IOException, DBException {
-		this.activeTab = ConfVM.INSTALATION_TAB;
-
-		EtlConfiguration reloadedSyncConfiguration = null;
-
-		String rootDirectory = OpenmrsUtil.getApplicationDataDirectory();
-
-		String configFileName = isSourceInstallation() ? "source_sync_config.json"
-				: "dest_sync_config.json";
-
-		this.configFile = new File(rootDirectory + FileUtilities.getPathSeparator() + "sync"
-				+ FileUtilities.getPathSeparator() + "conf" + FileUtilities.getPathSeparator() + configFileName);
-
-		if (this.configFile.exists()) {
-			reloadedSyncConfiguration = EtlConfiguration.loadFromFile(this.configFile);
-		} else {
-			String json = isSourceInstallation()
-					? ConfigData.generateDefaultSourcetConfig()
-					: ConfigData.generateDefaultDestinationConfig();
-
-			reloadedSyncConfiguration = EtlConfiguration.loadFromJSON(json, new File(""));
-
-			reloadedSyncConfiguration.setEtlRootDirectory(rootDirectory + FileUtilities.getPathSeparator() + "sync"
-					+ FileUtilities.getPathSeparator() + "data");
-			reloadedSyncConfiguration.setRelatedConfFile(this.configFile);
-
-			Properties properties = new Properties();
-
-			File openMrsRuntimePropertyFile = new File(
-					rootDirectory + FileUtilities.getPathSeparator() + "openmrs-runtime.properties");
-
-			properties.load(FileUtilities.createStreamFromFile(openMrsRuntimePropertyFile));
-
-			reloadedSyncConfiguration.getSrcConnInfo().setConnectionURI(properties.getProperty("connection.url"));
-			reloadedSyncConfiguration.getSrcConnInfo()
-					.setDataBaseUserName(properties.getProperty("connection.username"));
-			reloadedSyncConfiguration.getSrcConnInfo()
-					.setDataBaseUserPassword(properties.getProperty("connection.password"));
-		}
-
-		reloadedSyncConfiguration.setRelatedController(this.etlConfiguration.getRelatedController() == null
-				? new ProcessController(null, reloadedSyncConfiguration)
-				: this.etlConfiguration.getRelatedController());
-
-		reloadedSyncConfiguration.setClassPath(java.util.Collections.singletonList(retrieveClassPath()));
-		reloadedSyncConfiguration.setModuleRootDirectory(retrieveModuleFolder());
-
-		this.etlConfiguration = reloadedSyncConfiguration;
-
-		if (isSourceInstallation()) {
-			if (this.etlConfiguration.getOriginAppLocationCode() == null) {
-				// this.syncConfiguration.tryToDetermineOriginAppLocationCode();
-			}
-		}
-
-	}
-
-	private boolean isSourceInstallation() {
-		return "source".equalsIgnoreCase(this.installationType);
-	}
-
-	public void selectOperation(EtlOperationType operationType) {
-		if (operationType != null) {
-			this.selectedOperation = etlConfiguration.findOperation(operationType);
-		} else {
-			this.selectedOperation = null;
-		}
-	}
-
-	public void selectTable(String tableName) {
-		this.selectedTable = etlConfiguration.findSyncTableConfigurationOnAllTables(tableName);
-
-		if (etlConfiguration.find(this.selectedTable) == null || !this.selectedTable.isFullLoaded()) {
-			try {
-				this.selectedTable.fullLoad();
-			} catch (DBException e) {
-				throw new RuntimeException(e);
-			}
-		}
-	}
-
-	public String getActiveTab() {
-		return activeTab;
-	}
-
-	public void activateTab(String tab) {
-		this.activeTab = tab;
-	}
-
-	public EtlConfiguration getSyncConfiguration() {
-		return etlConfiguration;
-	}
-
-	public boolean isInstallationTabActive() {
-		return this.activeTab.equals(ConfVM.INSTALATION_TAB);
-	}
-
-	public boolean isOperationsTabActive() {
-		return this.activeTab.equals(ConfVM.OPERATIONS_TAB);
-	}
-
-	public boolean isTablesTabActive() {
-		return this.activeTab.equals(ConfVM.TABLES_TAB);
-	}
-
-	public void save() {
-		FileUtilities.removeFile(this.configFile.getAbsolutePath());
-
-		FileUtilities.write(this.configFile.getAbsolutePath(), this.etlConfiguration.parseToJSON());
-
-		// Make others not automcatic start
-
-		if (this.otherSyncConfiguration != null && this.otherSyncConfiguration.getRelatedConfFile().exists()) {
-
-			FileUtilities.removeFile(this.otherSyncConfiguration.getRelatedConfFile().getAbsolutePath());
-
-			FileUtilities.write(this.otherSyncConfiguration.getRelatedConfFile().getAbsolutePath(),
-					otherSyncConfiguration.parseToJSON());
-		}
 	}
 }

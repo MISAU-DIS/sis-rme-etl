@@ -28,25 +28,26 @@ public final class ConnectionKeepAlive implements AutoCloseable {
 
 		DBConnectionInfo.logDebug("Pinging connection {}", this.connection);
 
-		if (closed.get()) {
+		if (this.closed.get()) {
 			return;
 		}
 
 		/*
 		 * O keep-alive nunca deve atrasar o trabalho real.
 		 */
-		if (!connectionLock.tryLock()) {
+		if (!this.connectionLock.tryLock()) {
 			return;
 		}
 
 		try {
-			if (closed.get() || connection.isClosed()) {
+
+			if (this.closed.get() || this.connection.isClosed()) {
 				return;
 			}
 
-			try (PreparedStatement statement = connection.prepareStatement("SELECT 1")) {
+			try (PreparedStatement statement = this.connection.prepareStatement("SELECT 1")) {
 
-				statement.setQueryTimeout(queryTimeoutSeconds);
+				statement.setQueryTimeout(this.queryTimeoutSeconds);
 
 				statement.execute();
 			}
@@ -55,29 +56,29 @@ public final class ConnectionKeepAlive implements AutoCloseable {
 			DBConnectionInfo.logError("Destination connection keep-alive failed: {}", e, e.getMessage());
 
 		} finally {
-			connectionLock.unlock();
+			this.connectionLock.unlock();
 		}
 	}
 
 	@Override
 	public void close() {
 
-		if (!closed.compareAndSet(false, true)) {
+		if (!this.closed.compareAndSet(false, true)) {
 			return;
 		}
 
-		manager.unregister(this);
+		this.manager.unregister(this);
 
 		/*
 		 * Depois de adquirir este lock, temos garantia de que nenhum ping anterior
 		 * continua a utilizar a conexão.
 		 */
-		connectionLock.lock();
+		this.connectionLock.lock();
 
 		try {
 			// Apenas sincronização.
 		} finally {
-			connectionLock.unlock();
+			this.connectionLock.unlock();
 		}
 	}
 }

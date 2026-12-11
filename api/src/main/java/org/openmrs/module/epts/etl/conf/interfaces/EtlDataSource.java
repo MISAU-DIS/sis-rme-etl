@@ -32,32 +32,20 @@ public interface EtlDataSource extends EtlObjectConfiguration {
 		return this.getDefaultPreparedQuery() != null;
 	}
 
-	public static List<EtlDataSource> extractDataSourceFromObjects(List<EtlDatabaseObject> avaliableSrcObjects) {
+	/**
+	 * Gets the SQL query associated with this data source.
+	 * <p>
+	 * This query is typically used to fetch related data from the database.
+	 *
+	 * @return the SQL query string
+	 */
+	String getQuery();
 
-		if (utilities.listHasElement(avaliableSrcObjects)) {
-
-			Set<EtlDataSource> datasources = new HashSet<>();
-
-			for (EtlDatabaseObject obj : avaliableSrcObjects) {
-
-				if (obj.getRelatedConfiguration() instanceof EtlDataSource) {
-
-					datasources.add((EtlDataSource) obj.getRelatedConfiguration());
-				}
-			}
-
-			if (!datasources.isEmpty()) {
-				return List.copyOf(datasources);
-			}
-
-		}
-
-		return null;
-	}
+	void setParentConf(EtlDataConfiguration relatedParent);
 
 	default void prepare(List<EtlDatabaseObject> avaliableSrcObjects, Connection conn) throws DBException {
 
-		if (isPrepared()) {
+		if (this.isPrepared()) {
 			return;
 		}
 
@@ -66,7 +54,7 @@ public interface EtlDataSource extends EtlObjectConfiguration {
 					EtlDataSource.extractDataSourceFromObjects(avaliableSrcObjects), this.getRelatedEtlConf(),
 					DbmsType.determineFromConnection(conn));
 
-			setDefaultPreparedQuery(query);
+			this.setDefaultPreparedQuery(query);
 		}
 	}
 
@@ -78,8 +66,8 @@ public interface EtlDataSource extends EtlObjectConfiguration {
 		List<EtlDatabaseObject> avaliableSrcObjects = parentSrcObject != null ? utilities.parseToList(parentSrcObject)
 				: null;
 
-		if (!isPrepared()) {
-			prepare(avaliableSrcObjects, srcConn);
+		if (!this.isPrepared()) {
+			this.prepare(avaliableSrcObjects, srcConn);
 		}
 
 		return this.getDefaultPreparedQuery().query(this.getRelatedEtlConf(), null, parentSrcObject, parentSrcObject,
@@ -87,8 +75,10 @@ public interface EtlDataSource extends EtlObjectConfiguration {
 	}
 
 	default void loadOwnFieldsToEtlFields(List<EtlField> etlFields, Boolean presereOriginalNames) {
-		if (etlFields == null)
+
+		if (etlFields == null) {
 			throw new ForbiddenOperationException("The 'etlFields' is null");
+		}
 
 		if (this instanceof MainJoiningEntity) {
 			MainJoiningEntity dsAsJoining = (MainJoiningEntity) this;
@@ -114,54 +104,68 @@ public interface EtlDataSource extends EtlObjectConfiguration {
 		}
 	}
 
-	/**
-	 * Gets the SQL query associated with this data source.
-	 * <p>
-	 * This query is typically used to fetch related data from the database.
-	 *
-	 * @return the SQL query string
-	 */
-	String getQuery();
-
 	default EtlDatabaseObject newInstance() throws PojoNotFoundException {
-		return createRecordInstance();
+		return this.createRecordInstance();
 	}
 
 	default void init(EtlDataConfiguration relatedParent, EtlDatabaseObject etlSchemaObject, Connection srcConn,
 			Connection dstConn) throws DBException {
 
+		Connection conn = null;
+
 		this.applyIncludes();
 
-		if (relatedParent == null)
+		if (relatedParent == null) {
 			throw new EtlExceptionImpl("RelatedParent cannot be null!");
+		}
 
 		this.setParentConf(relatedParent);
 
 		this.tryToLoadFromTemplate();
 
-		Connection conn = null;
-
 		if (this instanceof EtlSrcConf) {
 			conn = srcConn;
 		} else if (this instanceof EtlDstConf) {
 			conn = dstConn;
-		} else
+		} else {
 			throw new EtlExceptionImpl("An EtlDatasource must be either a EtlSrcConf or EtlDstConf!!!!");
+		}
 
 		this.tryToLoadSchemaInfo(etlSchemaObject, conn);
 
 		try {
-			this.setEtlRecordClass(this.generateEtlRecordClass(requireEtlSide()));
+			this.setEtlRecordClass(this.generateEtlRecordClass(this.requireEtlSide()));
 		} catch (PojoNotFoundException e) {
 		}
 	}
-
-	void setParentConf(EtlDataConfiguration relatedParent);
 
 	void tryToLoadSchemaInfo(EtlDatabaseObject schemaInfoSrc, Connection conn)
 			throws DBException, ForbiddenOperationException, DatabaseResourceDoesNotExists;
 
 	default Boolean hasAlias() {
 		return utilities.stringHasValue(this.getAlias());
+	}
+
+	public static List<EtlDataSource> extractDataSourceFromObjects(List<EtlDatabaseObject> avaliableSrcObjects) {
+
+		if (utilities.listHasElement(avaliableSrcObjects)) {
+
+			Set<EtlDataSource> datasources = new HashSet<>();
+
+			for (EtlDatabaseObject obj : avaliableSrcObjects) {
+
+				if (obj.getRelatedConfiguration() instanceof EtlDataSource) {
+
+					datasources.add((EtlDataSource) obj.getRelatedConfiguration());
+				}
+			}
+
+			if (!datasources.isEmpty()) {
+				return List.copyOf(datasources);
+			}
+
+		}
+
+		return null;
 	}
 }

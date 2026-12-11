@@ -39,6 +39,8 @@ public interface TransformableField {
 
 	String getTransformer();
 
+	void setTransformer(String transformer);
+
 	Object getValueToTransform();
 
 	String getDataSourceName();
@@ -46,8 +48,6 @@ public interface TransformableField {
 	String getDataType();
 
 	void setDataType(String dataType);
-
-	void setTransformer(String transformer);
 
 	void setDataTypeLoaded(Boolean dataTypeLoaded);
 
@@ -59,40 +59,7 @@ public interface TransformableField {
 
 	EtlTransformTarget getTransformationTargetObject();
 
-	default FieldTransformingInfo transform(EtlProcessor processor, EtlDatabaseObject srcObject,
-			EtlDatabaseObject transformedRecord, List<EtlDatabaseObject> additionalSrcObjects,
-			ConnectorRecordReader<?> reader, ConnectorRecordWriter<?> writer)
-			throws DBException, EtlTransformationException {
-		return this.getTransformerInstance().transform(processor, srcObject, transformedRecord, additionalSrcObjects,
-				this, reader, writer);
-	}
-
-	default FieldTransformerType getTransformerType() {
-		if (this.hasTransformerInstance()) {
-
-			Class<?> clazz = this.getTransformerInstance().getClass();
-
-			for (FieldTransformerType type : FieldTransformerType.values()) {
-				if (type.getClassName() != null && type.getClassName().equals(clazz.getCanonicalName())) {
-					return type;
-				}
-			}
-
-			return FieldTransformerType.CUSTOM_TRANSFORMER;
-		}
-
-		return null;
-	}
-
-	ActionOnEtlIssue nullValueBehavior();
-
-	RelationshipResolutionStrategy relationshipResolutionStrategy();
-
 	void setRelationshipResolutionStrategy(RelationshipResolutionStrategy strategy);
-
-	default Boolean hasTypeClass() {
-		return this.getTypeClass() != null;
-	}
 
 	/**
 	 * Returns the value that triggers the override mechanism. If the source field
@@ -119,6 +86,45 @@ public interface TransformableField {
 	 *            default value to be used instead
 	 */
 	void setOverrideTriggerValue(Object obj);
+
+	Class<?> getTypeClass();
+
+	EtlDataSource getDataSource();
+
+	default FieldTransformingInfo transform(EtlProcessor processor, EtlDatabaseObject srcObject,
+			EtlDatabaseObject transformedRecord, List<EtlDatabaseObject> additionalSrcObjects,
+			ConnectorRecordReader<?> reader, ConnectorRecordWriter<?> writer)
+			throws DBException, EtlTransformationException {
+		return this.getTransformerInstance().transform(processor, srcObject, transformedRecord, additionalSrcObjects,
+				this, reader, writer);
+	}
+
+	default FieldTransformerType getTransformerType() {
+
+		if (this.hasTransformerInstance()) {
+
+			Class<?> clazz = this.getTransformerInstance().getClass();
+
+			for (FieldTransformerType type : FieldTransformerType.values()) {
+
+				if (type.getClassName() != null && type.getClassName().equals(clazz.getCanonicalName())) {
+					return type;
+				}
+			}
+
+			return FieldTransformerType.CUSTOM_TRANSFORMER;
+		}
+
+		return null;
+	}
+
+	ActionOnEtlIssue nullValueBehavior();
+
+	RelationshipResolutionStrategy relationshipResolutionStrategy();
+
+	default Boolean hasTypeClass() {
+		return this.getTypeClass() != null;
+	}
 
 	default Boolean hasSrcField() {
 		return utilities.stringHasValue(this.getSrcField());
@@ -148,16 +154,19 @@ public interface TransformableField {
 			}
 
 			if (obj instanceof Boolean) {
+
 				if (this.getOverrideTriggerValue() instanceof Boolean) {
 					return this.getOverrideTriggerValue().equals(obj);
 				}
+
 				if (this.getOverrideTriggerValue() instanceof String) {
 					Boolean true_ = utilities.isStringIn(this.getOverrideTriggerValue().toString(), "true", "1");
 
 					return true_.equals(obj);
 				}
-			} else
+			} else {
 				return this.getOverrideTriggerValue().equals(obj);
+			}
 		}
 
 		return false;
@@ -168,9 +177,10 @@ public interface TransformableField {
 	}
 
 	default void loadType(EtlTransformTarget dstConf, EtlDataSource dataSource) {
-		tryToLoadTransformer(dstConf);
+		this.tryToLoadTransformer(dstConf);
 
 		if (this.hasDataType()) {
+
 			if (!utilities.isStringIn(this.getDataType().toLowerCase(), "int", "double", "string", "date", "long",
 					"boolean", "varchar", "char")) {
 				throw new ForbiddenOperationException("Unsupported dataType for field " + this.getDstField() + ">"
@@ -179,7 +189,9 @@ public interface TransformableField {
 		} else if (dstConf != null && dstConf.containsField(this.getDstField())) {
 			this.setDataType(dstConf.getField(this.getDstField()).getDataType());
 		} else if (this.hasSrcField()) {
+
 			if (dataSource != null) {
+
 				if (dataSource.containsField(this.getSrcField())) {
 					this.setDataType(dataSource.getField(this.getSrcField()).getDataType());
 				} else {
@@ -203,6 +215,7 @@ public interface TransformableField {
 				this.setDataType("String");
 			}
 		} else {
+
 			if (!this.hasTransformer()) {
 				throw new ForbiddenOperationException("There is no transformer for dstField " + this.getDstField());
 			}
@@ -214,8 +227,6 @@ public interface TransformableField {
 
 	void determineTypeClass();
 
-	Class<?> getTypeClass();
-
 	void init(EtlTransformTarget target)
 			throws IncompleteFieldsMappingException, FieldsMappingException, EtlConfException;
 
@@ -224,7 +235,7 @@ public interface TransformableField {
 	}
 
 	default Boolean hasTransformer() {
-		return utilities.stringHasValue(getTransformer());
+		return utilities.stringHasValue(this.getTransformer());
 	}
 
 	default void tryToLoadTransformer(EtlTransformTarget dstConf) {
@@ -246,17 +257,15 @@ public interface TransformableField {
 	}
 
 	default Boolean useDefaultTransformer() {
-		return getTransformerInstance() instanceof DefaultFieldTransformer;
+		return this.getTransformerInstance() instanceof DefaultFieldTransformer;
 	}
 
 	default Boolean useNullValueTransformer() {
-		return getTransformerInstance() instanceof NullValueTransformer;
+		return this.getTransformerInstance() instanceof NullValueTransformer;
 	}
 
 	default Boolean useSimpleValueTransformer() {
-		return getTransformerInstance() instanceof SimpleValueTransformer;
+		return this.getTransformerInstance() instanceof SimpleValueTransformer;
 	}
-
-	EtlDataSource getDataSource();
 
 }

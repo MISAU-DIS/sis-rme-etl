@@ -3,9 +3,10 @@ package org.openmrs.module.epts.etl.conf.external;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
 /**
- * Restricts the data read from an external data source to the keys found locally. The local query
- * returns the keys; they are read in batches and each batch is sent to the external query, where each
- * "@column" (a column of the local query) is replaced by the list of the values of the batch.
+ * Restricts the data read from an external data source to the keys found
+ * locally. The local query returns the keys; they are read in batches and each
+ * batch is sent to the external query, where each "@column" (a column of the
+ * local query) is replaced by the list of the values of the batch.
  *
  * <pre>
  * "localKeys": { "query": "select distinct uuid from person", "batchSize": 1000 },
@@ -17,8 +18,8 @@ public class ExternalDataSourceLocalKeys {
 	public static final int DEFAULT_BATCH_SIZE = 1000;
 
 	/**
-	 * The JDBC connector where the local query runs. When omitted the connector of the materialization
-	 * is used.
+	 * The JDBC connector where the local query runs. When omitted the connector of
+	 * the materialization is used.
 	 */
 	private String connector;
 
@@ -27,7 +28,7 @@ public class ExternalDataSourceLocalKeys {
 	private Integer batchSize;
 
 	public String getConnector() {
-		return connector;
+		return this.connector;
 	}
 
 	public void setConnector(String connector) {
@@ -35,7 +36,7 @@ public class ExternalDataSourceLocalKeys {
 	}
 
 	public String getQuery() {
-		return query;
+		return this.query;
 	}
 
 	public void setQuery(String query) {
@@ -43,7 +44,7 @@ public class ExternalDataSourceLocalKeys {
 	}
 
 	public Integer getBatchSize() {
-		return batchSize;
+		return this.batchSize;
 	}
 
 	public void setBatchSize(Integer batchSize) {

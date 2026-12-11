@@ -4,32 +4,24 @@ import org.openmrs.module.epts.etl.utilities.CommonUtilities;
 
 public enum ConflictResolutionType {
 	// @formatter:off
-	
-	
 	NONE,
-	
 	/**
 	 * Represents the applied resolution
 	 */
 	KEPT_EXISTING,
-	
 	PATCHED_EXISTING,
-	
 	/**
 	 * Represents the applied resolution
 	 */
 	UPDATED_EXISTING,
-	
 	/**
 	 * Represents the resolution to apply on conflict
 	 */
 	KEEP_EXISTING,
-	
 	/**
 	 * Represents the resolution to apply on conflict
 	 */
 	UPDATE_EXISTING,
-	
 	/**
 	 * Updates only a selected set of fields on an existing destination record when
 	 * a conflict is detected.
@@ -54,16 +46,24 @@ public enum ConflictResolutionType {
 	 * </p>
 	 */
 	PATCH_EXISTING,
-	
 	/**
 	 * Represents the resolution to apply on conflict
 	 */
 	MAKE_YOUR_DECISION,
-	
 	REJECT;
-	
-	static final ConflictResolutionType[] ALLOWED_FOR_TABLE_CONF = {KEEP_EXISTING, UPDATE_EXISTING, PATCH_EXISTING, MAKE_YOUR_DECISION, REJECT};
-	
+	// @formatter:on
+
+	static final ConflictResolutionType[] ALLOWED_FOR_TABLE_CONF = { KEEP_EXISTING, UPDATE_EXISTING, PATCH_EXISTING,
+			MAKE_YOUR_DECISION, REJECT };
+
+	public boolean isReject() {
+		return this.equals(REJECT);
+	}
+
+	public boolean isAllowedForConfiguration() {
+		return CommonUtilities.getInstance().existOnArray(ALLOWED_FOR_TABLE_CONF, this);
+	}
+
 	// @formatter:on
 	public boolean keepExisting() {
 		return this.equals(KEEP_EXISTING);
@@ -87,13 +87,5 @@ public enum ConflictResolutionType {
 
 	public boolean none() {
 		return this.equals(NONE);
-	}
-
-	public boolean isReject() {
-		return this.equals(REJECT);
-	}
-
-	public boolean isAllowedForConfiguration() {
-		return CommonUtilities.getInstance().existOnArray(ALLOWED_FOR_TABLE_CONF, this);
 	}
 }

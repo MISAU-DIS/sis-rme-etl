@@ -46,8 +46,10 @@ public class EtlConfCheckEvaluator {
 			Set<EtlDatabaseObject> avaliableSrcObjects) throws EtlTransformationException, DBException {
 
 		EtlDataConfiguration conf = expression.getRelatedConfiguration();
+		EtlDataSource ds;
 
 		if (conf == null) {
+
 			if (expression.getOperation() == EtlConfCheckType.EXISTS) {
 				return false;
 			}
@@ -60,11 +62,12 @@ public class EtlConfCheckEvaluator {
 					+ "' was not found.");
 		}
 
-		if (!(conf instanceof EtlDataSource))
+		if (!(conf instanceof EtlDataSource)) {
 			throw new EtlConfException(
 					"Unsupported Etl Configuration for ETL_CONF_CHECK " + conf.getClass().getCanonicalName());
+		}
 
-		EtlDataSource ds = (EtlDataSource) conf;
+		ds = (EtlDataSource) conf;
 
 		switch (expression.getOperation()) {
 
@@ -73,10 +76,12 @@ public class EtlConfCheckEvaluator {
 
 		case COUNT_FIELDS:
 			return ds.getFields().size();
+
 		case EXISTS:
-			return existsDsWithinObjects(ds, srcObject, avaliableSrcObjects);
+			return this.existsDsWithinObjects(ds, srcObject, avaliableSrcObjects);
+
 		case DOES_NOT_EXIST:
-			return !existsDsWithinObjects(ds, srcObject, avaliableSrcObjects);
+			return !this.existsDsWithinObjects(ds, srcObject, avaliableSrcObjects);
 
 		default:
 			throw new EtlConfException("Unsupported ETL configuration check type: " + expression.getOperation());
@@ -85,6 +90,7 @@ public class EtlConfCheckEvaluator {
 
 	boolean existsDsWithinObjects(EtlDataSource ds, EtlDatabaseObject srcObject,
 			Set<EtlDatabaseObject> avaliableSrcObjects) {
+
 		if (srcObject != null && srcObject.getRelatedConfiguration().getAlias().equals(ds.getAlias())) {
 			return true;
 		}
@@ -92,6 +98,7 @@ public class EtlConfCheckEvaluator {
 		if (avaliableSrcObjects != null) {
 
 			for (EtlDatabaseObject obj : avaliableSrcObjects) {
+
 				if (obj.getRelatedConfiguration().getAlias().equals(ds.getAlias())) {
 					return true;
 				}

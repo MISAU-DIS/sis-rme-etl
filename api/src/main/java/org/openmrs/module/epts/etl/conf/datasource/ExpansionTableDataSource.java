@@ -17,8 +17,8 @@ public class ExpansionTableDataSource extends TableDataSourceConfig implements E
 			List<EtlDatabaseObject> availableSourceObjects, EtlDatabaseObject dstObject, Connection srcConn)
 			throws DBException {
 
-		if (!isPrepared()) {
-			prepare(availableSourceObjects, srcConn);
+		if (!this.isPrepared()) {
+			this.prepare(availableSourceObjects, srcConn);
 		}
 
 		return this.getDefaultPreparedQuery().query(processor.getRelatedEtlConfiguration(), processor,

@@ -15,7 +15,6 @@ package org.openmrs.module.epts.etl.conf.types;
  */
 public enum FieldMappingResolutionStrategy {
 	// @formatter:off
-
 	/**
 	 * Uses only mappings explicitly declared in the destination configuration.
 	 * <p>
@@ -24,7 +23,6 @@ public enum FieldMappingResolutionStrategy {
 	 * </p>
 	 */
 	MANUAL_ONLY,
-	
 	/**
 	 * Uses only mappings automatically inferred by the ETL engine.
 	 * <p>
@@ -34,7 +32,6 @@ public enum FieldMappingResolutionStrategy {
 	 * </p>
 	 */
 	AUTO_ONLY,
-	
 	/**
 	 * Uses manually configured mappings and automatically assigns default values to destination
 	 * fields that were not explicitly mapped.
@@ -56,7 +53,6 @@ public enum FieldMappingResolutionStrategy {
 	 * </p>
 	 */
 	MANUAL_WITH_DEFAULTS,
-	
 	/**
 	 * Uses manually declared mappings first, then automatically infers mappings for destination
 	 * fields that were not manually mapped.
@@ -66,7 +62,6 @@ public enum FieldMappingResolutionStrategy {
 	 * </p>
 	 */
 	MANUAL_THEN_AUTO;
-	
 	// @formatter:on
 
 	public boolean manualOnly() {
@@ -86,15 +81,15 @@ public enum FieldMappingResolutionStrategy {
 	}
 
 	public boolean allowAuto() {
-		return manualThenAuto() || autoOnly();
+		return this.manualThenAuto() || this.autoOnly();
 	}
 
 	public boolean allowManual() {
-		return manualOnly() || manualThenAuto() || manualWithDefault();
+		return this.manualOnly() || this.manualThenAuto() || this.manualWithDefault();
 	}
 
 	public boolean allowDefault() {
-		return manualWithDefault();
+		return this.manualWithDefault();
 	}
 
 }

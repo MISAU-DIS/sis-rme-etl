@@ -13,28 +13,28 @@ import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
 import org.openmrs.module.epts.etl.processor.TaskProcessor;
 
 public class DetectMissingRecordsController extends EtlController {
-	
+
 	public DetectMissingRecordsController(ProcessController processController, EtlOperationConfig operationConfig,
-	    String originLocationCode) {
+			String originLocationCode) {
 		super(processController, operationConfig, originLocationCode);
 	}
-	
+
 	@Override
 	public boolean mustRestartInTheEnd() {
 		return false;
 	}
-	
+
 	@Override
 	public TaskProcessor<EtlDatabaseObject> initRelatedTaskProcessor(Engine<EtlDatabaseObject> monitor,
-	        IntervalExtremeRecord limits,  boolean runningInConcurrency) {
+			IntervalExtremeRecord limits, boolean runningInConcurrency) {
 		return new DetectMIssingRecordsProcessor(monitor, limits, runningInConcurrency);
 	}
-	
+
 	@Override
-	public AbstractEtlSearchParams<EtlDatabaseObject> initMainSearchParams(ThreadRecordIntervalsManager<EtlDatabaseObject> intervalsMgt,
-	        Engine<EtlDatabaseObject> engine) {
-		
+	public AbstractEtlSearchParams<EtlDatabaseObject> initMainSearchParams(
+			ThreadRecordIntervalsManager<EtlDatabaseObject> intervalsMgt, Engine<EtlDatabaseObject> engine) {
+
 		return new DetectMissingRecordsSearchParams(engine, intervalsMgt);
 	}
-	
+
 }

@@ -2,7 +2,6 @@ package org.openmrs.module.epts.etl.conf.types;
 
 public enum EtlTotalRecordsCountStrategy {
 	// @formatter:off
-
 	/**
 	 * When the count is provided, it will not be calculated through the database but insted will be
 	 * picked up from related configuration propriety
@@ -13,7 +12,6 @@ public enum EtlTotalRecordsCountStrategy {
 	 * records
 	 */
 	USE_MAX_RECORD_ID_AS_COUNT,
-	
 	/**
 	 * The calculation will be done once and on the following will be taken from database
 	 */
@@ -22,7 +20,6 @@ public enum EtlTotalRecordsCountStrategy {
 	 * The calculation will be done always
 	 */
 	COUNT_ALWAYS;
-	
 	// @formatter:on
 
 	public boolean isUseMaxRecordIdAsCount() {

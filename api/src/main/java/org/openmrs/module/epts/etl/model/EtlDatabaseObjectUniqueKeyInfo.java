@@ -21,6 +21,7 @@ public class EtlDatabaseObjectUniqueKeyInfo extends UniqueKeyInfo {
 			List<EtlDatabaseObjectUniqueKeyInfo> list = new ArrayList<>(configuration.getUniqueKeys().size());
 
 			try {
+
 				for (UniqueKeyInfo uk : configuration.getUniqueKeys()) {
 					list.add(new EtlDatabaseObjectUniqueKeyInfo(uk, etlDatabaseObject));
 				}
@@ -31,8 +32,9 @@ public class EtlDatabaseObjectUniqueKeyInfo extends UniqueKeyInfo {
 
 			return list;
 
-		} else
+		} else {
 			return null;
+		}
 	}
 
 }

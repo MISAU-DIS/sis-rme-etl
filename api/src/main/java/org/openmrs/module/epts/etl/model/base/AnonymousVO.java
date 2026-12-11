@@ -13,6 +13,6 @@ public class AnonymousVO extends BaseVO {
 	@Override
 	public void setFieldValue(String fieldName, Object value) {
 		// TODO Auto-generated method stub
-		
+
 	}
 }

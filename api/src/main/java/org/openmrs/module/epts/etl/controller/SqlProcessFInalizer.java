@@ -18,36 +18,6 @@ public class SqlProcessFInalizer extends AbstractProcessFinalizer implements Bas
 	}
 
 	@Override
-	public void performeFinalizationTasks() {
-		String sql = getRelatedProcessController().getRelatedEtlConf().getFinalizer().getSqlFinalizerQuery();
-
-		OpenConnection conn = null;
-
-		try {
-			if (getRelatedFinalizerConf().getConnectionToUse().isMain()) {
-				conn = getRelatedProcessController().tryToOpenMainConnection(this);
-			} else if (getRelatedFinalizerConf().getConnectionToUse().isDst()) {
-				conn = getRelatedProcessController().tryToOpenMainConnection(this);
-			} else {
-				conn = getRelatedProcessController().openConnection(this);
-			}
-
-			if (getRelatedProcessController().getSchemaInfoSrc() != null) {
-				sql = SQLUtilities.tryToReplaceParamsInQuery(sql, getRelatedProcessController().getSchemaInfoSrc())
-						.toString();
-			}
-
-			BaseDAO.executeQueryWithRetryOnError(sql, null, conn);
-
-			conn.markAsSuccessifullyTerminated();
-		} catch (DBException e) {
-			throw new EtlExceptionImpl(e);
-		} finally {
-			finalizeConnection(conn, this);
-		}
-	}
-
-	@Override
 	public List<Extension> getExtension() {
 		// TODO Auto-generated method stub
 		return null;
@@ -63,6 +33,38 @@ public class SqlProcessFInalizer extends AbstractProcessFinalizer implements Bas
 	public EtlConfiguration getRelatedEtlConf() {
 		// TODO Auto-generated method stub
 		return null;
+	}
+
+	@Override
+	public void performeFinalizationTasks() {
+		String sql = super.getRelatedProcessController().getRelatedEtlConf().getFinalizer().getSqlFinalizerQuery();
+
+		OpenConnection conn = null;
+
+		try {
+
+			if (super.getRelatedFinalizerConf().getConnectionToUse().isMain()) {
+				conn = super.getRelatedProcessController().tryToOpenMainConnection(this);
+			} else if (super.getRelatedFinalizerConf().getConnectionToUse().isDst()) {
+				conn = super.getRelatedProcessController().tryToOpenMainConnection(this);
+			} else {
+				conn = super.getRelatedProcessController().openConnection(this);
+			}
+
+			if (super.getRelatedProcessController().getSchemaInfoSrc() != null) {
+				sql = SQLUtilities
+						.tryToReplaceParamsInQuery(sql, super.getRelatedProcessController().getSchemaInfoSrc())
+						.toString();
+			}
+
+			BaseDAO.executeQueryWithRetryOnError(sql, null, conn);
+
+			conn.markAsSuccessifullyTerminated();
+		} catch (DBException e) {
+			throw new EtlExceptionImpl(e);
+		} finally {
+			this.finalizeConnection(conn, this);
+		}
 	}
 
 }

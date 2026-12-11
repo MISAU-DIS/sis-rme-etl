@@ -2,7 +2,6 @@ package org.openmrs.module.epts.etl.conf.types;
 
 public enum EtlDBConnectionType {
 	// @formatter:off
-	
 	mainConnInfo,
 	srcConnInfo,
 	dstConnInfo;

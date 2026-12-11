@@ -38,6 +38,8 @@ public class SyncJSONInfo {
 	 */
 	private SyncJSONInfo minimalJSONInfo;
 
+	private String fileName;
+
 	public SyncJSONInfo() {
 	}
 
@@ -57,32 +59,8 @@ public class SyncJSONInfo {
 		this.originAppLocationCode = recordOriginLocationCode;
 	}
 
-	public String getTableName() {
-		return tableName;
-	}
-
-	public void setTableName(String tableName) {
-		this.tableName = tableName;
-	}
-
-	public List<EtlStageRecordVO> getSyncInfo() {
-		return syncInfo;
-	}
-
-	public void setSyncInfo(List<EtlStageRecordVO> syncInfo) {
-		this.syncInfo = syncInfo;
-	}
-
-	public String getOriginAppLocationCode() {
-		return originAppLocationCode;
-	}
-
-	public void setOriginAppLocationCode(String originAppLocationCode) {
-		this.originAppLocationCode = originAppLocationCode;
-	}
-
 	public int getQtyRecords() {
-		return qtyRecords;
+		return this.qtyRecords;
 	}
 
 	public void setQtyRecords(int qtyRecords) {
@@ -90,11 +68,69 @@ public class SyncJSONInfo {
 	}
 
 	public Date getDateGenerated() {
-		return dateGenerated;
+		return this.dateGenerated;
 	}
 
 	public void setDateGenerated(Date dateGenerated) {
 		this.dateGenerated = dateGenerated;
+	}
+
+	public String getOriginAppLocationCode() {
+		return this.originAppLocationCode;
+	}
+
+	public void setOriginAppLocationCode(String originAppLocationCode) {
+		this.originAppLocationCode = originAppLocationCode;
+	}
+
+	public String getTableName() {
+		return this.tableName;
+	}
+
+	public void setTableName(String tableName) {
+		this.tableName = tableName;
+	}
+
+	public List<EtlStageRecordVO> getSyncInfo() {
+		return this.syncInfo;
+	}
+
+	public void setSyncInfo(List<EtlStageRecordVO> syncInfo) {
+		this.syncInfo = syncInfo;
+	}
+
+	public String getFileName() {
+		return this.fileName;
+	}
+
+	public void setFileName(String fileName) {
+		this.fileName = fileName;
+	}
+
+	@JsonIgnore
+	public String parseToJSON() {
+		return utilities.parseToJSON(this);
+	}
+
+	public SyncJSONInfo generateMinimalInfo() {
+		this.minimalJSONInfo = new SyncJSONInfo();
+		this.minimalJSONInfo.qtyRecords = this.qtyRecords;
+		this.minimalJSONInfo.originAppLocationCode = this.originAppLocationCode;
+		this.minimalJSONInfo.dateGenerated = this.dateGenerated;
+
+		return this.minimalJSONInfo;
+	}
+
+	public void clearOriginApplicationCodeForAllChildren() {
+
+		if (utilities.listHasNoElement(this.syncInfo)) {
+			return;
+		}
+
+		for (EtlStageRecordVO info : this.syncInfo) {
+			info.setRecordOriginLocationCode(null);
+		}
+
 	}
 
 	public static SyncJSONInfo generate(String tableName, List<EtlDatabaseObject> syncRecords,
@@ -109,11 +145,6 @@ public class SyncJSONInfo {
 		SyncJSONInfo syncJSONInfo = new SyncJSONInfo(recordOriginLocationCode);
 
 		return syncJSONInfo;
-	}
-
-	@JsonIgnore
-	public String parseToJSON() {
-		return utilities.parseToJSON(this);
 	}
 
 	public static SyncJSONInfo loadFromJSON(String json) {
@@ -143,35 +174,6 @@ public class SyncJSONInfo {
 			ex = e;
 
 			throw new RuntimeException(e);
-		}
-
-	}
-
-	public SyncJSONInfo generateMinimalInfo() {
-		this.minimalJSONInfo = new SyncJSONInfo();
-		this.minimalJSONInfo.qtyRecords = this.qtyRecords;
-		this.minimalJSONInfo.originAppLocationCode = this.originAppLocationCode;
-		this.minimalJSONInfo.dateGenerated = this.dateGenerated;
-
-		return this.minimalJSONInfo;
-	}
-
-	private String fileName;
-
-	public void setFileName(String fileName) {
-		this.fileName = fileName;
-	}
-
-	public String getFileName() {
-		return fileName;
-	}
-
-	public void clearOriginApplicationCodeForAllChildren() {
-		if (utilities.listHasNoElement(this.syncInfo))
-			return;
-
-		for (EtlStageRecordVO info : this.syncInfo) {
-			info.setRecordOriginLocationCode(null);
 		}
 
 	}

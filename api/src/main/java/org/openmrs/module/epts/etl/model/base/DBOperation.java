@@ -30,19 +30,59 @@ public class DBOperation {
 		this.exception = exception;
 	}
 
+	public String getSql() {
+		return this.sql;
+	}
+
+	public void setSql(String sql) {
+		this.sql = sql;
+	}
+
+	public Object[] getParams() {
+		return this.params;
+	}
+
+	public void setParams(Object[] params) {
+		this.params = params;
+	}
+
+	public Connection getConn() {
+		return this.conn;
+	}
+
+	public void setConn(Connection conn) {
+		this.conn = conn;
+	}
+
+	public int getQtyTry() {
+		return this.qtyTry;
+	}
+
+	public void setQtyTry(int qtyTry) {
+		this.qtyTry = qtyTry;
+	}
+
+	public int getMaxTry() {
+		return this.maxTry;
+	}
+
+	public void setMaxTry(int maxTry) {
+		this.maxTry = maxTry;
+	}
+
 	public List<Long> getGeneratedIds() {
-		return generatedIds;
+		return this.generatedIds;
 	}
 
 	public void retryDueTemporaryDBError(String error) throws DBException {
 
-		if (qtyTry < maxTry) {
-			qtyTry++;
+		if (this.qtyTry < this.maxTry) {
+			this.qtyTry++;
 
-			logAsWarn(error);
+			this.logAsWarn(error);
 
 			try {
-				this.generatedIds = BaseDAO.executeQueryWithoutRetry(sql, params, conn);
+				this.generatedIds = BaseDAO.executeQueryWithoutRetry(this.sql, this.params, this.conn);
 
 				BaseDAO.LOG.warn("RECOVERED AFTER {}", error.toUpperCase());
 			} catch (DBException e) {
@@ -55,7 +95,7 @@ public class DBOperation {
 					} catch (InterruptedException e1) {
 					}
 
-					retryDueTemporaryDBError(error);
+					this.retryDueTemporaryDBError(error);
 				} else {
 					throw e;
 				}
@@ -66,57 +106,17 @@ public class DBOperation {
 	}
 
 	private void logAsWarn(String error) {
-		String queryInfo = BaseDAO.generateMinimalQueryInfo(sql, params);
+		String queryInfo = BaseDAO.generateMinimalQueryInfo(this.sql, this.params);
 
-		BaseDAO.LOG.warn("{} DETECTED WHILE EXECUTING: {} \nRETRYING OPERATION [{}] OF [{}]", error, queryInfo, qtyTry,
-				maxTry);
+		BaseDAO.LOG.warn("{} DETECTED WHILE EXECUTING: {} \nRETRYING OPERATION [{}] OF [{}]", error, queryInfo,
+				this.qtyTry, this.maxTry);
 	}
 
 	@SuppressWarnings("unused")
 	private void logAsErr(String error) {
-		String queryInfo = BaseDAO.generateMinimalQueryInfo(sql, params);
+		String queryInfo = BaseDAO.generateMinimalQueryInfo(this.sql, this.params);
 
-		BaseDAO.LOG.err(error + " DETECTED WHILE EXECUTING: " + queryInfo + " \nRETRYING OPERATION [" + qtyTry
-				+ "] OF [" + maxTry + "]", exception);
-	}
-
-	public String getSql() {
-		return sql;
-	}
-
-	public void setSql(String sql) {
-		this.sql = sql;
-	}
-
-	public Object[] getParams() {
-		return params;
-	}
-
-	public void setParams(Object[] params) {
-		this.params = params;
-	}
-
-	public Connection getConn() {
-		return conn;
-	}
-
-	public void setConn(Connection conn) {
-		this.conn = conn;
-	}
-
-	public int getQtyTry() {
-		return qtyTry;
-	}
-
-	public void setQtyTry(int qtyTry) {
-		this.qtyTry = qtyTry;
-	}
-
-	public int getMaxTry() {
-		return maxTry;
-	}
-
-	public void setMaxTry(int maxTry) {
-		this.maxTry = maxTry;
+		BaseDAO.LOG.err(error + " DETECTED WHILE EXECUTING: " + queryInfo + " \nRETRYING OPERATION [" + this.qtyTry
+				+ "] OF [" + this.maxTry + "]", this.exception);
 	}
 }

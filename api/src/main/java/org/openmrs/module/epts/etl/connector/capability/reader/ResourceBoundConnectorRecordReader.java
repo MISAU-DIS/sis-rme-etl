@@ -31,38 +31,38 @@ public final class ResourceBoundConnectorRecordReader<T extends EtlDatabaseObjec
 
 	@Override
 	public ConnectorResource getResource() {
-		return resource;
+		return this.resource;
 	}
 
 	@Override
 	public List<T> read(ConnectorReadRequest<T> request) throws DBException {
 		throw new UnsupportedOperationException(
-				"Related record extraction has not yet been implemented for resource " + resource.getName());
+				"Related record extraction has not yet been implemented for resource " + this.resource.getName());
 	}
 
 	@Override
 	public <N> N unwrap(Class<N> nativeType) {
 
-		if (nativeType != null && nativeState != null && nativeType.isInstance(nativeState)) {
-			return nativeType.cast(nativeState);
+		if (nativeType != null && this.nativeState != null && nativeType.isInstance(this.nativeState)) {
+			return nativeType.cast(this.nativeState);
 		}
-		throw new IllegalArgumentException("Reader for resource '" + resource.getName() + "' cannot be unwrapped as "
-				+ (nativeType == null ? "null" : nativeType.getName()));
+		throw new IllegalArgumentException("Reader for resource '" + this.resource.getName()
+				+ "' cannot be unwrapped as " + (nativeType == null ? "null" : nativeType.getName()));
 	}
 
 	@Override
 	public void finalizeCapability(BaseConfiguration openedFrom) {
 
-		if (nativeState instanceof OpenConnection) {
-			((OpenConnection) nativeState).finalizeConnection(openedFrom);
+		if (this.nativeState instanceof OpenConnection) {
+			((OpenConnection) this.nativeState).finalizeConnection(openedFrom);
 		}
 	}
 
 	@Override
 	public void markAsSuccessifullyTerminected() {
 
-		if (nativeState instanceof OpenConnection) {
-			((OpenConnection) nativeState).markAsSuccessifullyTerminated();
+		if (this.nativeState instanceof OpenConnection) {
+			((OpenConnection) this.nativeState).markAsSuccessifullyTerminated();
 		}
 	}
 }

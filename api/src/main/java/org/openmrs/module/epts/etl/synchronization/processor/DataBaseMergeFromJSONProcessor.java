@@ -15,56 +15,65 @@ import org.openmrs.module.epts.etl.synchronization.controller.DatabaseMergeFromJ
 import org.openmrs.module.epts.etl.synchronization.model.DataBaseMergeFromJSONSearchParams;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
 
-public class DataBaseMergeFromJSONProcessor extends org.openmrs.module.epts.etl.processor.JdbcTaskProcessor<EtlStageRecordVO> {
-	
+public class DataBaseMergeFromJSONProcessor
+		extends org.openmrs.module.epts.etl.processor.JdbcTaskProcessor<EtlStageRecordVO> {
+
 	public DataBaseMergeFromJSONProcessor(Engine<EtlStageRecordVO> monitor, IntervalExtremeRecord limits,
-	    boolean runningInConcurrency) {
+			boolean runningInConcurrency) {
 		super(monitor, limits, runningInConcurrency);
 	}
-	
+
 	@Override
 	public DatabaseMergeFromJSONController getRelatedOperationController() {
 		return (DatabaseMergeFromJSONController) super.getRelatedOperationController();
 	}
-	
-	@Override
-	public void transformAndLoad(List<EtlStageRecordVO> records, Connection srcConn, Connection dstConn) throws DBException {
-		
-		throw new ForbiddenOperationException("Rever este metodo!");
-		
-		/*getRelatedOperationController().logInfo("SYNCHRONIZING '"+syncRecords.size() + "' "+ getSyncTableConfiguration().getTableName().toUpperCase());
-		
-		if (getSyncTableConfiguration().isDoIntegrityCheckInTheEnd(getRelatedOperationController().getOperationType()) && !getSyncTableConfiguration().useSharedPKKey()) {
-			List<OpenMRSObject> objects = EtlStageRecordVO.convertAllToOpenMRSObject(getSyncTableConfiguration(), utilities.parseList(syncRecords, EtlStageRecordVO.class), conn);
-			
-			OpenMRSObjectDAO.insertAll(objects, getSyncTableConfiguration(), getRelatedOperationController().getAppOriginLocationCode(), conn);
-			
-			SyncImportInfoDAO.markAsToBeCompletedInFuture(getSyncTableConfiguration(), utilities.parseList(syncRecords, EtlStageRecordVO.class), conn);
-		}
-		else{
-			for (EtlObject dstRecord : syncRecords) {
-				((EtlStageRecordVO)dstRecord).sync(this.getSyncTableConfiguration(), conn);
-			}
-		}
-		
-		getRelatedOperationController().logInfo("SYNCHRONIZED'"+syncRecords.size() + "' "+ getSyncTableConfiguration().getTableName().toUpperCase());*/
-	}
-	
+
 	@Override
 	public DataBaseMergeFromJSONSearchParams getSearchParams() {
 		return (DataBaseMergeFromJSONSearchParams) super.getSearchParams();
 	}
-	
+
 	@Override
-	public TaskProcessor<EtlStageRecordVO> initReloadRecordsWithDefaultParentsTaskProcessor(IntervalExtremeRecord limits) {
+	public void transformAndLoad(List<EtlStageRecordVO> records, Connection srcConn, Connection dstConn)
+			throws DBException {
+
+		throw new ForbiddenOperationException("Rever este metodo!");
+
+		/*
+		 * getRelatedOperationController().logInfo("SYNCHRONIZING '"+syncRecords.size()
+		 * + "' "+ getSyncTableConfiguration().getTableName().toUpperCase());
+		 * 
+		 * if (getSyncTableConfiguration().isDoIntegrityCheckInTheEnd(
+		 * getRelatedOperationController().getOperationType()) &&
+		 * !getSyncTableConfiguration().useSharedPKKey()) { List<OpenMRSObject> objects
+		 * = EtlStageRecordVO.convertAllToOpenMRSObject(getSyncTableConfiguration(),
+		 * utilities.parseList(syncRecords, EtlStageRecordVO.class), conn);
+		 * 
+		 * OpenMRSObjectDAO.insertAll(objects, getSyncTableConfiguration(),
+		 * getRelatedOperationController().getAppOriginLocationCode(), conn);
+		 * 
+		 * SyncImportInfoDAO.markAsToBeCompletedInFuture(getSyncTableConfiguration(),
+		 * utilities.parseList(syncRecords, EtlStageRecordVO.class), conn); } else{ for
+		 * (EtlObject dstRecord : syncRecords) {
+		 * ((EtlStageRecordVO)dstRecord).sync(this.getSyncTableConfiguration(), conn); }
+		 * }
+		 * 
+		 * getRelatedOperationController().logInfo("SYNCHRONIZED'"+syncRecords.size() +
+		 * "' "+ getSyncTableConfiguration().getTableName().toUpperCase());
+		 */
+	}
+
+	@Override
+	public TaskProcessor<EtlStageRecordVO> initReloadRecordsWithDefaultParentsTaskProcessor(
+			IntervalExtremeRecord limits) {
 		throw new ForbiddenOperationException("Forbiden Method");
 	}
-	
+
 	@Override
 	public void transform(EtlItemConfiguration etlItemConf, List<EtlDatabaseObject> etlObjects,
-	        EtlDatabaseObject parentMigratedRec, LoadingType loadingType, Connection srcConn, Connection dstConn)
-	        throws DBException {
-		
+			EtlDatabaseObject parentMigratedRec, LoadingType loadingType, Connection srcConn, Connection dstConn)
+			throws DBException {
+
 		throw new ForbiddenOperationException("Unsupported method!");
 	}
 }

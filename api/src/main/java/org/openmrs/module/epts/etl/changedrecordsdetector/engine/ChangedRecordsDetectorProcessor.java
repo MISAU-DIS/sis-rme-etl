@@ -14,24 +14,31 @@ import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
 import org.openmrs.module.epts.etl.processor.TaskProcessor;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
 
-public class ChangedRecordsDetectorProcessor extends org.openmrs.module.epts.etl.processor.JdbcTaskProcessor<EtlDatabaseObject> {
-	
+public class ChangedRecordsDetectorProcessor
+		extends org.openmrs.module.epts.etl.processor.JdbcTaskProcessor<EtlDatabaseObject> {
+
 	public ChangedRecordsDetectorProcessor(Engine<EtlDatabaseObject> monitor, IntervalExtremeRecord limits,
-	    boolean runningInConcurrency) {
+			boolean runningInConcurrency) {
 		super(monitor, limits, runningInConcurrency);
 	}
-	
+
 	@Override
 	public ChangedRecordsDetectorController getRelatedOperationController() {
 		return (ChangedRecordsDetectorController) super.getRelatedOperationController();
 	}
-	
+
+	@Override
+	public EtlConfiguration getRelatedEtlConf() {
+		// TODO Auto-generated method stub
+		return null;
+	}
+
 	@Override
 	public void transformAndLoad(List<EtlDatabaseObject> records, Connection srcConn, Connection dstConn)
-	        throws DBException {
-		
+			throws DBException {
+
 		utilities.throwForbiddenMethodException();
-		
+
 		/*
 		 * List<EtlDatabaseObject> syncRecordsAsOpenMRSObjects =
 		 * utilities.parseList(records, EtlDatabaseObject.class); List<ChangedRecord>
@@ -41,7 +48,8 @@ public class ChangedRecordsDetectorProcessor extends org.openmrs.module.epts.etl
 		 * records.size() + "' " + getJdbcPrimaryDataSource().getTableName());
 		 * 
 		 * for (EtlDatabaseObject obj : syncRecordsAsOpenMRSObjects) { try {
-		 * ((GenericDatabaseObject) obj).setRelatedConfiguration(getJdbcPrimaryDataSource());
+		 * ((GenericDatabaseObject)
+		 * obj).setRelatedConfiguration(getJdbcPrimaryDataSource());
 		 * 
 		 * processedRecords.add(DetectedRecordInfo.generate(obj,
 		 * getEngine().getJdbcPrimaryDataSource().getOriginAppLocationCode()));
@@ -50,7 +58,8 @@ public class ChangedRecordsDetectorProcessor extends org.openmrs.module.epts.etl
 		 * isSinglePerformingMode()) {
 		 * DetectedRecordService.getInstance().performeAction(
 		 * getRelatedOperationController().getActionPerformeApp().getApplicationCode(),
-		 * processedRecords.get(processedRecords.size() - 1), getJdbcPrimaryDataSource()); }
+		 * processedRecords.get(processedRecords.size() - 1),
+		 * getJdbcPrimaryDataSource()); }
 		 * 
 		 * } catch (Exception e) { e.printStackTrace();
 		 * 
@@ -73,25 +82,20 @@ public class ChangedRecordsDetectorProcessor extends org.openmrs.module.epts.etl
 		 * records.size() + "' " + getJdbcPrimaryDataSource().getTableName() + "!");
 		 */
 	}
-	
+
 	@Override
-	public TaskProcessor<EtlDatabaseObject> initReloadRecordsWithDefaultParentsTaskProcessor(IntervalExtremeRecord limits) {
+	public TaskProcessor<EtlDatabaseObject> initReloadRecordsWithDefaultParentsTaskProcessor(
+			IntervalExtremeRecord limits) {
 		throw new ForbiddenOperationException("Forbiden Method");
 	}
-	
-	@Override
-	public EtlConfiguration getRelatedEtlConf() {
-		// TODO Auto-generated method stub
-		return null;
-	}
-	
+
 	@Override
 	public void transform(EtlItemConfiguration etlItemConf, List<EtlDatabaseObject> etlObjects,
-	        EtlDatabaseObject parentMigratedRec, LoadingType loadingType, Connection srcConn, Connection dstConn)
-	        throws DBException {
-		
+			EtlDatabaseObject parentMigratedRec, LoadingType loadingType, Connection srcConn, Connection dstConn)
+			throws DBException {
+
 		throw new ForbiddenOperationException("Unsupported method!");
-		
+
 	}
-	
+
 }

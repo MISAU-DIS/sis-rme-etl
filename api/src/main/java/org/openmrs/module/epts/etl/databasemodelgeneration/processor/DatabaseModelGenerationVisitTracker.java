@@ -17,26 +17,28 @@ class DatabaseModelGenerationVisitTracker<T> {
 	private final Set<T> generated = ConcurrentHashMap.newKeySet();
 
 	boolean begin(T elementId) {
-		if (generated.contains(elementId) || inProgress.contains(elementId))
-			return false;
 
-		inProgress.add(elementId);
+		if (this.generated.contains(elementId) || this.inProgress.contains(elementId)) {
+			return false;
+		}
+
+		this.inProgress.add(elementId);
 		return true;
 	}
 
 	void complete(T elementId) {
-		inProgress.remove(elementId);
-		generated.add(elementId);
+		this.inProgress.remove(elementId);
+		this.generated.add(elementId);
 	}
 
 	void fail(T elementId) {
-		inProgress.remove(elementId);
+		this.inProgress.remove(elementId);
 	}
 
 	@Override
 	public String toString() {
-		List<String> inProgressSnapshot = snapshot(inProgress);
-		List<String> generatedSnapshot = snapshot(generated);
+		List<String> inProgressSnapshot = this.snapshot(this.inProgress);
+		List<String> generatedSnapshot = this.snapshot(this.generated);
 
 		return "DatabaseModelGenerationVisitTracker [inProgressCount=" + inProgressSnapshot.size() + ", inProgress="
 				+ inProgressSnapshot + ", generatedCount=" + generatedSnapshot.size() + ", generated="
@@ -45,6 +47,7 @@ class DatabaseModelGenerationVisitTracker<T> {
 
 	private List<String> snapshot(Set<T> elements) {
 		List<String> snapshot = new ArrayList<>();
+
 		for (T element : elements) {
 			snapshot.add(String.valueOf(element));
 		}

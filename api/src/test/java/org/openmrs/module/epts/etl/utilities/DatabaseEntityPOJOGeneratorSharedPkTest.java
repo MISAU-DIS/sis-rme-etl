@@ -13,7 +13,7 @@ public class DatabaseEntityPOJOGeneratorSharedPkTest {
 
 	@Test
 	public void shouldGenerateEarlySharedPkLoadAndUuidFallback() {
-		GenericTableConfiguration table = sharedPkTable(Field.fastCreateField("uuid"));
+		GenericTableConfiguration table = this.sharedPkTable(Field.fastCreateField("uuid"));
 
 		String earlyLoad = DatabaseEntityPOJOGenerator.generateSharedPkLoad(table);
 		String postLoad = DatabaseEntityPOJOGenerator.generateSharedPkPostLoad(table);
@@ -26,7 +26,7 @@ public class DatabaseEntityPOJOGeneratorSharedPkTest {
 
 	@Test
 	public void shouldGenerateInheritedUuidFallbackWhenTableHasNoUuidColumn() {
-		GenericTableConfiguration table = sharedPkTable(Field.fastCreateField("person_id"));
+		GenericTableConfiguration table = this.sharedPkTable(Field.fastCreateField("person_id"));
 
 		assertTrue(DatabaseEntityPOJOGenerator.generateSharedPkPostLoad(table)
 				.contains("setUuid(getSharedPkObj().getUuid())"));
@@ -34,6 +34,7 @@ public class DatabaseEntityPOJOGeneratorSharedPkTest {
 
 	private GenericTableConfiguration sharedPkTable(Field field) {
 		GenericTableConfiguration table = new GenericTableConfiguration();
+
 		table.setTableName("patient");
 		table.setSharePkWith("person");
 		table.setFields(Arrays.asList(field));

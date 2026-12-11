@@ -42,7 +42,8 @@ public class InconsistenceSolverController extends OperationController<EtlDataba
 			ThreadRecordIntervalsManager<EtlDatabaseObject> intervalsMgt, Engine<EtlDatabaseObject> engine) {
 		AbstractEtlSearchParams<EtlDatabaseObject> searchParams = new InconsistenceSolverSearchParams(engine,
 				intervalsMgt);
-		searchParams.setQtdRecordPerSelected(getQtyRecordsPerProcessing());
+
+		searchParams.setQtdRecordPerSelected(super.getQtyRecordsPerProcessing());
 		searchParams.setSyncStartDate(this.getProgressInfo().getStartTime());
 
 		return searchParams;
@@ -53,13 +54,15 @@ public class InconsistenceSolverController extends OperationController<EtlDataba
 		OpenConnection conn = null;
 
 		try {
-			conn = openSrcConnection(this);
+			EtlDatabaseObject obj;
 
-			EtlDatabaseObject obj = DatabaseObjectDAO
-					.getFirstNeverProcessedRecordOnOrigin(engine.getJdbcPrimaryDataSource(), conn);
+			conn = super.openSrcConnection(this);
 
-			if (obj != null)
+			obj = DatabaseObjectDAO.getFirstNeverProcessedRecordOnOrigin(engine.getJdbcPrimaryDataSource(), conn);
+
+			if (obj != null) {
 				return obj.getObjectId().getSimpleValueAsInt();
+			}
 
 			return 0;
 		} catch (DBException e) {
@@ -67,7 +70,7 @@ public class InconsistenceSolverController extends OperationController<EtlDataba
 
 			throw new RuntimeException(e);
 		} finally {
-			finalizeConnection(conn);
+			this.finalizeConnection(conn);
 		}
 	}
 
@@ -76,13 +79,15 @@ public class InconsistenceSolverController extends OperationController<EtlDataba
 		OpenConnection conn = null;
 
 		try {
-			conn = openSrcConnection(this);
+			EtlDatabaseObject obj;
 
-			EtlDatabaseObject obj = DatabaseObjectDAO
-					.getLastNeverProcessedRecordOnOrigin(engine.getJdbcPrimaryDataSource(), conn);
+			conn = super.openSrcConnection(this);
 
-			if (obj != null)
+			obj = DatabaseObjectDAO.getLastNeverProcessedRecordOnOrigin(engine.getJdbcPrimaryDataSource(), conn);
+
+			if (obj != null) {
 				return obj.getObjectId().getSimpleValueAsInt();
+			}
 
 			return 0;
 		} catch (DBException e) {
@@ -90,7 +95,7 @@ public class InconsistenceSolverController extends OperationController<EtlDataba
 
 			throw new RuntimeException(e);
 		} finally {
-			finalizeConnection(conn);
+			this.finalizeConnection(conn);
 		}
 	}
 

@@ -136,12 +136,12 @@ public class StringTranformer extends AbstractEtlFieldTransformer {
 
 		super(parameters, relatedEtlTransformTarget, field);
 
-		loadParameters();
-		loadTransformerElements();
+		this.loadParameters();
+		this.loadTransformerElements();
 	}
 
 	public ActionOnEtlIssue getNullOperandBehavior() {
-		return nullOperandBehavior;
+		return this.nullOperandBehavior;
 	}
 
 	@Override
@@ -152,6 +152,8 @@ public class StringTranformer extends AbstractEtlFieldTransformer {
 
 			for (Object fieldData : this.parameters) {
 				String[] mapping = fieldData.toString().split(":", 2);
+				String paramName;
+				String paramValue;
 
 				if (mapping.length == 1 && this.parameters.size() == 1) {
 					this.setInputExpression(this.parameters.get(0).toString());
@@ -159,16 +161,16 @@ public class StringTranformer extends AbstractEtlFieldTransformer {
 					continue;
 				} else if (mapping.length != 2) {
 					throw new EtlExceptionImpl(
-							"Wrong format for conditional parameters within the tranformer " + getTransformerDsc()
+							"Wrong format for conditional parameters within the tranformer " + super.getTransformerDsc()
 									+ "\n" + "Each object param must be specified as paramName:paramValue");
 				}
 
-				String paramName = mapping[0];
-				String paramValue = mapping[1];
+				paramName = mapping[0];
+				paramValue = mapping[1];
 
 				if (!utilities.stringHasValue(paramValue)) {
 					throw new EtlExceptionImpl("The paramValue for parameter " + paramName
-							+ " has no value on transformer:  " + getTransformerDsc());
+							+ " has no value on transformer:  " + super.getTransformerDsc());
 				}
 
 				if (paramName.equals("null_operand_behavior")) {
@@ -177,7 +179,7 @@ public class StringTranformer extends AbstractEtlFieldTransformer {
 						this.nullOperandBehavior = ActionOnEtlIssue.valueOf(paramValue);
 					} catch (Exception e) {
 						throw new EtlExceptionImpl("Unsupported value paramValue for parameter " + paramName
-								+ " on transformer:  " + getTransformerDsc());
+								+ " on transformer:  " + super.getTransformerDsc());
 					}
 				} else if (paramName.equals("input")) {
 
@@ -185,7 +187,7 @@ public class StringTranformer extends AbstractEtlFieldTransformer {
 						this.setInputExpression(paramValue);
 					} catch (Exception e) {
 						throw new EtlExceptionImpl("Unsupported value paramValue for parameter " + paramName
-								+ " on transformer:  " + getTransformerDsc());
+								+ " on transformer:  " + super.getTransformerDsc());
 					}
 				}
 			}
@@ -196,28 +198,62 @@ public class StringTranformer extends AbstractEtlFieldTransformer {
 	private void loadTransformerElements() throws FieldAvaliableInMultipleDataSources, DBException {
 
 		String expr = this.getInputExpression();
+		int firstClose;
+		String initialValue;
+		String remaining;
 
 		if (expr == null || expr.isBlank() || !expr.startsWith("(")) {
 			throw new EtlExceptionImpl("Invalid input expression: " + expr);
 		}
 
-		int firstClose = StringTranformerElements.findMatchingClosingParenthesis(expr, 0);
+		firstClose = StringTranformerElements.findMatchingClosingParenthesis(expr, 0);
 
 		if (firstClose < 0) {
 			throw new EtlExceptionImpl("Unbalanced parentheses in expression: " + expr);
 		}
 
-		String initialValue = expr.substring(1, firstClose).trim();
+		initialValue = expr.substring(1, firstClose).trim();
 
-		String remaining = expr.substring(firstClose + 1).trim();
+		remaining = expr.substring(firstClose + 1).trim();
 
 		this.transformerElements = StringTranformerElements.buildChain(initialValue, remaining, this);
 
 		if (this.getNullOperandBehavior() == null) {
-			setOnNullTransformedValue(this.getGeneralBehaviourOnEtlException());
+			super.setOnNullTransformedValue(this.getGeneralBehaviourOnEtlException());
 		}
 
-		logTrace("StringTranformer elements loaded: {}", this.transformerElements);
+		super.logTrace("StringTranformer elements loaded: {}", this.transformerElements);
+	}
+
+	@Override
+	public FieldTransformingInfo transform(EtlProcessor processor, EtlDatabaseObject srcObject,
+			EtlDatabaseObject transformedRecord, List<EtlDatabaseObject> additionalSrcObjects, TransformableField field,
+			org.openmrs.module.epts.etl.connector.capability.ConnectorRecordReader<?> reader,
+			org.openmrs.module.epts.etl.connector.capability.ConnectorRecordWriter<?> writer)
+			throws DBException, EtlTransformationException {
+		super.traceTransformationInitialization(field);
+
+		if (additionalSrcObjects == null || additionalSrcObjects.isEmpty()) {
+			throw new EtlTransformationException("StringTransformer requires at least one source object.", null,
+					srcObject, ActionOnEtlIssue.ABORT_PROCESS);
+		}
+
+		try {
+			Object result = this.transformerElements.evaluate(processor, srcObject, transformedRecord,
+					additionalSrcObjects, field, reader, writer);
+
+			FieldTransformingInfo transformingInfo = new FieldTransformingInfo(field, result, null);
+
+			transformingInfo.setLoadedWithDefaultValue(true);
+
+			return transformingInfo;
+
+		} catch (Exception e) {
+			throw new EtlTransformationException("Failed to evaluate string expression: " + super.getInputExpression(),
+					e, srcObject, ActionOnEtlIssue.ABORT_PROCESS);
+		} finally {
+			super.traceTransformationFinalization(field);
+		}
 	}
 
 	public static String buildCacheKey(String transformationString) {
@@ -236,37 +272,6 @@ public class StringTranformer extends AbstractEtlFieldTransformer {
 				throw new EtlExceptionImpl(e);
 			}
 		});
-	}
-
-	@Override
-	public FieldTransformingInfo transform(EtlProcessor processor, EtlDatabaseObject srcObject,
-			EtlDatabaseObject transformedRecord, List<EtlDatabaseObject> additionalSrcObjects, TransformableField field,
-			org.openmrs.module.epts.etl.connector.capability.ConnectorRecordReader<?> reader,
-			org.openmrs.module.epts.etl.connector.capability.ConnectorRecordWriter<?> writer)
-			throws DBException, EtlTransformationException {
-		traceTransformationInitialization(field);
-
-		if (additionalSrcObjects == null || additionalSrcObjects.isEmpty()) {
-			throw new EtlTransformationException("StringTransformer requires at least one source object.", null,
-					srcObject, ActionOnEtlIssue.ABORT_PROCESS);
-		}
-
-		try {
-			Object result = this.transformerElements.evaluate(processor, srcObject, transformedRecord,
-					additionalSrcObjects, field, reader, writer);
-
-			FieldTransformingInfo transformingInfo = new FieldTransformingInfo(field, result, null);
-
-			transformingInfo.setLoadedWithDefaultValue(true);
-
-			return transformingInfo;
-
-		} catch (Exception e) {
-			throw new EtlTransformationException("Failed to evaluate string expression: " + getInputExpression(),
-					e, srcObject, ActionOnEtlIssue.ABORT_PROCESS);
-		} finally {
-			traceTransformationFinalization(field);
-		}
 	}
 
 }
