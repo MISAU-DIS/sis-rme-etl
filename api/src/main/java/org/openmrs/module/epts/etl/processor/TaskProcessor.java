@@ -7,18 +7,14 @@ import org.openmrs.module.epts.etl.conf.AbstractEtlDataConfiguration;
 import org.openmrs.module.epts.etl.conf.EtlConfiguration;
 import org.openmrs.module.epts.etl.conf.EtlItemConfiguration;
 import org.openmrs.module.epts.etl.conf.EtlOperationConfig;
-import org.openmrs.module.epts.etl.conf.JdbcTableDestinationConfiguration;
 import org.openmrs.module.epts.etl.conf.datasource.JdbcTablePrimaryDataSourceConfiguration;
 import org.openmrs.module.epts.etl.conf.datasource.PrimaryDataSourceConfiguration;
 import org.openmrs.module.epts.etl.conf.interfaces.EtlDataConfiguration;
 import org.openmrs.module.epts.etl.conf.interfaces.TableConfiguration;
 import org.openmrs.module.epts.etl.conf.types.EtlActionType;
-import org.openmrs.module.epts.etl.conf.types.EtlDstType;
 import org.openmrs.module.epts.etl.conf.types.EtlOperationStatus;
 import org.openmrs.module.epts.etl.conf.types.EtlOperationType;
 import org.openmrs.module.epts.etl.connector.ConnectorReadRequest;
-import org.openmrs.module.epts.etl.connector.ConnectorResource;
-import org.openmrs.module.epts.etl.connector.ConnectorType;
 import org.openmrs.module.epts.etl.connector.capability.ConnectorRecordReader;
 import org.openmrs.module.epts.etl.connector.capability.reader.ConnectorRecordReadersAggregator;
 import org.openmrs.module.epts.etl.connector.capability.writer.ConnectorRecordWritersAggregator;
@@ -192,26 +188,6 @@ public abstract class TaskProcessor<T extends EtlDatabaseObject> extends Abstrac
 		return this.getRelatedEtlOperationConfig().getActionType();
 	}
 
-	public boolean isDbDst() {
-		return this.getRelatedEtlOperationConfig().isDbDst();
-	}
-
-	public boolean isJsonDst() {
-		return this.getRelatedEtlOperationConfig().isJsonDst();
-	}
-
-	public boolean isDumpDst() {
-		return this.getRelatedEtlOperationConfig().isDumpDst();
-	}
-
-	public boolean isCsvDst() {
-		return this.getRelatedEtlOperationConfig().isCsvDst();
-	}
-
-	public boolean isFileDst() {
-		return this.getRelatedEtlOperationConfig().isFileDst();
-	}
-
 	@Override
 	public EtlDataConfiguration getParentConf() {
 		return null;
@@ -368,45 +344,6 @@ public abstract class TaskProcessor<T extends EtlDatabaseObject> extends Abstrac
 		if (result != null) {
 			this.getTaskResultInfo().addAllFromOtherResult(result);
 		}
-	}
-
-	public EtlDstType determineDstType(JdbcTableDestinationConfiguration dstConf) {
-		ConnectorResource resource = dstConf.getResolvedResource();
-		ConnectorType connectorType;
-
-		if (resource == null) {
-			throw new IllegalStateException("Destination resource has not been initialized for " + dstConf);
-		}
-		connectorType = resource.getEndpoint().getType();
-
-		if (connectorType == ConnectorType.FILE) {
-			return EtlDstType.json;
-		}
-
-		if (connectorType != ConnectorType.JDBC) {
-			throw new ForbiddenOperationException(
-					"Connector type '" + connectorType + "' does not use the legacy EtlDstType classification");
-		}
-
-		if (!this.getEtlItemConfiguration().usesLegacyDestinationResource(dstConf)) {
-			return EtlDstType.db;
-		}
-
-		return this.determineLegacyDstType(dstConf);
-	}
-
-	private EtlDstType determineLegacyDstType(JdbcTableDestinationConfiguration dstConf) {
-		EtlDstType dstType = dstConf.getDstType();
-
-		if (dstType == null) {
-			dstType = dstConf.getParentConf().requireJdbcPrimaryDataSource().getDstType();
-		}
-
-		if (dstType == null) {
-			dstType = this.getEngine().getGlobalDstType();
-		}
-
-		return dstType;
 	}
 
 	private void beforeSync(List<T> records) {

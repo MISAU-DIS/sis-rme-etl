@@ -50,14 +50,4 @@ class JdbcConfigurationCompatibilityTest {
 		assertEquals("patient_stage", destination.getTableName());
 		assertEquals("patient_stage", destination.getName());
 	}
-
-	@Test
-	void shouldKeepExistingNonDatabaseDestinationClassification() {
-		assertTrue(org.openmrs.module.epts.etl.conf.types.EtlDstType.json.isFile());
-		assertTrue(org.openmrs.module.epts.etl.conf.types.EtlDstType.csv.isFile());
-		assertTrue(org.openmrs.module.epts.etl.conf.types.EtlDstType.dump.isFile());
-		assertTrue(org.openmrs.module.epts.etl.conf.types.EtlDstType.console.isInstantaneo());
-		assertTrue(org.openmrs.module.epts.etl.conf.types.EtlDstType.popup.isInstantaneo());
-		assertTrue(org.openmrs.module.epts.etl.conf.types.EtlDstType.db.isDefault());
-	}
 }

@@ -21,11 +21,12 @@ import org.openmrs.module.epts.etl.conf.interfaces.EtlItemConfigurationComponent
 import org.openmrs.module.epts.etl.conf.interfaces.EtlTransformTarget;
 import org.openmrs.module.epts.etl.conf.types.ActionOnEtlIssue;
 import org.openmrs.module.epts.etl.conf.types.ActionOnLoad;
-import org.openmrs.module.epts.etl.conf.types.EtlDstType;
 import org.openmrs.module.epts.etl.conf.types.EtlSide;
 import org.openmrs.module.epts.etl.conf.types.FieldMappingResolutionStrategy;
+import org.openmrs.module.epts.etl.connector.ConnectorType;
 import org.openmrs.module.epts.etl.connector.capability.writer.ConnectorWriteMode;
 import org.openmrs.module.epts.etl.connector.conf.ConnectorConfigurationResolver;
+import org.openmrs.module.epts.etl.connector.conf.ConnectorEndpointConfiguration;
 import org.openmrs.module.epts.etl.connector.jdbc.JdbcConnectorEndpoint;
 import org.openmrs.module.epts.etl.controller.conf.tablemapping.FieldsMapping;
 import org.openmrs.module.epts.etl.exceptions.EtlConfException;
@@ -50,7 +51,6 @@ class EtlDestinationConfigurationTest {
 		assertSame(destination, destination.getDestinationDataConfiguration().getMainDestination());
 		assertEquals("patient", destination.getName());
 		assertTrue(destination.getDestinationDataConfiguration().supports(ConnectorWriteMode.UPDATE));
-		assertEquals(EtlDstType.db, destination.requireJdbcTableDestination().getDstType());
 	}
 
 	@Test
@@ -267,6 +267,57 @@ class EtlDestinationConfigurationTest {
 		assertEquals("patient", destination.getTableDataDestination().getTableName());
 		assertSame(destination, destination.getTableDataDestination().getMainDestination());
 		assertSame(connectionInfo, destination.getTableDataDestination().getRelatedConnInfo());
+	}
+
+	@Test
+	void shouldInferSqlDumpFromTheResourceNameOrFormat() throws Exception {
+		EtlDestinationConfiguration byName = this
+				.read("{\"resource\":{\"connector\":\"output\",\"name\":\"person.sql\"},"
+						+ "\"fields\":[{\"name\":\"uuid\"}]}");
+		EtlDestinationConfiguration byFormat = this
+				.read("{\"resource\":{\"connector\":\"output\",\"name\":\"person.dump\","
+						+ "\"properties\":{\"format\":\"sql\"}},\"fields\":[{\"name\":\"uuid\"}]}");
+
+		byName.initialize(new EtlItemConfiguration());
+		byFormat.initialize(new EtlItemConfiguration());
+
+		assertTrue(byName.getDestinationDataConfiguration() instanceof SqlDumpDestinationConfiguration);
+		assertTrue(byFormat.getDestinationDataConfiguration() instanceof SqlDumpDestinationConfiguration);
+		assertTrue(byName.getDestinationDataConfiguration().supports(ConnectorWriteMode.INSERT));
+	}
+
+	@Test
+	void shouldInferConsoleAdapterFromTheResolvedConsoleConnector() throws Exception {
+		EtlDestinationConfiguration destination = this.read(
+				"{\"resource\":{\"connector\":\"console\",\"name\":\"person\"},\"fields\":[{\"name\":\"uuid\"}]}");
+		ConnectorEndpointConfiguration console = new ConnectorEndpointConfiguration();
+
+		console.setId("console");
+		console.setType(ConnectorType.CONSOLE);
+		destination.initialize(new EtlItemConfiguration());
+		destination.setResolvedResource(ConnectorConfigurationResolver.resolveResource(destination.getResource(), null,
+				EtlSide.DST, ConnectorConfigurationResolver.resolveEndpoint(console)));
+
+		assertTrue(destination.getDestinationDataConfiguration() instanceof ConsoleDestinationConfiguration);
+		assertSame(destination, destination.getDestinationDataConfiguration().getMainDestination());
+	}
+
+	@Test
+	void shouldRejectConsoleAdapterOnAFileConnector() throws Exception {
+		EtlDestinationConfiguration destination = this
+				.read("{\"resource\":{\"connector\":\"output\",\"name\":\"person.jsonl\"},"
+						+ "\"fields\":[{\"name\":\"uuid\"}],\"consoleDataDestination\":{}}");
+		ConnectorEndpointConfiguration file = new ConnectorEndpointConfiguration();
+
+		file.setId("output");
+		file.setType(ConnectorType.FILE);
+		file.setUri("data/output");
+		destination.initialize(new EtlItemConfiguration());
+
+		assertThrows(EtlConfException.class,
+				() -> destination
+						.setResolvedResource(ConnectorConfigurationResolver.resolveResource(destination.getResource(),
+								null, EtlSide.DST, ConnectorConfigurationResolver.resolveEndpoint(file))));
 	}
 
 	private EtlItemConfiguration jsonSourceItem() throws Exception {

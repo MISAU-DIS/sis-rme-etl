@@ -12,7 +12,6 @@ import org.openmrs.module.epts.etl.conf.EtlConfiguration;
 import org.openmrs.module.epts.etl.conf.EtlItemConfiguration;
 import org.openmrs.module.epts.etl.conf.EtlOperationConfig;
 import org.openmrs.module.epts.etl.conf.interfaces.BaseConfiguration;
-import org.openmrs.module.epts.etl.conf.types.EtlDstType;
 import org.openmrs.module.epts.etl.conf.types.EtlOperationStatus;
 import org.openmrs.module.epts.etl.conf.types.EtlOperationType;
 import org.openmrs.module.epts.etl.connector.capability.reader.ConnectorRecordReadersAggregator;
@@ -166,10 +165,6 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 	@Override
 	public EtlConfiguration getRelatedEtlConf() {
 		return this.processController.getRelatedEtlConf();
-	}
-
-	public EtlDstType getDstType() {
-		return this.getOperationConfig().getDstType();
 	}
 
 	public DBConnectionInfo getDefaultSrcConnInfo() {

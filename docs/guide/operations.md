@@ -81,13 +81,6 @@ and references are validated before execution.
 
   When used together with *trackProcessingState*, records left in the source table are updated with their latest processing status, processing date, processing error, and retry count, allowing them to be evaluated or retried in future ETL executions.
 
-- *dstType*: Specifies the output destination type:
-  - *db* – Stores transformed records in the database
-  - *json* – Writes records to a JSON file
-  - *dump* – Writes SQL statements to a file
-  - *csv* – Writes records to a CSV file
-  - *console* – Outputs records to the console  
-  When a file-based destination is used, files are stored under *@etlRootDirectory/data/@originAppLocationCode*
 - *disabled*: If set to true, the operation will not be executed.
 - *child*: Defines a nested operation that will be executed after the main operation completes.
 - *finishOnNoRemainRecordsToProcess*: Controls early termination of the operation. If true, the process finishes as soon as the expected number of records is processed, even if the maximum record range has not been reached.

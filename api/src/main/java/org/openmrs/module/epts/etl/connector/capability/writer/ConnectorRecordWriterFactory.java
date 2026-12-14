@@ -11,6 +11,7 @@ import org.openmrs.module.epts.etl.connector.ConnectorType;
 import org.openmrs.module.epts.etl.connector.UnsupportedConnectorTypeException;
 import org.openmrs.module.epts.etl.connector.capability.ConnectorCapability;
 import org.openmrs.module.epts.etl.connector.capability.ConnectorRecordWriter;
+import org.openmrs.module.epts.etl.connector.console.ConsoleConnectorRecordWriter;
 import org.openmrs.module.epts.etl.connector.file.FileConnectorRecordWriter;
 import org.openmrs.module.epts.etl.connector.jdbc.JdbcConnectorRecordWriter;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
@@ -58,6 +59,10 @@ public final class ConnectorRecordWriterFactory {
 
 		if (endpoint.getType() == ConnectorType.FILE) {
 			return new FileConnectorRecordWriter<>(resource);
+		}
+
+		if (endpoint.getType() == ConnectorType.CONSOLE) {
+			return new ConsoleConnectorRecordWriter<>(resource);
 		}
 
 		throw new UnsupportedConnectorTypeException(endpoint.getType(), EtlSide.DST);

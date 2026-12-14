@@ -27,7 +27,6 @@ import org.openmrs.module.epts.etl.conf.interfaces.EtlDataSource;
 import org.openmrs.module.epts.etl.conf.interfaces.ParentTable;
 import org.openmrs.module.epts.etl.conf.interfaces.TableConfiguration;
 import org.openmrs.module.epts.etl.conf.types.AutoIncrementHandlingType;
-import org.openmrs.module.epts.etl.conf.types.EtlDstType;
 import org.openmrs.module.epts.etl.conf.types.EtlSide;
 import org.openmrs.module.epts.etl.conf.types.ExtraDataSourcesCountMode;
 import org.openmrs.module.epts.etl.conf.types.ParallelProcessingStrategyType;
@@ -578,17 +577,6 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 		}
 
 		return resource;
-	}
-
-	@JsonIgnore
-	public boolean usesLegacyDestinationResource(EtlDestinationConfiguration dstConfiguration) {
-		return dstConfiguration.getResource() == null;
-	}
-
-	@JsonIgnore
-	public boolean usesLegacyDestinationResource(JdbcTableDestinationConfiguration jdbcAdapter) {
-		return jdbcAdapter instanceof JdbcTableDestinationConfiguration
-				&& this.usesLegacyDestinationResource(jdbcAdapter.getMainDestination());
 	}
 
 	private void initializeConnectorResources() throws DBException {
@@ -1346,7 +1334,6 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 				if (this.getPrimaryDataSource() instanceof JdbcTablePrimaryDataSourceConfiguration) {
 					JdbcTablePrimaryDataSourceConfiguration jdbc = this.getPrimaryDataSource().requireJdbc();
 
-					table.setDstType(jdbc.getDstType());
 					table.setObservationDateFields(jdbc.getObservationDateFields());
 					table.setRemoveForbidden(jdbc.isRemoveForbidden());
 					table.setOnConflict(jdbc.onConflict());
@@ -1383,10 +1370,6 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 
 		if (!this.hasManualMapPrimaryKeyOnField()) {
 			this.setManualMapPrimaryKeyOnField(this.getRelatedEtlConf().getManualMapPrimaryKeyOnField());
-		}
-
-		if (jdbcSource != null && !jdbcSource.hasDstType()) {
-			jdbcSource.setDstType(operationConfig.getDstType());
 		}
 
 		try {
@@ -1907,16 +1890,8 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 		destination = this.getDestinations().get(0);
 		connectorType = this.getResolvedDstResource(destination).getEndpoint().getType();
 
-		if (connectorType == ConnectorType.FILE) {
+		if (connectorType != ConnectorType.JDBC) {
 			return true;
-		}
-
-		if (connectorType == ConnectorType.JDBC) {
-			EtlDstType dstType = processor.determineDstType(destination.requireJdbcTableDestination());
-
-			if (dstType.isFile()) {
-				return true;
-			}
 		}
 
 		if (this.getRelatedEtlConf().isDoNotTransformsPrimaryKeys()) {

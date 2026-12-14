@@ -27,7 +27,6 @@ import org.openmrs.module.epts.etl.conf.interfaces.ParentTable;
 import org.openmrs.module.epts.etl.conf.interfaces.TableConfiguration;
 import org.openmrs.module.epts.etl.conf.types.ActionOnEtlIssue;
 import org.openmrs.module.epts.etl.conf.types.ConditionClauseScope;
-import org.openmrs.module.epts.etl.conf.types.EtlDstType;
 import org.openmrs.module.epts.etl.conf.types.EtlSide;
 import org.openmrs.module.epts.etl.conf.types.JoinType;
 import org.openmrs.module.epts.etl.connector.ConnectorResource;
@@ -61,8 +60,6 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 			"retry_count" };
 
 	private List<AuxExtractTable> auxExtractTable;
-
-	private EtlDstType dstType;
 
 	private List<FieldsMapping> joinFields;
 
@@ -140,14 +137,6 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 
 	public void setAuxExtractTable(List<AuxExtractTable> auxExtractTable) {
 		this.auxExtractTable = auxExtractTable;
-	}
-
-	public EtlDstType getDstType() {
-		return this.dstType;
-	}
-
-	public void setDstType(EtlDstType dstType) {
-		this.dstType = dstType;
 	}
 
 	@Override
@@ -453,12 +442,6 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 
 		super.init(this.getParentConf(), this.getParentConf().getRelatedEtlSchemaObject(), srcConn, dstConn);
 
-		if (!this.hasDstType()) {
-			// We start with the first operation dst type. Eventual this should be changed
-			// if the nested operation has different dstType
-			this.setDstType(this.getRelatedEtlConf().getOperations().get(0).getDstType());
-		}
-
 		if (this.hasExpansionDs()) {
 			this.getExpansionDataSource().setParentConf(this);
 		}
@@ -483,10 +466,6 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 	@Override
 	public Boolean doNotUseAsDatasource() {
 		return isTrue(this.doNotUseAsDatasource);
-	}
-
-	public Boolean hasDstType() {
-		return this.getDstType() != null;
 	}
 
 	@Override
@@ -945,8 +924,6 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 				}
 
 			}
-
-			this.setDstType(toCloneFrom.getDstType());
 		}
 	}
 

@@ -43,6 +43,10 @@ final class ConfiguredConnectorEndpoint implements ConnectorEndpoint {
 			return java.util.EnumSet.of(ConnectorCapability.READ, ConnectorCapability.BATCH_READ,
 					ConnectorCapability.WRITE, ConnectorCapability.BATCH_WRITE);
 		}
+
+		if (this.configuration.getType() == ConnectorType.CONSOLE) {
+			return java.util.EnumSet.of(ConnectorCapability.WRITE, ConnectorCapability.BATCH_WRITE);
+		}
 		return Collections.emptySet();
 	}
 

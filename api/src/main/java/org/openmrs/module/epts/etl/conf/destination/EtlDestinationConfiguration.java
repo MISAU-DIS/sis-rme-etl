@@ -30,12 +30,12 @@ import org.openmrs.module.epts.etl.conf.interfaces.ParentTable;
 import org.openmrs.module.epts.etl.conf.interfaces.TableConfiguration;
 import org.openmrs.module.epts.etl.conf.types.ActionOnEtlIssue;
 import org.openmrs.module.epts.etl.conf.types.ActionOnLoad;
-import org.openmrs.module.epts.etl.conf.types.EtlDstType;
 import org.openmrs.module.epts.etl.conf.types.EtlSide;
 import org.openmrs.module.epts.etl.conf.types.FieldMappingResolutionStrategy;
 import org.openmrs.module.epts.etl.connector.ConnectorResource;
 import org.openmrs.module.epts.etl.connector.ConnectorType;
 import org.openmrs.module.epts.etl.connector.conf.ConnectorResourceConfiguration;
+import org.openmrs.module.epts.etl.connector.file.FileConnectorRecordWriter;
 import org.openmrs.module.epts.etl.controller.conf.tablemapping.FieldsMapping;
 import org.openmrs.module.epts.etl.etl.processor.transformer.DefaultRecordTransformer;
 import org.openmrs.module.epts.etl.etl.processor.transformer.EtlRecordTransformer;
@@ -68,6 +68,8 @@ public class EtlDestinationConfiguration extends AbstractEtlDataConfiguration
 	private JdbcTableDestinationConfiguration tableDataDestination;
 	private JsonDestinationConfiguration jsonDataDestination;
 	private CsvDestinationConfiguration csvDataDestination;
+	private SqlDumpDestinationConfiguration sqlDataDestination;
+	private ConsoleDestinationConfiguration consoleDataDestination;
 	private List<Field> fields;
 	private PrimaryKey primaryKey;
 	private List<FieldsMapping> joinFields;
@@ -168,6 +170,22 @@ public class EtlDestinationConfiguration extends AbstractEtlDataConfiguration
 
 	public void setCsvDataDestination(CsvDestinationConfiguration csvDataDestination) {
 		this.csvDataDestination = csvDataDestination;
+	}
+
+	public SqlDumpDestinationConfiguration getSqlDataDestination() {
+		return this.sqlDataDestination;
+	}
+
+	public void setSqlDataDestination(SqlDumpDestinationConfiguration sqlDataDestination) {
+		this.sqlDataDestination = sqlDataDestination;
+	}
+
+	public ConsoleDestinationConfiguration getConsoleDataDestination() {
+		return this.consoleDataDestination;
+	}
+
+	public void setConsoleDataDestination(ConsoleDestinationConfiguration consoleDataDestination) {
+		this.consoleDataDestination = consoleDataDestination;
 	}
 
 	@Override
@@ -1484,10 +1502,13 @@ public class EtlDestinationConfiguration extends AbstractEtlDataConfiguration
 		this.add(configured, names, "tableDataDestination", this.tableDataDestination);
 		this.add(configured, names, "jsonDataDestination", this.jsonDataDestination);
 		this.add(configured, names, "csvDataDestination", this.csvDataDestination);
+		this.add(configured, names, "sqlDataDestination", this.sqlDataDestination);
+		this.add(configured, names, "consoleDataDestination", this.consoleDataDestination);
 
 		if (configured.size() > 1) {
-			throw new EtlConfException("destination may define at most one of "
-					+ "[tableDataDestination, jsonDataDestination, csvDataDestination]; configured: " + names);
+			throw new EtlConfException("destination may define at most one of [tableDataDestination, "
+					+ "jsonDataDestination, csvDataDestination, sqlDataDestination, consoleDataDestination]; "
+					+ "configured: " + names);
 		}
 
 		resolved = configured.isEmpty() ? null : configured.get(0);
@@ -1520,14 +1541,16 @@ public class EtlDestinationConfiguration extends AbstractEtlDataConfiguration
 				this.destinationDataConfiguration = this.tableDataDestination;
 			} else if (connectorType == ConnectorType.FILE) {
 				this.inferFileAdapter(this.resource);
-				this.destinationDataConfiguration = this.jsonDataDestination != null ? this.jsonDataDestination
-						: this.csvDataDestination;
+				this.destinationDataConfiguration = this.firstRecordAdapter();
 
 				if (this.destinationDataConfiguration == null) {
 					throw new EtlConfException("Cannot infer the destination format for file resource '"
-							+ resolved.getName() + "'; use a .json/.csv name, resource.properties.format, "
+							+ resolved.getName() + "'; use a .json/.jsonl/.csv/.sql name, resource.properties.format, "
 							+ "or configure the adapter explicitly");
 				}
+			} else if (connectorType == ConnectorType.CONSOLE) {
+				this.consoleDataDestination = new ConsoleDestinationConfiguration();
+				this.destinationDataConfiguration = this.consoleDataDestination;
 			}
 		}
 
@@ -1551,8 +1574,7 @@ public class EtlDestinationConfiguration extends AbstractEtlDataConfiguration
 		String resourceName;
 		String normalizedName;
 
-		if (configuredResource == null || this.tableDataDestination != null || this.jsonDataDestination != null
-				|| this.csvDataDestination != null) {
+		if (configuredResource == null || this.tableDataDestination != null || this.firstRecordAdapter() != null) {
 			return;
 		}
 		configuredFormat = configuredResource.getProperties().get("format");
@@ -1565,7 +1587,26 @@ public class EtlDestinationConfiguration extends AbstractEtlDataConfiguration
 			this.jsonDataDestination = new JsonDestinationConfiguration();
 		} else if ("csv".equals(format) || normalizedName.endsWith(".csv")) {
 			this.csvDataDestination = new CsvDestinationConfiguration();
+		} else if (FileConnectorRecordWriter.isSqlDump(configuredResource)) {
+			this.sqlDataDestination = new SqlDumpDestinationConfiguration();
 		}
+	}
+
+	private AbstractRecordDestinationConfiguration firstRecordAdapter() {
+
+		if (this.jsonDataDestination != null) {
+			return this.jsonDataDestination;
+		}
+
+		if (this.csvDataDestination != null) {
+			return this.csvDataDestination;
+		}
+
+		if (this.sqlDataDestination != null) {
+			return this.sqlDataDestination;
+		}
+
+		return this.consoleDataDestination;
 	}
 
 	private void validateAdapterCompatibility(ConnectorType connectorType) {
@@ -1574,8 +1615,20 @@ public class EtlDestinationConfiguration extends AbstractEtlDataConfiguration
 			throw new EtlConfException("A JDBC connector requires tableDataDestination");
 		}
 
-		if (connectorType == ConnectorType.FILE && this.destinationDataConfiguration == this.tableDataDestination) {
-			throw new EtlConfException("A FILE connector cannot use tableDataDestination");
+		if (connectorType == ConnectorType.FILE && (this.destinationDataConfiguration == this.tableDataDestination
+				|| this.destinationDataConfiguration == this.consoleDataDestination)) {
+			throw new EtlConfException(
+					"A FILE connector requires jsonDataDestination, csvDataDestination or sqlDataDestination");
+		}
+
+		if (connectorType == ConnectorType.CONSOLE
+				&& this.destinationDataConfiguration != this.consoleDataDestination) {
+			throw new EtlConfException("A CONSOLE connector requires consoleDataDestination");
+		}
+
+		if (connectorType != ConnectorType.CONSOLE && this.consoleDataDestination != null
+				&& this.destinationDataConfiguration == this.consoleDataDestination) {
+			throw new EtlConfException("consoleDataDestination requires a CONSOLE connector");
 		}
 	}
 
@@ -1583,10 +1636,6 @@ public class EtlDestinationConfiguration extends AbstractEtlDataConfiguration
 
 		if (this.tableDataDestination == null) {
 			return;
-		}
-
-		if (this.tableDataDestination.getDstType() == null) {
-			this.tableDataDestination.setDstType(EtlDstType.db);
 		}
 
 		if (this.parentItem != null) {
@@ -1665,7 +1714,20 @@ public class EtlDestinationConfiguration extends AbstractEtlDataConfiguration
 		if (configuration == null) {
 			return "an adapter-free destination";
 		}
-		return configuration == this.jsonDataDestination ? "jsonDataDestination" : "csvDataDestination";
+
+		if (configuration == this.jsonDataDestination) {
+			return "jsonDataDestination";
+		}
+
+		if (configuration == this.sqlDataDestination) {
+			return "sqlDataDestination";
+		}
+
+		if (configuration == this.consoleDataDestination) {
+			return "consoleDataDestination";
+		}
+
+		return "csvDataDestination";
 	}
 
 	private void add(List<DestinationDataConfiguration> configured, List<String> names, String name,

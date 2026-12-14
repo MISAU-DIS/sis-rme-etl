@@ -6,7 +6,6 @@ import java.util.List;
 
 import org.openmrs.module.epts.etl.changedrecordsdetector.controller.ChangedRecordsDetectorController;
 import org.openmrs.module.epts.etl.conf.types.EtlActionType;
-import org.openmrs.module.epts.etl.conf.types.EtlDstType;
 import org.openmrs.module.epts.etl.conf.types.EtlOperationType;
 import org.openmrs.module.epts.etl.conf.types.EtlProcessingModeType;
 import org.openmrs.module.epts.etl.conf.types.EtlTotalRecordsCountStrategy;
@@ -101,8 +100,6 @@ public class EtlOperationConfig extends AbstractEtlDataConfiguration {
 	private boolean runOnce;
 
 	private boolean doNotSaveOperationProgress;
-
-	private EtlDstType dstType;
 
 	private boolean useMysqlInsertIgnore;
 
@@ -336,14 +333,6 @@ public class EtlOperationConfig extends AbstractEtlDataConfiguration {
 		this.doNotSaveOperationProgress = doNotSaveOperationProgress;
 	}
 
-	public EtlDstType getDstType() {
-		return this.dstType;
-	}
-
-	public void setDstType(EtlDstType dstType) {
-		this.dstType = dstType;
-	}
-
 	public boolean isUseMysqlInsertIgnore() {
 		return this.useMysqlInsertIgnore;
 	}
@@ -439,30 +428,6 @@ public class EtlOperationConfig extends AbstractEtlDataConfiguration {
 
 	public void setFinishAfterOneExecution(Boolean finishAfterOneExecution) {
 		this.finishAfterOneExecution = finishAfterOneExecution;
-	}
-
-	public boolean isConsoleDst() {
-		return this.getDstType().isConsole();
-	}
-
-	public boolean isDbDst() {
-		return this.getDstType().isDb();
-	}
-
-	public boolean isJsonDst() {
-		return this.getDstType().isJson();
-	}
-
-	public boolean isDumpDst() {
-		return this.getDstType().isDump();
-	}
-
-	public boolean isCsvDst() {
-		return this.getDstType().isCsv();
-	}
-
-	public boolean isFileDst() {
-		return this.getDstType().isFile();
 	}
 
 	@JsonIgnore
@@ -677,7 +642,7 @@ public class EtlOperationConfig extends AbstractEtlDataConfiguration {
 	}
 
 	public boolean writeOperationHistory() {
-		return !this.doNotWriteOperationHistory() && this.getDstType().isDb();
+		return !this.doNotWriteOperationHistory();
 	}
 
 	public boolean skipFinalDataVerification() {
@@ -1056,10 +1021,6 @@ public class EtlOperationConfig extends AbstractEtlDataConfiguration {
 			this.setMaxSupportedProcessors(utilities.getAvailableProcessors());
 		}
 
-		if (this.dstType == null) {
-			this.dstType = EtlDstType.db;
-		}
-
 		if (this.actionType == null) {
 			this.actionType = EtlActionType.CREATE;
 		}
@@ -1098,10 +1059,6 @@ public class EtlOperationConfig extends AbstractEtlDataConfiguration {
 
 		if (this.getMaxSupportedProcessors() == 1) {
 			this.setUseSharedConnectionPerThread(false);
-		}
-
-		if (this.isConsoleDst()) {
-			this.setDoNotSaveOperationProgress(true);
 		}
 
 		if (this.getTotalAvaliableRecordsToProcess() != null) {

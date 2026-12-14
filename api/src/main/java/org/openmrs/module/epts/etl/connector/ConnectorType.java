@@ -7,6 +7,7 @@ public enum ConnectorType {
 	REST,
 	MESSAGE_QUEUE,
 	FILE,
+	CONSOLE,
 	CUSTOM
 	// @formatter:on
 }

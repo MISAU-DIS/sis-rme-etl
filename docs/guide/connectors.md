@@ -37,7 +37,7 @@ references it determines the required read or write capability.
 | Property | Meaning |
 |---|---|
 | `id` | Unique connector identifier. |
-| `type` | `JDBC`, `FILE`, `REST`, `MESSAGE_QUEUE` or `CUSTOM`. |
+| `type` | `JDBC`, `FILE`, `CONSOLE`, `REST`, `MESSAGE_QUEUE` or `CUSTOM`. |
 | `uri` | Native endpoint address, such as a JDBC URL or filesystem root. |
 | `userName` | Optional endpoint user name. |
 | `password` | Optional endpoint password. |
@@ -80,6 +80,25 @@ credentials. The following entries of `properties` are recognised:
 ```
 
 One connection pool is shared by every configuration that uses the same connection URI.
+
+## FILE connector
+
+`uri` is the root directory; the name of each resource is a path below it. A FILE destination
+writes JSON lines, CSV or a SQL dump, according to the format of the resource (see
+[File destinations](destinations.md#file-destinations)).
+
+## CONSOLE connector
+
+A `CONSOLE` connector writes the records of its destinations on the standard output (see
+[Console destinations](destinations.md#console-destinations)). It only supports destinations and
+needs no `uri`:
+
+```json
+{
+  "id": "console",
+  "type": "CONSOLE"
+}
+```
 
 ## ETL state connection
 

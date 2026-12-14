@@ -31,7 +31,6 @@
 		{
 			"operationType": "ETL",
 			"processingBatch": 1000,
-			"dstType": "db",
 			"actionType": "UPDATE"
 		}
 	],

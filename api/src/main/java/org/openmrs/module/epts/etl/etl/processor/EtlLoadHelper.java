@@ -1,6 +1,5 @@
 package org.openmrs.module.epts.etl.etl.processor;
 
-import java.io.File;
 import java.sql.Connection;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -45,7 +44,6 @@ import org.openmrs.module.epts.etl.model.pojo.generic.EtlOperationResultHeader;
 import org.openmrs.module.epts.etl.utilities.CommonUtilities;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
 import org.openmrs.module.epts.etl.utilities.db.conn.InconsistentStateException;
-import org.openmrs.module.epts.etl.utilities.io.FileUtilities;
 
 public class EtlLoadHelper {
 
@@ -544,50 +542,6 @@ public class EtlLoadHelper {
 
 		}
 
-	}
-
-	public void loadToFile(EtlDestinationConfiguration dstConf) throws ParentNotYetMigratedException, DBException {
-		List<EtlDatabaseObject> toLoad = this.getAllTransformedObjects(dstConf);
-		List<EtlDatabaseObject> objs;
-		String dataFile;
-		String data = null;
-
-		for (EtlDatabaseObject obj : toLoad) {
-			obj.loadObjectIdData();
-			obj.getEtlInfo().markAsReady();
-		}
-
-		objs = this.getAllReadyTransformedObjects(dstConf);
-
-		dataFile = this.getEngine().getDataDir().getAbsolutePath() + File.separator + objs.get(0).generateTableName();
-
-		if (this.getEngine().isJsonDst()) {
-			data = utilities.parseToJSON(objs);
-
-			dataFile += ".json";
-		} else if (this.getEngine().isCsvDst()) {
-			dataFile += ".csv";
-
-			data = utilities.parseToCSVWithoutHeader(objs, dstConf.getExcludedFields(),
-					dstConf.getCsvDataDestination().getDelimiter());
-		} else if (this.getEngine().isDumpDst()) {
-			dataFile += ".sql";
-
-			data = TableConfiguration.generateInsertDump(objs);
-		}
-
-		synchronized (this.getEngine()) {
-			boolean includeHeader = FileUtilities.isEmpty(new File(dataFile)) && this.getEngine().isCsvDst();
-
-			if (includeHeader) {
-				FileUtilities.write(dataFile, utilities.generateCsvHeader(objs.get(0), dstConf.getExcludedFields(),
-						dstConf.getCsvDataDestination().getDelimiter()));
-			}
-
-			FileUtilities.write(dataFile, data);
-		}
-
-		this.getProcessor().getTaskResultInfo().addSuccessfulRecords(objs);
 	}
 
 	void logTrace(String msg) {

@@ -8,8 +8,8 @@ record model independently of JDBC:
 - `fields` and `primaryKey` describe the destination record;
 - `mapping`, `patchFields`, mapping policies, conditions and transformers remain at the
   destination root;
-- `tableDataDestination`, `jsonDataDestination` and `csvDataDestination` add
-  only technology-specific capabilities.
+- `tableDataDestination`, `jsonDataDestination`, `csvDataDestination`, `sqlDataDestination` and
+  `consoleDataDestination` add only technology-specific capabilities.
 
 The destination root currently exposes the following groups:
 
@@ -21,7 +21,7 @@ The destination root currently exposes the following groups:
 | Source resolution | `includeAllFieldsFromDataSource`, `onMultipleDataSourceForSameMapping`, `onMultipleDataSourceWithSameName`, `onMissingRequiredSrcObject` |
 | Transformation | `transformer`, `applyCondition`, `useAsDataSource`, `ignoreNoDstIssue` |
 | Loading | `identifiedRecordAction`, `inconsistencyBehavior`, `primaryKeyInitialIncrementValue`, `disabled` |
-| Physical adapter | `tableDataDestination`, `jsonDataDestination`, `csvDataDestination` |
+| Physical adapter | `tableDataDestination`, `jsonDataDestination`, `csvDataDestination`, `sqlDataDestination`, `consoleDataDestination` |
 
 These logical transformation and conflict-resolution properties belong to
 `EtlDestinationConfiguration`, not to `tableDataDestination`. The JDBC adapter
@@ -84,7 +84,7 @@ explicitly, but it does not own another resource:
 
 ## File destinations
 
-JSON and CSV formats can be inferred from `connectorProperties.format` or the
+JSON, CSV and SQL formats can be inferred from `connectorProperties.format` or the
 resource filename extension. They may also be declared explicitly when
 format-specific options are required:
 
@@ -113,12 +113,58 @@ format-specific options are required:
 }
 ```
 
+### SQL dump
+
+A FILE destination whose resource ends with `.sql`, or whose `connectorProperties.format` is `sql`,
+receives one SQL `INSERT` statement per record (a dump that can be loaded into a database). The
+table of the statements is `connectorProperties.tableName` or, when it is omitted, the resource name
+without its extension:
+
+```json
+{
+  "name": "dump/person.sql",
+  "connector": "file-output",
+  "fields": [
+    { "name": "person_id" },
+    { "name": "uuid" }
+  ]
+}
+```
+
+```sql
+INSERT INTO person (person_id, uuid) VALUES (1, 'a1b2...');
+```
+
+Values are written as SQL literals: `NULL`, numbers as they are, booleans as `1`/`0`, dates as
+`'yyyy-MM-dd'` or `'yyyy-MM-dd HH:mm:ss'`, binary values as `X'...'` and text between single
+quotes, with `'` and `\` escaped.
+
+## Console destinations
+
+A destination bound to a `CONSOLE` connector (see [Connectors](connectors.md#console-connector))
+prints its records on the standard output. For each batch it shows a table with the destination
+name, a header with the field names and one line per record, with the values separated by tabs:
+
+```json
+{
+  "name": "person",
+  "connector": "console",
+  "fields": [
+    { "name": "person_id" },
+    { "name": "uuid" }
+  ]
+}
+```
+
+Use it to preview the result of a configuration. Combine it with the operation property
+`doNotSaveOperationProgress` when the run must not record its progress.
+
 Adapter resolution uses this precedence:
 
 1. explicitly configured adapter;
 2. `connectorProperties.format`;
-3. `.json`, `.jsonl` or `.csv` resource extension;
-4. resolved connector type, notably JDBC.
+3. `.json`, `.jsonl`, `.csv` or `.sql` resource extension;
+4. resolved connector type: `tableDataDestination` for JDBC, `consoleDataDestination` for CONSOLE.
 
 At most one adapter may be active. An explicit adapter must be compatible with
 the resolved connector. A destination without `resource` may still perform its
@@ -309,11 +355,6 @@ of the JDBC table source is used.
 ```	  
 
 As can be seen the "winningRecordFieldsInfo" is a list of lists, listing the fields which will be used to determine which record will win when there are conflicts between an incoming record and existing one. In the above example, if the incoming record has value 1 on field "is_selected" AND has value 0 on field "voided" OR  if the "fullProcessed" field has value true, then the incoming record will win.  Note that for the outer list the join condition will be "OR" and for the inner list the join condition will be "AND".
-
-## Output type per destination
-
-`tableDataDestination.dstType` overrides, for one destination, the `dstType` of the operation
-(see [Operations](operations.md)).
 
 ## Updating identified records
 

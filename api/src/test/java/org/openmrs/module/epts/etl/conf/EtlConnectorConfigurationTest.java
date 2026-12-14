@@ -250,7 +250,6 @@ class EtlConnectorConfigurationTest {
 		assertSame(resolvedSource, source.getResolvedResource());
 		assertSame(resolvedDestination,
 				item.getDestinations().get(0).requireJdbcTableDestination().getResolvedResource());
-		assertFalse(item.usesLegacyDestinationResource(item.getDestinations().get(0)));
 	}
 
 	@Test
@@ -296,8 +295,6 @@ class EtlConnectorConfigurationTest {
 		assertEquals(ConnectorType.JDBC, item.getResolvedDstResource(database).getEndpoint().getType());
 		assertEquals(ConnectorType.FILE, item.getResolvedDstResource(file).getEndpoint().getType());
 		assertEquals("patients.jsonl", item.getResolvedDstResource(file).getName());
-		assertFalse(item.usesLegacyDestinationResource(database));
-		assertFalse(item.usesLegacyDestinationResource(file));
 		assertSame(item.getResolvedSrcResource(), source.getResolvedResource());
 		assertSame(item.getResolvedDstResource(database), database.getResolvedResource());
 		assertSame(item.getResolvedDstResource(file), file.getResolvedResource());

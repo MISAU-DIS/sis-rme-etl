@@ -3,9 +3,7 @@ package org.openmrs.module.epts.etl.engine;
 import java.io.File;
 import java.sql.Connection;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Queue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -14,11 +12,9 @@ import org.openmrs.module.epts.etl.conf.AbstractBaseConfiguration;
 import org.openmrs.module.epts.etl.conf.EtlConfiguration;
 import org.openmrs.module.epts.etl.conf.EtlItemConfiguration;
 import org.openmrs.module.epts.etl.conf.EtlOperationConfig;
-import org.openmrs.module.epts.etl.conf.JdbcTableDestinationConfiguration;
 import org.openmrs.module.epts.etl.conf.datasource.JdbcTablePrimaryDataSourceConfiguration;
 import org.openmrs.module.epts.etl.conf.datasource.PrimaryDataSourceConfiguration;
 import org.openmrs.module.epts.etl.conf.interfaces.BaseConfiguration;
-import org.openmrs.module.epts.etl.conf.types.EtlDstType;
 import org.openmrs.module.epts.etl.conf.types.EtlOperationStatus;
 import org.openmrs.module.epts.etl.conf.types.EtlOperationType;
 import org.openmrs.module.epts.etl.conf.types.EtlTotalRecordsCountStrategy;
@@ -111,8 +107,6 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 	 */
 	private Boolean extraDataSourcesCountEvaluationSupported;
 
-	private Map<String, List<EtlDatabaseObject>> recordsToDisplay;
-
 	private int currentIteration;
 
 	/**
@@ -204,44 +198,12 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 		return this.currentTaskProcessor;
 	}
 
-	public Map<String, List<EtlDatabaseObject>> getRecordsToDisplay() {
-		return this.recordsToDisplay;
-	}
-
-	public void setRecordsToDisplay(Map<String, List<EtlDatabaseObject>> recordsToDisplay) {
-		this.recordsToDisplay = recordsToDisplay;
-	}
-
 	public int getCurrentIteration() {
 		return this.currentIteration;
 	}
 
 	public EnginePersistenceCoordinator getPersistenceCoordinator() {
 		return this.persistenceCoordinator;
-	}
-
-	public EtlDstType getGlobalDstType() {
-		return this.getRelatedEtlOperationConfig().getDstType();
-	}
-
-	public boolean isDbDst() {
-		return this.getRelatedEtlOperationConfig().isDbDst();
-	}
-
-	public boolean isJsonDst() {
-		return this.getRelatedEtlOperationConfig().isJsonDst();
-	}
-
-	public boolean isDumpDst() {
-		return this.getRelatedEtlOperationConfig().isDumpDst();
-	}
-
-	public boolean isCsvDst() {
-		return this.getRelatedEtlOperationConfig().isCsvDst();
-	}
-
-	public boolean isFileDst() {
-		return this.getRelatedEtlOperationConfig().isFileDst();
 	}
 
 	public ThreadRecordIntervalsManager<T> getThreadRecordIntervalsManager() {
@@ -2149,26 +2111,6 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 		this.logWarn(log.toString());
 	}
 
-	public synchronized void requestDisplayOfEtlResult(JdbcTableDestinationConfiguration dstConf,
-			List<EtlDatabaseObject> resultObjs) {
-
-		List<EtlDatabaseObject> dstRecords;
-
-		if (this.getRecordsToDisplay() == null) {
-			this.setRecordsToDisplay(new HashMap<>());
-		}
-
-		dstRecords = this.getRecordsToDisplay().get(dstConf.getTableName());
-
-		if (dstRecords == null) {
-			dstRecords = new ArrayList<>();
-		}
-
-		dstRecords.addAll(resultObjs);
-
-		this.getRecordsToDisplay().put(dstConf.getTableName(), dstRecords);
-	}
-
 	@Override
 	public void onStart() {
 		this.changeStatusToRunning();
@@ -2185,20 +2127,6 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 
 			if (!this.finishedByIntroMode && this.mustDoFinalCheck()) {
 				this.perfomeFinalization();
-			}
-
-			if (this.getRecordsToDisplay() != null) {
-
-				for (JdbcTableDestinationConfiguration dstConf : this.getEtlItemConfiguration().getJdbcDestinations()) {
-
-					if (dstConf.getDstType().isConsole()) {
-						this.displayResultInConsole(this.getRecordsToDisplay().get(dstConf.getTableName()));
-					} else if (dstConf.getDstType().isPopUp()) {
-						this.displayResultInPopUp(this.getRecordsToDisplay().get(dstConf.getTableName()));
-					} else {
-						throw new ForbiddenOperationException("Unsupported display method " + dstConf.getDstType());
-					}
-				}
 			}
 
 			if (!this.mustRestartInTheEnd()) {
@@ -2272,25 +2200,6 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 		this.logDebug("FINAL CHECK FINISHED!");
 
 		this.finalCheckStatus = MigrationFinalCheckStatus.DONE;
-	}
-
-	private void displayResultInPopUp(List<EtlDatabaseObject> list) {
-		throw new ForbiddenOperationException("Currently popup not supported!");
-	}
-
-	private void displayResultInConsole(List<EtlDatabaseObject> objs) {
-
-		if (utilities.listHasElement(objs)) {
-			String header = utilities.generateTabDelimitedHeader(objs.get(0));
-			String separator = utilities.maskToken(header, header, '#');
-
-			System.out.println(separator);
-			System.out.println(header);
-			System.out.println(utilities.parseToTabDelimitedWithoutHeader(objs));
-			System.out.println(separator);
-		} else {
-			System.out.println("No result");
-		}
 	}
 
 	public static <T extends EtlDatabaseObject> Engine<T> init(OperationController<T> controller,

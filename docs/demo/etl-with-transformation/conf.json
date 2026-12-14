@@ -29,8 +29,7 @@
 	"operations": [
 		{
 			"operationType": "ETL",
-			"processingBatch": 1000,
-			"dstType": "db"
+			"processingBatch": 1000
 		}
 	],
 	"etlItemConfiguration": [

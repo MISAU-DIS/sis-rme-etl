@@ -19,7 +19,6 @@ import org.openmrs.module.epts.etl.conf.interfaces.EtlTransformTarget;
 import org.openmrs.module.epts.etl.conf.interfaces.ParentTable;
 import org.openmrs.module.epts.etl.conf.types.ActionOnEtlIssue;
 import org.openmrs.module.epts.etl.conf.types.ActionOnLoad;
-import org.openmrs.module.epts.etl.conf.types.EtlDstType;
 import org.openmrs.module.epts.etl.conf.types.EtlSide;
 import org.openmrs.module.epts.etl.conf.types.FieldMappingResolutionStrategy;
 import org.openmrs.module.epts.etl.connector.ConnectorResource;
@@ -47,8 +46,6 @@ public class JdbcTableDestinationConfiguration extends AbstractTableConfiguratio
 
 	private Boolean automaticalyGenerated;
 
-	private EtlDstType dstType;
-
 	private Boolean inMemoryTable;
 
 	@JsonIgnore
@@ -70,14 +67,6 @@ public class JdbcTableDestinationConfiguration extends AbstractTableConfiguratio
 
 	public void setAutomaticalyGenerated(Boolean automaticalyGenerated) {
 		this.automaticalyGenerated = automaticalyGenerated;
-	}
-
-	public EtlDstType getDstType() {
-		return this.dstType;
-	}
-
-	public void setDstType(EtlDstType dstType) {
-		this.dstType = dstType;
 	}
 
 	public Boolean isInMemoryTable() {
@@ -703,7 +692,6 @@ public class JdbcTableDestinationConfiguration extends AbstractTableConfiguratio
 			EtlDatabaseObject schemaInfoSrc, Connection conn) throws DBException {
 
 		super.clone(toCloneFrom, relatedItemConf, schemaInfoSrc, conn);
-		this.setDstType(toCloneFrom.getDstType());
 	}
 
 	@Override
@@ -891,7 +879,6 @@ public class JdbcTableDestinationConfiguration extends AbstractTableConfiguratio
 
 		map.setTableName(sourceTable.getTableName());
 		map.setSchema(schema);
-		map.setDstType(sourceTable.getDstType());
 		map.setObservationDateFields(sourceTable.getObservationDateFields());
 		map.setRemoveForbidden(sourceTable.isRemoveForbidden());
 		map.setOnConflict(sourceTable.onConflict());

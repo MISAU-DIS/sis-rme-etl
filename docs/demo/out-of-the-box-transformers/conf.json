@@ -33,8 +33,7 @@
 	"operations": [
 		{
 			"operationType": "ETL",
-			"processingBatch": 1000,
-			"dstType": "csv"
+			"processingBatch": 1000
 		}
 	],
 	"etlItemConfiguration": [
