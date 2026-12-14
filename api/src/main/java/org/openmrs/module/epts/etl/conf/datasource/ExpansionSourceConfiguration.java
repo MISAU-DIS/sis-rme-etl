@@ -1,12 +1,12 @@
 package org.openmrs.module.epts.etl.conf.datasource;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 import org.openmrs.module.epts.etl.conf.EtlItemConfiguration;
+import org.openmrs.module.epts.etl.controller.conf.tablemapping.FieldsMapping;
 import org.openmrs.module.epts.etl.connector.ConnectorReadRequest;
 import org.openmrs.module.epts.etl.connector.ConnectorType;
 import org.openmrs.module.epts.etl.connector.capability.ConnectorRecordReader;
@@ -23,7 +23,9 @@ import org.openmrs.module.epts.etl.utilities.db.conn.OpenConnection;
  * of this expansion.
  * <p>
  * It is configured exactly like the source itself (JDBC table, JSON or CSV, read through a connector) and relates its
- * records to the record being expanded through {@link #getJoinFields() joinFields}. A JDBC expansion is queried for
+ * records to the record being expanded through {@link #getJoinFields() joinFields}, using the same convention as the
+ * join fields of an {@code auxExtractTable}: {@code srcField} is a field of the expansion and {@code dstField} a field of
+ * the source record; {@code srcValue}/{@code dstValue} define static conditions on either side. A JDBC expansion is queried for
  * each source record: the join fields become conditions of the query and its {@code extraConditionForExtract} may use
  * {@code @field} placeholders resolved from the source record. A file expansion (JSON/CSV) is read once and its
  * records are indexed by the join fields.
@@ -34,7 +36,7 @@ public class ExpansionSourceConfiguration extends EtlSourceConfiguration {
 
 	private static final CommonUtilities UTILITIES = CommonUtilities.getInstance();
 
-	private List<ExpansionJoinField> joinFields;
+	private List<FieldsMapping> joinFields;
 
 	private transient EtlItemConfiguration internalItem;
 
@@ -44,11 +46,11 @@ public class ExpansionSourceConfiguration extends EtlSourceConfiguration {
 		super();
 	}
 
-	public List<ExpansionJoinField> getJoinFields() {
+	public List<FieldsMapping> getJoinFields() {
 		return this.joinFields;
 	}
 
-	public void setJoinFields(List<ExpansionJoinField> joinFields) {
+	public void setJoinFields(List<FieldsMapping> joinFields) {
 		this.joinFields = joinFields;
 	}
 
@@ -82,13 +84,21 @@ public class ExpansionSourceConfiguration extends EtlSourceConfiguration {
 
 		if (this.hasJoinFields()) {
 
-			for (ExpansionJoinField joinField : this.joinFields) {
+			for (FieldsMapping joinField : this.joinFields) {
+				boolean fieldJoin;
+				boolean staticExpansionValue;
+				boolean staticSourceValue;
 
-				if (!ExpansionSourceConfiguration.UTILITIES.stringHasValue(joinField.getField())
-						|| !ExpansionSourceConfiguration.UTILITIES.stringHasValue(joinField.getSourceField())) {
-					throw new EtlConfException(
-							owner + " has an incomplete join field (" + joinField + "): both 'field' and "
-									+ "'sourceField' are required");
+				fieldJoin = joinField.hasSrcField() && joinField.hasDstField() && !joinField.hasSrcValue()
+						&& !joinField.hasDstValue();
+				staticExpansionValue = joinField.hasSrcField() && joinField.hasSrcValue() && !joinField.hasDstField();
+				staticSourceValue = joinField.hasDstField() && joinField.hasDstValue() && !joinField.hasSrcField();
+
+				if (!fieldJoin && !staticExpansionValue && !staticSourceValue) {
+					throw new EtlConfException(owner + " has an invalid join field (srcField=" + joinField.getSrcField()
+							+ ", srcValue=" + joinField.getSrcValue() + ", dstField=" + joinField.getDstField()
+							+ ", dstValue=" + joinField.getDstValue() + "): use srcField with dstField, srcField with "
+							+ "srcValue, or dstField with dstValue");
 				}
 			}
 		}
@@ -159,6 +169,10 @@ public class ExpansionSourceConfiguration extends EtlSourceConfiguration {
 			throw new IllegalStateException("The expansion was not prepared");
 		}
 
+		if (!this.sourceMatchesStaticValues(sourceRecord, availableSourceObjects)) {
+			return new ArrayList<>();
+		}
+
 		if (this.isJdbc()) {
 			related = this.queryJdbc(sourceRecord, availableSourceObjects, readerScope);
 		} else {
@@ -175,13 +189,27 @@ public class ExpansionSourceConfiguration extends EtlSourceConfiguration {
 		table = (JdbcTablePrimaryDataSourceConfiguration) this.getPrimaryDataSource();
 		condition = "";
 
-		for (ExpansionJoinField joinField : this.joinFields) {
+		for (FieldsMapping joinField : this.joinFields) {
+
+			if (!joinField.hasSrcField()) {
+				continue;
+			}
 
 			if (!condition.isEmpty()) {
 				condition += " AND ";
 			}
 
-			condition += table.getTableAlias() + "." + joinField.getField() + " = @" + joinField.getSourceField();
+			condition += table.getTableAlias() + "." + joinField.getSrcField() + " = ";
+
+			if (joinField.hasDstField()) {
+				condition += "@" + joinField.getDstField();
+			} else {
+				condition += ExpansionSourceConfiguration.toSqlLiteral(joinField.getSrcValue());
+			}
+		}
+
+		if (condition.isEmpty()) {
+			return;
 		}
 
 		if (table.hasExtraConditionForExtract()) {
@@ -215,16 +243,12 @@ public class ExpansionSourceConfiguration extends EtlSourceConfiguration {
 
 		this.loadFileRecordsIndex();
 
-		if (!this.hasJoinFields()) {
-			return new ArrayList<>(this.fileRecordsIndex.get(Collections.<String>emptyList()));
-		}
-
 		key = new ArrayList<>();
 
-		for (ExpansionJoinField joinField : this.joinFields) {
+		for (FieldsMapping joinField : this.fieldJoins()) {
 			Object value;
 
-			value = ExpansionSourceConfiguration.findValue(joinField.getSourceField(), sourceRecord,
+			value = ExpansionSourceConfiguration.findValue(joinField.getDstField(), sourceRecord,
 					availableSourceObjects);
 
 			if (value == null) {
@@ -260,38 +284,112 @@ public class ExpansionSourceConfiguration extends EtlSourceConfiguration {
 
 		for (EtlDatabaseObject record : records) {
 			List<String> key;
-			boolean complete;
 
-			key = new ArrayList<>();
-			complete = true;
+			if (this.matchesStaticExpansionValues(record)) {
+				key = this.buildExpansionKey(record);
 
-			if (this.hasJoinFields()) {
-
-				for (ExpansionJoinField joinField : this.joinFields) {
-					Object value;
-
-					value = ExpansionSourceConfiguration.tryGetFieldValue(record, joinField.getField());
-
-					if (value == null) {
-						complete = false;
-
-						break;
-					}
-
-					key.add(ExpansionSourceConfiguration.normalizeKeyValue(value));
+				if (key != null) {
+					index.computeIfAbsent(key, k -> new ArrayList<>()).add(record);
 				}
 			}
-
-			if (complete) {
-				index.computeIfAbsent(key, k -> new ArrayList<>()).add(record);
-			}
-		}
-
-		if (!this.hasJoinFields()) {
-			index.putIfAbsent(Collections.<String>emptyList(), new ArrayList<>());
 		}
 
 		this.fileRecordsIndex = index;
+	}
+
+	private List<FieldsMapping> fieldJoins() {
+		List<FieldsMapping> fieldJoins;
+
+		fieldJoins = new ArrayList<>();
+
+		if (this.hasJoinFields()) {
+
+			for (FieldsMapping joinField : this.joinFields) {
+
+				if (joinField.hasSrcField() && joinField.hasDstField()) {
+					fieldJoins.add(joinField);
+				}
+			}
+		}
+
+		return fieldJoins;
+	}
+
+	private List<String> buildExpansionKey(EtlDatabaseObject record) {
+		List<String> key;
+
+		key = new ArrayList<>();
+
+		for (FieldsMapping joinField : this.fieldJoins()) {
+			Object value;
+
+			value = ExpansionSourceConfiguration.tryGetFieldValue(record, joinField.getSrcField());
+
+			if (value == null) {
+				return null;
+			}
+
+			key.add(ExpansionSourceConfiguration.normalizeKeyValue(value));
+		}
+
+		return key;
+	}
+
+	private boolean matchesStaticExpansionValues(EtlDatabaseObject record) {
+
+		if (!this.hasJoinFields()) {
+			return true;
+		}
+
+		for (FieldsMapping joinField : this.joinFields) {
+
+			if (joinField.hasSrcField() && joinField.hasSrcValue() && !ExpansionSourceConfiguration.sameValue(
+					ExpansionSourceConfiguration.tryGetFieldValue(record, joinField.getSrcField()),
+					joinField.getSrcValue())) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	private boolean sourceMatchesStaticValues(EtlDatabaseObject sourceRecord,
+			List<EtlDatabaseObject> availableSourceObjects) {
+
+		if (!this.hasJoinFields()) {
+			return true;
+		}
+
+		for (FieldsMapping joinField : this.joinFields) {
+
+			if (!joinField.hasSrcField() && joinField.hasDstValue() && !ExpansionSourceConfiguration.sameValue(
+					ExpansionSourceConfiguration.findValue(joinField.getDstField(), sourceRecord,
+							availableSourceObjects),
+					joinField.getDstValue())) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	private static boolean sameValue(Object value, Object expected) {
+
+		if (value == null || expected == null) {
+			return value == expected;
+		}
+
+		return ExpansionSourceConfiguration.normalizeKeyValue(value)
+				.equals(ExpansionSourceConfiguration.normalizeKeyValue(expected));
+	}
+
+	private static String toSqlLiteral(Object value) {
+
+		if (value instanceof Number) {
+			return value.toString();
+		}
+
+		return "'" + value.toString().replace("'", "''") + "'";
 	}
 
 	private static Object findValue(String fieldName, EtlDatabaseObject sourceRecord,

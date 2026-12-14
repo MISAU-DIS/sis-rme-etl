@@ -568,16 +568,22 @@ If the expansion returns no record, the source record produces no transformation
 | `connector` | Endpoint ID. When omitted, the connector of the source is used. |
 | `resource`, `name`, `alias`, `connectorProperties`, `layout`, `recordPath` | Resource identity, as in the source. |
 | `tableDataSource` / `jsonDataSource` / `csvDataSource` | The record model of the expansion. |
-| `joinFields` | List of `{ "field", "sourceField" }`. An expansion record belongs to a source record when, for every join field, its `field` is equal to the `sourceField` of the source record. |
+| `joinFields` | Relates the expansion records to the source record, with the same convention as the [join fields](#join-fields) of an *auxExtractTable*: `srcField` is a field of the expansion and `dstField` a field of the source record. |
 
 Only one expansion may be defined per source. The expansion cannot declare **extra*** data sources nor another expansion; the transformation context it creates is enriched by the **extra*** data sources of the source.
 
 The name (or alias) of the expansion record model identifies the expansion records in mappings, exactly like any other data source.
 
+Each entry of `joinFields` takes one of the following forms:
+
+- `srcField` + `dstField` – the expansion field must be equal to the field of the source record;
+- `srcField` + `srcValue` – the expansion field must be equal to a static value;
+- `dstField` + `dstValue` – the source record is only expanded when its field is equal to a static value (otherwise it produces no transformation context).
+
 ### How the related records are found
 
-- **JDBC expansion (`tableDataSource`)**: queried once for each source record, through a connection of the expansion connector. Each join field becomes a condition of the query (`<expansion alias>.<field> = <value of sourceField>`). The `extraConditionForExtract` of the table may also use `@field` placeholders, which are resolved from the source record (and from the other objects available in the transformation context), so relationships more complex than equality can be expressed in SQL.
-- **File expansion (`jsonDataSource` / `csvDataSource`)**: the file is read once and its records are indexed by the join fields; each source record receives the records whose join fields match. Values are compared as text (integral numbers are compared without decimals). Without `joinFields`, every record of the file is used for every source record.
+- **JDBC expansion (`tableDataSource`)**: queried once for each source record, through a connection of the expansion connector. Each join field on the expansion side becomes a condition of the query (`<expansion alias>.<srcField> = <value of dstField>` or `= <srcValue>`). The `extraConditionForExtract` of the table may also use `@field` placeholders, which are resolved from the source record (and from the other objects available in the transformation context), so relationships more complex than equality can be expressed in SQL.
+- **File expansion (`jsonDataSource` / `csvDataSource`)**: the file is read once and its records are indexed by the join fields; each source record receives the records whose join fields match. Values are compared as text (integral numbers are compared without decimals). Without `srcField`/`dstField` pairs, every record of the file (that matches the static `srcValue` conditions) is used for every source record.
 
 ### Examples
 
@@ -598,7 +604,7 @@ JDBC table expanding a JDBC source:
         "extraConditionForExtract": "encounter_src_ds.voided = 0"
       },
       "joinFields": [
-        { "field": "patient_id", "sourceField": "patient_id" }
+        { "srcField": "patient_id", "dstField": "patient_id" }
       ]
     }
   }
@@ -627,7 +633,7 @@ CSV file expanding a CSV source:
         "fields": [ { "name": "patient_code" }, { "name": "visit_date" } ]
       },
       "joinFields": [
-        { "field": "patient_code", "sourceField": "code" }
+        { "srcField": "patient_code", "dstField": "code" }
       ]
     }
   }

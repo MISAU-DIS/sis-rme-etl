@@ -41,7 +41,7 @@ class ExpansionSourceConfigurationTest {
 		item = this.prepareItem("\"expansion\":{\"resource\":{\"name\":\"visits.csv\"},"
 				+ "\"csvDataSource\":{\"name\":\"visit\",\"hasHeader\":true,"
 				+ "\"fields\":[{\"name\":\"patient_code\"},{\"name\":\"visit_date\"}]},"
-				+ "\"joinFields\":[{\"field\":\"patient_code\",\"sourceField\":\"code\"}]}");
+				+ "\"joinFields\":[{\"srcField\":\"patient_code\",\"dstField\":\"code\"}]}");
 
 		expansion = item.getSource().getExpansion();
 		patients = this.readPrimary(item);
@@ -74,6 +74,45 @@ class ExpansionSourceConfigurationTest {
 		patients = this.readPrimary(item);
 
 		assertEquals(3, item.getSource().getExpansion().expand(patients.get(2), new ArrayList<>(), null).size());
+	}
+
+	@Test
+	void shouldApplyStaticValuesOnBothSides() throws Exception {
+		EtlItemConfiguration item;
+		ExpansionSourceConfiguration expansion;
+		List<EtlDatabaseObject> patients;
+
+		this.writeFiles();
+
+		item = this.prepareItem("\"expansion\":{\"resource\":{\"name\":\"visits.csv\"},"
+				+ "\"csvDataSource\":{\"name\":\"visit\",\"hasHeader\":true,"
+				+ "\"fields\":[{\"name\":\"patient_code\"},{\"name\":\"visit_date\"}]},"
+				+ "\"joinFields\":[{\"srcField\":\"patient_code\",\"dstField\":\"code\"},"
+				+ "{\"srcField\":\"visit_date\",\"srcValue\":\"2026-02-10\"},"
+				+ "{\"dstField\":\"name\",\"dstValue\":\"Ana\"}]}");
+
+		expansion = item.getSource().getExpansion();
+		patients = this.readPrimary(item);
+
+		assertEquals(1, expansion.expand(patients.get(0), new ArrayList<>(), null).size());
+		assertEquals("2026-02-10",
+				expansion.expand(patients.get(0), new ArrayList<>(), null).get(0).getFieldValue("visit_date"));
+		assertEquals(0, expansion.expand(patients.get(1), new ArrayList<>(), null).size());
+	}
+
+	@Test
+	void shouldRejectAnIncompleteJoinField() throws Exception {
+		Exception error;
+
+		this.writeFiles();
+
+		error = assertThrows(Exception.class,
+				() -> this.prepareItem("\"expansion\":{\"resource\":{\"name\":\"visits.csv\"},"
+						+ "\"csvDataSource\":{\"name\":\"visit\",\"hasHeader\":true,"
+						+ "\"fields\":[{\"name\":\"patient_code\"}]},"
+						+ "\"joinFields\":[{\"srcField\":\"patient_code\"}]}"));
+
+		assertTrue(error.getMessage().contains("invalid join field"), error.getMessage());
 	}
 
 	@Test
