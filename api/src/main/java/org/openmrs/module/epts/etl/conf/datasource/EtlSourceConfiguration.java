@@ -55,6 +55,8 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 
 	private List<JsonRecordDataSourceConfiguration> extraJsonRecordDataSource;
 
+	private ExpansionSourceConfiguration expansion;
+
 	private SourceProcessingPolicy processingPolicy;
 
 	@JsonIgnore
@@ -171,6 +173,14 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 
 	public void setExtraJsonRecordDataSource(List<JsonRecordDataSourceConfiguration> extraJsonRecordDataSource) {
 		this.extraJsonRecordDataSource = extraJsonRecordDataSource;
+	}
+
+	public ExpansionSourceConfiguration getExpansion() {
+		return this.expansion;
+	}
+
+	public void setExpansion(ExpansionSourceConfiguration expansion) {
+		this.expansion = expansion;
 	}
 
 	public SourceProcessingPolicy getProcessingPolicy() {
@@ -384,6 +394,10 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 			this.loadEtlFields((JdbcTablePrimaryDataSourceConfiguration) this.primaryDataSource);
 		}
 
+		if (this.hasExpansion()) {
+			this.expansion.prepare(this, this.parentItem);
+		}
+
 		this.fullLoaded = true;
 	}
 
@@ -569,6 +583,10 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 			configured.addAll(this.getExtraJsonRecordDataSource());
 		}
 		return configured;
+	}
+
+	public boolean hasExpansion() {
+		return this.expansion != null;
 	}
 
 	public boolean hasExtraJsonRecordDataSourceConfig() {

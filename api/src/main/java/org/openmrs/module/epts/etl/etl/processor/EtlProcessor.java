@@ -9,6 +9,7 @@ import java.util.function.Function;
 
 import org.openmrs.module.epts.etl.conf.EtlChildItemConfiguration;
 import org.openmrs.module.epts.etl.conf.EtlItemConfiguration;
+import org.openmrs.module.epts.etl.conf.datasource.ExpansionSourceConfiguration;
 import org.openmrs.module.epts.etl.conf.datasource.JdbcTablePrimaryDataSourceConfiguration;
 import org.openmrs.module.epts.etl.conf.datasource.PrimaryDataSourceConfiguration;
 import org.openmrs.module.epts.etl.conf.destination.EtlDestinationConfiguration;
@@ -175,7 +176,6 @@ public class EtlProcessor extends TaskProcessor<EtlDatabaseObject> {
 		PrimaryDataSourceConfiguration primarySource = etlItemConf.getPrimaryDataSource();
 		ConnectorRecordReader<?> primaryReader = loadingType == LoadingType.CHILD ? readers.get(primarySource)
 				: readers.getPrimary();
-		Connection srcConn = primaryReader.unwrap(Connection.class);
 		List<ConnectionKeepAlive> keepAlives;
 
 		this.debug("Starting transformation of {} {}", etlObjects.size(), primarySource.getAlias());
@@ -219,7 +219,7 @@ public class EtlProcessor extends TaskProcessor<EtlDatabaseObject> {
 
 						ConnectorRecordWriter<?> writer;
 						List<EtlDatabaseObject> expansion = null;
-						JdbcTablePrimaryDataSourceConfiguration srcConf;
+						ExpansionSourceConfiguration expansionConf;
 
 						if (selectedDestination != null && dstConf != selectedDestination) {
 							continue;
@@ -232,15 +232,15 @@ public class EtlProcessor extends TaskProcessor<EtlDatabaseObject> {
 						}
 
 						writer = writers.get(dstConf);
-						srcConf = primarySource instanceof JdbcTablePrimaryDataSourceConfiguration
-								? (JdbcTablePrimaryDataSourceConfiguration) primarySource
+						expansionConf = etlItemConf.getSource() != null && etlItemConf.getSource().hasExpansion()
+								? etlItemConf.getSource().getExpansion()
 								: null;
 
-						if (srcConf != null && srcConf.hasExpansionDs()) {
+						if (expansionConf != null) {
 							super.logTrace("Starting expation of record {} within the dstConf {}", srcRecord, dstConf);
 
-							expansion = srcConf.getExpansionDataSource().expand(this, srcRecord, avaliableSrcDs, null,
-									srcConn);
+							expansion = expansionConf.expand(srcRecord, avaliableSrcDs,
+									readers.get(expansionConf.getPrimaryDataSource()));
 						} else {
 							expansion = utilities.parseToList(srcRecord);
 						}
@@ -249,7 +249,7 @@ public class EtlProcessor extends TaskProcessor<EtlDatabaseObject> {
 
 							for (EtlDatabaseObject expanded : expansion) {
 
-								if (srcConf != null && srcConf.hasExpansionDs()) {
+								if (expansionConf != null) {
 									super.logTrace(
 											"Starting the transformation of record {} with expanstion {} within the dstConf {}",
 											srcRecord, expanded, dstConf);
@@ -261,7 +261,7 @@ public class EtlProcessor extends TaskProcessor<EtlDatabaseObject> {
 								this.transformRecord(srcRecord, expanded, parentMigratedRec, dstConf, primaryReader,
 										writer);
 
-								if (srcConf != null && srcConf.hasExpansionDs()) {
+								if (expansionConf != null) {
 									super.logTrace(
 											"Finished transformation of record {} with expanstion {} within the dstConf {}. Current transformed objects within the srcObject {}",
 											srcRecord, expanded, dstConf, srcRecord);

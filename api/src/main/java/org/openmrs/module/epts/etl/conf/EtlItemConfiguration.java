@@ -12,6 +12,7 @@ import java.util.Set;
 
 import org.openmrs.module.epts.etl.conf.datasource.DynamicSourceConfiguration;
 import org.openmrs.module.epts.etl.conf.datasource.EtlSourceConfiguration;
+import org.openmrs.module.epts.etl.conf.datasource.ExpansionSourceConfiguration;
 import org.openmrs.module.epts.etl.conf.datasource.JdbcTablePrimaryDataSourceConfiguration;
 import org.openmrs.module.epts.etl.conf.datasource.JsonDataSource;
 import org.openmrs.module.epts.etl.conf.datasource.JsonMainOutputDataSource;
@@ -794,6 +795,12 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 
 		for (EtlAdditionalDataSource additional : additionalSources) {
 			sourceResources.put(additional, additional.getResolvedResource());
+		}
+
+		if (item.getSource().hasExpansion()) {
+			ExpansionSourceConfiguration expansion = item.getSource().getExpansion();
+
+			sourceResources.put(expansion.getPrimaryDataSource(), expansion.getResolvedResource());
 		}
 
 		if (item.getChildItemConf() != null) {
@@ -1827,9 +1834,8 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 			ds.addAll(this.getSource().getAvailableAdditionalDataSources());
 		}
 
-		if (primary instanceof JdbcTablePrimaryDataSourceConfiguration
-				&& ((JdbcTablePrimaryDataSourceConfiguration) primary).hasExpansionDs()) {
-			ds.add(((JdbcTablePrimaryDataSourceConfiguration) primary).getExpansionDataSource());
+		if (this.getSource() != null && this.getSource().hasExpansion()) {
+			ds.add(this.getSource().getExpansion().getPrimaryDataSource());
 		}
 
 		if (primary instanceof JdbcTablePrimaryDataSourceConfiguration

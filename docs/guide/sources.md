@@ -144,6 +144,7 @@ initialization.
 | `extraObjectDataSource` | Connector-neutral calculated/transformed objects. |
 | `extraJsonDataSource` | Additional JSON-derived objects. |
 | `extraJsonRecordDataSource` | Nested records extracted from the primary JSON record. |
+| `expansion` | Expands each source record into one transformation context per related record; see [Expansion](#expansion). |
 | `processingPolicy` | Source policies such as result limiting and processing-state tracking. |
 | `missingRequiredObjectBehavior` | Behaviour when a required source object is absent. `processingPolicy.missingRequiredObjectBehavior` takes precedence. If both are omitted, JDBC uses its primary-source setting when available. |
 
@@ -195,7 +196,6 @@ The following properties are declared on `source.tableDataSource`:
 - *queryOrderingInfo*: The ordering used when querying the source table: `fields` lists the ordering fields and `type` is `ASC` or `DSC`.
 - *onConflict*: How conflicts are handled; see [onConflict](destinations.md#conflicts-onconflict).
 - *alias*: The logical name of the table (the JDBC `tableAlias`).
-- *expansionQueryDataSource* / *expansionTableDataSource*: see [Expansion data sources](#expansion-data-sources).
 
 ### Processing policy
 
@@ -536,69 +536,103 @@ the primary and every extra data source.
 The resource owns the physical file name. The CSV variant owns delimiter, header, charset,
 quoting and field metadata. Its connector must provide a compatible reader.
 
-## Expansion data sources
+## Expansion
 
-The **expansionQueryDataSource** and **expansionTableDataSource** configurations define an additional data source capable of expansion a single primary source record into multiple independent transformation contexts.
+The **expansion** turns a single source record into several independent transformation contexts: one for each related record it finds.
 
-Unlike the existing **extra*** data sources, which enrich the current transformation context without changing the number of records being transformed, an **expansion** data source may return multiple records. Each returned record creates a new transformation context that is processed independently and may therefore produce a separate destination record.
-
-The primary source record loaded by the primary source remains available in every generated transformation context.
-
-Only **one** expansion data source may be defined per source. Currently, the ETL engine supports the following expansion data source types:
-
-- **expansionQueryDataSource** – Expands the primary source record using the result of a SQL query.
-- **expansionTableDataSource** – Expands the primary source record using records from another database table.
-
-### Difference from the extra data sources
-
-The distinction between **extra** data sources and **expansion** data sources is fundamental:
-
-**Extra data sources** (such as **extraQueryDataSource**, **extraTableDataSource**, **extraJsonDataSource**, and **extraObjectDataSource**) are intended to **enrich** the current transformation context. They provide additional information for the current source record but **never change the number of transformation contexts**. Regardless of how much data they retrieve, they always contribute to the transformation of the same destination record.
-
-In contrast, an **expansion** data source is intended to **expand** the transformation. Instead of enriching the current context, it generates one transformation context for each record it returns. Consequently, a single primary source record may produce multiple destination records.
-
-The following diagram illustrates the difference:
+Unlike the **extra*** data sources, which enrich the current transformation context without changing the number of records being transformed, an expansion may return many records. Each returned record creates a new transformation context that is processed independently and may therefore produce a separate destination record. The source record remains available in every generated context, and each context may still be enriched by the **extra*** data sources.
 
 ```
-Primary Source Record
+Source record
         │
-        ├──────────────► extraDataSource
+        ├──────────────► extra*DataSource
         │                    │
         │                    ▼
         │            One enriched transformation context
         │
-        └──────────────► expansionDataSource
+        └──────────────► expansion
                              │
-                             ├────────► Transformation Context #1
-                             ├────────► Transformation Context #2
-                             └────────► Transformation Context #N
+                             ├────────► Transformation context #1
+                             ├────────► Transformation context #2
+                             └────────► Transformation context #N
 ```
 
-### Example
+If the expansion returns no record, the source record produces no transformation context (a warning is logged unless `doNotWarnOnNoDstObjectFound` is set).
+
+### Configuration
+
+`source.expansion` is configured exactly like a source: a connector, a resource and one record model (`tableDataSource`, `jsonDataSource` or `csvDataSource`). Any record model supported by the source is supported by the expansion, and the expansion does not need to use the same connector type as the source (for example, a CSV source may be expanded with a JDBC table, or a JDBC source with a JSON file).
+
+| `expansion` property | Meaning |
+|---|---|
+| `connector` | Endpoint ID. When omitted, the connector of the source is used. |
+| `resource`, `name`, `alias`, `connectorProperties`, `layout`, `recordPath` | Resource identity, as in the source. |
+| `tableDataSource` / `jsonDataSource` / `csvDataSource` | The record model of the expansion. |
+| `joinFields` | List of `{ "field", "sourceField" }`. An expansion record belongs to a source record when, for every join field, its `field` is equal to the `sourceField` of the source record. |
+
+Only one expansion may be defined per source. The expansion cannot declare **extra*** data sources nor another expansion; the transformation context it creates is enriched by the **extra*** data sources of the source.
+
+The name (or alias) of the expansion record model identifies the expansion records in mappings, exactly like any other data source.
+
+### How the related records are found
+
+- **JDBC expansion (`tableDataSource`)**: queried once for each source record, through a connection of the expansion connector. Each join field becomes a condition of the query (`<expansion alias>.<field> = <value of sourceField>`). The `extraConditionForExtract` of the table may also use `@field` placeholders, which are resolved from the source record (and from the other objects available in the transformation context), so relationships more complex than equality can be expressed in SQL.
+- **File expansion (`jsonDataSource` / `csvDataSource`)**: the file is read once and its records are indexed by the join fields; each source record receives the records whose join fields match. Values are compared as text (integral numbers are compared without decimals). Without `joinFields`, every record of the file is used for every source record.
+
+### Examples
+
+JDBC table expanding a JDBC source:
 
 ```
 {
-  "tableDataSource": {
-    "tableName": "patient",
-    "alias": "patient_main_src_ds",
-    "expansionQueryDataSource": {
-      "name": "patient_encounter_src_ds",
-      "query": "select encounter_id, encounter_type, encounter_datetime from encounter e where e.patient_id = patient_main_src_ds.patient_id"
+  "source": {
+    "connector": "migr-src",
+    "tableDataSource": {
+      "tableName": "patient",
+      "alias": "patient_src_ds"
+    },
+    "expansion": {
+      "tableDataSource": {
+        "tableName": "encounter",
+        "alias": "encounter_src_ds",
+        "extraConditionForExtract": "encounter_src_ds.voided = 0"
+      },
+      "joinFields": [
+        { "field": "patient_id", "sourceField": "patient_id" }
+      ]
     }
   }
 }
 ```
 
-In this example, each **patient** record loaded by the primary source becomes the primary transformation context.
+Each **patient** record becomes one transformation context per non-voided **encounter** of that patient. If a patient has three encounters, the ETL engine generates three independent transformation contexts, each containing the patient record and one encounter record.
 
-The **expansionQueryDataSource** retrieves all encounters belonging to the current patient. Each encounter returned by the query generates a new transformation context containing:
+CSV file expanding a CSV source:
 
-- the original **patient** source record; and
-- the corresponding **encounter** record.
-
-If a patient has three encounters, the ETL engine will generate three independent transformation contexts and execute the configured ETL logic separately for each one.
-
-Each generated context may still be enriched by the existing **extra*** data sources before the destination transformation takes place.
+```
+{
+  "source": {
+    "connector": "files",
+    "resource": { "name": "patients.csv" },
+    "csvDataSource": {
+      "name": "patient",
+      "hasHeader": true,
+      "fields": [ { "name": "code" }, { "name": "name" } ]
+    },
+    "expansion": {
+      "resource": { "name": "visits.csv" },
+      "csvDataSource": {
+        "name": "visit",
+        "hasHeader": true,
+        "fields": [ { "name": "patient_code" }, { "name": "visit_date" } ]
+      },
+      "joinFields": [
+        { "field": "patient_code", "sourceField": "code" }
+      ]
+    }
+  }
+}
+```
 
 ## Additional data sources (`extra*DataSource`)
 

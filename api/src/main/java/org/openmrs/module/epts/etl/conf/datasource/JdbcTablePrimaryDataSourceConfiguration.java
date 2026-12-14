@@ -17,7 +17,6 @@ import org.openmrs.module.epts.etl.conf.interfaces.DataSourceSide;
 import org.openmrs.module.epts.etl.conf.interfaces.EtlAdditionalDataSource;
 import org.openmrs.module.epts.etl.conf.interfaces.EtlDataConfiguration;
 import org.openmrs.module.epts.etl.conf.interfaces.EtlDataSource;
-import org.openmrs.module.epts.etl.conf.interfaces.EtlExpansionDataSource;
 import org.openmrs.module.epts.etl.conf.interfaces.EtlItemConfigurationComponent;
 import org.openmrs.module.epts.etl.conf.interfaces.EtlSrcConf;
 import org.openmrs.module.epts.etl.conf.interfaces.EtlTransformTarget;
@@ -108,10 +107,6 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 	 * </p>
 	 */
 	private Boolean trackProcessingState;
-
-	private ExpansionQueryDataSource expansionQueryDataSource;
-
-	private ExpansionTableDataSource expansionTableDataSource;
 
 	private ActionOnEtlIssue missingRequiredObjectBehavior;
 
@@ -212,22 +207,6 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 		this.trackProcessingState = trackProcessingState;
 	}
 
-	public ExpansionQueryDataSource getExpansionQueryDataSource() {
-		return this.expansionQueryDataSource;
-	}
-
-	public void setExpansionQueryDataSource(ExpansionQueryDataSource expansionQueryDataSource) {
-		this.expansionQueryDataSource = expansionQueryDataSource;
-	}
-
-	public ExpansionTableDataSource getExpansionTableDataSource() {
-		return this.expansionTableDataSource;
-	}
-
-	public void setExpansionTableDataSource(ExpansionTableDataSource expansionTableDataSource) {
-		this.expansionTableDataSource = expansionTableDataSource;
-	}
-
 	public ActionOnEtlIssue getMissingRequiredObjectBehavior() {
 		return this.missingRequiredObjectBehavior;
 	}
@@ -262,11 +241,6 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 	@Override
 	public void setAlias(String alias) {
 		super.setTableAlias(alias);
-	}
-
-	public EtlExpansionDataSource getExpansionDataSource() {
-		return this.getExpansionQueryDataSource() != null ? this.getExpansionQueryDataSource()
-				: this.getExpansionTableDataSource();
 	}
 
 	public List<JsonDataSource> getExtraJsonDataSource() {
@@ -426,10 +400,6 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 		return isTrue(this.getLimitToOneResult());
 	}
 
-	public boolean hasExpansionDs() {
-		return this.getExpansionDataSource() != null;
-	}
-
 	public void init(EtlItemConfiguration relatedItemConf, Connection srcConn, Connection dstConn) throws DBException {
 
 		if (super.isInitialized()) {
@@ -442,22 +412,11 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 
 		super.init(this.getParentConf(), this.getParentConf().getRelatedEtlSchemaObject(), srcConn, dstConn);
 
-		if (this.hasExpansionDs()) {
-			this.getExpansionDataSource().setParentConf(this);
-		}
-
 		if (this.hasAlias()) {
 			this.setUsingManualDefinedAlias(true);
 			this.getRelatedEtlConf().tryToAddToBusyTableAliasName(this.getTableAlias());
 		} else {
 			this.tryToGenerateTableAlias(this.getRelatedEtlConf());
-		}
-
-		if (this.getExpansionQueryDataSource() != null && this.getExpansionTableDataSource() != null) {
-			throw new EtlConfException(
-					"Invalid tableDataSource configuration. Only one expansion data source may be configured. "
-							+ "Choose either 'expansionQueryDataSource' or 'expansionTableDataSource', "
-							+ "but not both.");
 		}
 
 		this.setInitialized(true);

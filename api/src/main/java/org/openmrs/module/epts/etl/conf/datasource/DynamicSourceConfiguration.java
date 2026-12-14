@@ -76,6 +76,10 @@ public class DynamicSourceConfiguration extends EtlSourceConfiguration {
 		if (this.hasAdditionalDataSource()) {
 			throw new EtlConfException(owner + " does not support extra data sources");
 		}
+
+		if (this.hasExpansion()) {
+			throw new EtlConfException(owner + " does not support an expansion");
+		}
 	}
 
 	/**
