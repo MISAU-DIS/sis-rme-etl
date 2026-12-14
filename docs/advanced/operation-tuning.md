@@ -54,18 +54,18 @@ By default the total of records of an ETL item (`total_records` on
 `table_operation_progress_info`) is calculated only from the main extraction
 query (main table, `auxExtractTable`, `extraConditionForExtract`). Records
 later discarded by a required extra data source, or by the `applyCondition`
-of the destinations, are still counted. Set `extraDataSourcesCountMode` on the
-operation to change that:
+of the destinations, are still counted. Set `extraDataSourcesCountMode` at the
+root of the ETL configuration to change that for the whole process:
 
 ```json
 {
-  "identifier": "etl_migration",
-  "operationType": "ETL",
-  "extraDataSourcesCountMode": "${extraDataSourcesCountMode}"
+  "originAppLocationCode": "${locationName}",
+  "extraDataSourcesCountMode": "${extraDataSourcesCountMode}",
+  "operations": []
 }
 ```
 
-- `IGNORE` (default): current behavior, only the main query is counted;
+- `IGNORE` (default): only the main query is counted;
 - `SQL`: each required extra data source that can be translated to SQL is added
   to the count query as an `EXISTS` condition. Supported:
   `extraTableDataSource` with join fields (no `@` parameters on the
@@ -83,8 +83,19 @@ operation to change that:
   `totalCountStrategy` `COUNT_ONCE`. Only supported by the ETL processor; other
   operations fall back to `SQL`.
 
-An ETL item may override the operation value with its own
-`extraDataSourcesCountMode`. The mode is also used to count the new records
+An operation may override the configuration value with its own
+`extraDataSourcesCountMode`, and an ETL item may override the operation value:
+
+```json
+{
+  "identifier": "etl_migration",
+  "operationType": "ETL",
+  "extraDataSourcesCountMode": "SQL"
+}
+```
+
+The item value wins over the operation value, which wins over the configuration
+value; when none is set, `IGNORE` is used. The mode is also used to count the new records
 added by `resumeFinishedOnNewRecords`.
 
 In the OpenMRS module the value comes from the global property

@@ -48,10 +48,25 @@ public enum ExtraDataSourcesCountMode {
 	public static ExtraDataSourcesCountMode resolve(ExtraDataSourcesCountMode itemMode,
 			ExtraDataSourcesCountMode operationMode) {
 
+		return resolve(itemMode, operationMode, null);
+	}
+
+	/**
+	 * Resolves the effective mode: the item value overrides the operation value,
+	 * which overrides the configuration (process) value. Defaults to
+	 * {@link #IGNORE}.
+	 */
+	public static ExtraDataSourcesCountMode resolve(ExtraDataSourcesCountMode itemMode,
+			ExtraDataSourcesCountMode operationMode, ExtraDataSourcesCountMode configurationMode) {
+
 		if (itemMode != null) {
 			return itemMode;
 		}
 
-		return operationMode != null ? operationMode : IGNORE;
+		if (operationMode != null) {
+			return operationMode;
+		}
+
+		return configurationMode != null ? configurationMode : IGNORE;
 	}
 }

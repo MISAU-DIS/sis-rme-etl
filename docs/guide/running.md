@@ -60,7 +60,7 @@ them are placeholders used by the SIS-RME migration and synchronization configur
 | `eptsetl.hivDestinationLocationId` | `DESTINATION_LOCATION_ID` | Destination location ID for HIV data. |
 | `eptsetl.ignoreAllStartupScripts` | `false` | EPTS ETL ignore startup scripts. |
 | `eptsetl.migrSrcStartupScripts` | `migr/src/metadata_mapping.sql;migr/src/sesp_sisrme_drug.sql` | Startup scripts (separated by ;) executed on the migration source database. |
-| `eptsetl.migrDstStartupScripts` | `migr/dst/prepare_schema.sql` | Startup scripts (separated by ;) executed on the migration destination database. |
+| `eptsetl.migrDstStartupScripts` | `migr/dst/prepare_schema.sql;migr/dst/ensure_default_admin.sql` | Startup scripts (separated by ;) executed on the migration destination database. |
 | `eptsetl.syncSrcStartupScripts` | `sync/src/metadata_mapping.sql;sync/src/sync_data_structure.sql` | Startup scripts (separated by ;) executed on the sync source database. |
 | `eptsetl.includedPatientExtraCondition` | `true` | Enable additional patient extraction conditions. |
 | `eptsetl.encounterToMigrateCondition` | `not exists` | Operator applied to sesp_sisrme_encounter_to_migrate on the encounter extraction conditions: exists migrates only the listed encounters (initial central migration); not exists migrates the remaining ones (local health facility server). |
@@ -109,6 +109,7 @@ them are placeholders used by the SIS-RME migration and synchronization configur
 | `eptsetl.disableDataModelGeneration` | `true` | Disable automatic data model generation. |
 | `eptsetl.disableMultithreadingSearch` | `false` | Disable multithreading during data search. |
 | `eptsetl.resumeFinishedOnNewRecords` | `false` | When true, an ETL item already finished is reopened on the next start if its source has records beyond the saved max record id, and only those new records are processed. Ignored when mustRestartInTheEnd is true. |
+| `eptsetl.extraDataSourcesCountMode` | `IGNORE` | Defines whether the extra data sources (and the destinations applyCondition) are considered when the total of records of each ETL item is calculated: IGNORE (only the main extraction query is counted), SQL (required extra data sources translatable to SQL are added to the count query) or EVALUATE (each candidate record is evaluated as on the transformation). Set at the root of the ETL configuration; can be overridden per operation and per ETL item. |
 | `eptsetl.quickStatusCheck` | `false` | When true, the finished status of each ETL item is read from its file under the process status "threads" folder instead of querying table_operation_progress_info. Items not finished on file are still loaded from the database. At process level, a process whose status file has a finish time is skipped without building its operations. |
 | `eptsetl.introMode` | `false` | Intro mode for configuration sweep tests: each ETL item is finished as soon as introModePercentage of its records are processed, even if records remain. Turn it off to complete them later. |
 | `eptsetl.introModePercentage` | `10` | Percentage (1 to 100) of the records of each ETL item processed in intro mode. |

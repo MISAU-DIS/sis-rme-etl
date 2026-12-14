@@ -201,6 +201,16 @@ Example:
 
 In this example, any default record created by the ETL process will be marked as voided or retired, ensuring that it is not interpreted as valid production data.
 
+### Recursive relationships between default records
+
+Some tables reference each other, or themselves, through mandatory foreign keys (for example `person.creator` references `users`, `users.person_id` references `person` and `users.creator` references `users`). When the destination has no record in these tables, the ETL engine generates the default records of the whole cycle at once, on the destination connection:
+
+1. While the default record of a table is being generated, a reference to a table whose default record is still being generated (including the table itself) receives a provisional value (`0`), and the foreign key checks of the session are disabled (`SET FOREIGN_KEY_CHECKS = 0`).
+2. As soon as the referenced default record is saved, the provisional values are replaced by its key (`UPDATE`).
+3. When the outermost generation ends, the foreign key checks are restored to their previous value.
+
+The generation of default records is serialized across threads. This automatic resolution requires a MySQL destination and tables with a simple primary key; otherwise the ETL stops with an error asking for the default records to be created manually. A destination that already contains at least one record in these tables (e.g. the OpenMRS `admin` user and its person) never goes through this path, because any existing record is used as the default.
+
 ## Include fragments
 
 Include fragments allows external configuration fragments to be included at the point where they are declared.

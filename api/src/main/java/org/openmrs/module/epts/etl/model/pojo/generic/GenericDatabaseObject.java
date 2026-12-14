@@ -18,6 +18,7 @@ import org.openmrs.module.epts.etl.conf.destination.EtlDestinationConfiguration;
 import org.openmrs.module.epts.etl.exceptions.EtlExceptionImpl;
 import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
 import org.openmrs.module.epts.etl.exceptions.MissingFieldException;
+import org.openmrs.module.epts.etl.model.DefaultObjectGenerationContext;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
 import org.openmrs.module.epts.etl.model.Field;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
@@ -226,31 +227,15 @@ public class GenericDatabaseObject extends AbstractDatabaseObject {
 		}
 
 		if (defaultParent == null) {
-			defaultParent = this.generateDefaultParent(conf, parent, srcConn, dstConn);
+
+			if (DefaultObjectGenerationContext.tryToDeferRecursiveParent(this, parent)) {
+				return;
+			}
+
+			defaultParent = parent.generateAndSaveDefaultObject(srcConn, dstConn);
 		}
 
 		this.changeParentValue(parent, defaultParent);
-	}
-
-	private EtlDatabaseObject generateDefaultParent(TableConfiguration conf, ParentTable parent, Connection srcConn,
-			Connection dstConn) throws DBException {
-
-		try {
-			EtlDatabaseObject defaultParent = conf.getEtlRecordClass().getDeclaredConstructor().newInstance();
-
-			defaultParent.setRelatedConfiguration(parent);
-
-			if (defaultParent.checkIfAllRelationshipCanBeresolved(conf, dstConn)) {
-				return parent.generateAndSaveDefaultObject(srcConn, dstConn);
-			}
-
-			throw new ForbiddenOperationException("There are recursive relationships between " + conf.getTableName()
-					+ " and " + parent.getTableName() + " which cannot be automatically resolved. "
-					+ "Please manually create default dstRecord for one of these tables using id '-1'.");
-
-		} catch (ReflectiveOperationException e) {
-			throw new EtlExceptionImpl(e);
-		}
 	}
 
 	@Override

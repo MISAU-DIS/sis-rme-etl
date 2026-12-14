@@ -115,7 +115,8 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 
 	/**
 	 * Overrides {@link EtlOperationConfig#getExtraDataSourcesCountMode()} for this
-	 * item. Null means the operation level value is used.
+	 * item. Null means the operation level value (or, when also null, the
+	 * configuration level value) is used.
 	 */
 	private ExtraDataSourcesCountMode extraDataSourcesCountMode;
 
@@ -359,8 +360,11 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 	 *         the given operation
 	 */
 	public ExtraDataSourcesCountMode resolveExtraDataSourcesCountMode(EtlOperationConfig operationConfig) {
+		EtlConfiguration etlConf = this.getRelatedEtlConf();
+
 		return ExtraDataSourcesCountMode.resolve(this.getExtraDataSourcesCountMode(),
-				operationConfig != null ? operationConfig.getExtraDataSourcesCountMode() : null);
+				operationConfig != null ? operationConfig.getExtraDataSourcesCountMode() : null,
+				etlConf != null ? etlConf.getExtraDataSourcesCountMode() : null);
 	}
 
 	public Boolean createDstTableIfNotExists() {

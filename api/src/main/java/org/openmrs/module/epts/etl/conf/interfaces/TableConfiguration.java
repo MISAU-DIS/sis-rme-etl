@@ -44,6 +44,7 @@ import org.openmrs.module.epts.etl.exceptions.FieldAvaliableInMultipleDataSource
 import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
 import org.openmrs.module.epts.etl.exceptions.InvalidDataSourceOnFieldDefifitionException;
 import org.openmrs.module.epts.etl.exceptions.MissingJoiningElementsException;
+import org.openmrs.module.epts.etl.model.DefaultObjectGenerationContext;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
 import org.openmrs.module.epts.etl.model.Field;
 import org.openmrs.module.epts.etl.model.base.BaseDAO;
@@ -602,10 +603,15 @@ public interface TableConfiguration extends EtlDataSource {
 		return this.getManualMapPrimaryKeyOnField() != null;
 	}
 
+	/**
+	 * Returns the default object of this table on the destination, generating and saving it if it
+	 * does not exist. Recursive relationships between the default objects (e.g. person <-> users or
+	 * users.creator -> users) are resolved through {@link DefaultObjectGenerationContext}.
+	 */
 	@SuppressWarnings("deprecation")
 	default EtlDatabaseObject generateAndSaveDefaultObject(Connection srcConn, Connection dstConn) throws DBException {
 
-		synchronized (this) {
+		synchronized (DefaultObjectGenerationContext.LOCK) {
 
 			try {
 
@@ -622,26 +628,37 @@ public interface TableConfiguration extends EtlDataSource {
 					return defaultObject;
 				} else {
 					EtlConfigurationTableConf defaultGeneratedObjectKeyTabConf;
+					DefaultObjectGenerationContext generationContext;
 
-					defaultObject = dst.createRecordInstance();
-
-					defaultObject.loadWithDefaultValues(srcConn, dstConn);
-
-					if (dst.useManualGeneratedObjectId() && !dst.getRelatedEtlConf().isDoNotTransformsPrimaryKeys()) {
-						defaultObject.loadObjectIdData();
-						defaultObject.getObjectId().asSimpleKey().setValue(dst.getPrimaryKeyInitialIncrementValue());
-					}
+					generationContext = DefaultObjectGenerationContext.begin(dst, dstConn);
 
 					try {
-						defaultObject.save(dst, dstConn);
-					} catch (DBException e) {
+						defaultObject = dst.createRecordInstance();
 
-						if (!e.isDuplicatePrimaryOrUniqueKeyException()) {
-							throw e;
+						generationContext.attachRecord(defaultObject);
+
+						defaultObject.loadWithDefaultValues(srcConn, dstConn);
+
+						if (dst.useManualGeneratedObjectId() && !dst.getRelatedEtlConf().isDoNotTransformsPrimaryKeys()) {
+							defaultObject.loadObjectIdData();
+							defaultObject.getObjectId().asSimpleKey().setValue(dst.getPrimaryKeyInitialIncrementValue());
 						}
-					}
 
-					defaultObject = dst.getDefaultObject(dstConn);
+						try {
+							defaultObject.save(dst, dstConn);
+						} catch (DBException e) {
+
+							if (!e.isDuplicatePrimaryOrUniqueKeyException()) {
+								throw e;
+							}
+						}
+
+						defaultObject = dst.getDefaultObject(dstConn);
+
+						generationContext.complete(defaultObject);
+					} finally {
+						generationContext.end();
+					}
 
 					defaultGeneratedObjectKeyTabConf = this.getRelatedEtlConf().getDefaultGeneratedObjectKeyTabConf();
 

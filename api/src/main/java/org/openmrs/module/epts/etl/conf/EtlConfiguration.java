@@ -32,6 +32,7 @@ import org.openmrs.module.epts.etl.conf.types.ActionOnEtlIssue;
 import org.openmrs.module.epts.etl.conf.types.AutoIncrementHandlingType;
 import org.openmrs.module.epts.etl.conf.types.EtlOperationType;
 import org.openmrs.module.epts.etl.conf.types.EtlSide;
+import org.openmrs.module.epts.etl.conf.types.ExtraDataSourcesCountMode;
 import org.openmrs.module.epts.etl.conf.types.RelationshipResolutionStrategy;
 import org.openmrs.module.epts.etl.connector.ConnectorEndpoint;
 import org.openmrs.module.epts.etl.connector.ConnectorResource;
@@ -299,6 +300,14 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 	 * operations, so none of its items is checked.
 	 */
 	private Boolean quickStatusCheck;
+
+	/**
+	 * Defines, for the whole process, whether the extra data sources (and the
+	 * destinations applyCondition) are considered when the total of records is
+	 * calculated. See {@link ExtraDataSourcesCountMode}. Can be overridden per
+	 * operation and per etl item.
+	 */
+	private ExtraDataSourcesCountMode extraDataSourcesCountMode;
 
 	/**
 	 * Intro mode, for configuration sweep tests: each ETL item is finished as soon
@@ -879,6 +888,14 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 
 	public void setQuickStatusCheck(Boolean quickStatusCheck) {
 		this.quickStatusCheck = quickStatusCheck;
+	}
+
+	public ExtraDataSourcesCountMode getExtraDataSourcesCountMode() {
+		return this.extraDataSourcesCountMode;
+	}
+
+	public void setExtraDataSourcesCountMode(ExtraDataSourcesCountMode extraDataSourcesCountMode) {
+		this.extraDataSourcesCountMode = extraDataSourcesCountMode;
 	}
 
 	public Boolean getIntroMode() {

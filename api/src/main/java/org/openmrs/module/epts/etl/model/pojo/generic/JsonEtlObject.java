@@ -12,6 +12,7 @@ import org.openmrs.module.epts.etl.conf.interfaces.ParentTable;
 import org.openmrs.module.epts.etl.conf.interfaces.TableConfiguration;
 import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
 import org.openmrs.module.epts.etl.exceptions.MissingFieldException;
+import org.openmrs.module.epts.etl.model.DefaultObjectGenerationContext;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
 import org.openmrs.module.epts.etl.model.Field;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
@@ -208,20 +209,11 @@ public class JsonEtlObject extends AbstractDatabaseObject {
 
 					if (defaultParent == null) {
 
-						try {
-							defaultParent = conf.getEtlRecordClass().newInstance();
-							defaultParent.setRelatedConfiguration(p);
-
-							if (defaultParent.checkIfAllRelationshipCanBeresolved(conf, dstConn)) {
-								defaultParent = p.generateAndSaveDefaultObject(srcConn, dstConn);
-							} else {
-								throw new ForbiddenOperationException("There are recursive relationship between "
-										+ conf.getTableName() + " and " + p.getTableName()
-										+ " which cannot automatically resolved...! Please manual create default dstRecord for one of thise table using id '-1'");
-							}
-						} catch (InstantiationException | IllegalAccessException e) {
-							throw new RuntimeException(e);
+						if (DefaultObjectGenerationContext.tryToDeferRecursiveParent(this, p)) {
+							continue;
 						}
+
+						defaultParent = p.generateAndSaveDefaultObject(srcConn, dstConn);
 					}
 
 					this.changeParentValue(p, defaultParent);
