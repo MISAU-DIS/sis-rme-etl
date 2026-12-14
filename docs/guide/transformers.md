@@ -324,21 +324,22 @@ The **FUNCTION_TRANSFORMER** should be used only for small and generic utility o
 FAST_SQL_TRANSFORMER(sqlQuery)
 ```
 
-or **FAST_SQL_TRANSFORMER(query:sqlQuery, queryConnection:SOURCE|DESTINATION)** retrieves the field value by executing a SQL query. The query must return at least one column. The transformer uses the first column of the first row as the destination field value. If the query returns no rows or the resulting value is null, the transformer will:
+or **FAST_SQL_TRANSFORMER(query:sqlQuery, connector:connectorId)** retrieves the field value by executing a SQL query. The query must return at least one column. The transformer uses the first column of the first row as the destination field value. If the query returns no rows or the resulting value is null, the transformer will:
 
 - apply the destination field default value if defined, or
 - raise an ETL transformation exception otherwise.
 
-The optional `queryConnection` parameter selects which connection executes the query.
+The optional `connector` parameter names the connector, declared in `connectors`, on which the query runs. It must be a JDBC connector. When it is omitted, including when the SQL query is supplied as the only argument, the query runs on the connector of the record being transformed if that connector is JDBC, and on the `defaultSourceConnector` otherwise.
 
-- `SOURCE` uses the source connection. This is the default when the parameter is omitted, including when the SQL query is supplied as the only argument.
-- `DESTINATION` uses the destination connection.
+The connection is shared with the batch being processed: when the connector is the one of the record being transformed, the record's own connection is used; otherwise one connection to that connector is opened for the batch and closed with it.
 
-To run the query on the destination connection, use the named `query` parameter together with `queryConnection`.
+To run the query on another connector, use the named `query` parameter together with `connector`.
 
 ```text
-FAST_SQL_TRANSFORMER(query:select name from location where location_id = 25, queryConnection:DESTINATION)
+FAST_SQL_TRANSFORMER(query:select name from location where location_id = 25, connector:jdbc-dst-connector)
 ```
+
+Other optional parameters: `name` (a name for the query, used in logs and errors), `onNullTransformedValue` and `onMultipleSrcObjectsFound`.
 
 ## COALESCE_TRANSFORMER
 
@@ -389,7 +390,7 @@ The destination field must be allowed to receive null values. If the field is no
 PARENT_ON_DEMAND_TRANSFORMER(parentTable,source_connector:connectorId,source_resource_name:resourceName,source_resource_alias:alias,parent_field_oin_datasource_object:srcField,on_demand_check_condition:conditionOrSqlFile,template:templateName,template_param_paramName:srcFieldOrValue,...,dstField₁:srcFieldOrValue₁,...,dstFieldₙ:srcFieldOrValueₙ, override_fields:field1,field2,...,skip_relationship_resolution_for_fields:field1,field2,...)
 ```
 
-Ensures that a related parent record exists in the destination table and returns its primary key as the transformed value. The transformer may resolve the parent from the source database, reuse an already existing parent previously created on demand in the destination database, or create the parent on demand when necessary. `source_connector` selects the JDBC connector used to inspect and read the parent source independently of the ETL item's primary source. `source_resource_name` defaults to `parentTable`. When `source_connector` is omitted, the ETL `defaultSourceConnector` is used. The generated destination resource keeps the connector of the principal destination and replaces only its resource name with `parentTable`.
+Ensures that a related parent record exists in the destination table and returns its primary key as the transformed value. The transformer may resolve the parent from the source database, reuse an already existing parent previously created on demand in the destination database, or create the parent on demand when necessary. `source_connector` selects the JDBC connector used to inspect and read the parent source independently of the ETL item's primary source. `source_resource_name` defaults to `parentTable`. When `source_connector` is omitted, the ETL `defaultSourceConnector` is used. The generated destination resource keeps the connector of the principal destination and replaces only its resource name with `parentTable`. The parent source is read on the connection of the record being transformed when `source_connector` points to the same database; otherwise one connection to that connector is opened for the batch and closed with it. The parent is looked up and created on the connection of the destination that the transformer belongs to.
 
 The transformer requires the parent table name and at least one of the following parameters:
 
@@ -495,6 +496,8 @@ UUID_ON_DEMAND_TRANSFORMER(table_name:tableName,lookup_condition:condition,skip_
 Retrieves the UUID of an existing destination record or generates a new UUID when no matching record is found.
 
 The transformer searches the specified **destination table** using the configured *lookup_condition*. If a matching record exists, the UUID of that record is returned. Otherwise, a new UUID is generated and returned.
+
+The lookup runs on the connection of the destination being written. Values that come from the source are read on the connection of the record being transformed when its connector is JDBC, and on the `defaultSourceConnector` otherwise.
 
 Because the lookup is always performed against the **destination database**, every value used in the *lookup_condition* must represent the corresponding value in the destination database. However, the ETL engine automatically attempts to resolve values originating from source data sources into their corresponding destination values before executing the lookup. If a referenced value requires relationship resolution and cannot be resolved, the transformer throws an exception. Fields listed in *skip_relationship_resolution_for_fields* bypass this resolution and retain their already transformed values.
 

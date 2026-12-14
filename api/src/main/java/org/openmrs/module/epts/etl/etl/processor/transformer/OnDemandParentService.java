@@ -8,13 +8,13 @@ import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 
+import org.openmrs.module.epts.etl.conf.EtlConfiguration;
 import org.openmrs.module.epts.etl.conf.interfaces.ParentTable;
 import org.openmrs.module.epts.etl.conf.interfaces.TableConfiguration;
 import org.openmrs.module.epts.etl.conf.interfaces.TransformableField;
 import org.openmrs.module.epts.etl.connector.capability.ConnectorRecordReader;
 import org.openmrs.module.epts.etl.connector.capability.ConnectorRecordWriter;
 import org.openmrs.module.epts.etl.connector.jdbc.JdbcConnectorRuntimeAdapters;
-import org.openmrs.module.epts.etl.engine.Engine;
 import org.openmrs.module.epts.etl.etl.processor.EtlProcessor;
 import org.openmrs.module.epts.etl.inconsistenceresolver.model.InconsistenceInfo;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
@@ -38,7 +38,7 @@ public final class OnDemandParentService {
 
 	public EtlDatabaseObject retrieveOrCreate(ParentOnDemandLoadTransformer transformer, EtlProcessor processor,
 			EtlDatabaseObject srcObject, EtlDatabaseObject transformedRecord,
-			List<EtlDatabaseObject> additionalSrcObjects, TransformableField field,
+			List<EtlDatabaseObject> additionalSrcObjects, TransformableField field, ConnectorRecordReader<?> mainReader,
 			ConnectorRecordReader<?> currentReader, ConnectorRecordWriter<?> currentWriter) throws DBException {
 
 		EtlDatabaseObject srcParent = null;
@@ -49,7 +49,7 @@ public final class OnDemandParentService {
 
 			try {
 				srcParent = transformer.resolveSrcParent(processor, srcObject, transformedRecord, additionalSrcObjects,
-						currentReader, currentWriter);
+						mainReader, currentReader, currentWriter);
 			} catch (InconsistentStateException e) {
 
 				ParentTable parentInfo = srcObject.getRelatedConfiguration().requireRelatedTableConf()
@@ -195,7 +195,7 @@ public final class OnDemandParentService {
 			throws DBException {
 
 		for (int attempt = 1; attempt <= MAX_TRANSACTION_ATTEMPTS; attempt++) {
-			IndependentConnections connections = this.openIndependentConnections(processor);
+			IndependentConnections connections = this.openIndependentConnections(transformer, processor);
 			boolean retry = false;
 
 			try {
@@ -265,7 +265,7 @@ public final class OnDemandParentService {
 			EtlProcessor processor, EtlDatabaseObject srcParent, EtlDatabaseObject srcObject,
 			EtlDatabaseObject transformedRecord, List<EtlDatabaseObject> additionalSrcObjects) throws DBException {
 
-		IndependentConnections connections = this.openIndependentConnections(processor);
+		IndependentConnections connections = this.openIndependentConnections(transformer, processor);
 
 		try {
 			EtlDatabaseObject parent = this.retrieveUsingConnectors(transformer, processor, srcParent, srcObject,
@@ -278,15 +278,17 @@ public final class OnDemandParentService {
 		}
 	}
 
-	private IndependentConnections openIndependentConnections(EtlProcessor processor) throws DBException {
-		Engine<EtlDatabaseObject> engine = (Engine<EtlDatabaseObject>) processor.getEngine();
+	private IndependentConnections openIndependentConnections(ParentOnDemandLoadTransformer transformer,
+			EtlProcessor processor) throws DBException {
+		EtlConfiguration etlConfiguration = transformer.getRelatedEtlTransformTarget().getRelatedEtlConf();
 		OpenConnection srcConn = null;
 
 		try {
 			OpenConnection dstConn;
 
-			srcConn = engine.getRelatedEtlConf().openSrcConn(processor);
-			dstConn = engine.tryToOpenDstConn(processor);
+			srcConn = etlConfiguration.openResolvedSourceConnectorConnection(
+					transformer.getOnDemandInfo().resolveSourceResource(), processor);
+			dstConn = transformer.getRelatedEtlTransformTarget().openConnection(processor);
 			return new IndependentConnections(srcConn, dstConn);
 		} catch (DBException e) {
 			OpenConnection.finalizeAllConnections(processor, srcConn);

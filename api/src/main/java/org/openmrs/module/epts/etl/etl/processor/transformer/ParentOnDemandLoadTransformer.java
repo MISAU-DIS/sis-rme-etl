@@ -291,23 +291,20 @@ public class ParentOnDemandLoadTransformer extends AbstractEtlFieldTransformer {
 			EtlDatabaseObject transformedRecord, List<EtlDatabaseObject> additionalSrcObjects, TransformableField field,
 			ConnectorRecordReader<?> reader, ConnectorRecordWriter<?> writer)
 			throws DBException, EtlTransformationException {
-		OpenConnection ownedSourceConnection = null;
+		List<OpenConnection> ownedConnections = new ArrayList<>();
 
 		super.traceTransformationInitialization(field);
 
 		try {
 			ConnectorResource onDemandSource = this.onDemandInfo.resolveSourceResource();
-			ConnectorRecordReader<?> onDemandReader = reader;
+			ConnectorRecordReader<?> onDemandReader;
 			EtlDatabaseObject dstParent;
 
-			if (reader.getResource() == null || reader.getResource().getEndpoint() != onDemandSource.getEndpoint()) {
-				ownedSourceConnection = this.getRelatedEtlTransformTarget().getRelatedEtlConf()
-						.openResolvedSourceConnectorConnection(onDemandSource, this.onDemandInfo);
-				onDemandReader = JdbcConnectorRuntimeAdapters.reader(ownedSourceConnection);
-			}
+			onDemandReader = TransformerConnectors.jdbcReader(onDemandSource, reader,
+					this.getRelatedEtlTransformTarget().getRelatedEtlConf(), this.onDemandInfo, ownedConnections);
 
 			dstParent = this.parentService.retrieveOrCreate(this, processor, srcObject, transformedRecord,
-					additionalSrcObjects, field, onDemandReader, writer);
+					additionalSrcObjects, field, reader, onDemandReader, writer);
 
 			if (dstParent == null) {
 
@@ -321,19 +318,29 @@ public class ParentOnDemandLoadTransformer extends AbstractEtlFieldTransformer {
 			return new FieldTransformingInfo(field, dstParent != null ? dstParent.getObjectId().asSimpleValue() : null,
 					dstParent != null ? (EtlDataSource) dstParent.getRelatedConfiguration() : null);
 		} finally {
-
-			if (ownedSourceConnection != null) {
-				ownedSourceConnection.markAsSuccessifullyTerminated();
-				ownedSourceConnection.finalizeConnection(this.onDemandInfo);
-			}
+			TransformerConnectors.close(ownedConnections, this.onDemandInfo);
 			super.traceTransformationFinalization(field);
 		}
 
 	}
 
+	/**
+	 * Resolves the source parent identified by the parentSourceIdMapping.
+	 *
+	 * @param processor the processor
+	 * @param srcObject the record being transformed
+	 * @param transformedRecord the transformed record
+	 * @param additionalSrcObjects the additional source records
+	 * @param mainReader the reader of the record being transformed, used by the parentSourceIdMapping
+	 * @param reader the reader of the on demand source, used to load the parent
+	 * @param writer the writer of the destination
+	 * @return the source parent or null
+	 * @throws EtlTransformationException on transformation errors
+	 * @throws DBException on database errors
+	 */
 	EtlDatabaseObject resolveSrcParent(EtlProcessor processor, EtlDatabaseObject srcObject,
 			EtlDatabaseObject transformedRecord, List<EtlDatabaseObject> additionalSrcObjects,
-			ConnectorRecordReader<?> reader, ConnectorRecordWriter<?> writer)
+			ConnectorRecordReader<?> mainReader, ConnectorRecordReader<?> reader, ConnectorRecordWriter<?> writer)
 			throws EtlTransformationException, DBException {
 
 		EtlDatabaseObject srcParent = null;
@@ -343,7 +350,7 @@ public class ParentOnDemandLoadTransformer extends AbstractEtlFieldTransformer {
 			FieldTransformingInfo fieldInfo = null;
 
 			fieldInfo = this.getParentSourceIdMapping().getTransformerInstance().transform(processor, srcObject,
-					transformedRecord, additionalSrcObjects, this.getParentSourceIdMapping(), reader, writer);
+					transformedRecord, additionalSrcObjects, this.getParentSourceIdMapping(), mainReader, writer);
 
 			if (fieldInfo != null && fieldInfo.getTransformedValue() != null) {
 				JdbcTablePrimaryDataSourceConfiguration srcConf = this.loadSrcConfForExistingSrcParentIfNeeded(reader,

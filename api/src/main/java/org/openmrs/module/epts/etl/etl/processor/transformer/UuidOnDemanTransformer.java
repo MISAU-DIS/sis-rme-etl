@@ -1,7 +1,7 @@
 package org.openmrs.module.epts.etl.etl.processor.transformer;
 
 import java.sql.Connection;
-import org.openmrs.module.epts.etl.conf.types.EtlSide;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -18,6 +18,8 @@ import org.openmrs.module.epts.etl.conf.destination.EtlDestinationConfiguration;
 import org.openmrs.module.epts.etl.conf.interfaces.EtlTransformTarget;
 import org.openmrs.module.epts.etl.conf.interfaces.TableConfiguration;
 import org.openmrs.module.epts.etl.conf.interfaces.TransformableField;
+import org.openmrs.module.epts.etl.conf.types.EtlSide;
+import org.openmrs.module.epts.etl.connector.capability.ConnectorRecordReader;
 import org.openmrs.module.epts.etl.etl.processor.EtlProcessor;
 import org.openmrs.module.epts.etl.exceptions.DatabaseResourceDoesNotExists;
 import org.openmrs.module.epts.etl.exceptions.EtlConfException;
@@ -264,14 +266,31 @@ public class UuidOnDemanTransformer extends AbstractEtlFieldTransformer {
 			org.openmrs.module.epts.etl.connector.capability.ConnectorRecordReader<?> reader,
 			org.openmrs.module.epts.etl.connector.capability.ConnectorRecordWriter<?> writer)
 			throws DBException, EtlTransformationException {
-		Connection srcConn = reader.unwrap(Connection.class);
-		Connection dstConn = writer.unwrap(Connection.class);
+		List<OpenConnection> ownedConnections;
+		ConnectorRecordReader<?> srcReader;
+		Connection srcConn;
+		Connection dstConn;
+
+		ownedConnections = new ArrayList<>();
+
+		/*
+		 * The lookup runs on the destination of the transformation target. The source connection is only
+		 * used to resolve relationships: when the record does not come from a JDBC source, the default
+		 * source connector is used.
+		 */
+		srcReader = TransformerConnectors.isJdbc(reader) ? reader
+				: TransformerConnectors.jdbcReader(
+						TransformerConnectors.jdbcResource(super.getRelatedEtlConf(), null, this.getTable(),
+								super.getTransformerDsc()),
+						reader, super.getRelatedEtlConf(), this, ownedConnections);
+		srcConn = srcReader.unwrap(Connection.class);
+		dstConn = writer.unwrap(Connection.class);
 
 		super.traceTransformationInitialization(field);
 
 		try {
-			String uuid = this.retrieveExistingOnDemandUuid(processor, srcObject, additionalSrcObjects, reader, writer,
-					srcConn, dstConn);
+			String uuid = this.retrieveExistingOnDemandUuid(processor, srcObject, additionalSrcObjects, srcReader,
+					writer, srcConn, dstConn);
 
 			if (uuid == null) {
 				uuid = UUID.randomUUID().toString();
@@ -281,6 +300,7 @@ public class UuidOnDemanTransformer extends AbstractEtlFieldTransformer {
 		} catch (Exception e) {
 			throw new EtlConfException("Error happened while processing transformer " + this, e);
 		} finally {
+			TransformerConnectors.close(ownedConnections, this);
 			super.traceTransformationFinalization(field);
 		}
 
@@ -320,7 +340,7 @@ public class UuidOnDemanTransformer extends AbstractEtlFieldTransformer {
 							srcConn);
 
 					this.defaultSrcConf.setTableAlias(defaultTable.getTableName() + "_for_on_demand_uuid_within_"
-							+ itemConf.requireJdbcPrimaryDataSource().getTableAlias());
+							+ itemConf.getPrimaryDataSource().getAlias());
 
 					this.defaultSrcConf.setDoNotLoadJoiningFields(true);
 
