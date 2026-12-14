@@ -56,14 +56,22 @@ site:
 ```json
 "dynamicSrcConf": {
   "connector": "control-files",
-  "resource": { "name": "sites.csv" },
+  "resource": {
+    "name": "sites.csv"
+  },
   "csvDataSource": {
     "name": "sites",
     "hasHeader": true,
     "fields": [
-      { "name": "site_code" },
-      { "name": "db_host" },
-      { "name": "db_name" }
+      {
+        "name": "site_code"
+      },
+      {
+        "name": "db_host"
+      },
+      {
+        "name": "db_name"
+      }
     ]
   }
 }
@@ -104,7 +112,9 @@ Avoid naming a field of the dynamic source like a parameter, since the field win
 ```json
 {
   "source": {
-    "tableDataSource": { "tableName": "@table_name" }
+    "tableDataSource": {
+      "tableName": "@table_name"
+    }
   },
   "destinations": [ ... ],
   "etlItemSrcConf": {

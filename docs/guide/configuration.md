@@ -188,14 +188,14 @@ Example:
 
 ```
 {
-   "defaultFieldValues":{
-      "voided":1,
-      "date_voided":"1975-01-01",
-      "void_reason":"Default Record",
-      "retired":1,
-      "date_retired":"1975-01-01",
-      "retire_reason":"Default Record"
-   }
+  "defaultFieldValues": {
+    "voided": 1,
+    "date_voided": "1975-01-01",
+    "void_reason": "Default Record",
+    "retired": 1,
+    "date_retired": "1975-01-01",
+    "retire_reason": "Default Record"
+  }
 }
 ```
 
@@ -215,27 +215,27 @@ Example:
 
 ```
 {
-   "etlConfDir":"/opt/etl/config",
-   "etlItemConfiguration":[
-      {
-         "source":{
-            "tableDataSource":{
-               "tableName":"my_favorite_tab"
-            }
-         },
-         "destinations":[
-            {
-               "name":"main_dst_tab"
-            }
-         ],
-         "include":[
-            {
-               "target":"childItemConf",
-               "srcPath":"sync-child/core/*.json, sync-child/extensions/*.json, sync-child/custom.json"
-            }
-         ]
-      }
-   ]
+  "etlConfDir": "/opt/etl/config",
+  "etlItemConfiguration": [
+    {
+      "source": {
+        "tableDataSource": {
+          "tableName": "my_favorite_tab"
+        }
+      },
+      "destinations": [
+        {
+          "name": "main_dst_tab"
+        }
+      ],
+      "include": [
+        {
+          "target": "childItemConf",
+          "srcPath": "sync-child/core/*.json, sync-child/extensions/*.json, sync-child/custom.json"
+        }
+      ]
+    }
+  ]
 }
 ```
 

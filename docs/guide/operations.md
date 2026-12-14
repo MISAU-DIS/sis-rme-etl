@@ -11,7 +11,10 @@ in `EtlConfiguration.operations` and run in the declared order; an operation may
       "operationType": "ETL",
       "processingBatch": 1000,
       "parallelProcessingStrategy": "RESULT_PARTITIONING",
-      "etlItemConfigCodeWhiteList": ["patient", "encounter"]
+      "etlItemConfigCodeWhiteList": [
+        "patient",
+        "encounter"
+      ]
     }
   ]
 }
@@ -43,8 +46,14 @@ and references are validated before execution.
   ```json
   {
     "operationType": "ETL",
-    "etlItemConfigCodeWhiteList": ["patient", "encounter", "observation"],
-    "etlItemConfigCodeBlackList": ["observation"]
+    "etlItemConfigCodeWhiteList": [
+      "patient",
+      "encounter",
+      "observation"
+    ],
+    "etlItemConfigCodeBlackList": [
+      "observation"
+    ]
   }
   ```
 - *processingBatch*: Specifies the number of records to be processed per batch. If not provided, a default value of 1000 is used.

@@ -163,9 +163,9 @@ In this example, if `person_name_src_ds.family_name` resolves to `null`, it is r
 
 ```
 {
-"dstField":"display_name",
-"transformer":"STRING_TRANSFORMER(input:(person_name_src_ds.given_name).concat(FUNCTION_TRANSFORMER(type:SPACE)).concat(person_name_src_ds.family_name),null_operand_behavior:RETURN_NULL)",
-"nullValueBehavior":"IGNORE"
+  "dstField": "display_name",
+  "transformer": "STRING_TRANSFORMER(input:(person_name_src_ds.given_name).concat(FUNCTION_TRANSFORMER(type:SPACE)).concat(person_name_src_ds.family_name),null_operand_behavior:RETURN_NULL)",
+  "nullValueBehavior": "IGNORE"
 }
 ```
 
@@ -371,10 +371,10 @@ This transformer does not require any parameters and always returns `null` as th
 Example:
 
 ```
- {
-   "dstField":"date_stopped",
-   "transformer":"NULL_VALUE_TRANSFORMER()"
- }
+{
+  "dstField": "date_stopped",
+  "transformer": "NULL_VALUE_TRANSFORMER()"
+}
 ```
 
 In this example, the field *date_stopped* will be explicitly assigned `null`.

@@ -224,8 +224,12 @@ The following properties are declared on `source.tableDataSource`:
 
 ```json
 "source": {
-  "tableDataSource": { "tableName": "sync_msg" },
-  "processingPolicy": { "trackProcessingState": true }
+  "tableDataSource": {
+    "tableName": "sync_msg"
+  },
+  "processingPolicy": {
+    "trackProcessingState": true
+  }
 }
 ```
 
@@ -237,18 +241,19 @@ If the table already defines unique keys at the database level, this configurati
 
 When specified, the unique keys must follow the structure shown below.
 
-``` {
-   "tableDataSource":{
-      "uniqueKeys":[
-         {
-            "fields":[
-               {
-                  "name":""
-               }
-            ]
-         }
-      ]
-   }
+```json
+{
+  "tableDataSource": {
+    "uniqueKeys": [
+      {
+        "fields": [
+          {
+            "name": ""
+          }
+        ]
+      }
+    ]
+  }
 }
 ```
 
@@ -264,30 +269,30 @@ When explicitly defined, a parent configuration should follow the structure show
 
 ```
 {
-   "tableDataSource":{
-      "parents":[
-         {
-            "tableName":"",
-            "refMapping":[
-               {
-                  "childFieldName":"",
-                  "parentFieldName":"",
-                  "defaultValueDueInconsistency":"",
-                  "setNullDueInconsistency":"",
-                  "ignorable":""
-               }
-            ],
-            "conditionalFields":[
-               {
-                  "name":"person_attribute_type_id",
-                  "value":"7, 8, 9"
-               }
-            ],
-            "defaultValueDueInconsistency":"",
-            "setNullDueInconsistency":""
-         }
-      ]
-   }
+  "tableDataSource": {
+    "parents": [
+      {
+        "tableName": "",
+        "refMapping": [
+          {
+            "childFieldName": "",
+            "parentFieldName": "",
+            "defaultValueDueInconsistency": "",
+            "setNullDueInconsistency": "",
+            "ignorable": ""
+          }
+        ],
+        "conditionalFields": [
+          {
+            "name": "person_attribute_type_id",
+            "value": "7, 8, 9"
+          }
+        ],
+        "defaultValueDueInconsistency": "",
+        "setNullDueInconsistency": ""
+      }
+    ]
+  }
 }
 ```
 For each parent, it is possible to define a **mapping**, which specifies how child fields relate to parent fields. Within the *mapping* configuration, the following properties can also be defined: *defaultValueDueInconsistency*, *setNullDueInconsistency*, and *ignorable*.
@@ -316,28 +321,26 @@ By configuring *auxExtractTable*, it is possible to enrich the extraction logic 
 
 ```
 {
-   "tableDataSource":{
-      "auxExtractTable":[
-         {
-            "tableName":"",
-            "joinExtraCondition":"",
-            "joinExtraConditionScope":"",
-            "joinFields":[
-               {
-                  "srcField":"",
-                  "srcValue":"",
-                  "dstField":"",
-                  "dstValue":""
-               }
-            ],
-            "joinType":"",
-            "doNotUseAsDatasource":"",
-            "auxExtractTable":[
-               
-            ]
-         }
-      ]
-   }
+  "tableDataSource": {
+    "auxExtractTable": [
+      {
+        "tableName": "",
+        "joinExtraCondition": "",
+        "joinExtraConditionScope": "",
+        "joinFields": [
+          {
+            "srcField": "",
+            "srcValue": "",
+            "dstField": "",
+            "dstValue": ""
+          }
+        ],
+        "joinType": "",
+        "doNotUseAsDatasource": "",
+        "auxExtractTable": []
+      }
+    ]
+  }
 }
 ```	 
 
@@ -575,15 +578,14 @@ Primary Source Record
 
 ```
 {
-   "tableDataSource":{
-      "tableName":"patient",
-      "alias":"patient_main_src_ds",
-
-      "expansionQueryDataSource":{
-         "name":"patient_encounter_src_ds",
-         "query":"select encounter_id, encounter_type, encounter_datetime from encounter e where e.patient_id = patient_main_src_ds.patient_id"
-      }
-   }
+  "tableDataSource": {
+    "tableName": "patient",
+    "alias": "patient_main_src_ds",
+    "expansionQueryDataSource": {
+      "name": "patient_encounter_src_ds",
+      "query": "select encounter_id, encounter_type, encounter_datetime from encounter e where e.patient_id = patient_main_src_ds.patient_id"
+    }
+  }
 }
 ```
 
@@ -733,26 +735,25 @@ The relevant configuration for an extra table data source is illustrated below.
 
 ```
 {
-   "source":{
-      "extraTableDataSource":[
-         {
-            "tableName":"",
-            "joinExtraCondition":"",
-            "joinExtraConditionScope":"", 
-            "joinFields":[
-               {
-                  "srcField":"",
-                  "srcValue":"",
-                  "dstField":"",
-                  "dstValue":""
-               }
-            ],
-            "joinType":"",
-            "auxExtractTable": [
-	    ]
-         }
-      ]
-   }
+  "source": {
+    "extraTableDataSource": [
+      {
+        "tableName": "",
+        "joinExtraCondition": "",
+        "joinExtraConditionScope": "",
+        "joinFields": [
+          {
+            "srcField": "",
+            "srcValue": "",
+            "dstField": "",
+            "dstValue": ""
+          }
+        ],
+        "joinType": "",
+        "auxExtractTable": []
+      }
+    ]
+  }
 }
 ```
 
@@ -781,17 +782,17 @@ The configuration structure is shown below:
 
 ```
 {
-   "source":{
-      "extraQueryDataSource":[
-         {
-            "name":"",
-            "query":"", 
-            "script":
-            "required":""
-			"applyCondition":""
-         }
-      ]
-   }
+  "source": {
+    "extraQueryDataSource": [
+      {
+        "name": "",
+        "query": "",
+        "script": "",
+        "required": "",
+        "applyCondition": ""
+      }
+    ]
+  }
 }
 ```
 
@@ -819,23 +820,23 @@ This type of data source is particularly useful when:
 - external logic needs to be injected into the ETL process
 
 ```
-"extraObjectDataSource":[
-   {
-      "name":"",
-      "objectFields":[
-         {
-            "name":"",
-            "value":"",
-			"defaultValue": "",
-            "transformer":"",
-            "dataType":"",
-		    "overrideTriggerValue": ""	
-         }
-      ],
-      "objectLanguage":"",
-      "fieldsValuesGenerator":""
-   }
-]	 
+"extraObjectDataSource": [
+  {
+    "name": "",
+    "objectFields": [
+      {
+        "name": "",
+        "value": "",
+        "defaultValue": "",
+        "transformer": "",
+        "dataType": "",
+        "overrideTriggerValue": ""
+      }
+    ],
+    "objectLanguage": "",
+    "fieldsValuesGenerator": ""
+  }
+]
 ```	
 Each **extraObjectDataSource** defines an additional object-based data source whose values are dynamically generated during the ETL execution. This configuration allows the creation of synthetic objects that do not necessarily exist as records in the source database but are required to support the destination mapping.
 
@@ -914,68 +915,66 @@ The ETL engine automatically resolves each related object referenced by the prim
 
 ```
 {
-   "extraJsonDataSource":[
-      {
-         "name":"encounter_sisrme_event",
-         "payload":"sync_msg.entity_payload",
-
-         "outputDataSource":{
-            "name":"encounter_src_ds",
-            "fields":[
-               "encounter_id",
-               "encounter_type",
-               "patient_id",
-               "location_id",
-               "encounter_datetime",
-               "creator",
-               "date_created",
-               "visit_id",
-               "uuid"
-            ]
-         },
-
-         "relatedOutputDataSources":[
-            {
-               "name":"encounter_patient_src_ds",
-               "childField":"patient_id",
-               "fields":[
-                  "patient_id",
-                  "creator",
-                  "date_created",
-                  "allergy_status",
-                  "uuid"
-               ]
-            },
-            {
-               "name":"visit_src_ds",
-               "childField":"visit_id",
-               "fields":[
-                  "visit_id",
-                  "patient_id",
-                  "visit_type_id",
-                  "date_started",
-                  "date_stopped",
-                  "location_id",
-                  "creator",
-                  "date_created",
-                  "uuid"
-               ]
-            },
-            {
-               "name":"creator_user_src_ds",
-               "childField":"creator",
-               "fields":[
-                  "user_id",
-                  "username",
-                  "person_id",
-                  "date_retired",
-                  "uuid",
-                  "email"
-               ]
-            }
-         ]
-      }
-   ]
+  "extraJsonDataSource": [
+    {
+      "name": "encounter_sisrme_event",
+      "payload": "sync_msg.entity_payload",
+      "outputDataSource": {
+        "name": "encounter_src_ds",
+        "fields": [
+          "encounter_id",
+          "encounter_type",
+          "patient_id",
+          "location_id",
+          "encounter_datetime",
+          "creator",
+          "date_created",
+          "visit_id",
+          "uuid"
+        ]
+      },
+      "relatedOutputDataSources": [
+        {
+          "name": "encounter_patient_src_ds",
+          "childField": "patient_id",
+          "fields": [
+            "patient_id",
+            "creator",
+            "date_created",
+            "allergy_status",
+            "uuid"
+          ]
+        },
+        {
+          "name": "visit_src_ds",
+          "childField": "visit_id",
+          "fields": [
+            "visit_id",
+            "patient_id",
+            "visit_type_id",
+            "date_started",
+            "date_stopped",
+            "location_id",
+            "creator",
+            "date_created",
+            "uuid"
+          ]
+        },
+        {
+          "name": "creator_user_src_ds",
+          "childField": "creator",
+          "fields": [
+            "user_id",
+            "username",
+            "person_id",
+            "date_retired",
+            "uuid",
+            "email"
+          ]
+        }
+      ]
+    }
+  ]
 }
 ```
 
@@ -1003,7 +1002,7 @@ For example:
 
 ```
 {
-   "childField":"patient_id"
+  "childField": "patient_id"
 }
 ```
 

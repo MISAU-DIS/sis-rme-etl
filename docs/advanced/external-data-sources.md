@@ -11,22 +11,34 @@ sources...), like any other local table, and the same copy can serve any number 
 "externalDataSources": [
   {
     "name": "dst_drug",
-    "resource": { "connector": "migr-dst" },
+    "resource": {
+      "connector": "migr-dst"
+    },
     "query": "select drug_id, concept_id, name, retired from drug",
     "materialization": {
       "table": "sesp_sisrme_drug",
-      "primaryKey": ["drug_id"],
-      "indexes": ["concept_id"]
+      "primaryKey": [
+        "drug_id"
+      ],
+      "indexes": [
+        "concept_id"
+      ]
     }
   },
   {
     "name": "dst_person",
-    "resource": { "connector": "migr-dst" },
+    "resource": {
+      "connector": "migr-dst"
+    },
     "query": "select p.person_id, p.uuid, (select count(*) from patient pt where pt.patient_id = p.person_id) as is_patient from person p",
     "materialization": {
       "table": "${etlMgtDb}.ext_dst_person",
-      "primaryKey": ["person_id"],
-      "indexes": ["uuid"],
+      "primaryKey": [
+        "person_id"
+      ],
+      "indexes": [
+        "uuid"
+      ],
       "refreshStrategy": "MAX_AGE",
       "maxAgeSeconds": 3600
     }
@@ -98,7 +110,9 @@ external query runs once per batch, not once per record.
 ```jsonc
 {
   "name": "dst_person",
-  "resource": { "connector": "migr-dst" },
+  "resource": {
+    "connector": "migr-dst"
+  },
   "localKeys": {
     "query": "select distinct uuid from person",
     "batchSize": 1000
@@ -106,8 +120,12 @@ external query runs once per batch, not once per record.
   "query": "select person_id, uuid from person where uuid in (@uuid)",
   "materialization": {
     "table": "${etlMgtDb}.ext_dst_person",
-    "primaryKey": ["person_id"],
-    "indexes": ["uuid"]
+    "primaryKey": [
+      "person_id"
+    ],
+    "indexes": [
+      "uuid"
+    ]
   }
 }
 ```

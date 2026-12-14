@@ -8,12 +8,12 @@ To use this finalizer, you must provide the *sqlFinalizerQuery*, which defines t
 
 ```
 {
-   ...
-   "finalizer":{
-      "finalizerFullClassName":"",
-      "sqlFinalizerQuery":"",
-      "connector":""
-   }
-   ...
+  ...
+  "finalizer": {
+    "finalizerFullClassName": "",
+    "sqlFinalizerQuery": "",
+    "connector": ""
+  }
+  ...
 }
 ```

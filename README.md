@@ -34,7 +34,9 @@ A minimal configuration copies a table from one database to another:
       "uri": "jdbc:mysql://localhost:3306/openmrs",
       "userName": "etl",
       "password": "${sourcePassword}",
-      "properties": { "driverClassName": "com.mysql.cj.jdbc.Driver" }
+      "properties": {
+        "driverClassName": "com.mysql.cj.jdbc.Driver"
+      }
     },
     {
       "id": "destination-db",
@@ -42,19 +44,32 @@ A minimal configuration copies a table from one database to another:
       "uri": "jdbc:mysql://localhost:3306/openmrs_copy",
       "userName": "etl",
       "password": "${destinationPassword}",
-      "properties": { "driverClassName": "com.mysql.cj.jdbc.Driver" }
+      "properties": {
+        "driverClassName": "com.mysql.cj.jdbc.Driver"
+      }
     }
   ],
   "defaultSourceConnector": "source-db",
   "defaultDestinationConnector": "destination-db",
   "operations": [
-    { "operationType": "ETL", "processingBatch": 1000 }
+    {
+      "operationType": "ETL",
+      "processingBatch": 1000
+    }
   ],
   "etlItemConfiguration": [
     {
       "configCode": "location",
-      "source": { "tableDataSource": { "tableName": "location" } },
-      "destinations": [ { "name": "location" } ]
+      "source": {
+        "tableDataSource": {
+          "tableName": "location"
+        }
+      },
+      "destinations": [
+        {
+          "name": "location"
+        }
+      ]
     }
   ]
 }

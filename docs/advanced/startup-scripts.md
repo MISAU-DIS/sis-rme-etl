@@ -9,13 +9,18 @@ Startup scripts are never discovered from a directory: each configuration declar
     "name": "migr_src_metadata",
     "connector": "migr-src",
     "database": "${migrSrcDb}",
-    "scripts": ["src/metadata_mapping.sql", "src/sesp_sisrme_drug.sql"]
+    "scripts": [
+      "src/metadata_mapping.sql",
+      "src/sesp_sisrme_drug.sql"
+    ]
   },
   {
     "name": "migr_dst_schema",
     "connector": "migr-dst",
     "database": "${migrDstDb}",
-    "scripts": ["dst/prepare_schema.sql"],
+    "scripts": [
+      "dst/prepare_schema.sql"
+    ],
     "validators": [
       {
         "name": "destination_location_exists",

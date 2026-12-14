@@ -6,13 +6,13 @@ A template is referenced by its **name** and may optionally receive parameters:
 
 ```json
 {
-   "template":{
-      "name":"template_name",
-      "parameters":{
-         "param1":"paramValue1",
-         "param2":"paramValue2"
-      }
-   }
+  "template": {
+    "name": "template_name",
+    "parameters": {
+      "param1": "paramValue1",
+      "param2": "paramValue2"
+    }
+  }
 }
 ```
 
@@ -22,14 +22,12 @@ A template definition follows the structure:
 
 ```json
 {
-   "name":"template_name",
-   "parameters":[
-      "param1",
-      "param2"
-   ],
-   "template":{
-      ...
-   }
+  "name": "template_name",
+  "parameters": [
+    "param1",
+    "param2"
+  ],
+  "template": { ... }
 }
 ```
 
@@ -56,8 +54,8 @@ The directory from which template files are loaded is controlled by the global *
 
 ```json
 {
-   "etlConfDir":"/opt/etl/config",
-   "templatesDir":"templates"
+  "etlConfDir": "/opt/etl/config",
+  "templatesDir": "templates"
 }
 ```
 
@@ -69,8 +67,8 @@ For example:
 
 ```json
 {
-   "etlConfDir":"/opt/etl/config",
-   "templatesDir":"shared/templates"
+  "etlConfDir": "/opt/etl/config",
+  "templatesDir": "shared/templates"
 }
 ```
 
@@ -86,7 +84,7 @@ For example:
 
 ```json
 {
-   "templatesDir":"/opt/shared/etl-templates"
+  "templatesDir": "/opt/shared/etl-templates"
 }
 ```
 
@@ -112,7 +110,7 @@ Therefore:
 
 ```json
 {
-   "etlConfDir":"/opt/etl/config"
+  "etlConfDir": "/opt/etl/config"
 }
 ```
 
@@ -168,9 +166,9 @@ Once loaded, templates are referenced from ETL configurations only by name:
 
 ```json
 {
-   "template":{
-      "name":"encounter_to_encounter"
-   }
+  "template": {
+    "name": "encounter_to_encounter"
+  }
 }
 ```
 

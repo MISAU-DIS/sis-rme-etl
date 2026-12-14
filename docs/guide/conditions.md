@@ -100,9 +100,9 @@ The following example loads an auxiliary data source only when the source data s
 
 ```
 {
-   "name":"${aliases_prefix}_location_dst_ds",
-   "script":"sesp_location_query.sql",
-   "applyCondition":"ETL_CONF_CHECK(conf:${aliases_prefix}_src_ds,operation:HAS_FIELD,field:location_id) and ${aliases_prefix}_src_ds.location_id != null"
+  "name": "${aliases_prefix}_location_dst_ds",
+  "script": "sesp_location_query.sql",
+  "applyCondition": "ETL_CONF_CHECK(conf:${aliases_prefix}_src_ds,operation:HAS_FIELD,field:location_id) and ${aliases_prefix}_src_ds.location_id != null"
 }
 ```
 
@@ -110,9 +110,9 @@ Similarly, the following example loads the auxiliary data source only if the ref
 
 ```
 {
-   "name":"person_address_person_dst_ds",
-   "script":"person_address_person_query.sql",
-   "applyCondition":"ETL_CONF_CHECK(conf:person_address_person_src_ds,operation:EXISTS)"
+  "name": "person_address_person_dst_ds",
+  "script": "person_address_person_query.sql",
+  "applyCondition": "ETL_CONF_CHECK(conf:person_address_person_src_ds,operation:EXISTS)"
 }
 ```
 

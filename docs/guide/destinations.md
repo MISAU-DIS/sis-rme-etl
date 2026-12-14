@@ -125,8 +125,12 @@ without its extension:
   "name": "dump/person.sql",
   "connector": "file-output",
   "fields": [
-    { "name": "person_id" },
-    { "name": "uuid" }
+    {
+      "name": "person_id"
+    },
+    {
+      "name": "uuid"
+    }
   ]
 }
 ```
@@ -150,8 +154,12 @@ name, a header with the field names and one line per record, with the values sep
   "name": "person",
   "connector": "console",
   "fields": [
-    { "name": "person_id" },
-    { "name": "uuid" }
+    {
+      "name": "person_id"
+    },
+    {
+      "name": "uuid"
+    }
   ]
 }
 ```
@@ -183,7 +191,9 @@ mapping is configured on each entry of `destinations`:
     {
       "name": "obs",
       "connector": "destination-db",
-      "preferredDataSource": ["obs_src_ds"],
+      "preferredDataSource": [
+        "obs_src_ds"
+      ],
       "mappingResolutionStrategy": "MANUAL_THEN_AUTO",
       "unmappedFieldBehavior": "IGNORE",
       "applyCondition": "obs_src_ds.voided = 0",
@@ -294,9 +304,9 @@ Each mapping supports the following properties:
 
   ```
   {
-     "srcField":"void_user_dst.user_id",
-     "dstField":"voided_by",
-     "applyCondition":"main_src_ds.voided = 1"
+    "srcField": "void_user_dst.user_id",
+    "dstField": "voided_by",
+    "applyCondition": "main_src_ds.voided = 1"
   }
   ```
 
@@ -331,26 +341,26 @@ of the JDBC table source is used.
   
 ```
 {
-   "tableDataDestination":{
-      "winningRecordFieldsInfo":[
-         [
-            {
-               "name":"is_selected",
-               "value":"1"
-            },
-            {
-               "name":"voided",
-               "value":"0"
-            }
-         ],
-         [
-            {
-               "name":"fullProcessed",
-               "value":"true"
-            }
-         ]
+  "tableDataDestination": {
+    "winningRecordFieldsInfo": [
+      [
+        {
+          "name": "is_selected",
+          "value": "1"
+        },
+        {
+          "name": "voided",
+          "value": "0"
+        }
+      ],
+      [
+        {
+          "name": "fullProcessed",
+          "value": "true"
+        }
       ]
-   }
+    ]
+  }
 }
 ```	  
 
@@ -366,8 +376,8 @@ For example, a mapping may resolve the destination record identifier using a dat
 
 ```json
 {
-   "dstField":"obs_id",
-   "transformer":"FAST_SQL_TRANSFORMER(select obs_id from ${dst_db}.obs where uuid = person_complex_attribute_detail_src_ds.uuid)"
+  "dstField": "obs_id",
+  "transformer": "FAST_SQL_TRANSFORMER(select obs_id from ${dst_db}.obs where uuid = person_complex_attribute_detail_src_ds.uuid)"
 }
 ```
 
@@ -394,27 +404,27 @@ If the destination primary key is not resolved, the ETL follows the normal inser
 
 ```json
 {
-   "destinations":[
-      {
-         "name":"obs",
-         "identifiedRecordAction":"PATCH_EXISTING",
-         "patchFields":[
-            "obs_datetime",
-            "value_text",
-            "date_changed"
-         ],
-         "mapping":[
-            {
-               "dstField":"obs_id",
-               "transformer":"COALESCE_TRANSFORMER(
-                   FAST_SQL_TRANSFORMER(select obs_id from ${dst_db}.obs ob where ob.uuid = person_complex_attribute_detail_src_ds.uuid),
-                   FAST_SQL_TRANSFORMER(select obs_id from ${dst_db}.obs ob where ob.encounter_id = tarv_transferred_in_obs_dst_ds.encounter_id and ob.concept_id = 1369 limit 1)
-               )",
-               "nullValueBehavior":"IGNORE"
-            }
-         ]
-      }
-   ]
+  "destinations": [
+    {
+      "name": "obs",
+      "identifiedRecordAction": "PATCH_EXISTING",
+      "patchFields": [
+        "obs_datetime",
+        "value_text",
+        "date_changed"
+      ],
+      "mapping": [
+        {
+          "dstField": "obs_id",
+          "transformer": "COALESCE_TRANSFORMER(
+            FAST_SQL_TRANSFORMER(select obs_id from ${dst_db}.obs ob where ob.uuid = person_complex_attribute_detail_src_ds.uuid),
+            FAST_SQL_TRANSFORMER(select obs_id from ${dst_db}.obs ob where ob.encounter_id = tarv_transferred_in_obs_dst_ds.encounter_id and ob.concept_id = 1369 limit 1)
+          )",
+          "nullValueBehavior": "IGNORE"
+        }
+      ]
+    }
+  ]
 }
 ```
 
