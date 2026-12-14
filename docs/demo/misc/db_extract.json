@@ -1,37 +1,37 @@
 {
-	"originAppLocationCode": "${location_name}",
-	"etlRootDirectory": "${etl_root_dir}",
-	"syncStageSchema": "${src_db}_stage_area",
+	"originAppLocationCode": "testing_site",
+	"etlRootDirectory": "${demoDir}/misc",
+	"syncStageSchema": "${miscSrcDb}_stage_area",
 	"connectors": [
 		{
 			"id": "src-db",
 			"type": "JDBC",
-			"uri": "${srcConnectionURI}",
-			"userName": "${srcUserName}",
-			"password": "${srcUserPassword}",
+			"uri": "jdbc:mysql://${dbHost}:${dbPort}/${miscSrcDb}?${dbUrlOptions}",
+			"userName": "${dbUserName}",
+			"password": "${dbUserPassword}",
 			"properties": {
-				"driverClassName": "${driveClassName}",
+				"driverClassName": "${driverClassName}",
 				"isolationLevel": "${connectionIsolationLevel}",
 				"defaultAutoCommit": "${autoCommit}",
 				"maxActiveConnections": "${maxActiveConnections}",
 				"maxIdleConnections": "${maxIdleConnections}",
-				"minIdleConnections": "${maxIdleConnections}"
+				"minIdleConnections": "${minIdleConnections}"
 			}
 		},
 		{
 			"id": "dst-db",
 			"type": "JDBC",
-			"uri": "${dstConnectionURI}",
-			"userName": "${dstUserName}",
-			"password": "${dstUserPassword}",
+			"uri": "jdbc:mysql://${dbHost}:${dbPort}/${miscDstDb}?${dbUrlOptions}",
+			"userName": "${dbUserName}",
+			"password": "${dbUserPassword}",
 			"properties": {
-				"driverClassName": "${driveClassName}",
+				"driverClassName": "${driverClassName}",
 				"databaseSchemaPath": "art_6mmd_2026_data_model.sql",
 				"isolationLevel": "${connectionIsolationLevel}",
 				"defaultAutoCommit": "${autoCommit}",
 				"maxActiveConnections": "${maxActiveConnections}",
 				"maxIdleConnections": "${maxIdleConnections}",
-				"minIdleConnections": "${maxIdleConnections}"
+				"minIdleConnections": "${minIdleConnections}"
 			}
 		}
 	],

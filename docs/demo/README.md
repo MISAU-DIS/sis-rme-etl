@@ -2,6 +2,22 @@
 
 NOTE that All the demo examples use mysql as dbms, but you can change the db configuration to run with any of the following databases: postgres, oracle, sqlserver.
 
+### Demo environment
+
+All the demos read their configuration values (database server, credentials, directories and
+processing settings) from a single environment file, [env.properties](env.properties), through
+`${...}` [placeholders](../guide/configuration.md#placeholders-). Before running any demo:
+
+- set `demoDir` to the absolute path of this directory; each demo uses its own subdirectory as
+  `etlRootDirectory`;
+- set `dbHost`, `dbPort`, `dbUserName` and `dbUserPassword` for your database server.
+
+Then run a demo passing the environment file with `etl.env.file`:
+
+```bash
+java -Detl.env.file=/path/to/sis-rme-etl/docs/demo/env.properties -jar sisrme-etl-api-1.0.jar /path/to/sis-rme-etl/docs/demo/quick-demo/conf.json
+```
+
 #### Simple etl process.
 This example shows the basic ETL process where the records from one database are copied to the destination database. This is a very basic process because there is no transformation between the processes. The src and dst structure is the very same between the two databases.
 
@@ -10,9 +26,9 @@ This example shows the basic ETL process where the records from one database are
 **To run this demo follow the instructions below:**
 
 - (1) Download the content of [this directory](quick-demo).
-- (2) Edit the [conf.json](quick-demo/conf.json) file placing the correct values for the following attributes: "etlRootDirectory", "dataBaseUserName" and "dataBaseUserPassword".
+- (2) Fill in the [demo environment](#demo-environment) in [env.properties](env.properties).
 - (3) Run the [sql script](quick-demo/db_schema_and_data.sql) to create the databases. This script creates a src database filled with data and an empty dst database.
-- (4) [Run the application using the conf.json as configuration file](../guide/running.md#standalone)
+- (4) Run the application with its conf.json, passing the [demo environment](#demo-environment) with `-Detl.env.file`
 
 #### Etl with transformation (Desnormalization example)
 This example demonstrates how to perform a transformation on the ETL process. The transformation is needed when there are differences between the source table and destination table or if there are multiple data sources to one destination. We want to bring together data from two tables. The process is based on [this configuration file](etl-with-transformation/conf.json). This is a basic example showing the denormalization process of two related tables into one table.
@@ -30,9 +46,9 @@ Let's take a look at the configuration file. We will be focused on "etlItemConfi
   **To run this demo example follow the instrunctions below:**
   
  - (1) Download the content of [this directory](etl-with-transformation).
-- (2) Edit the [conf.json](etl-with-transformation/conf.json) file placing the correct values for the following attributes: "etlRootDirectory", "dataBaseUserName" and "dataBaseUserPassword".
+- (2) Fill in the [demo environment](#demo-environment) in [env.properties](env.properties).
 - (3) Run the [sql script](etl-with-transformation/db_schema_and_data.sql) to create the databases. This script creates a src database filled with data and an empty dst database.
-- (4) [Run the application using the conf.json as configuration file](../guide/running.md#standalone). 
+- (4) Run the application with its conf.json, passing the [demo environment](#demo-environment) with `-Detl.env.file`. 
 
 #### Etl with transformation (Using query datasource)
 This example demonstrates how to perform a transformation on the ETL process using a sql query as additional data source. This example is similar to the previous one since the data models are the same, but in this case we will be using "extraQueryDataSource" instead of "extraTableDataSource". Note that sometimes we can use both in some cases. The process is based on [this configuration file](etl-with-query-data-source/conf.json).
@@ -49,9 +65,9 @@ Let's take a look at the configuration file. We will be focused on "etlItemConfi
 
 **To run this demo example follow the instructions below:**
 - (1) Download the content of [this directory](etl-with-query-data-source).
-- (2) Edit the [conf.json](etl-with-query-data-source/conf.json) file placing the correct values for the following attributes: "etlRootDirectory", "dataBaseUserName" and "dataBaseUserPassword".
+- (2) Fill in the [demo environment](#demo-environment) in [env.properties](env.properties).
 - (3) Run the [sql script](etl-with-query-data-source/db_schema_and_data.sql) to create the databases. This script creates a src database filled with data and an empty dst database.
-- (4) [Run the application using the conf.json as configuration file](../guide/running.md#standalone)
+- (4) Run the application with its conf.json, passing the [demo environment](#demo-environment) with `-Detl.env.file`
 
   
 
@@ -68,9 +84,9 @@ Here the extra extraction rules are defined by two elements: the "auxExtractTabl
 
 **To run this demo example follow the instrunctions below:**
  - (1) Download the content of [this directory](extraction-rules).
-- (2) Edit the [conf.json](extraction-rules/conf.json) file placing the correct values for the following attributes: "etlRootDirectory", "dataBaseUserName" and "dataBaseUserPassword".
+- (2) Fill in the [demo environment](#demo-environment) in [env.properties](env.properties).
 - (3) Run the [sql script](extraction-rules/db_schema_and_data.sql) to create the databases. This script creates a src database filled with data and an empty dst database.
-- (4) [Run the application using the conf.json as configuration file](../guide/running.md#standalone)
+- (4) Run the application with its conf.json, passing the [demo environment](#demo-environment) with `-Detl.env.file`
 
 #### The power of parameters
 Parameters allow users to pass dynamic values to queries within the ETL item configuration. As detailed [here](../guide/sources.md#parameters-in-sql-param) , parameters can be utilized in four contexts: (1) as a SELECT field, (2) in a COMPARISON clause, (3) in an "IN" clause, and (4) as a DB RESOURCE.
@@ -99,9 +115,9 @@ In this ETL we have "system_table" as the main source table. Our destination tab
 
 **To run this demo example follow the instrunctions below:**
  - (1) Download the content of [this directory](the-power-of-parameters).
-- (2) Edit the [conf.json](the-power-of-parameters/conf.json) file placing the correct values for the following attributes: "etlRootDirectory", "dataBaseUserName" and "dataBaseUserPassword".
+- (2) Fill in the [demo environment](#demo-environment) in [env.properties](env.properties).
 - (3) Run the [sql script](the-power-of-parameters/db_schema_and_data.sql) to create the databases. This script creates a src database filled with data and an empty dst database.
-- (4) [Run the application using the conf.json as configuration file](../guide/running.md#standalone)
+- (4) Run the application with its conf.json, passing the [demo environment](#demo-environment) with `-Detl.env.file`
 
 #### Exploring ObjectDataSource Field Transformers
 As explained [here](../guide/sources.md#extraobjectdatasource) ObjectDataSource allows to add an object as an extra datasource. In this demo example we will be showing a simple ObjectDataSource which doesn't use a custom Object fields Generator. The field value will be fixed and transformed using "transformers". A transformer allows custom transformation of datasource field value. There are 4 types of field transformers that can be used out of the box, namely:

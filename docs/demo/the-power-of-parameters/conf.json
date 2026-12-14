@@ -1,26 +1,26 @@
 {
 	"originAppLocationCode": "testing_etl_with_parameters",
-	"etlRootDirectory": "/path/to/any/directory",
+	"etlRootDirectory": "${demoDir}/the-power-of-parameters",
 	"syncStageSchema": "etl_demo_stage_area",
 	"connectors": [
 		{
 			"id": "src-db",
 			"type": "JDBC",
-			"uri": "jdbc:mysql://localhost:3306/etl_demo_params_power_src_db?autoReconnect=true&useSSL=false&allowPublicKeyRetrieval=true",
-			"userName": "",
-			"password": "",
+			"uri": "jdbc:mysql://${dbHost}:${dbPort}/etl_demo_params_power_src_db?${dbUrlOptions}",
+			"userName": "${dbUserName}",
+			"password": "${dbUserPassword}",
 			"properties": {
-				"driverClassName": "com.mysql.cj.jdbc.Driver"
+				"driverClassName": "${driverClassName}"
 			}
 		},
 		{
 			"id": "dst-db",
 			"type": "JDBC",
-			"uri": "jdbc:mysql://localhost:3306/etl_demo_params_power_dst_db?autoReconnect=true&useSSL=false&allowPublicKeyRetrieval=true",
-			"userName": "",
-			"password": "",
+			"uri": "jdbc:mysql://${dbHost}:${dbPort}/etl_demo_params_power_dst_db?${dbUrlOptions}",
+			"userName": "${dbUserName}",
+			"password": "${dbUserPassword}",
 			"properties": {
-				"driverClassName": "com.mysql.cj.jdbc.Driver"
+				"driverClassName": "${driverClassName}"
 			}
 		}
 	],
@@ -29,7 +29,7 @@
 	"operations": [
 		{
 			"operationType": "ETL",
-			"processingBatch": 1000
+			"processingBatch": "${processingBatch}"
 		}
 	],
 	"etlItemConfiguration": [
