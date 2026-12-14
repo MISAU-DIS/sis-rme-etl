@@ -14,9 +14,6 @@ import org.openmrs.module.epts.etl.conf.datasource.DynamicSourceConfiguration;
 import org.openmrs.module.epts.etl.conf.datasource.EtlSourceConfiguration;
 import org.openmrs.module.epts.etl.conf.datasource.ExpansionSourceConfiguration;
 import org.openmrs.module.epts.etl.conf.datasource.JdbcTablePrimaryDataSourceConfiguration;
-import org.openmrs.module.epts.etl.conf.datasource.JsonDataSource;
-import org.openmrs.module.epts.etl.conf.datasource.JsonMainOutputDataSource;
-import org.openmrs.module.epts.etl.conf.datasource.JsonSimpleOutputDataSource;
 import org.openmrs.module.epts.etl.conf.datasource.PrimaryDataSourceConfiguration;
 import org.openmrs.module.epts.etl.conf.datasource.QueryDataSourceConfig;
 import org.openmrs.module.epts.etl.conf.datasource.SourceProcessingPolicy;
@@ -953,46 +950,9 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 			if (assign) {
 				additional.setResolvedResource(resource);
 			}
-
-			if (additional instanceof JsonDataSource) {
-				this.resolveJsonOutputResources(registry, (JsonDataSource) additional, resource, assign, resolved);
-			}
 		}
 
 		return resolved;
-	}
-
-	private void resolveJsonOutputResources(ConnectorRegistry registry, JsonDataSource jsonDataSource,
-			ConnectorResource parentResource, boolean assign, List<ConnectorResource> resolved) {
-		JsonMainOutputDataSource output = jsonDataSource.getOutputDataSource();
-		ConnectorResource outputResource;
-
-		if (output == null) {
-			return;
-		}
-
-		outputResource = this.resolveAdditionalSourceResource(registry, parentResource, output);
-		resolved.add(outputResource);
-
-		if (assign) {
-			output.setEtlSide(EtlSide.SRC);
-			output.setResolvedResource(outputResource);
-		}
-
-		if (output.hasParents()) {
-
-			for (JsonSimpleOutputDataSource parent : output.getParentOutputDataSource()) {
-				ConnectorResource parentOutputResource = this.resolveAdditionalSourceResource(registry, outputResource,
-						parent);
-
-				resolved.add(parentOutputResource);
-
-				if (assign) {
-					parent.setEtlSide(EtlSide.SRC);
-					parent.setResolvedResource(parentOutputResource);
-				}
-			}
-		}
 	}
 
 	private ConnectorResource resolveAdditionalSourceResource(ConnectorRegistry registry,

@@ -172,19 +172,11 @@ class DataMigrationConnectorContractTest {
 			additional.setRelatedPrimaryDataSource(item.getPrimaryDataSource());
 			additional.tryToLoadFromTemplate();
 
-			if (additional instanceof org.openmrs.module.epts.etl.conf.datasource.JsonDataSource) {
-				org.openmrs.module.epts.etl.conf.datasource.JsonMainOutputDataSource output = ((org.openmrs.module.epts.etl.conf.datasource.JsonDataSource) additional)
-						.getOutputDataSource();
-
-				this.expandJsonOutput(item, output);
-
-				if (output.getParentOutputDataSource() != null) {
-
-					for (org.openmrs.module.epts.etl.conf.datasource.JsonSimpleOutputDataSource jsonParent : output
-							.getParentOutputDataSource()) {
-						this.expandJsonOutput(item, jsonParent);
-					}
-				}
+			if (additional instanceof org.openmrs.module.epts.etl.conf.datasource.JsonRecordDataSourceConfiguration
+					&& ((org.openmrs.module.epts.etl.conf.datasource.JsonRecordDataSourceConfiguration) additional)
+							.hasPayload()) {
+				this.checkJsonPayloadDataSource(
+						(org.openmrs.module.epts.etl.conf.datasource.JsonRecordDataSourceConfiguration) additional);
 			}
 		}
 
@@ -206,12 +198,9 @@ class DataMigrationConnectorContractTest {
 		return count;
 	}
 
-	private void expandJsonOutput(EtlItemConfiguration item,
-			org.openmrs.module.epts.etl.conf.datasource.JsonSimpleOutputDataSource output) {
-		assertNotNull(output);
-		output.setRelatedPrimaryDataSource(item.getPrimaryDataSource());
-		output.tryToLoadFromTemplate();
-		assertNotNull(output.getRecordSchema(), "JSON outputs must declare recordSchema");
-		assertTrue(!output.getRecordSchema().resolveFields(output.getName()).isEmpty());
+	private void checkJsonPayloadDataSource(
+			org.openmrs.module.epts.etl.conf.datasource.JsonRecordDataSourceConfiguration jsonSource) {
+		assertNotNull(jsonSource.getRecordSchema(), "JSON payload data sources must declare recordSchema");
+		assertTrue(!jsonSource.getRecordSchema().resolveFields(jsonSource.getName()).isEmpty());
 	}
 }

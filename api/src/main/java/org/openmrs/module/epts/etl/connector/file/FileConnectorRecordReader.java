@@ -77,8 +77,20 @@ public final class FileConnectorRecordReader<T extends EtlDatabaseObject> extend
 			return null;
 		}
 
-		extras = configuration.getParentSource() == null ? java.util.Collections.emptyList()
-				: configuration.getParentSource().getExtraJsonRecordDataSource();
+		extras = new ArrayList<>();
+
+		if (configuration.getParentSource() != null
+				&& configuration.getParentSource().getExtraJsonRecordDataSource() != null) {
+
+			for (JsonRecordDataSourceConfiguration extra : configuration.getParentSource()
+					.getExtraJsonRecordDataSource()) {
+
+				// Payload data sources are parsed during the transformation, from a field of the record
+				if (!extra.hasPayload()) {
+					extras.add(extra);
+				}
+			}
+		}
 
 		return new JsonRecordParser((JsonPrimaryDataSourceConfiguration) configuration, extras, this.mapper);
 	}

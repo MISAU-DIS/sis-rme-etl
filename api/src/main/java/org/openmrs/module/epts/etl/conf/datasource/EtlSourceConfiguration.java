@@ -51,8 +51,6 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 
 	private List<TransformableDataSource> extraObjectDataSource;
 
-	private List<JsonDataSource> extraJsonDataSource;
-
 	private List<JsonRecordDataSourceConfiguration> extraJsonRecordDataSource;
 
 	private ExpansionSourceConfiguration expansion;
@@ -155,14 +153,6 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 
 	public void setExtraObjectDataSource(List<TransformableDataSource> extraObjectDataSource) {
 		this.extraObjectDataSource = extraObjectDataSource;
-	}
-
-	public List<JsonDataSource> getExtraJsonDataSource() {
-		return this.extraJsonDataSource;
-	}
-
-	public void setExtraJsonDataSource(List<JsonDataSource> extraJsonDataSource) {
-		this.extraJsonDataSource = extraJsonDataSource;
 	}
 
 	public List<JsonRecordDataSourceConfiguration> getExtraJsonRecordDataSource() {
@@ -475,14 +465,6 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 			}
 		}
 
-		if (this.hasExtraJsonSourceConfig()) {
-
-			for (JsonDataSource dataSource : this.extraJsonDataSource) {
-				dataSource.setRelatedPrimaryDataSource(this.primaryDataSource);
-				dataSource.fullLoad();
-			}
-		}
-
 		if (this.hasExtraJsonRecordDataSourceConfig()) {
 
 			for (JsonRecordDataSourceConfiguration dataSource : this.getExtraJsonRecordDataSource()) {
@@ -521,15 +503,10 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 			}
 		}
 
-		if (this.hasExtraJsonSourceConfig()) {
-
-			for (JsonDataSource jsonSource : this.extraJsonDataSource) {
-				dataSources.add(jsonSource.getOutputDataSource());
-
-				if (jsonSource.getOutputDataSource().hasParents()) {
-					dataSources.addAll(jsonSource.getOutputDataSource().getParentOutputDataSource());
-				}
-			}
+		// JSON record data sources come first: the other extra data sources usually depend on them, never the
+		// opposite
+		if (this.hasExtraJsonRecordDataSourceConfig()) {
+			dataSources.addAll(this.getExtraJsonRecordDataSource());
 		}
 
 		if (this.hasExtraTableDataSourceConfig()) {
@@ -542,10 +519,6 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 
 		if (this.hasExtraObjectDataSourceConfig()) {
 			dataSources.addAll(this.extraObjectDataSource);
-		}
-
-		if (this.hasExtraJsonRecordDataSourceConfig()) {
-			dataSources.addAll(this.getExtraJsonRecordDataSource());
 		}
 
 		if (this.parentItem instanceof EtlChildItemConfiguration) {
@@ -575,10 +548,6 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 			configured.addAll(this.extraObjectDataSource);
 		}
 
-		if (this.hasExtraJsonSourceConfig()) {
-			configured.addAll(this.extraJsonDataSource);
-		}
-
 		if (this.hasExtraJsonRecordDataSourceConfig()) {
 			configured.addAll(this.getExtraJsonRecordDataSource());
 		}
@@ -603,10 +572,6 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 
 	public boolean hasExtraObjectDataSourceConfig() {
 		return utilities.listHasElement(this.extraObjectDataSource);
-	}
-
-	public boolean hasExtraJsonSourceConfig() {
-		return utilities.listHasElement(this.extraJsonDataSource);
 	}
 
 	public boolean hasAdditionalDataSource() {
@@ -736,6 +701,10 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 
 			if (!names.add(extra.getName().trim().toLowerCase(java.util.Locale.ROOT))) {
 				throw new EtlConfException("Duplicated JSON data source name '" + extra.getName() + "'");
+			}
+
+			if (extra.hasPayload()) {
+				continue;
 			}
 
 			if (!utilities.stringHasValue(extra.getPath()) || "/".equals(extra.getPath().trim())

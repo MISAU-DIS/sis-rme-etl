@@ -142,8 +142,7 @@ initialization.
 | `extraTableDataSource` | Additional JDBC tables. |
 | `extraQueryDataSource` | Additional SQL queries. |
 | `extraObjectDataSource` | Connector-neutral calculated/transformed objects. |
-| `extraJsonDataSource` | Additional JSON-derived objects. |
-| `extraJsonRecordDataSource` | Nested records extracted from the primary JSON record. |
+| `extraJsonRecordDataSource` | JSON records nested in the primary JSON record or carried by a field of a source record; see [extraJsonRecordDataSource](#extrajsonrecorddatasource). |
 | `expansion` | Expands each source record into one transformation context per related record; see [Expansion](#expansion). |
 | `processingPolicy` | Source policies such as result limiting and processing-state tracking. |
 | `missingRequiredObjectBehavior` | Behaviour when a required source object is absent. `processingPolicy.missingRequiredObjectBehavior` takes precedence. If both are omitted, JDBC uses its primary-source setting when available. |
@@ -680,16 +679,6 @@ source may declare its own `resource`, including a `connector` from the root
         "name": "calculated-values"
       }
     }
-  ],
-  "extraJsonDataSource": [
-    {
-      "name": "demographics",
-      "payload": "${demographics_payload}",
-      "resource": {
-        "connector": "event-source",
-        "name": "demographics-payload"
-      }
-    }
   ]
 }
 ```
@@ -741,8 +730,7 @@ the primary JSON record:
 ]
 ```
 
-`extraObjectDataSource`, `extraJsonDataSource` and
-`extraJsonRecordDataSource` are connector-neutral and can enrich JDBC, JSON or
+`extraObjectDataSource` and `extraJsonRecordDataSource` are connector-neutral and can enrich JDBC, JSON or
 CSV records. `extraTableDataSource` and `extraQueryDataSource` execute SQL, so
 their resolved connector must be JDBC. It may be the primary connector or a
 different JDBC connector declared specifically by the additional source.
@@ -757,8 +745,7 @@ The ETL engine currently supports the following types of extra data sources:
 
 - **extraQueryDataSource** – Retrieves additional data by executing a SQL query.
 - **extraTableDataSource** – Retrieves additional data directly from a database table.
-- **extraJsonDataSource** – Loads additional data from a JSON document.
-- **extraJsonRecordDataSource** – Exposes records nested in the primary JSON record (see [JSON source](#json-source)).
+- **extraJsonRecordDataSource** – Exposes a JSON object nested in the primary JSON record or carried by a field of a source record (see [extraJsonRecordDataSource](#extrajsonrecorddatasource)).
 - **extraObjectDataSource** – Loads additional data from a Java object.
 
 Although each data source type has its own configuration, they all share a common set of concepts and behaviors described in this section. These include properties such as whether the data source is required, how missing required objects are handled, and other common configuration options.
@@ -897,183 +884,130 @@ Each **extraObjectDataSource** is defined by the following properties:
 
 For demo see [exploring-objectdatasource-field-transformers](../demo/README.md#exploring-objectdatasource-field-transformers) session.
 
-### extraJsonDataSource
+### extraJsonRecordDataSource
 
-The **extraJsonDataSource** extracts one or more structured business objects from a JSON document and exposes them as additional ETL data sources.
+The **extraJsonRecordDataSource** exposes a JSON object as an additional ETL data source. The object can come from two places:
 
-Unlike **extraQueryDataSource** and **extraTableDataSource**, which retrieve data from external relational databases, an **extraJsonDataSource** parses a JSON payload that is already available within the current transformation context. Once parsed, the JSON objects behave exactly like any other ETL data source and may be referenced by mappings, transformers, conditions, lookup operations, and parent loading configurations.
+- **the primary JSON record** – when the source is a `jsonDataSource`, the data source describes an object or array nested in that record (see [JSON source](#json-source));
+- **a field of a source record** – when `payload` is set, the data source parses the JSON document stored in a field of the primary record or of another data source already loaded in the transformation context. This works with any primary source (JDBC, JSON or CSV).
 
-This configuration is particularly useful when integrating with systems that exchange complex business entities as JSON documents instead of normalized database tables.
-
-#### How it works
-
-The **extraJsonDataSource** reads a JSON document from the configured **payload** property and transforms it into one or more independent ETL data sources.
-
-The JSON document always produces:
-
-- one **primary output data source**, representing the main business object contained in the JSON document; and
-- zero or more **related output data sources**, representing additional business objects referenced by the primary object.
-
-Once the JSON document has been parsed, the ETL engine no longer works directly with the JSON structure. Instead, every generated output data source behaves exactly like any other ETL data source available during the transformation.
+Once loaded, the record behaves exactly like any other ETL data source and may be referenced by mappings, transformers, conditions, lookup operations and parent loading configurations.
 
 #### Configuration properties
 
-- **name** – Unique name assigned to the JSON data source.
+| Property | Description |
+|---|---|
+| `name` | Unique name of the data source in the transformation context. |
+| `payload` | Field holding the JSON document: `@field` (looked up in the primary record, then in the other loaded data sources) or `@dataSource.field` (looked up only in the named data source). Text and binary (UTF-8) values are accepted. When omitted, the data source reads from the primary JSON record. |
+| `path` | JSON Pointer to the object inside the document. Omitted or `/` selects the root. Required when `payload` is omitted. |
+| `format` | `OBJECT` (default): the object properties are the record fields. `COLUMN_LIST`: the object carries a `columns` array of `{ "name", "column_type", "value" }` entries, and each entry becomes a field with the given name, type and value. `COLUMN_LIST` requires `payload`. |
+| `match` | Selects an element when `path` points to an array: the first element whose properties have all the given values is used. When `path` points to an object, the object is used only if it matches. Requires `payload`. |
+| `cardinality` | `ONE` (default) or `MANY`. `MANY` produces one record per array element and is only available without `payload`; a `payload` data source always produces at most one record. |
+| `fields` | Fields exposed by the data source. |
+| `recordSchema` | Alternative to `fields`, typically supplied by a template (`{ "format": "JSON", "fields": [ ... ] }`). |
+| `required` | When `true`, a missing object makes the source record fail according to `missingRequiredObjectBehavior`. |
+| `template` | Template providing the rest of the configuration, such as the `recordSchema`. |
 
-- **payload** – Field or expression containing the JSON document to be parsed. The value is resolved from the current transformation context and must evaluate to a valid JSON document.
+With `format: OBJECT`, only the declared fields are read from the object; when no fields are declared, every property of the object becomes a field. With `format: COLUMN_LIST`, every column of the list becomes a field, and declared fields missing from the list are added with a `null` value.
 
-- **outputDataSource** – Defines the primary business object extracted from the JSON document.
-
-- **relatedOutputDataSources** – Defines additional business objects contained in the same JSON document that should be exposed as independent ETL data sources.
-
-#### The outputDataSource configuration
-
-The **outputDataSource** defines the primary object extracted from the JSON document.
-
-Its configuration contains the following properties:
-
-- **name** – Name assigned to the generated ETL data source.
-- **fields** – List of fields exposed by the generated data source.
-
-Only the configured fields become available for mappings, transformers, conditions, and other ETL operations.
-
-#### The relatedOutputDataSources configuration
-
-Business objects contained in a JSON document often reference additional related objects such as patients, users, visits, providers, locations, or other domain entities.
-
-The **relatedOutputDataSources** configuration allows these related objects to be exposed as independent ETL data sources.
-
-Each related output data source defines:
-
-- **name** – Name assigned to the generated ETL data source.
-- **childField** – Field in the primary output object that identifies the related object.
-- **fields** – List of fields exposed by the generated data source.
-
-The ETL engine automatically resolves each related object referenced by the primary object using the configured **childField**. Each resolved object becomes an independent data source available throughout the remainder of the transformation.
+The document of a `payload` is parsed once per source record, even when several data sources read from the same field.
 
 #### Example
 
-```
+The synchronization messages stored in the `sis_rme_sync_msg` table carry the changed record in the `entity_payload` column:
+
+```json
 {
-  "extraJsonDataSource": [
+  "table_name": "encounter",
+  "type": "INSERT",
+  "timestamp": 1765700000000,
+  "columns": [
     {
-      "name": "encounter_sisrme_event",
-      "payload": "sync_msg.entity_payload",
-      "outputDataSource": {
-        "name": "encounter_src_ds",
-        "fields": [
-          "encounter_id",
-          "encounter_type",
-          "patient_id",
-          "location_id",
-          "encounter_datetime",
-          "creator",
-          "date_created",
-          "visit_id",
-          "uuid"
-        ]
-      },
-      "relatedOutputDataSources": [
-        {
-          "name": "encounter_patient_src_ds",
-          "childField": "patient_id",
-          "fields": [
-            "patient_id",
-            "creator",
-            "date_created",
-            "allergy_status",
-            "uuid"
-          ]
-        },
-        {
-          "name": "visit_src_ds",
-          "childField": "visit_id",
-          "fields": [
-            "visit_id",
-            "patient_id",
-            "visit_type_id",
-            "date_started",
-            "date_stopped",
-            "location_id",
-            "creator",
-            "date_created",
-            "uuid"
-          ]
-        },
-        {
-          "name": "creator_user_src_ds",
-          "childField": "creator",
-          "fields": [
-            "user_id",
-            "username",
-            "person_id",
-            "date_retired",
-            "uuid",
-            "email"
-          ]
-        }
-      ]
+      "name": "encounter_id",
+      "column_type": "java.lang.Integer",
+      "value": 501
+    },
+    {
+      "name": "patient_id",
+      "column_type": "java.lang.Integer",
+      "value": 77
+    },
+    {
+      "name": "creator",
+      "column_type": "java.lang.Integer",
+      "value": 1
+    }
+  ],
+  "parents": [
+    {
+      "child_field": "patient_id",
+      "table_name": "patient",
+      "columns": [ ... ]
+    },
+    {
+      "child_field": "creator",
+      "table_name": "users",
+      "columns": [ ... ]
     }
   ]
 }
 ```
 
-#### Processing flow
+The following source exposes the changed encounter and its patient and creator as three data sources:
 
-In the previous example, the ETL engine performs the following steps:
-
-1. Reads the JSON document stored in **sync_msg.entity_payload**.
-2. Parses the document into its corresponding business objects.
-3. Creates the primary data source **encounter_src_ds**.
-4. Resolves the related objects referenced by **patient_id**, **visit_id**, and **creator**.
-5. Creates the related data sources:
-   - **encounter_patient_src_ds**
-   - **visit_src_ds**
-   - **creator_user_src_ds**
-6. Adds every generated data source to the current transformation context.
-
-From this point forward, the transformation no longer interacts directly with the JSON document. Instead, all generated objects behave exactly like any other ETL data source.
-
-#### Relationship resolution
-
-The **childField** property specifies which field in the primary output object identifies a related object contained in the JSON document.
-
-For example:
-
-```
-{
-  "childField": "patient_id"
+```json
+"source": {
+  "connector": "sync-src",
+  "tableDataSource": {
+    "tableName": "sis_rme_sync_msg"
+  },
+  "extraJsonRecordDataSource": [
+    {
+      "name": "encounter_src_ds",
+      "payload": "@entity_payload",
+      "format": "COLUMN_LIST",
+      "template": {
+        "name": "encounter_ds_from_json"
+      }
+    },
+    {
+      "name": "encounter_patient_src_ds",
+      "payload": "@entity_payload",
+      "format": "COLUMN_LIST",
+      "path": "/parents",
+      "match": {
+        "child_field": "patient_id"
+      },
+      "template": {
+        "name": "patient_ds_from_json"
+      }
+    },
+    {
+      "name": "encounter_creator_src_ds",
+      "payload": "@entity_payload",
+      "format": "COLUMN_LIST",
+      "path": "/parents",
+      "match": {
+        "child_field": "creator"
+      },
+      "template": {
+        "name": "users_ds_from_json"
+      }
+    }
+  ]
 }
 ```
 
-indicates that the **patient_id** field of the primary object references another business object representing the patient.
+For each message, the ETL engine:
 
-Likewise:
+1. reads the JSON document stored in `entity_payload`;
+2. builds `encounter_src_ds` from the root `columns`;
+3. builds `encounter_patient_src_ds` and `encounter_creator_src_ds` from the `parents` elements whose `child_field` is `patient_id` and `creator`; a parent absent from the message yields no record;
+4. adds the three records to the transformation context, where they can be referenced like any other data source (for example `encounter_patient_src_ds.uuid`).
 
-- **visit_id** resolves the related visit object.
-- **creator** resolves the related user object.
+The `extraJsonRecordDataSource` entries are loaded before the `extraTableDataSource`, `extraQueryDataSource` and `extraObjectDataSource` entries, so those can use the JSON records in their conditions and parameters.
 
-The ETL engine automatically performs these associations while constructing the transformation context.
-
-#### Generated data sources
-
-After processing the previous example, the following ETL data sources become available:
-
-```
-sync_msg
-encounter_src_ds
-encounter_patient_src_ds
-visit_src_ds
-creator_user_src_ds
-```
-
-These generated data sources can be referenced exactly like any other source or extra data source throughout the remaining ETL configuration.
-
-#### Typical use cases
-
-The **extraJsonDataSource** is particularly useful when integrating with messaging systems, event-driven architectures, REST APIs, or synchronization platforms where complete business entities are exchanged as JSON documents.
-
-Instead of manually parsing JSON values through mappings or transformers, the ETL engine converts the document into a collection of strongly defined ETL data sources, allowing the remainder of the transformation to use a consistent and uniform data access model regardless of whether the source data originated from a relational database or a JSON document.
+A data source can also read a payload carried by another data source, for example `"payload": "@api_response.body"`.
 
 ## Parameters in SQL (`@param`)
 

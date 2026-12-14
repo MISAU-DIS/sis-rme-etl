@@ -243,14 +243,6 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 		super.setTableAlias(alias);
 	}
 
-	public List<JsonDataSource> getExtraJsonDataSource() {
-		return this.additionalDataSourcesOwner().getExtraJsonDataSource();
-	}
-
-	public void setExtraJsonDataSource(List<JsonDataSource> extraJsonDataSOurce) {
-		this.additionalDataSourcesOwner().setExtraJsonDataSource(extraJsonDataSOurce);
-	}
-
 	public List<TransformableDataSource> getExtraObjectDataSource() {
 		return this.additionalDataSourcesOwner().getExtraObjectDataSource();
 	}
@@ -366,8 +358,6 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 				target.getExtraQueryDataSource(), target::setExtraQueryDataSource);
 		this.mergeLegacy("extraObjectDataSource", this.detachedLegacySource.getExtraObjectDataSource(),
 				target.getExtraObjectDataSource(), target::setExtraObjectDataSource);
-		this.mergeLegacy("extraJsonDataSource", this.detachedLegacySource.getExtraJsonDataSource(),
-				target.getExtraJsonDataSource(), target::setExtraJsonDataSource);
 	}
 
 	private <E> void mergeLegacy(String property, List<E> legacy, List<E> configured,
@@ -606,19 +596,6 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 			ds.add((EtlAdditionalDataSource) this.getSharedKeyRefInfo(null));
 		}
 
-		// We intentional give the jsonDatasource high priority because usual them do
-		// not depends on other datasources
-		if (this.hasExtraJsonSourceConfig()) {
-
-			for (JsonDataSource d : this.getExtraJsonDataSource()) {
-				ds.add(d.getOutputDataSource());
-
-				if (d.getOutputDataSource().hasParents()) {
-					ds.addAll(d.getOutputDataSource().getParentOutputDataSource());
-				}
-			}
-		}
-
 		if (this.hasExtraTableDataSourceConfig()) {
 			ds.addAll(this.getExtraTableDataSource());
 		}
@@ -685,11 +662,6 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 
 	public Boolean hasExtraQueryDataSourceConfig() {
 		return utilities.listHasElement(this.getExtraQueryDataSource());
-
-	}
-
-	public Boolean hasExtraJsonSourceConfig() {
-		return utilities.listHasElement(this.getExtraJsonDataSource());
 
 	}
 

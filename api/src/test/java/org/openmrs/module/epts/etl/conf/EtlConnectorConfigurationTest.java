@@ -13,10 +13,7 @@ import java.lang.reflect.Method;
 import org.junit.jupiter.api.Test;
 import org.openmrs.module.epts.etl.conf.datasource.EtlSourceConfiguration;
 import org.openmrs.module.epts.etl.conf.datasource.JdbcTablePrimaryDataSourceConfiguration;
-import org.openmrs.module.epts.etl.conf.datasource.JsonDataSource;
-import org.openmrs.module.epts.etl.conf.datasource.JsonMainOutputDataSource;
 import org.openmrs.module.epts.etl.conf.datasource.JsonPrimaryDataSourceConfiguration;
-import org.openmrs.module.epts.etl.conf.datasource.JsonSimpleOutputDataSource;
 import org.openmrs.module.epts.etl.conf.datasource.QueryDataSourceConfig;
 import org.openmrs.module.epts.etl.conf.datasource.SourceResourceConfiguration;
 import org.openmrs.module.epts.etl.conf.datasource.TableDataSourceConfig;
@@ -75,18 +72,13 @@ class EtlConnectorConfigurationTest {
 		TableDataSourceConfig table;
 		TransformableDataSource calculated;
 		QueryDataSourceConfig visits;
-		JsonDataSource json;
-		JsonMainOutputDataSource jsonOutput;
-		JsonSimpleOutputDataSource jsonParent;
 		EtlSourceConfiguration source;
 		SourceResourceConfiguration primaryResource;
 		EtlItemConfiguration item;
 
 		this.setConnectorsWithStateConnector(configuration,
 				this.jdbcConnector("source-db", "jdbc:mysql://source/openmrs"),
-				this.jdbcConnector("demographics-db", "jdbc:mysql://demographics/openmrs"),
-				this.jdbcConnector("json-db", "jdbc:mysql://json/openmrs"),
-				this.jdbcConnector("json-parent-db", "jdbc:mysql://json-parent/openmrs"));
+				this.jdbcConnector("demographics-db", "jdbc:mysql://demographics/openmrs"));
 
 		primary = new JdbcTablePrimaryDataSourceConfiguration();
 		primary.setTableName("patient");
@@ -98,16 +90,6 @@ class EtlConnectorConfigurationTest {
 		visits = new QueryDataSourceConfig();
 		visits.setName("visits");
 		visits.setQuery("select 1");
-		json = new JsonDataSource();
-		json.setName("jsonDetails");
-		json.setResource(this.resource("json-db", "json-details"));
-		jsonOutput = new JsonMainOutputDataSource();
-		jsonOutput.setName("jsonOutput");
-		jsonParent = new JsonSimpleOutputDataSource();
-		jsonParent.setName("jsonParent");
-		jsonParent.setResource(this.resource("json-parent-db", "json-parent"));
-		jsonOutput.setParentOutputDataSource(java.util.Collections.singletonList(jsonParent));
-		json.setOutputDataSource(jsonOutput);
 
 		source = new EtlSourceConfiguration();
 		primaryResource = new SourceResourceConfiguration();
@@ -118,7 +100,6 @@ class EtlConnectorConfigurationTest {
 		source.setExtraTableDataSource(java.util.Collections.singletonList(table));
 		source.setExtraObjectDataSource(java.util.Collections.singletonList(calculated));
 		source.setExtraQueryDataSource(java.util.Collections.singletonList(visits));
-		source.setExtraJsonDataSource(java.util.Collections.singletonList(json));
 
 		item = new EtlItemConfiguration();
 		item.setRelatedEtlConf(configuration);
@@ -130,9 +111,6 @@ class EtlConnectorConfigurationTest {
 		assertSame(item.getResolvedSrcResource(), calculated.getResolvedResource());
 		assertEquals("visits", visits.getResolvedResource().getName());
 		assertEquals("jdbc:mysql://source/openmrs", visits.getResolvedResource().getEndpoint().getUri());
-		assertEquals("jdbc:mysql://json/openmrs", json.getResolvedResource().getEndpoint().getUri());
-		assertSame(json.getResolvedResource(), jsonOutput.getResolvedResource());
-		assertEquals("jdbc:mysql://json-parent/openmrs", jsonParent.getResolvedResource().getEndpoint().getUri());
 	}
 
 	@Test

@@ -13,8 +13,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.openmrs.module.epts.etl.conf.datasource.CsvPrimaryDataSourceConfiguration;
 import org.openmrs.module.epts.etl.conf.datasource.JsonPrimaryDataSourceConfiguration;
-import org.openmrs.module.epts.etl.conf.datasource.JsonDataSource;
-import org.openmrs.module.epts.etl.conf.datasource.JsonMainOutputDataSource;
 import org.openmrs.module.epts.etl.conf.datasource.PrimaryDataSourceConfiguration;
 import org.openmrs.module.epts.etl.conf.datasource.EtlSourceConfiguration;
 import org.openmrs.module.epts.etl.conf.datasource.SourceResourceConfiguration;
@@ -162,14 +160,14 @@ class SourceConfigurationTest {
 						+ "\"extraTableDataSource\":[{\"tableName\":\"person\"}],"
 						+ "\"extraQueryDataSource\":[{\"name\":\"visits\",\"query\":\"select 1\"}],"
 						+ "\"extraObjectDataSource\":[{\"name\":\"calculatedValues\"}],"
-						+ "\"extraJsonDataSource\":[{\"name\":\"demographics\",\"payload\":\"{}\"}]}");
+						+ "\"extraJsonRecordDataSource\":[{\"name\":\"demographics\",\"payload\":\"@payload\"}]}");
 
 		source.initialize(new EtlItemConfiguration());
 
 		assertEquals("person", source.getExtraTableDataSource().get(0).getTableName());
 		assertEquals("visits", source.getExtraQueryDataSource().get(0).getName());
 		assertEquals("calculatedValues", source.getExtraObjectDataSource().get(0).getName());
-		assertEquals("demographics", source.getExtraJsonDataSource().get(0).getName());
+		assertEquals("demographics", source.getExtraJsonRecordDataSource().get(0).getName());
 	}
 
 	@Test
@@ -178,8 +176,6 @@ class SourceConfigurationTest {
 		SourceResourceConfiguration resource;
 		JsonPrimaryDataSourceConfiguration primary;
 		TrackingTransformableDataSource transformable;
-		TrackingJsonDataSource json;
-		JsonMainOutputDataSource output;
 
 		source.setConnector("patient-api");
 		resource = new SourceResourceConfiguration();
@@ -191,20 +187,13 @@ class SourceConfigurationTest {
 		source.setJsonDataSource(primary);
 
 		transformable = new TrackingTransformableDataSource();
-		json = new TrackingJsonDataSource();
-		output = new TrackingJsonOutputDataSource();
-		json.setOutputDataSource(output);
 		source.setExtraObjectDataSource(Collections.singletonList(transformable));
-		source.setExtraJsonDataSource(Collections.singletonList(json));
 
 		source.initialize(new EtlItemConfiguration());
 		source.fullLoad();
 
 		assertSame(primary, transformable.getRelatedPrimaryDataSource());
-		assertSame(primary, json.getRelatedPrimaryDataSource());
-		assertSame(primary, output.getRelatedPrimaryDataSource());
 		assertTrue(transformable.loaded);
-		assertTrue(json.loaded);
 	}
 
 	@Test
@@ -270,26 +259,5 @@ class SourceConfigurationTest {
 		}
 	}
 
-	private static class TrackingJsonDataSource extends JsonDataSource {
-		private boolean loaded;
 
-		@Override
-		public void init(EtlDataConfiguration parent, EtlDatabaseObject schema, Connection src, Connection dst)
-				throws DBException {
-			super.setRelatedPrimaryDataSource((PrimaryDataSourceConfiguration) parent);
-			super.getOutputDataSource().init(parent, schema, src, dst);
-		}
-
-		@Override
-		public void fullLoad(Connection connection) {
-			this.loaded = true;
-		}
-	}
-
-	private static class TrackingJsonOutputDataSource extends JsonMainOutputDataSource {
-		@Override
-		public void init(EtlDataConfiguration parent, EtlDatabaseObject schema, Connection src, Connection dst) {
-			super.setParentConf(parent);
-		}
-	}
 }

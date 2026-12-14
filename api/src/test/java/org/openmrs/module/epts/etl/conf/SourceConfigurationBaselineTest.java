@@ -17,8 +17,7 @@ class SourceConfigurationBaselineTest {
 	void shouldKeepReadingAllLegacyAdditionalSourceFamilies() throws Exception {
 		String json = "{" + "\"tableName\":\"patient\"," + "\"extraTableDataSource\":[{\"tableName\":\"person\"}],"
 				+ "\"extraQueryDataSource\":[{\"name\":\"latestVisit\",\"query\":\"select 1\"}],"
-				+ "\"extraObjectDataSource\":[{\"name\":\"calculatedValues\"}],"
-				+ "\"extraJsonDataSource\":[{\"name\":\"demographics\",\"payload\":\"{}\"}]" + "}";
+				+ "\"extraObjectDataSource\":[{\"name\":\"calculatedValues\"}]" + "}";
 
 		JdbcTablePrimaryDataSourceConfiguration source = new ObjectMapperProvider()
 				.getContext(JdbcTablePrimaryDataSourceConfiguration.class)
@@ -31,8 +30,6 @@ class SourceConfigurationBaselineTest {
 		assertEquals("latestVisit", source.getExtraQueryDataSource().get(0).getName());
 		assertEquals(1, source.getExtraObjectDataSource().size());
 		assertEquals("calculatedValues", source.getExtraObjectDataSource().get(0).getName());
-		assertEquals(1, source.getExtraJsonDataSource().size());
-		assertEquals("demographics", source.getExtraJsonDataSource().get(0).getName());
 	}
 
 	@Test
