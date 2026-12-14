@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.openmrs.module.epts.etl.conf.datasource.EtlSourceConfiguration;
 import org.openmrs.module.epts.etl.conf.datasource.JdbcTablePrimaryDataSourceConfiguration;
 import org.openmrs.module.epts.etl.conf.destination.EtlDestinationConfiguration;
 import org.openmrs.module.epts.etl.conf.interfaces.EtlDataSource;
@@ -17,12 +18,15 @@ import org.openmrs.module.epts.etl.conf.types.FieldMappingResolutionStrategy;
 import org.openmrs.module.epts.etl.connector.ConnectorResource;
 import org.openmrs.module.epts.etl.connector.conf.ConnectorResourceConfiguration;
 import org.openmrs.module.epts.etl.controller.conf.tablemapping.FieldsMapping;
+import org.openmrs.module.epts.etl.exceptions.EtlConfException;
 import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
 import org.openmrs.module.epts.etl.model.Field;
 import org.openmrs.module.epts.etl.model.pojo.generic.DatabaseObjectLoaderHelper;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBConnectionInfo;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
+
+import com.fasterxml.jackson.annotation.JsonIgnore;
 
 public class EtlChildItemConfiguration extends EtlItemConfiguration implements EtlTransformTarget {
 
@@ -45,6 +49,10 @@ public class EtlChildItemConfiguration extends EtlItemConfiguration implements E
 	private List<EtlDataSource> allPrefferredDataSource;
 
 	private Boolean loadedDataSourceInfo;
+
+	private transient Boolean sourceInheritedFromParent;
+
+	private transient Boolean reusesParentRecord;
 
 	public EtlItemConfiguration getParentItemConf() {
 		return this.parentItemConf;
@@ -329,10 +337,71 @@ public class EtlChildItemConfiguration extends EtlItemConfiguration implements E
 		return this.parentItemConf != null;
 	}
 
+	/**
+	 * @return true when the source was omitted and is the source of the parent item
+	 */
+	@JsonIgnore
+	public boolean isSourceInheritedFromParent() {
+		return isTrue(this.sourceInheritedFromParent);
+	}
+
+	/**
+	 * @return true when the source record of the parent is reused instead of being read again
+	 */
+	@JsonIgnore
+	public boolean reusesParentRecord() {
+		return isTrue(this.reusesParentRecord);
+	}
+
+	@Override
+	void prepareSourceConfiguration() {
+
+		if (this.getSource() == null && this.hasParentItemConf()) {
+			this.setSource(this.createSourceFromParent());
+			this.sourceInheritedFromParent = true;
+		}
+
+		super.prepareSourceConfiguration();
+	}
+
+	private EtlSourceConfiguration createSourceFromParent() {
+		JdbcTablePrimaryDataSourceConfiguration parentTable;
+		JdbcTablePrimaryDataSourceConfiguration childTable;
+		EtlSourceConfiguration source;
+
+		if (!(this.getParentItemConf().getPrimaryDataSource() instanceof JdbcTablePrimaryDataSourceConfiguration)) {
+			throw new EtlConfException("The childItemConf within '" + this.getParentItemConf().getConfigCode()
+					+ "' must define 'source': only a child of a JDBC table source can omit it");
+		}
+
+		parentTable = (JdbcTablePrimaryDataSourceConfiguration) this.getParentItemConf().getPrimaryDataSource();
+
+		childTable = new JdbcTablePrimaryDataSourceConfiguration();
+		childTable.setTableName(parentTable.getTableName());
+		childTable.setSchema(parentTable.getSchema());
+		childTable.setJoinFields(ParentRecordReuse.primaryKeyJoinFields(parentTable));
+
+		source = new EtlSourceConfiguration();
+		source.setConnector(this.getParentItemConf().getSource().getConnector());
+		source.setTableDataSource(childTable);
+
+		return source;
+	}
+
 	@Override
 	public synchronized void fullLoad(EtlOperationConfig operationConfig) throws DBException {
 		super.fullLoad(operationConfig);
 		this.resolveRelatedParentDestination();
+
+		if (this.reusesParentRecord == null) {
+			this.reusesParentRecord = this.isSourceInheritedFromParent()
+					|| ParentRecordReuse.canReuseParentRecord(this);
+
+			if (this.reusesParentRecord()) {
+				this.getRelatedEtlConf().debug("The child item {} reuses the source record of its parent",
+						this.getConfigCode());
+			}
+		}
 	}
 
 	private void resolveRelatedParentDestination() {

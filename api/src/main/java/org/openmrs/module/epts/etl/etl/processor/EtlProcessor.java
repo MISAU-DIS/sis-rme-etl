@@ -8,6 +8,7 @@ import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Function;
 
 import org.openmrs.module.epts.etl.conf.EtlChildItemConfiguration;
+import org.openmrs.module.epts.etl.conf.ParentRecordReuse;
 import org.openmrs.module.epts.etl.conf.EtlItemConfiguration;
 import org.openmrs.module.epts.etl.conf.datasource.ExpansionSourceConfiguration;
 import org.openmrs.module.epts.etl.conf.datasource.JdbcTablePrimaryDataSourceConfiguration;
@@ -598,8 +599,16 @@ public class EtlProcessor extends TaskProcessor<EtlDatabaseObject> {
 				List<EtlDatabaseObject> avaliableSrcObjects = transformedParent.isSrcObject() ? null
 						: new ArrayList<>(transformedParent.getEtlInfo().getAvaliableSrcObjects());
 
-				List<EtlDatabaseObject> etlObjects = itemConf.getPrimaryDataSource().searchRecords(this.getEngine(),
-						srcObject, avaliableSrcObjects, childPrimaryReader);
+				List<EtlDatabaseObject> etlObjects;
+
+				if (itemConf.reusesParentRecord()
+						&& srcObject.getRelatedConfiguration() == itemConf.getParentItemConf().getPrimaryDataSource()) {
+					etlObjects = new ArrayList<>();
+					etlObjects.add(ParentRecordReuse.createChildRecord(itemConf.getPrimaryDataSource(), srcObject));
+				} else {
+					etlObjects = itemConf.getPrimaryDataSource().searchRecords(this.getEngine(), srcObject,
+							avaliableSrcObjects, childPrimaryReader);
+				}
 
 				if (!etlObjects.isEmpty()) {
 

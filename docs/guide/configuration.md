@@ -269,11 +269,10 @@ The configuration is validated before processing. In particular:
 - non-JDBC primary sources require `source`;
 - connector IDs and primary resource names must resolve unambiguously;
 - table/query additional sources require their resolved connector to be JDBC;
-- connector-neutral additional sources accept any primary source;
-- the new destination model accepts at most one explicit adapter;
-- `EtlDestinationConfiguration.resource` owns destination `name`, `connector`
-  and generic properties;
-- adapter-free, JSON and CSV destination models require root `fields`;
-- an explicitly selected destination adapter must be compatible with its
-  resolved connector;
+- `extraObjectDataSource` and `extraJsonRecordDataSource` accept any primary source;
+- a destination declares at most one type block (`tableDataDestination`, `jsonDataDestination`,
+  `csvDataDestination`, `sqlDataDestination` or `consoleDataDestination`);
+- JSON and CSV destinations, and destinations without a type block on a non-JDBC connector,
+  require `fields`;
+- the type block of a destination must be compatible with its connector;
 - unknown JSON configuration properties are rejected.

@@ -88,15 +88,52 @@ correctly determine the relationship between the parent and child items.
 Since *childItemConf* supports nested *childItemConf*, it is possible to define multiple levels of
 related entities, allowing the ETL process to handle complex hierarchical data structures.
 
+#### Child items that read the parent record
+
+A child item often needs the very record already read by its parent, for instance to write the same
+source row into a second destination. Such a child can omit `source`:
+
+```json
+{
+  "childItemConf": [
+    {
+      "destinations": [ ... ]
+    }
+  ]
+}
+```
+
+When `source` is omitted, the child reads the table of the parent, on the parent connector, joined to
+the parent by the primary key. Only children of a JDBC table source can omit it.
+
+For each parent record, the child receives a copy of the record already loaded for the parent instead
+of reading it again from the database. The copy belongs to the child data source, so the child uses
+its own alias, `parents` and extra data sources.
+
+The same copy is used, without reading the database, when the declared `source` of the child is
+equivalent to the parent record, which happens when all of the following hold:
+
+- the child reads the same table as the parent, on the same connector;
+- the `joinFields` link the child to the parent through the complete primary key, either explicitly
+  (for example `{ "srcField": "obs_id", "dstField": "obs_id" }`) or because they are omitted and both
+  share the same primary key;
+- the child declares no `joinExtraCondition`, `extraConditionForExtract` or `auxExtractTable`;
+- no destination of the parent item writes into that same table on the same connector.
+
+In every other case the child records are read from the database.
+
 ## The source
 
-`source` is the connector-neutral aggregate for all inputs of one ETL item. It
-selects the connector and owns one inferred primary source, optional
-additional sources and source processing policies.
+`source` groups all the inputs of one ETL item: the connector, one primary source
+(`tableDataSource`, `jsonDataSource` or `csvDataSource`), optional additional sources and the source
+processing policies.
 
 ## Connector and resource identity
 
-Configure `name`, `alias`, `connector` and `connectorProperties` directly on `source` or each entry in `destinations`. Sources also accept `layout` and `recordPath` at that level. These input fields populate the existing internal resource object; extraction, adapters and connector resolution continue to use that object. The nested `resource` input remains supported for compatibility. Do not mix nested and flattened resource fields in the same declaration (the existing source connector selector remains supported). Serialization and template override paths retain the internal `resource` representation.
+Declare `name`, `alias`, `connector` and `connectorProperties` directly on `source` (and on each
+entry of `destinations`). A source also accepts `layout` and `recordPath` at that level. These
+properties may instead be grouped in a nested `resource` object, as the additional sources do; use
+one form or the other in the same declaration, not both.
 
 ```jsonc
 "source": {
@@ -110,10 +147,8 @@ Configure `name`, `alias`, `connector` and `connectorProperties` directly on `so
 
 `source.connector` identifies the endpoint and `source.name` identifies
 what is read inside that endpoint. If the connector is omitted,
-`defaultSourceConnector` is used. For JDBC sources, the root resource identity is optional because
-the table name already provides a safe physical fallback. For non-JDBC sources,
-the root resource identity is required so that physical access remains separate from the logical data
-model.
+`defaultSourceConnector` is used. For JDBC sources `name` is optional, because the table name
+identifies what is read. For JSON and CSV sources `name` is required.
 
 The primary data source `name` is the logical ETL data-source identity. The
 physical file, route, queue, topic or table belongs to `name`.
@@ -125,9 +160,8 @@ the corresponding `tableAlias`.
 Every primary variant also accepts `alias`. This is the logical name used by
 field mappings, preferred-data-source selection and expression lookup. When it
 is omitted, it defaults to the primary `name` (or the JDBC table identity).
-When both primary `alias` and `source.alias` are present, the resource
-alias is canonical and is propagated to the primary source during item
-initialization.
+When both the primary source `alias` and `source.alias` are present,
+`source.alias` is used.
 
 | `source` property | Meaning |
 |---|---|
@@ -141,7 +175,7 @@ initialization.
 | `csvDataSource` | CSV primary record model, fields and parsing options. |
 | `extraTableDataSource` | Additional JDBC tables. |
 | `extraQueryDataSource` | Additional SQL queries. |
-| `extraObjectDataSource` | Connector-neutral calculated/transformed objects. |
+| `extraObjectDataSource` | Calculated or transformed objects; usable with any connector. |
 | `extraJsonRecordDataSource` | JSON records nested in the primary JSON record or carried by a field of a source record; see [extraJsonRecordDataSource](#extrajsonrecorddatasource). |
 | `expansion` | Expands each source record into one transformation context per related record; see [Expansion](#expansion). |
 | `processingPolicy` | Source policies such as result limiting and processing-state tracking. |
@@ -685,15 +719,15 @@ source may declare its own `resource`, including a `connector` from the root
 
 The resource is resolved independently for each additional source:
 
-- `resource.connector` selects an endpoint from `EtlConfiguration.connectors`;
+- `resource.connector` selects an endpoint from `connectors`;
 - when `resource.connector` is omitted, the primary source connector is used;
 - when `resource.name` is omitted, the additional source `name` is used;
-- connector-neutral additional sources without `resource` inherit the complete
-  primary resource;
+- `extraObjectDataSource` and `extraJsonRecordDataSource` without `resource` use the
+  resource of the primary source;
 - table and query additional sources without `resource` use their table/name on
   the primary connector.
 
-For example, the following table remains on the primary connector but reads a
+For example, the following table is read on the primary connector but from a
 different physical resource:
 
 ```jsonc
@@ -730,8 +764,8 @@ the primary JSON record:
 ]
 ```
 
-`extraObjectDataSource` and `extraJsonRecordDataSource` are connector-neutral and can enrich JDBC, JSON or
-CSV records. `extraTableDataSource` and `extraQueryDataSource` execute SQL, so
+`extraObjectDataSource` and `extraJsonRecordDataSource` work with any connector and can enrich JDBC,
+JSON or CSV records. `extraTableDataSource` and `extraQueryDataSource` execute SQL, so
 their resolved connector must be JDBC. It may be the primary connector or a
 different JDBC connector declared specifically by the additional source.
 

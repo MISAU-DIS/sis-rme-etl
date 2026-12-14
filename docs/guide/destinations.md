@@ -1,42 +1,43 @@
 # Destinations
 
-The connector-neutral destination model is represented by
-`EtlDestinationConfiguration`. It owns the transformation rules and logical
-record model independently of JDBC:
+Each entry of `destinations` describes one target of an ETL item: where its records are written and
+how each record is built from the source data sources. A destination has:
 
-- `resource` is the single configurable identity of the physical destination;
-- `fields` and `primaryKey` describe the destination record;
-- `mapping`, `patchFields`, mapping policies, conditions and transformers remain at the
-  destination root;
-- `tableDataDestination`, `jsonDataDestination`, `csvDataDestination`, `sqlDataDestination` and
-  `consoleDataDestination` add only technology-specific capabilities.
+- an identity: `name`, `alias`, `connector` and `connectorProperties`;
+- a record model: `fields` and `primaryKey`;
+- transformation rules: `mapping`, `patchFields`, the mapping policies, conditions and transformers;
+- optionally, a type block (`tableDataDestination`, `jsonDataDestination`, `csvDataDestination`,
+  `sqlDataDestination` or `consoleDataDestination`) with the options specific to that technology.
 
-The destination root currently exposes the following groups:
+The destination properties are organized in the following groups:
 
 | Group | Properties |
 |---|---|
-| Physical identity | `name`, `alias`, `connector`, `connectorProperties`, `fields`, `primaryKey` |
+| Identity and record model | `name`, `alias`, `connector`, `connectorProperties`, `fields`, `primaryKey` |
 | Mapping | `mapping`, `joinFields`, `excludedFields`, `ignorableFields`, `patchFields`, `preferredDataSource` |
 | Mapping policies | `mappingResolutionStrategy`, `unmappedFieldBehavior`, `incompleteMappingBehavior`, `allowDuplicateDestinationMappings` |
 | Source resolution | `includeAllFieldsFromDataSource`, `onMultipleDataSourceForSameMapping`, `onMultipleDataSourceWithSameName`, `onMissingRequiredSrcObject` |
 | Transformation | `transformer`, `applyCondition`, `useAsDataSource`, `ignoreNoDstIssue` |
 | Loading | `identifiedRecordAction`, `inconsistencyBehavior`, `primaryKeyInitialIncrementValue`, `disabled` |
-| Physical adapter | `tableDataDestination`, `jsonDataDestination`, `csvDataDestination`, `sqlDataDestination`, `consoleDataDestination` |
+| Type block | `tableDataDestination`, `jsonDataDestination`, `csvDataDestination`, `sqlDataDestination`, `consoleDataDestination` |
 
-These logical transformation and conflict-resolution properties belong to
-`EtlDestinationConfiguration`, not to `tableDataDestination`. The JDBC adapter
-only contributes relational metadata and persistence capabilities.
+The mapping, transformation and loading properties apply to every type of destination, so they are
+always declared on the destination itself. A type block only holds options of its technology, such
+as the relational options of `tableDataDestination` or the parsing options of `csvDataDestination`.
 
-`name`, `alias`, `connector` and `connectorProperties` are configured at the destination root.
-The setters populate the internal resource object. `connectorProperties` carries generic resource properties shared by
-all destination technologies. `alias` provides the logical identity
-used by mappings and data-source lookup while `name` continues to
-identify the physical table, file, route, queue or topic. For JDBC destinations
-the alias is propagated to `tableAlias`.
+The identity properties are:
+
+- **name**: the physical target inside the connector: a table, file, route, queue or topic;
+- **connector**: the id of a connector of the [connector catalog](connectors.md). When omitted,
+  `defaultDestinationConnector` is used;
+- **alias**: the logical name of the destination, used by mappings and data-source lookups. It
+  defaults to `name`. For JDBC destinations it is also the table alias;
+- **connectorProperties**: generic properties passed to the connector, for example `schema`,
+  `format` or `tableName`.
 
 ## JDBC destination
 
-A JDBC adapter can be inferred entirely from the resolved connector:
+A destination bound to a JDBC connector writes into a table and needs no type block:
 
 ```json
 {
@@ -66,13 +67,13 @@ A JDBC adapter can be inferred entirely from the resolved connector:
 }
 ```
 
-When `primaryKey` or `fields` are explicitly configured at the destination
-root, they take precedence. Otherwise the JDBC adapter may discover fields,
-PKs, unique keys, parents and children during physical metadata loading. A
-discovered PK is promoted to the root destination model.
+`fields` and `primaryKey` are optional for JDBC destinations. When they are declared, they are used
+as given. Otherwise the fields, primary key, unique keys, parents and children are read from the
+table metadata, and the primary key found there becomes the primary key of the destination.
 
-`tableDataDestination` remains available when the JDBC adapter must be selected
-explicitly, but it does not own another resource:
+Declare `tableDataDestination` to set relational options such as `autoIncrementHandlingType`,
+`onConflict` or `winningRecordFieldsInfo`. The table is still identified by the destination `name`
+and `connector`:
 
 ```json
 {
@@ -84,9 +85,9 @@ explicitly, but it does not own another resource:
 
 ## File destinations
 
-JSON, CSV and SQL formats can be inferred from `connectorProperties.format` or the
-resource filename extension. They may also be declared explicitly when
-format-specific options are required:
+A destination bound to a FILE connector writes JSON, CSV or SQL. The format comes from
+`connectorProperties.format` or from the extension of `name`. Declare the type block when
+format-specific options are needed:
 
 ```json
 {
@@ -115,9 +116,9 @@ format-specific options are required:
 
 ### SQL dump
 
-A FILE destination whose resource ends with `.sql`, or whose `connectorProperties.format` is `sql`,
+A FILE destination whose `name` ends with `.sql`, or whose `connectorProperties.format` is `sql`,
 receives one SQL `INSERT` statement per record (a dump that can be loaded into a database). The
-table of the statements is `connectorProperties.tableName` or, when it is omitted, the resource name
+table of the statements is `connectorProperties.tableName` or, when it is omitted, the destination `name`
 without its extension:
 
 ```json
@@ -167,17 +168,18 @@ name, a header with the field names and one line per record, with the values sep
 Use it to preview the result of a configuration. Combine it with the operation property
 `doNotSaveOperationProgress` when the run must not record its progress.
 
-Adapter resolution uses this precedence:
+## Destination type
 
-1. explicitly configured adapter;
+The type of a destination is determined in this order:
+
+1. the type block declared on the destination;
 2. `connectorProperties.format`;
-3. `.json`, `.jsonl`, `.csv` or `.sql` resource extension;
-4. resolved connector type: `tableDataDestination` for JDBC, `consoleDataDestination` for CONSOLE.
+3. the extension of `name`: `.json`, `.jsonl`, `.csv` or `.sql`;
+4. the connector type: `tableDataDestination` for JDBC, `consoleDataDestination` for CONSOLE.
 
-At most one adapter may be active. An explicit adapter must be compatible with
-the resolved connector. A destination without `resource` may still perform its
-logical `fullLoad`—loading data sources, mappings and transformers—but it has
-no physical writer.
+A destination has at most one type block, and it must be compatible with the connector. A
+destination that resolves no connector still loads its data sources, mappings and transformers,
+but writes no records.
 
 ## Mapping
 
@@ -231,7 +233,7 @@ mapping is configured on each entry of `destinations`:
 
     When this property is set to true, multiple mappings for the same destination field are allowed, but each duplicated mapping must define an *applyCondition*. These conditions must be mutually exclusive, ensuring that only one mapping can be applied for a given source record.
     This is useful when the value of a destination field depends on different source conditions.
-- *inconsistencyBehavior*: Overrides the global *defaultInconsistencyBehavior*.
+- **inconsistencyBehavior**: Overrides the global *defaultInconsistencyBehavior*.
 - **identifiedRecordAction** / **patchFields**: see [Updating identified records](#updating-identified-records).
 - **incompleteMappingBehavior** – Defines the default behavior to apply when one or more mappings within this destination configuration become incomplete after template parameter resolution. This behavior is inherited by all mappings in the destination, unless explicitly overridden by the mapping itself. Supported values are:
   - **ABORT_PROCESS** – Treat incomplete mappings as configuration errors and abort the ETL configuration loading process.
@@ -302,7 +304,7 @@ Each mapping supports the following properties:
 
   Example:
 
-  ```
+  ```json
   {
     "srcField": "void_user_dst.user_id",
     "dstField": "voided_by",
@@ -320,9 +322,10 @@ Each mapping supports the following properties:
 
 ## Primary keys
 
-- **primaryKey** / **fields** (destination root): explicit destination model; otherwise discovered
-  by the JDBC adapter (see [JDBC destination](#jdbc-destination)).
-- *primaryKeyInitialIncrementValue* (destination root): overrides the same property of the ETL item
+- **primaryKey** / **fields** (destination root): the destination record model. For JDBC
+  destinations they are optional and read from the table metadata when omitted (see
+  [JDBC destination](#jdbc-destination)).
+- **primaryKeyInitialIncrementValue** (destination root): overrides the same property of the ETL item
   and of the configuration.
 - **autoIncrementHandlingType** (`tableDataDestination`): defines how the schema defined auto-increment will be handled. The possible values: (1) AS_SCHEMA_DEFINED meaning that the Etl process will respect the Auto-Increment as defined on table Schema definition. This is the default behavior of the Etl Configuration (2) IGNORE_SCHEMA_DEFINITION meaning that the auto-increment defined by table schema will be ignored and the application itself will handle the key values.
 
@@ -331,15 +334,15 @@ See also *doNotTransformsPrimaryKeys* and *manualMapPrimaryKeyOnField* in
 
 ## Conflicts (`onConflict`)
 
-These properties are declared on `tableDataDestination`. When `onConflict` is not present, the one
-of the JDBC table source is used.
+These properties are declared on `tableDataDestination`. When `onConflict` is omitted, the
+`onConflict` of the source table is used.
 
 - **onConflict**: Defines how conflicts should be resolved during the ETL process. A conflict occurs when an incoming record clashes with an existing one in the destination. The supported resolution strategies are:
   - `KEEP_EXISTING`: Retains the existing record unchanged, ignoring the incoming data.
   - `UPDATE_EXISTING`: Replaces the existing record with the incoming one.
 - **winningRecordFieldsInfo**: optional list indicating the fields to be checked when there is conflict between an record with existing one on the etl process. When merge existing record, the incoming dstRecord will win if the listed fields have the specified values. Below is an example of winningRecordFieldsInfo.
   
-```
+```json
 {
   "tableDataDestination": {
     "winningRecordFieldsInfo": [
@@ -362,7 +365,7 @@ of the JDBC table source is used.
     ]
   }
 }
-```	  
+```
 
 As can be seen the "winningRecordFieldsInfo" is a list of lists, listing the fields which will be used to determine which record will win when there are conflicts between an incoming record and existing one. In the above example, if the incoming record has value 1 on field "is_selected" AND has value 0 on field "voided" OR  if the "fullProcessed" field has value true, then the incoming record will win.  Note that for the outer list the join condition will be "OR" and for the inner list the join condition will be "AND".
 
@@ -435,7 +438,7 @@ In this example, the ETL first attempts to resolve the destination **obs_id**.
 
 ### Processing flow
 
-```
+```text
 Transform destination record
           ↓
 Resolve destination primary key
