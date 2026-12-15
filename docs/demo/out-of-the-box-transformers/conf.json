@@ -1,87 +1,87 @@
 {
-	"originAppLocationCode": "testing_etl_with_transformers",
-	"etlRootDirectory": "${demoDir}/out-of-the-box-transformers",
-	"syncStageSchema": "etl_demo_stage_area",
-	"connectors": [
-		{
-			"id": "src-db",
-			"type": "JDBC",
-			"uri": "jdbc:mysql://${dbHost}:${dbPort}/etl_demo_field_transformer_db?${dbUrlOptions}",
-			"userName": "${dbUserName}",
-			"password": "${dbUserPassword}",
-			"properties": {
-				"driverClassName": "${driverClassName}"
-			}
-		},
-		{
-			"id": "dst-db",
-			"type": "JDBC",
-			"uri": "jdbc:mysql://${dbHost}:${dbPort}/etl_demo_field_transformer_db?${dbUrlOptions}",
-			"userName": "${dbUserName}",
-			"password": "${dbUserPassword}",
-			"properties": {
-				"driverClassName": "${driverClassName}"
-			}
-		}
-	],
-	"defaultSourceConnector": "src-db",
-	"defaultDestinationConnector": "dst-db",
-	"params": {
-		"year": "2024",
-		"month": "08"
-	},
-	"operations": [
-		{
-			"operationType": "ETL",
-			"processingBatch": "${processingBatch}"
-		}
-	],
-	"etlItemConfiguration": [
-		{
-			"srcConf": {
-				"tableName": "employer",
-				"extraTableDataSource": [
-					{
-						"tableName": "employer_work_info",
-						"joinExtraCondition": "year=@year and month=@month",
-						"joinType": "INNER"
-					},
-					{
-						"tableName": "salary_parameter",
-						"joinType": "INNER"
-					}
-				],
-				"extraObjectDataSource": [
-					{
-						"name": "payslip_generator",
-						"objectFields": [
-							{
-								"name": "pos",
-								"dataType": "int",
-								"value": "@year*@month + @id",
-								"transformer": "org.openmrs.module.epts.etl.etl.processor.transformer.ArithmeticFieldTransformer"
-							},
-							{
-								"name": "full_month",
-								"value": "@year@month"
-							},
-							{
-								"name": "full_name",
-								"value": "(@full_name).toUpperCase()",
-								"transformer": "org.openmrs.module.epts.etl.etl.processor.transformer.StringTranformer"
-							},
-							{
-								"name": "salary",
-								"value": "@worked_days*@base",
-								"transformer": "org.openmrs.module.epts.etl.etl.processor.transformer.ArithmeticFieldTransformer"
-							}
-						]
-					}
-				]
-			},
-			"dstConf": {
-				"tableName": "monthly_payslip"
-			}
-		}
-	]
-}
+  "originAppLocationCode": "testing_etl_with_transformers",
+  "etlRootDirectory": "${demoDir}/out-of-the-box-transformers",
+  "syncStageSchema": "etl_demo_stage_area",
+  "connectors": [
+    {
+      "id": "src-db",
+      "type": "JDBC",
+      "uri": "jdbc:mysql://${dbHost}:${dbPort}/etl_demo_field_transformer_db?${dbUrlOptions}",
+      "userName": "${dbUserName}",
+      "password": "${dbUserPassword}",
+      "properties": {
+        "driverClassName": "${driverClassName}"
+      }
+    },
+    {
+      "id": "dst-db",
+      "type": "JDBC",
+      "uri": "jdbc:mysql://${dbHost}:${dbPort}/etl_demo_field_transformer_db?${dbUrlOptions}",
+      "userName": "${dbUserName}",
+      "password": "${dbUserPassword}",
+      "properties": {
+        "driverClassName": "${driverClassName}"
+      }
+    }
+  ],
+  "defaultSourceConnector": "src-db",
+  "defaultDestinationConnector": "dst-db",
+  "params": {
+    "year": "2024",
+    "month": "08"
+  },
+  "operations": [
+    {
+      "operationType": "ETL",
+      "processingBatch": "${processingBatch}"
+    }
+  ],
+  "etlItemConfiguration": [
+    {
+      "srcConf": {
+        "tableName": "employer",
+        "extraTableDataSource": [
+          {
+            "tableName": "employer_work_info",
+            "joinExtraCondition": "year=@year and month=@month",
+            "joinType": "INNER"
+          },
+          {
+            "tableName": "salary_parameter",
+            "joinType": "INNER"
+          }
+        ],
+        "extraObjectDataSource": [
+          {
+            "name": "payslip_generator",
+            "objectFields": [
+              {
+                "name": "pos",
+                "dataType": "int",
+                "value": "@year*@month + @id",
+                "transformer": "org.openmrs.module.epts.etl.etl.processor.transformer.ArithmeticFieldTransformer"
+              },
+              {
+                "name": "full_month",
+                "value": "@year@month"
+              },
+              {
+                "name": "full_name",
+                "value": "(@full_name).toUpperCase()",
+                "transformer": "org.openmrs.module.epts.etl.etl.processor.transformer.StringTranformer"
+              },
+              {
+                "name": "salary",
+                "value": "@worked_days*@base",
+                "transformer": "org.openmrs.module.epts.etl.etl.processor.transformer.ArithmeticFieldTransformer"
+              }
+            ]
+          }
+        ]
+      },
+      "dstConf": {
+        "tableName": "monthly_payslip"
+      }
+    }
+  ]
+}

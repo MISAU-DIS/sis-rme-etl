@@ -1,47 +1,47 @@
 {
-	"originAppLocationCode": "testing_easy_etl",
-	"etlRootDirectory": "${demoDir}/quick-demo",
-	"syncStageSchema": "etl_demo_stage_area",
-	"connectors": [
-		{
-			"id": "src-db",
-			"type": "JDBC",
-			"uri": "jdbc:mysql://${dbHost}:${dbPort}/etl_demo_src_db?${dbUrlOptions}",
-			"userName": "${dbUserName}",
-			"password": "${dbUserPassword}",
-			"properties": {
-				"driverClassName": "${driverClassName}"
-			}
-		},
-		{
-			"id": "dst-db",
-			"type": "JDBC",
-			"uri": "jdbc:mysql://${dbHost}:${dbPort}/etl_demo_dst_db?${dbUrlOptions}",
-			"userName": "${dbUserName}",
-			"password": "${dbUserPassword}",
-			"properties": {
-				"driverClassName": "${driverClassName}"
-			}
-		}
-	],
-	"defaultSourceConnector": "src-db",
-	"defaultDestinationConnector": "dst-db",
-	"operations": [
-		{
-			"operationType": "ETL",
-			"processingBatch": "${processingBatch}"
-		}
-	],
-	"etlItemConfiguration": [
-		{
-			"srcConf": {
-				"tableName": "person"
-			}
-		},
-		{
-			"srcConf": {
-				"tableName": "address"
-			}
-		}
-	]
-}
+  "originAppLocationCode": "testing_easy_etl",
+  "etlRootDirectory": "${demoDir}/quick-demo",
+  "syncStageSchema": "etl_demo_stage_area",
+  "connectors": [
+    {
+      "id": "src-db",
+      "type": "JDBC",
+      "uri": "jdbc:mysql://${dbHost}:${dbPort}/etl_demo_src_db?${dbUrlOptions}",
+      "userName": "${dbUserName}",
+      "password": "${dbUserPassword}",
+      "properties": {
+        "driverClassName": "${driverClassName}"
+      }
+    },
+    {
+      "id": "dst-db",
+      "type": "JDBC",
+      "uri": "jdbc:mysql://${dbHost}:${dbPort}/etl_demo_dst_db?${dbUrlOptions}",
+      "userName": "${dbUserName}",
+      "password": "${dbUserPassword}",
+      "properties": {
+        "driverClassName": "${driverClassName}"
+      }
+    }
+  ],
+  "defaultSourceConnector": "src-db",
+  "defaultDestinationConnector": "dst-db",
+  "operations": [
+    {
+      "operationType": "ETL",
+      "processingBatch": "${processingBatch}"
+    }
+  ],
+  "etlItemConfiguration": [
+    {
+      "srcConf": {
+        "tableName": "person"
+      }
+    },
+    {
+      "srcConf": {
+        "tableName": "address"
+      }
+    }
+  ]
+}
