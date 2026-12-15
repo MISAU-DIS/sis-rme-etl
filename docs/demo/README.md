@@ -5,8 +5,10 @@ NOTE that All the demo examples use mysql as dbms, but you can change the db con
 ### Demo environment
 
 All the demos read their configuration values (database server, credentials, directories and
-processing settings) from a single environment file, [env.properties](env.properties), through
-`${...}` [placeholders](../guide/configuration.md#placeholders-). Before running any demo:
+processing settings) from a single environment file through `${...}`
+[placeholders](../guide/configuration.md#placeholders-). Before running any demo, copy
+[env.template.properties](env.template.properties) to `env.properties` in this directory (it is
+ignored by git) and edit it:
 
 - set `demoDir` to the absolute path of this directory; each demo uses its own subdirectory as
   `etlRootDirectory`;
@@ -26,7 +28,7 @@ This example shows the basic ETL process where the records from one database are
 **To run this demo follow the instructions below:**
 
 - (1) Download the content of [this directory](quick-demo).
-- (2) Fill in the [demo environment](#demo-environment) in [env.properties](env.properties).
+- (2) Fill in the [demo environment](#demo-environment) in `env.properties`.
 - (3) Run the [sql script](quick-demo/db_schema_and_data.sql) to create the databases. This script creates a src database filled with data and an empty dst database.
 - (4) Run the application with its conf.json, passing the [demo environment](#demo-environment) with `-Detl.env.file`
 
@@ -46,7 +48,7 @@ Let's take a look at the configuration file. We will be focused on "etlItemConfi
   **To run this demo example follow the instrunctions below:**
   
  - (1) Download the content of [this directory](etl-with-transformation).
-- (2) Fill in the [demo environment](#demo-environment) in [env.properties](env.properties).
+- (2) Fill in the [demo environment](#demo-environment) in `env.properties`.
 - (3) Run the [sql script](etl-with-transformation/db_schema_and_data.sql) to create the databases. This script creates a src database filled with data and an empty dst database.
 - (4) Run the application with its conf.json, passing the [demo environment](#demo-environment) with `-Detl.env.file`. 
 
@@ -65,7 +67,7 @@ Let's take a look at the configuration file. We will be focused on "etlItemConfi
 
 **To run this demo example follow the instructions below:**
 - (1) Download the content of [this directory](etl-with-query-data-source).
-- (2) Fill in the [demo environment](#demo-environment) in [env.properties](env.properties).
+- (2) Fill in the [demo environment](#demo-environment) in `env.properties`.
 - (3) Run the [sql script](etl-with-query-data-source/db_schema_and_data.sql) to create the databases. This script creates a src database filled with data and an empty dst database.
 - (4) Run the application with its conf.json, passing the [demo environment](#demo-environment) with `-Detl.env.file`
 
@@ -84,7 +86,7 @@ Here the extra extraction rules are defined by two elements: the "auxExtractTabl
 
 **To run this demo example follow the instrunctions below:**
  - (1) Download the content of [this directory](extraction-rules).
-- (2) Fill in the [demo environment](#demo-environment) in [env.properties](env.properties).
+- (2) Fill in the [demo environment](#demo-environment) in `env.properties`.
 - (3) Run the [sql script](extraction-rules/db_schema_and_data.sql) to create the databases. This script creates a src database filled with data and an empty dst database.
 - (4) Run the application with its conf.json, passing the [demo environment](#demo-environment) with `-Detl.env.file`
 
@@ -115,7 +117,7 @@ In this ETL we have "system_table" as the main source table. Our destination tab
 
 **To run this demo example follow the instrunctions below:**
  - (1) Download the content of [this directory](the-power-of-parameters).
-- (2) Fill in the [demo environment](#demo-environment) in [env.properties](env.properties).
+- (2) Fill in the [demo environment](#demo-environment) in `env.properties`.
 - (3) Run the [sql script](the-power-of-parameters/db_schema_and_data.sql) to create the databases. This script creates a src database filled with data and an empty dst database.
 - (4) Run the application with its conf.json, passing the [demo environment](#demo-environment) with `-Detl.env.file`
 

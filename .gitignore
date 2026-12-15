@@ -52,4 +52,5 @@ docs/demo/**/logs/
 docs/demo/**/data/
 env.properties*
 env.*
+!env.template.properties
 /logs
