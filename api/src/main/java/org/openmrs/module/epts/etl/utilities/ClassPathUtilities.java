@@ -40,6 +40,10 @@ public class ClassPathUtilities {
 
 		try {
 			File tmpZip = File.createTempFile(source.getName(), null);
+			byte[] buffer;
+			ZipOutputStream out;
+			ZipInputStream zin;
+
 			tmpZip.delete();
 
 			source.setExecutable(true);
@@ -52,11 +56,12 @@ public class ClassPathUtilities {
 			 * Exception("Could not make temp file (" + source.getName() + ")"); }
 			 */
 
-			byte[] buffer = new byte[4096];
-			ZipOutputStream out = new ZipOutputStream(new FileOutputStream(source));
+			buffer = new byte[4096];
+			out = new ZipOutputStream(new FileOutputStream(source));
 
 			for (int i = 0; i < files.length; i++) {
 				InputStream in = new FileInputStream(files[i]);
+
 				out.putNextEntry(new ZipEntry(path + files[i].getName()));
 
 				// out.write(FileUtilities.readFileAsByte(files[i].getAbsolutePath()));
@@ -69,7 +74,7 @@ public class ClassPathUtilities {
 				in.close();
 			}
 
-			ZipInputStream zin = new ZipInputStream(new FileInputStream(tmpZip));
+			zin = new ZipInputStream(new FileInputStream(tmpZip));
 
 			for (ZipEntry ze = zin.getNextEntry(); ze != null; ze = zin.getNextEntry()) {
 
@@ -138,17 +143,20 @@ public class ClassPathUtilities {
 				}
 			});
 
-			if (allFiles == null)
+			if (allFiles == null) {
 				throw new ForbiddenOperationException(
 						"The modules directory was not located on " + modulesDirectory.getAbsolutePath());
+			}
 
-			if (allFiles.length == 0)
+			if (allFiles.length == 0) {
 				throw new ForbiddenOperationException("The application was not able to identify the epts-etlmodule on "
 						+ modulesDirectory.getAbsolutePath());
+			}
 
-			if (allFiles.length > 1)
+			if (allFiles.length > 1) {
 				throw new ForbiddenOperationException(
 						"There are multiple epts-etl modules on " + modulesDirectory.getAbsolutePath());
+			}
 
 			return allFiles[0];
 		}
@@ -175,8 +183,9 @@ public class ClassPathUtilities {
 	public static File retrieveModuleFolder() {
 		File moduleJar = retrieveModuleJar();
 
-		if (moduleJar != null)
+		if (moduleJar != null) {
 			return new File(retrieveModuleJar().getParent());
+		}
 
 		return null;
 	}
@@ -246,32 +255,37 @@ public class ClassPathUtilities {
 
 		try {
 			File writableClassPath = etlConfiguration.getClassPathAsFile();
-			if (writableClassPath != null && writableClassPath.exists())
+
+			if (writableClassPath != null && writableClassPath.exists()) {
 				ClassPathUtilities.addFilesToZip(writableClassPath, clazzFiless, path);
+			}
 		} catch (Exception e) {
 		}
 
 		try {
 			File moduleJar = ClassPathUtilities.retrieveModuleJar();
 
-			if (moduleJar != null && moduleJar.exists())
+			if (moduleJar != null && moduleJar.exists()) {
 				ClassPathUtilities.addFilesToZip(moduleJar, clazzFiless, path);
+			}
 		} catch (Exception e) {
 		}
 
 		try {
 			File moduleFile = ClassPathUtilities.retrieveModuleJar();
 
-			if (moduleFile != null && moduleFile.exists())
+			if (moduleFile != null && moduleFile.exists()) {
 				ClassPathUtilities.addFilesToZip(moduleFile, clazzFiless, path);
+			}
 		} catch (Exception e) {
 		}
 
 		try {
 			File moduleFolder = ClassPathUtilities.retrieveModuleJar();
 
-			if (moduleFolder != null && moduleFolder.exists())
+			if (moduleFolder != null && moduleFolder.exists()) {
 				ClassPathUtilities.addFilesToFolder(moduleFolder, clazzFiless, path);
+			}
 		} catch (Exception e) {
 		}
 	}

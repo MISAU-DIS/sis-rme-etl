@@ -21,8 +21,8 @@ public class PhysicalTableConfigurationRegistryTest {
 	@Test
 	public void shouldReuseConfigurationForTheSamePhysicalTable() {
 		PhysicalTableConfigurationRegistry registry = new PhysicalTableConfigurationRegistry();
-		PhysicalTableIdentity first = identity("OpenMRS", "person");
-		PhysicalTableIdentity sameIdentity = identity("OpenMRS", "person");
+		PhysicalTableIdentity first = this.identity("OpenMRS", "person");
+		PhysicalTableIdentity sameIdentity = this.identity("OpenMRS", "person");
 
 		assertSame(registry.getOrCreate(first), registry.getOrCreate(sameIdentity));
 		assertEquals(1, registry.size());
@@ -32,23 +32,26 @@ public class PhysicalTableConfigurationRegistryTest {
 	public void shouldNotReuseConfigurationAcrossSchemas() {
 		PhysicalTableConfigurationRegistry registry = new PhysicalTableConfigurationRegistry();
 
-		assertNotSame(registry.getOrCreate(identity("openmrs", "person")),
-				registry.getOrCreate(identity("reporting", "person")));
+		assertNotSame(registry.getOrCreate(this.identity("openmrs", "person")),
+				registry.getOrCreate(this.identity("reporting", "person")));
 		assertEquals(2, registry.size());
 	}
 
 	@Test
 	public void shouldReturnIndependentFieldCopiesWithCompletePhysicalMetadata() {
-		PhysicalTableConfiguration configuration = new PhysicalTableConfiguration(identity("openmrs", "person"));
+		PhysicalTableConfiguration configuration = new PhysicalTableConfiguration(this.identity("openmrs", "person"));
 		Field id = new Field("person_id");
+		List<Field> first;
+		List<Field> second;
+
 		id.setDataType("int");
 		id.setPrecision(TypePrecision.init(11, null));
 		id.setAutoIncrement(true);
 		id.setTimeStamp(true);
 		configuration.initializeFields(Arrays.asList(id));
 
-		List<Field> first = configuration.copyFields();
-		List<Field> second = configuration.copyFields();
+		first = configuration.copyFields();
+		second = configuration.copyFields();
 
 		assertNotSame(first, second);
 		assertNotSame(first.get(0), second.get(0));
@@ -63,21 +66,27 @@ public class PhysicalTableConfigurationRegistryTest {
 
 	@Test
 	public void shouldReturnIndependentPrimaryAndUniqueKeyCopies() {
-		PhysicalTableConfiguration configuration = new PhysicalTableConfiguration(identity("openmrs", "person"));
+		PhysicalTableConfiguration configuration = new PhysicalTableConfiguration(this.identity("openmrs", "person"));
 		PrimaryKey primaryKey = new PrimaryKey();
+		UniqueKeyInfo uniqueKey;
+		PrimaryKey firstPk;
+		PrimaryKey secondPk;
+		List<UniqueKeyInfo> firstUks;
+		List<UniqueKeyInfo> secondUks;
+
 		primaryKey.setKeyName("pk_person");
 		primaryKey.addKey(Key.fastCreateTyped("person_id", "int"));
-		UniqueKeyInfo uniqueKey = new UniqueKeyInfo();
+		uniqueKey = new UniqueKeyInfo();
 		uniqueKey.setKeyName("uk_person_uuid");
 		uniqueKey.addKey(Key.fastCreateTyped("uuid", "varchar"));
 
 		configuration.initializePrimaryKey(primaryKey);
 		configuration.initializeUniqueKeys(Arrays.asList(uniqueKey));
 
-		PrimaryKey firstPk = configuration.copyPrimaryKey(null);
-		PrimaryKey secondPk = configuration.copyPrimaryKey(null);
-		List<UniqueKeyInfo> firstUks = configuration.copyUniqueKeys(null);
-		List<UniqueKeyInfo> secondUks = configuration.copyUniqueKeys(null);
+		firstPk = configuration.copyPrimaryKey(null);
+		secondPk = configuration.copyPrimaryKey(null);
+		firstUks = configuration.copyUniqueKeys(null);
+		secondUks = configuration.copyUniqueKeys(null);
 
 		assertNotSame(firstPk, secondPk);
 		assertNotSame(firstPk.getFields().get(0), secondPk.getFields().get(0));
@@ -97,7 +106,7 @@ public class PhysicalTableConfigurationRegistryTest {
 
 	@Test
 	public void shouldCreatePersistentKeyWithoutRuntimeConnectionDetails() {
-		PhysicalTableIdentity runtimeIdentity = identity("openmrs", "person");
+		PhysicalTableIdentity runtimeIdentity = this.identity("openmrs", "person");
 
 		PhysicalTableKey persistentKey = runtimeIdentity.toPersistentKey("source-openmrs", "mysql");
 
@@ -111,10 +120,10 @@ public class PhysicalTableConfigurationRegistryTest {
 
 	@Test(expected = UnsupportedOperationException.class)
 	public void shouldKeepImportedForeignKeyMetadataImmutable() {
-		PhysicalTableConfiguration configuration = new PhysicalTableConfiguration(identity("openmrs", "person"));
+		PhysicalTableConfiguration configuration = new PhysicalTableConfiguration(this.identity("openmrs", "person"));
 		PhysicalForeignKeyMetadata foreignKey = new PhysicalForeignKeyMetadata("fk_person_location", "openmrs",
-				"openmrs", "location", Arrays.asList(new PhysicalForeignKeyMetadata.PhysicalForeignKeyMapping(
-						"location_id", "location_id")));
+				"openmrs", "location",
+				Arrays.asList(new PhysicalForeignKeyMetadata.PhysicalForeignKeyMapping("location_id", "location_id")));
 
 		configuration.initializeImportedForeignKeys(Arrays.asList(foreignKey));
 
@@ -123,10 +132,10 @@ public class PhysicalTableConfigurationRegistryTest {
 
 	@Test
 	public void shouldRepresentCompositeForeignKeysWithoutContextReferences() {
-		PhysicalTableConfiguration configuration = new PhysicalTableConfiguration(identity("openmrs", "person"));
+		PhysicalTableConfiguration configuration = new PhysicalTableConfiguration(this.identity("openmrs", "person"));
 		PhysicalForeignKeyMetadata foreignKey = new PhysicalForeignKeyMetadata("fk_person_site_location", "openmrs",
-				"openmrs", "location", Arrays.asList(
-						new PhysicalForeignKeyMetadata.PhysicalForeignKeyMapping("site_id", "site_id"),
+				"openmrs", "location",
+				Arrays.asList(new PhysicalForeignKeyMetadata.PhysicalForeignKeyMapping("site_id", "site_id"),
 						new PhysicalForeignKeyMetadata.PhysicalForeignKeyMapping("location_id", "location_id")));
 
 		configuration.initializeImportedForeignKeys(Arrays.asList(foreignKey));
@@ -138,10 +147,10 @@ public class PhysicalTableConfigurationRegistryTest {
 
 	@Test(expected = UnsupportedOperationException.class)
 	public void shouldKeepExportedForeignKeyMetadataImmutable() {
-		PhysicalTableConfiguration configuration = new PhysicalTableConfiguration(identity("openmrs", "person"));
+		PhysicalTableConfiguration configuration = new PhysicalTableConfiguration(this.identity("openmrs", "person"));
 		PhysicalExportedForeignKeyMetadata foreignKey = new PhysicalExportedForeignKeyMetadata("fk_obs_person",
-				"openmrs", "openmrs", "obs", Arrays.asList(
-						new PhysicalForeignKeyMetadata.PhysicalForeignKeyMapping("person_id", "person_id")));
+				"openmrs", "openmrs", "obs",
+				Arrays.asList(new PhysicalForeignKeyMetadata.PhysicalForeignKeyMapping("person_id", "person_id")));
 
 		configuration.initializeExportedForeignKeys(Arrays.asList(foreignKey));
 
@@ -150,12 +159,14 @@ public class PhysicalTableConfigurationRegistryTest {
 
 	@Test
 	public void shouldDescribeLoadedAndPendingConfigurationSections() {
-		PhysicalTableConfiguration configuration = new PhysicalTableConfiguration(identity("openmrs", "person"));
+		PhysicalTableConfiguration configuration = new PhysicalTableConfiguration(this.identity("openmrs", "person"));
 		Field id = new Field("person_id");
+		String description;
+
 		id.setDataType("int");
 		configuration.initializeFields(Arrays.asList(id));
 
-		String description = configuration.toString();
+		description = configuration.toString();
 
 		org.junit.Assert.assertTrue(description.contains("identity="));
 		org.junit.Assert.assertTrue(description.contains("PhysicalColumnMetadata{name='person_id'"));
@@ -165,12 +176,14 @@ public class PhysicalTableConfigurationRegistryTest {
 
 	@Test
 	public void shouldCompleteEveryPendingSectionWhenFieldsWereLoadedEarlier() {
-		PhysicalTableConfiguration configuration = new PhysicalTableConfiguration(identity("openmrs", "person"));
+		PhysicalTableConfiguration configuration = new PhysicalTableConfiguration(this.identity("openmrs", "person"));
 		Field initialField = new Field("person_id");
+		PhysicalTableMetadata complete;
+
 		initialField.setDataType("int");
 		configuration.initializeFields(Arrays.asList(initialField));
 
-		PhysicalTableMetadata complete = metadata("person", "bigint", "pk_person");
+		complete = this.metadata("person", "bigint", "pk_person");
 		configuration.initialize(complete);
 
 		assertEquals("int", configuration.copyFields().get(0).getDataType());
@@ -182,13 +195,16 @@ public class PhysicalTableConfigurationRegistryTest {
 
 	@Test
 	public void shouldReplaceInitialStateWithDefinitiveSnapshotBeforePersistence() {
-		PhysicalTableConfiguration configuration = new PhysicalTableConfiguration(identity("openmrs", "person"));
-		configuration.initialize(metadata("person", "int", null));
+		PhysicalTableConfiguration configuration = new PhysicalTableConfiguration(this.identity("openmrs", "person"));
+		PhysicalTableMetadata definitive;
+		PhysicalTableMetadata persisted;
+
+		configuration.initialize(this.metadata("person", "int", null));
 		assertNull(configuration.copyPrimaryKey(null));
 
-		PhysicalTableMetadata definitive = metadata("person", "bigint", "pk_person");
+		definitive = this.metadata("person", "bigint", "pk_person");
 		configuration.replaceWith(definitive);
-		PhysicalTableMetadata persisted = configuration.toMetadata(definitive.getKey());
+		persisted = configuration.toMetadata(definitive.getKey());
 
 		assertEquals("bigint", persisted.getColumns().get(0).getDataType());
 		assertEquals("pk_person", persisted.getPrimaryKey().getName());
@@ -197,17 +213,21 @@ public class PhysicalTableConfigurationRegistryTest {
 
 	@Test
 	public void shouldExplicitlySynchronizeEverySectionFromLoadedTableState() {
-		PhysicalTableConfiguration configuration = new PhysicalTableConfiguration(identity("openmrs", "patient"));
+		PhysicalTableConfiguration configuration = new PhysicalTableConfiguration(this.identity("openmrs", "patient"));
 		Field id = new Field("patient_id");
+		PrimaryKey primaryKey;
+		PhysicalTableKey key;
+		PhysicalTableMetadata metadata;
+
 		id.setDataType("int");
-		PrimaryKey primaryKey = new PrimaryKey();
+		primaryKey = new PrimaryKey();
 		primaryKey.setKeyName("PRIMARY");
 		primaryKey.addKey(Key.fastCreateTyped("patient_id", "int"));
 
 		configuration.synchronizeFromLoadedTable(Arrays.asList(id), primaryKey, Arrays.asList(), Arrays.asList(),
 				Arrays.asList());
-		PhysicalTableKey key = identity("openmrs", "patient").toPersistentKey("source-openmrs", "mysql");
-		PhysicalTableMetadata metadata = configuration.toMetadata(key);
+		key = this.identity("openmrs", "patient").toPersistentKey("source-openmrs", "mysql");
+		metadata = configuration.toMetadata(key);
 
 		assertEquals(1, metadata.getColumns().size());
 		assertEquals("PRIMARY", metadata.getPrimaryKey().getName());
@@ -218,34 +238,35 @@ public class PhysicalTableConfigurationRegistryTest {
 
 	@Test
 	public void shouldPreservePhysicalFieldsIgnoredByOneTableConfiguration() {
-		PhysicalTableConfiguration configuration = new PhysicalTableConfiguration(identity("openmrs", "patient"));
+		PhysicalTableConfiguration configuration = new PhysicalTableConfiguration(this.identity("openmrs", "patient"));
 		Field active = Field.fastCreateWithType("patient_id", "int");
 		Field contextuallyIgnored = Field.fastCreateWithType("audit_code", "varchar");
+
 		configuration.initializeFields(Arrays.asList(active, contextuallyIgnored));
 
 		configuration.synchronizeFromLoadedTable(Arrays.asList(active), null, Arrays.asList(), Arrays.asList(),
 				Arrays.asList());
 
 		assertEquals(2, configuration.copyFields().size());
-		assertTrue(configuration.copyFields().stream()
-				.anyMatch(field -> "audit_code".equals(field.getName())));
+		assertTrue(configuration.copyFields().stream().anyMatch(field -> "audit_code".equals(field.getName())));
 	}
 
 	private PhysicalTableMetadata metadata(String table, String fieldType, String primaryKeyName) {
-		PhysicalTableKey key = identity("openmrs", table).toPersistentKey("source-openmrs", "mysql");
-		PhysicalColumnMetadata column = new PhysicalColumnMetadata("person_id", fieldType, 11, 0, false, true,
-				false);
+		PhysicalTableKey key = this.identity("openmrs", table).toPersistentKey("source-openmrs", "mysql");
+		PhysicalColumnMetadata column = new PhysicalColumnMetadata("person_id", fieldType, 11, 0, false, true, false);
 		PhysicalKeyMetadata primaryKey = primaryKeyName == null ? null
 				: new PhysicalKeyMetadata(primaryKeyName,
-						Arrays.asList(new PhysicalKeyMetadata.PhysicalKeyColumnMetadata("person_id", fieldType)), false);
+						Arrays.asList(new PhysicalKeyMetadata.PhysicalKeyColumnMetadata("person_id", fieldType)),
+						false);
 		PhysicalKeyMetadata uniqueKey = new PhysicalKeyMetadata("uk_person_id",
 				Arrays.asList(new PhysicalKeyMetadata.PhysicalKeyColumnMetadata("person_id", fieldType)), false);
-		PhysicalForeignKeyMetadata imported = new PhysicalForeignKeyMetadata("fk_person_creator", "openmrs",
-				"openmrs", "users", Arrays.asList(new PhysicalForeignKeyMetadata.PhysicalForeignKeyMapping(
-						"person_id", "user_id")));
-		PhysicalExportedForeignKeyMetadata exported = new PhysicalExportedForeignKeyMetadata("fk_obs_person",
-				"openmrs", "openmrs", "obs", Arrays.asList(new PhysicalForeignKeyMetadata.PhysicalForeignKeyMapping(
-						"person_id", "person_id")));
+		PhysicalForeignKeyMetadata imported = new PhysicalForeignKeyMetadata("fk_person_creator", "openmrs", "openmrs",
+				"users",
+				Arrays.asList(new PhysicalForeignKeyMetadata.PhysicalForeignKeyMapping("person_id", "user_id")));
+		PhysicalExportedForeignKeyMetadata exported = new PhysicalExportedForeignKeyMetadata("fk_obs_person", "openmrs",
+				"openmrs", "obs",
+				Arrays.asList(new PhysicalForeignKeyMetadata.PhysicalForeignKeyMapping("person_id", "person_id")));
+
 		return new PhysicalTableMetadata(key, Arrays.asList(column), primaryKey, Arrays.asList(uniqueKey),
 				Arrays.asList(imported), Arrays.asList(exported));
 	}

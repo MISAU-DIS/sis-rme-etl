@@ -15,10 +15,10 @@ public class InvalidDataSourceOnFieldDefifitionException extends FieldsMappingEx
 	}
 
 	public String getFieldNameDefinition() {
-		return fieldNameDefinition;
+		return this.fieldNameDefinition;
 	}
 
 	public String getDataSourceName() {
-		return dataSourceName;
+		return this.dataSourceName;
 	}
 }

@@ -18,65 +18,66 @@ import org.openmrs.module.epts.etl.processor.TaskProcessor;
  * @author jpboane
  */
 public class GenericOperationController extends EtlController {
-	
+
 	boolean done;
-	
+
 	public GenericOperationController(ProcessController processController, EtlOperationConfig operationConfig) {
 		super(processController, operationConfig, null);
 	}
-	
+
+	public boolean isDone() {
+		return this.done;
+	}
+
 	@Override
 	public AbstractEtlSearchParams<EtlDatabaseObject> initMainSearchParams(
-	        ThreadRecordIntervalsManager<EtlDatabaseObject> intervalsMgt, Engine<EtlDatabaseObject> engine) {
-		
-		AbstractEtlSearchParams<EtlDatabaseObject> searchParams = new MozartLInkedFileSearchParams(engine, intervalsMgt);
-		searchParams.setQtdRecordPerSelected(getQtyRecordsPerProcessing());
-		searchParams.setSyncStartDate(getEtlConfiguration().getStartDate());
-		
+			ThreadRecordIntervalsManager<EtlDatabaseObject> intervalsMgt, Engine<EtlDatabaseObject> engine) {
+
+		AbstractEtlSearchParams<EtlDatabaseObject> searchParams = new MozartLInkedFileSearchParams(engine,
+				intervalsMgt);
+
+		searchParams.setQtdRecordPerSelected(super.getQtyRecordsPerProcessing());
+		searchParams.setSyncStartDate(super.getEtlConfiguration().getStartDate());
+
 		return searchParams;
 	}
-	
-	public boolean isDone() {
-		return done;
-	}
-	
+
 	public void markAsDone() {
 		this.done = true;
 	}
-	
+
 	@SuppressWarnings({ "rawtypes", "unchecked" })
 	@Override
 	public TaskProcessor<EtlDatabaseObject> initRelatedTaskProcessor(Engine<EtlDatabaseObject> monitor,
-	        IntervalExtremeRecord limits, boolean runningInConcurrency) {
-		
+			IntervalExtremeRecord limits, boolean runningInConcurrency) {
+
 		Class[] parameterTypes = { Engine.class, IntervalExtremeRecord.class, Boolean.class };
-		
+
 		try {
-			Constructor<TaskProcessor<? extends EtlDatabaseObject>> a = getOperationConfig().getProcessorClazz()
-			        .getConstructor(parameterTypes);
-			
+			Constructor<TaskProcessor<? extends EtlDatabaseObject>> a = super.getOperationConfig().getProcessorClazz()
+					.getConstructor(parameterTypes);
+
 			return (TaskProcessor<EtlDatabaseObject>) a.newInstance(monitor, limits, runningInConcurrency);
-		}
-		catch (Exception e) {
+		} catch (Exception e) {
 			throw new ForbiddenOperationException(e);
 		}
 	}
-	
+
 	@Override
 	public long getMinRecordId(Engine<? extends EtlDatabaseObject> engine) {
 		return 1;
 	}
-	
+
 	@Override
 	public long getMaxRecordId(Engine<? extends EtlDatabaseObject> engine) {
 		return 1;
 	}
-	
+
 	@Override
 	public boolean mustRestartInTheEnd() {
 		return false;
 	}
-	
+
 	@Override
 	public boolean canBeRunInMultipleEngines() {
 		return false;

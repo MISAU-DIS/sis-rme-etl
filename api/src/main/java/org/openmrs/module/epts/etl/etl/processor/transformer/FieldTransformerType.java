@@ -13,7 +13,7 @@ import org.openmrs.module.epts.etl.exceptions.EtlExceptionImpl;
 import org.openmrs.module.epts.etl.utilities.db.SQLUtilities;
 
 public enum FieldTransformerType {
-
+	// @formatter:off
 	DEFAULT_TRANSFORMER(DefaultFieldTransformer.class.getCanonicalName(), DefaultFieldTransformer::getInstance),
 	ARITHMETIC_TRANSFORMER(ArithmeticFieldTransformer.class.getCanonicalName(),
 			ArithmeticFieldTransformer::getInstance),
@@ -31,12 +31,13 @@ public enum FieldTransformerType {
 	FUNCTION_TRANSFORMER(FunctionTransformer.class.getCanonicalName(), FunctionTransformer::getInstance),
 	NULL_VALUE_TRANSFORMER(NullValueTransformer.class.getCanonicalName(), NullValueTransformer::getInstance),
 	CUSTOM_TRANSFORMER(null, null);
+	// @formatter:on
+
+	private static final Map<String, Method> METHOD_CACHE = new HashMap<>();
 
 	private final String className;
 
 	private final TransformerFactory factory;
-
-	private static final Map<String, Method> METHOD_CACHE = new HashMap<>();
 
 	FieldTransformerType(String className, TransformerFactory factory) {
 		this.className = className;
@@ -44,7 +45,7 @@ public enum FieldTransformerType {
 	}
 
 	public String getClassName() {
-		return className;
+		return this.className;
 	}
 
 	public boolean isUuidOnDemand() {
@@ -99,22 +100,11 @@ public enum FieldTransformerType {
 		return this == NULL_VALUE_TRANSFORMER;
 	}
 
-	private static Method getFactoryMethod(Class<?> clazz) throws Exception {
-
-		return METHOD_CACHE.computeIfAbsent(clazz.getName(), k -> {
-			try {
-				return clazz.getDeclaredMethod("getInstance", List.class, EtlTransformTarget.class,
-						TransformableField.class);
-			} catch (Exception e) {
-				throw new RuntimeException(e);
-			}
-		});
-	}
-
 	public EtlFieldTransformer create(List<Object> parameters, EtlTransformTarget relatedEtlTransformTarget,
 			TransformableField field) {
 
 		if (this.isCustom()) {
+
 			try {
 				Class<?> clazz = Class.forName(extractClassName(field.getTransformer()));
 
@@ -128,11 +118,24 @@ public enum FieldTransformerType {
 			}
 		}
 
-		if (factory == null) {
+		if (this.factory == null) {
 			throw new IllegalStateException("No factory defined for this type");
 		}
 
-		return factory.create(parameters, relatedEtlTransformTarget, field);
+		return this.factory.create(parameters, relatedEtlTransformTarget, field);
+	}
+
+	private static Method getFactoryMethod(Class<?> clazz) throws Exception {
+
+		return METHOD_CACHE.computeIfAbsent(clazz.getName(), k -> {
+
+			try {
+				return clazz.getDeclaredMethod("getInstance", List.class, EtlTransformTarget.class,
+						TransformableField.class);
+			} catch (Exception e) {
+				throw new RuntimeException(e);
+			}
+		});
 	}
 
 	/**
@@ -143,6 +146,7 @@ public enum FieldTransformerType {
 		String className = extractClassName(transformerDefinition);
 
 		for (FieldTransformerType type : values()) {
+
 			if (type.className != null && type.className.equals(className)) {
 				return type;
 			}
@@ -163,20 +167,24 @@ public enum FieldTransformerType {
 			String selector = extractClassName(def);
 
 			if (selector.contains(".") && isNotSqlQueryColumnDefinitionDefinition(def)) {
+
 				try {
 					transformer = fromClassName(def);
 				} catch (Exception e) {
 					transformer = CUSTOM_TRANSFORMER;
 				}
-			} else
+			} else {
+
 				try {
 					transformer = FieldTransformerType.valueOf(selector.toUpperCase().replace("-", "_"));
 				} catch (Exception ignored) {
 					transformer = null;
 				}
+			}
 		}
 
 		if (transformer != null) {
+
 			if (!field.hasTransformer()) {
 				field.setTransformer(transformer.className);
 			}
@@ -193,12 +201,16 @@ public enum FieldTransformerType {
 
 	public static void tryToLoadTransformerToField(TransformableField field, EtlTransformTarget EtlTransformTarget) {
 
-		if (field.getTransformerInstance() != null)
+		FieldTransformerType type;
+		List<Object> parameters;
+
+		if (field.getTransformerInstance() != null) {
 			return;
+		}
 
-		FieldTransformerType type = resolveType(field);
+		type = resolveType(field);
 
-		List<Object> parameters = tryToLoadTransformerParameters(field.getTransformer());
+		parameters = tryToLoadTransformerParameters(field.getTransformer());
 
 		field.setTransformerInstance(type.create(parameters, EtlTransformTarget, field));
 
@@ -210,6 +222,9 @@ public enum FieldTransformerType {
 	public static List<Object> tryToLoadTransformerParameters(String def) {
 
 		List<Object> params = new ArrayList<>();
+		String inside;
+		int depth = 0;
+		StringBuilder current;
 
 		def = def.trim();
 
@@ -217,13 +232,13 @@ public enum FieldTransformerType {
 			return params;
 		}
 
-		String inside = def.substring(def.indexOf("(") + 1, def.lastIndexOf(")")).trim();
+		inside = def.substring(def.indexOf("(") + 1, def.lastIndexOf(")")).trim();
 
-		if (inside.isEmpty())
+		if (inside.isEmpty()) {
 			return params;
+		}
 
-		int depth = 0;
-		StringBuilder current = new StringBuilder();
+		current = new StringBuilder();
 
 		for (char c : inside.toCharArray()) {
 
@@ -233,10 +248,13 @@ public enum FieldTransformerType {
 				continue;
 			}
 
-			if (c == '(')
+			if (c == '(') {
 				depth++;
-			if (c == ')')
+			}
+
+			if (c == ')') {
 				depth--;
+			}
 
 			current.append(c);
 		}

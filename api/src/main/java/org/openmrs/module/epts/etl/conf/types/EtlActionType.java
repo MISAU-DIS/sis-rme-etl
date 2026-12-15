@@ -4,23 +4,19 @@ package org.openmrs.module.epts.etl.conf.types;
  * The ETL action type
  */
 public enum EtlActionType {
-
 	// @formatter:off
 	/**
 	 * This action creates new dstRecord on ETL operation
 	 */
 	CREATE,
-	
 	/**
 	 * This action deletes the dstRecord on ETL operation
 	 */
 	DELETE,
-	
 	/**
 	 * This action update the dstRecord on ETL operation
 	 */
 	UPDATE,
-	
 	/**
 	 * Moves the current source record to the processing stage area.
 	 * <p>
@@ -33,8 +29,6 @@ public enum EtlActionType {
 	 * the processing stage area.
 	 */
 	MOVE_TO_STAGE_AREA,
-
-	
 	/**
 	 * Moves the source record to the stage area only when all of its destination
 	 * records have been successfully loaded.
@@ -52,7 +46,6 @@ public enum EtlActionType {
 	 * </p>
 	 */
 	MOVE_TO_STAGE_AREA_ON_SUCCESS,
-	
 	/**
 	 * Moves the source record to the stage area when its processing produced no
 	 * error.
@@ -69,33 +62,32 @@ public enum EtlActionType {
 	 * </p>
 	 */
 	MOVE_TO_STAGE_AREA_ON_NO_ERROR,
-
 	/**
 	 * Undefined action.
 	 */
 	UNDEFINED;
-	
+	// @formatter:on
+
 	public boolean isCreate() {
 		return this.equals(CREATE);
 	}
-	
+
 	public boolean isDelete() {
 		return this.equals(DELETE);
 	}
-	
+
 	public boolean isUpdate() {
 		return this.equals(UPDATE);
 	}
-	
+
 	public boolean isUndefined() {
 		return this.equals(UNDEFINED);
 	}
-	
+
 	public boolean moveToStageArea() {
 		return this.equals(MOVE_TO_STAGE_AREA);
 	}
-	
-	
+
 	public boolean moveToStageAreaOnSuccess() {
 		return this.equals(MOVE_TO_STAGE_AREA_ON_SUCCESS);
 	}
@@ -105,7 +97,7 @@ public enum EtlActionType {
 	}
 
 	public boolean includeTracking() {
-		return moveToStageAreaOnSuccess() || moveToStageAreaOnNoError() || moveToStageArea();
+		return this.moveToStageAreaOnSuccess() || this.moveToStageAreaOnNoError() || this.moveToStageArea();
 	}
-	
+
 }

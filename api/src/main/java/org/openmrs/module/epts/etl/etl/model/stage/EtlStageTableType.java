@@ -1,10 +1,11 @@
 package org.openmrs.module.epts.etl.etl.model.stage;
 
 public enum EtlStageTableType {
-	
-	SRC, 
-	DST, 
+	// @formatter:off
+	SRC,
+	DST,
 	PROCESSED_RECORD;
+	// @formatter:on
 
 	public boolean isSrc() {
 		return this.equals(SRC);

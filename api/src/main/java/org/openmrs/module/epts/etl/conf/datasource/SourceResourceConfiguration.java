@@ -10,7 +10,7 @@ public class SourceResourceConfiguration extends ConnectorResourceConfiguration 
 	private String recordPath;
 
 	public JsonRecordLayout getLayout() {
-		return layout;
+		return this.layout;
 	}
 
 	public void setLayout(JsonRecordLayout layout) {
@@ -18,7 +18,7 @@ public class SourceResourceConfiguration extends ConnectorResourceConfiguration 
 	}
 
 	public String getRecordPath() {
-		return recordPath;
+		return this.recordPath;
 	}
 
 	public void setRecordPath(String recordPath) {
@@ -26,10 +26,10 @@ public class SourceResourceConfiguration extends ConnectorResourceConfiguration 
 	}
 
 	public JsonRecordLayout jsonLayout() {
-		return layout == null ? JsonRecordLayout.JSON_LINES : layout;
+		return this.layout == null ? JsonRecordLayout.JSON_LINES : this.layout;
 	}
 
 	public String normalizedRecordPath() {
-		return recordPath == null || recordPath.trim().isEmpty() ? "/" : recordPath.trim();
+		return this.recordPath == null || this.recordPath.trim().isEmpty() ? "/" : this.recordPath.trim();
 	}
 }

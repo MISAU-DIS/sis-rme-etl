@@ -27,29 +27,25 @@ public interface JoinableEntity extends TableConfiguration {
 
 	List<FieldsMapping> getJoinFields();
 
+	void setJoinFields(List<FieldsMapping> joinFields);
+
 	String getTableAlias();
 
 	TableConfiguration getJoiningEntity();
 
 	String getJoinExtraCondition();
 
+	void setJoinExtraCondition(String joinExtraCondition);
+
 	JoinType getJoinType();
+
+	void setJoinType(JoinType joinType);
 
 	ConditionClauseScope getJoinExtraConditionScope();
 
 	void setJoinExtraConditionScope(ConditionClauseScope joinExtraConditionScope);
 
-	Boolean doNotUseAsDatasource();
-
-	boolean joinFieldsAlredyLoaded();
-
-	void markJoinFieldAsLoaded();
-
-	void setJoinFields(List<FieldsMapping> joinFields);
-
-	void setJoinType(JoinType joinType);
-
-	void setJoinExtraCondition(String joinExtraCondition);
+	MainJoiningEntity getMainExtractTable();
 
 	void setMainExtractTable(MainJoiningEntity mainJoiningTable);
 
@@ -62,6 +58,12 @@ public interface JoinableEntity extends TableConfiguration {
 	 */
 	Boolean isMainJoiningEntity();
 
+	Boolean doNotUseAsDatasource();
+
+	boolean joinFieldsAlredyLoaded();
+
+	void markJoinFieldAsLoaded();
+
 	/**
 	 * @return return this joinable entity as {@link MainJoiningEntity}
 	 * @throws ForbiddenOperationException if this main joinable entity is not
@@ -69,13 +71,12 @@ public interface JoinableEntity extends TableConfiguration {
 	 */
 	MainJoiningEntity parseToJoining() throws ForbiddenOperationException;
 
-	MainJoiningEntity getMainExtractTable();
-
 	default Boolean hasJoinExtraCondition() {
 		return utilities.stringHasValue(this.getJoinExtraCondition());
 	}
 
 	default void addJoinField(FieldsMapping fm) {
+
 		if (this.getJoinFields() == null) {
 			this.setJoinFields(new ArrayList<>());
 		}
@@ -97,7 +98,9 @@ public interface JoinableEntity extends TableConfiguration {
 		if (this.joinFieldsAlredyLoaded()) {
 			return;
 		} else {
+
 			synchronized (LOCK_FOR_JOIN_FIELDS) {
+
 				if (this.joinFieldsAlredyLoaded()) {
 					return;
 				}
@@ -108,7 +111,7 @@ public interface JoinableEntity extends TableConfiguration {
 					this.ensureManualConfiguredJoinFieldAreMarked();
 				}
 
-				markJoinFieldAsLoaded();
+				this.markJoinFieldAsLoaded();
 			}
 		}
 
@@ -117,7 +120,7 @@ public interface JoinableEntity extends TableConfiguration {
 	@Override
 	default void fullLoad(Connection conn) throws DBException {
 		this.tryToLoadDumpScriptContentToFieldAndValidate("joinExtraCondition",
-				retrieveAllAvailableTemplateParameters(), conn);
+				this.retrieveAllAvailableTemplateParameters(), conn);
 
 		TableConfiguration.super.fullLoad(conn);
 	}
@@ -126,18 +129,21 @@ public interface JoinableEntity extends TableConfiguration {
 		String conditionFields = "";
 
 		for (int i = 0; i < this.getJoinFields().size(); i++) {
-			if (i > 0)
-				conditionFields += " AND ";
+			FieldsMapping field;
 
-			FieldsMapping field = this.getJoinFields().get(i);
+			if (i > 0) {
+				conditionFields += " AND ";
+			}
+
+			field = this.getJoinFields().get(i);
 
 			if (field.hasSrcField() && field.hasDstField()) {
-				conditionFields += getTableAlias() + "." + field.getSrcField() + " = "
-						+ getJoiningEntity().getTableAlias() + "." + field.getDstField();
+				conditionFields += this.getTableAlias() + "." + field.getSrcField() + " = "
+						+ this.getJoiningEntity().getTableAlias() + "." + field.getDstField();
 			} else if (field.hasSrcField() && field.hasSrcValue()) {
-				conditionFields += getTableAlias() + "." + field.getSrcField() + " = " + field.getSrcValue();
+				conditionFields += this.getTableAlias() + "." + field.getSrcField() + " = " + field.getSrcValue();
 			} else if (field.hasDstField() && field.hasDstValue()) {
-				conditionFields += getJoiningEntity().getTableAlias() + "." + field.getDstField() + " = "
+				conditionFields += this.getJoiningEntity().getTableAlias() + "." + field.getDstField() + " = "
 						+ field.getDstValue();
 			} else {
 				throw new ForbiddenOperationException(
@@ -158,6 +164,7 @@ public interface JoinableEntity extends TableConfiguration {
 			throws DBException {
 
 		if (this.hasJoinExtraCondition()) {
+
 			if (!SQLUtilities.isValidSelectSqlQuery("select * from where " + this.getJoinExtraCondition(), null)) {
 				throw new EtlConfException("Invalid joinExtraCondition \n" + this.getJoinExtraCondition());
 			}
@@ -166,11 +173,11 @@ public interface JoinableEntity extends TableConfiguration {
 		this.tryToLoadJoinFields(dsSide, conn);
 
 		if (this.hasJoinExtraCondition() && !this.isUsingManualDefinedAlias()) {
-			setJoinExtraCondition(
-					SQLUtilities.qualifyUnqualifiedSqlFields(this.getJoinExtraCondition(), getTableName()));
+			this.setJoinExtraCondition(
+					SQLUtilities.qualifyUnqualifiedSqlFields(this.getJoinExtraCondition(), this.getTableName()));
 
 			this.setJoinExtraCondition(
-					this.getJoinExtraCondition().replaceAll(getTableName() + "\\.", getTableAlias() + "\\."));
+					this.getJoinExtraCondition().replaceAll(this.getTableName() + "\\.", this.getTableAlias() + "\\."));
 
 			if (schemaInfo != null) {
 				this.setJoinExtraCondition(
@@ -178,11 +185,12 @@ public interface JoinableEntity extends TableConfiguration {
 			}
 		}
 
-		if (!hasJoinFields()) {
+		if (!this.hasJoinFields()) {
 			throw new MissingJoiningElementsException(this, this.getJoiningEntity());
 		} else {
 
 			for (FieldsMapping joiningField : this.getJoinFields()) {
+
 				if (schemaInfo != null) {
 					joiningField.setSrcField(
 							SQLUtilities.tryToReplaceParamsInQuery(joiningField.getSrcField(), schemaInfo));
@@ -196,20 +204,23 @@ public interface JoinableEntity extends TableConfiguration {
 			}
 		}
 
-		if (!hasJoinType()) {
-			this.setJoinType(determineJoinType());
+		if (!this.hasJoinType()) {
+			this.setJoinType(this.determineJoinType());
 		}
 	}
 
 	default void loadAlias() {
-		if (hasJoinExtraCondition() && !isUsingManualDefinedAlias()) {
+
+		if (this.hasJoinExtraCondition() && !this.isUsingManualDefinedAlias()) {
+			String condition;
+
 			this.setJoinExtraCondition(
-					this.getJoinExtraCondition().replaceAll(getTableName() + "\\.", getTableAlias() + "\\."));
+					this.getJoinExtraCondition().replaceAll(this.getTableName() + "\\.", this.getTableAlias() + "\\."));
 
 			this.setJoinExtraCondition(this.getJoinExtraCondition().replaceAll(
 					this.getMainExtractTable().getObjectName() + "\\.", this.getMainExtractTable().getAlias() + "\\."));
 
-			String condition = SQLUtilities.tryToPutTableNameInFieldsInASqlClause(this.getJoinExtraCondition(),
+			condition = SQLUtilities.tryToPutTableNameInFieldsInASqlClause(this.getJoinExtraCondition(),
 					this.getTableAlias(), this.getFields());
 
 			this.setJoinExtraCondition(condition);
@@ -217,6 +228,7 @@ public interface JoinableEntity extends TableConfiguration {
 	}
 
 	default JoinType determineJoinType() {
+
 		if (utilities.arrayHasMoreThanOneElements(this.getMainExtractTable().getJoiningTable())) {
 			return JoinType.LEFT;
 		} else {
@@ -229,12 +241,13 @@ public interface JoinableEntity extends TableConfiguration {
 		Map<String, Object> allParameters = new HashMap<>();
 
 		Map<String, Object> parentParameters = this.getMainExtractTable().retrieveAllAvailableTemplateParameters();
+		Map<String, Object> ownParameters;
 
 		if (parentParameters != null && !parentParameters.isEmpty()) {
 			allParameters.putAll(parentParameters);
 		}
 
-		Map<String, Object> ownParameters = TableConfiguration.super.retrieveAllAvailableTemplateParameters();
+		ownParameters = TableConfiguration.super.retrieveAllAvailableTemplateParameters();
 
 		if (ownParameters != null && !ownParameters.isEmpty()) {
 			allParameters.putAll(ownParameters);
@@ -244,7 +257,9 @@ public interface JoinableEntity extends TableConfiguration {
 	}
 
 	default void ensureManualConfiguredJoinFieldAreMarked() {
-		if (hasJoinFields()) {
+
+		if (this.hasJoinFields()) {
+
 			for (FieldsMapping j : this.getJoinFields()) {
 				j.setManuallyConfigured(true);
 			}

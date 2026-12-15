@@ -17,9 +17,11 @@ public class StageAreaPersistenceRequestTest {
 	public void shouldDefensivelyCopyTheSourceObjectList() {
 		Object owner = new Object();
 		List<EtlDatabaseObject> sourceObjects = new ArrayList<>();
+		StageAreaPersistenceRequest request;
+
 		sourceObjects.add(null);
 
-		StageAreaPersistenceRequest request = new StageAreaPersistenceRequest(owner, sourceObjects);
+		request = new StageAreaPersistenceRequest(owner, sourceObjects);
 		sourceObjects.clear();
 
 		assertSame(owner, request.getOwner());

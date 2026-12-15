@@ -24,21 +24,23 @@ public interface ConnectorEndpoint {
 	Set<ConnectorCapability> getCapabilities();
 
 	default boolean supports(ConnectorCapability capability) {
-		return getCapabilities().contains(capability);
+		return this.getCapabilities().contains(capability);
 	}
 
 	default boolean supportsAll(Collection<ConnectorCapability> requiredCapabilities) {
-		return getCapabilities().containsAll(requiredCapabilities);
+		return this.getCapabilities().containsAll(requiredCapabilities);
 	}
 
 	default void requireCapabilities(Collection<ConnectorCapability> requiredCapabilities) {
-		if (supportsAll(requiredCapabilities)) {
+		EnumSet<ConnectorCapability> missing;
+
+		if (this.supportsAll(requiredCapabilities)) {
 			return;
 		}
 
-		EnumSet<ConnectorCapability> missing = EnumSet.copyOf(requiredCapabilities);
-		missing.removeAll(getCapabilities());
-		throw new UnsupportedConnectorCapabilityException(getType(), Collections.unmodifiableSet(missing));
+		missing = EnumSet.copyOf(requiredCapabilities);
+		missing.removeAll(this.getCapabilities());
+		throw new UnsupportedConnectorCapabilityException(this.getType(), Collections.unmodifiableSet(missing));
 	}
 
 	/** Gives migration code access to the native configuration when necessary. */

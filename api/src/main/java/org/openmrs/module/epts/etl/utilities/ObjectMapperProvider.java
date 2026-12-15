@@ -21,11 +21,11 @@ public class ObjectMapperProvider implements ContextResolver<ObjectMapper> {
 	Class<?> clazz;
 
 	public ObjectMapperProvider() {
-		defaultObjectMapper = createDefaultMapper();
+		this.defaultObjectMapper = createDefaultMapper();
 	}
 
 	public ObjectMapperProvider(Class<?>... types) {
-		defaultObjectMapper = createDefaultMapper(types);
+		this.defaultObjectMapper = createDefaultMapper(types);
 	}
 
 	/*
@@ -36,11 +36,13 @@ public class ObjectMapperProvider implements ContextResolver<ObjectMapper> {
 
 	@Override
 	public ObjectMapper getContext(Class<?> type) {
-		return defaultObjectMapper;
+		return this.defaultObjectMapper;
 	}
 
 	private static ObjectMapper createDefaultMapper(Class<?>... types) {
 		final ObjectMapper result = new ObjectMapper();
+		SimpleModule module;
+
 		result.configure(SerializationFeature.INDENT_OUTPUT, true);
 		result.configure(SerializationFeature.FAIL_ON_EMPTY_BEANS, false);
 		result.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, true);
@@ -52,7 +54,7 @@ public class ObjectMapperProvider implements ContextResolver<ObjectMapper> {
 
 		result.registerSubtypes(types);
 
-		SimpleModule module = new SimpleModule();
+		module = new SimpleModule();
 
 		module.addDeserializer(Date.class, new FlexibleDateDeserializer());
 

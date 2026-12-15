@@ -39,6 +39,8 @@ public final class DestinationConnectorConnections implements AutoCloseable {
 	DestinationConnectorConnections(EtlConfiguration etlConfiguration, List<EtlDestinationConfiguration> destinations,
 			BaseConfiguration openedFrom) {
 
+		Map<EtlDestinationConfiguration, ConnectorResource> resources;
+
 		if (etlConfiguration == null) {
 			throw new IllegalArgumentException("The related ETL configuration is required");
 		}
@@ -50,7 +52,7 @@ public final class DestinationConnectorConnections implements AutoCloseable {
 		this.etlConfiguration = etlConfiguration;
 		this.openedFrom = openedFrom;
 
-		Map<EtlDestinationConfiguration, ConnectorResource> resources = new IdentityHashMap<>();
+		resources = new IdentityHashMap<>();
 
 		if (destinations != null) {
 
@@ -66,8 +68,12 @@ public final class DestinationConnectorConnections implements AutoCloseable {
 		this.resourcesByConfiguration = Collections.unmodifiableMap(resources);
 	}
 
+	public synchronized List<OpenConnection> getOpenedConnections() {
+		return Collections.unmodifiableList(new ArrayList<>(this.connectionsByEndpoint.values()));
+	}
+
 	public ConnectorResource getResource(EtlDestinationConfiguration destination) {
-		ConnectorResource resource = resourcesByConfiguration.get(destination);
+		ConnectorResource resource = this.resourcesByConfiguration.get(destination);
 
 		if (resource == null) {
 			throw new IllegalArgumentException("No destination resource registered for " + destination);
@@ -77,7 +83,7 @@ public final class DestinationConnectorConnections implements AutoCloseable {
 	}
 
 	public boolean isJdbc(EtlDestinationConfiguration destination) {
-		return getResource(destination).getEndpoint().getType() == ConnectorType.JDBC;
+		return this.getResource(destination).getEndpoint().getType() == ConnectorType.JDBC;
 	}
 
 	/**
@@ -85,20 +91,24 @@ public final class DestinationConnectorConnections implements AutoCloseable {
 	 */
 	public synchronized OpenConnection get(EtlDestinationConfiguration destination) throws DBException {
 
-		ensureOpen();
-		ConnectorResource resource = getResource(destination);
+		ConnectorResource resource;
+		ConnectorEndpoint endpoint;
+		OpenConnection connection;
+
+		this.ensureOpen();
+		resource = this.getResource(destination);
 
 		if (resource.getEndpoint().getType() != ConnectorType.JDBC) {
 			throw new ForbiddenOperationException(
 					"Destination resource " + resource.getName() + " is not backed by a JDBC connector");
 		}
 
-		ConnectorEndpoint endpoint = resource.getEndpoint();
-		OpenConnection connection = connectionsByEndpoint.get(endpoint);
+		endpoint = resource.getEndpoint();
+		connection = this.connectionsByEndpoint.get(endpoint);
 
 		if (connection == null) {
-			connection = etlConfiguration.openDestinationConnectorConnection(resource, openedFrom);
-			connectionsByEndpoint.put(endpoint, connection);
+			connection = this.etlConfiguration.openDestinationConnectorConnection(resource, this.openedFrom);
+			this.connectionsByEndpoint.put(endpoint, connection);
 		}
 
 		return connection;
@@ -108,7 +118,7 @@ public final class DestinationConnectorConnections implements AutoCloseable {
 	 * Returns the lazy JDBC connection, or {@code null} for a non-JDBC destination.
 	 */
 	public Connection getIfJdbc(EtlDestinationConfiguration destination) throws DBException {
-		return isJdbc(destination) ? get(destination) : null;
+		return this.isJdbc(destination) ? this.get(destination) : null;
 	}
 
 	Connection getIfJdbc(JdbcTableDestinationConfiguration jdbcAdapter) throws DBException {
@@ -116,15 +126,11 @@ public final class DestinationConnectorConnections implements AutoCloseable {
 		if (!(jdbcAdapter instanceof JdbcTableDestinationConfiguration)) {
 			throw new IllegalArgumentException("Legacy DstConf is not registered as a destination adapter");
 		}
-		return getIfJdbc(((JdbcTableDestinationConfiguration) jdbcAdapter).getMainDestination());
-	}
-
-	public synchronized List<OpenConnection> getOpenedConnections() {
-		return Collections.unmodifiableList(new ArrayList<>(connectionsByEndpoint.values()));
+		return this.getIfJdbc(((JdbcTableDestinationConfiguration) jdbcAdapter).getMainDestination());
 	}
 
 	public synchronized void markAllAsSuccessfullyTerminated() {
-		OpenConnection.markAllAsSuccessifullyTerminected(new ArrayList<>(connectionsByEndpoint.values()));
+		OpenConnection.markAllAsSuccessifullyTerminected(new ArrayList<>(this.connectionsByEndpoint.values()));
 	}
 
 	/**
@@ -135,21 +141,22 @@ public final class DestinationConnectorConnections implements AutoCloseable {
 	@Override
 	public synchronized void close() {
 
-		if (closed) {
+		if (this.closed) {
 			return;
 		}
-		closed = true;
+		this.closed = true;
 
 		try {
-			OpenConnection.finalizeAllConnections(new ArrayList<>(connectionsByEndpoint.values()), openedFrom);
+			OpenConnection.finalizeAllConnections(new ArrayList<>(this.connectionsByEndpoint.values()),
+					this.openedFrom);
 		} finally {
-			connectionsByEndpoint.clear();
+			this.connectionsByEndpoint.clear();
 		}
 	}
 
 	private void ensureOpen() {
 
-		if (closed) {
+		if (this.closed) {
 			throw new IllegalStateException("Destination connector connections have already been finalized");
 		}
 	}

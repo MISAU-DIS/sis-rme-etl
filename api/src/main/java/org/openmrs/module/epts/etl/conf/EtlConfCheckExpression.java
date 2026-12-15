@@ -23,19 +23,15 @@ public class EtlConfCheckExpression {
 	private EtlDataConfiguration relatedConfiguration;
 
 	public String getConfName() {
-		return confName;
+		return this.confName;
 	}
 
 	public void setConfName(String confName) {
 		this.confName = confName;
 	}
 
-	public void setField(String field) {
-		this.field = field;
-	}
-
 	public EtlConfCheckType getOperation() {
-		return operation;
+		return this.operation;
 	}
 
 	public void setOperation(EtlConfCheckType operation) {
@@ -43,22 +39,27 @@ public class EtlConfCheckExpression {
 	}
 
 	public String getField() {
-		return field;
+		return this.field;
+	}
+
+	public void setField(String field) {
+		this.field = field;
 	}
 
 	public EtlDataConfiguration getRelatedConfiguration() {
-		return relatedConfiguration;
+		return this.relatedConfiguration;
 	}
 
 	public void init(EtlDataConfiguration context) {
 
-		if (context == null)
+		if (context == null) {
 			throw new EtlConfException("The context is not set");
+		}
 
 		if (context instanceof EtlDataSource) {
 			EtlDataSource ds = (EtlDataSource) context;
 
-			if (tryToSelectDsToRelatedConfiguration(ds)) {
+			if (this.tryToSelectDsToRelatedConfiguration(ds)) {
 				return;
 			}
 
@@ -68,14 +69,14 @@ public class EtlConfCheckExpression {
 				EtlDataSource found = ((EtlTransformTarget) context).findDataSource(this.confName);
 
 				if (found != null) {
-					relatedConfiguration = found;
+					this.relatedConfiguration = found;
 					return;
 				}
 			}
 
-			ds = tryToLocateDsWithinSrcConf(ds);
+			ds = this.tryToLocateDsWithinSrcConf(ds);
 
-			if (tryToSelectDsToRelatedConfiguration(ds)) {
+			if (this.tryToSelectDsToRelatedConfiguration(ds)) {
 				return;
 			}
 		}
@@ -88,25 +89,26 @@ public class EtlConfCheckExpression {
 			// The transformation target is usually the logical EtlDestinationConfiguration
 			// (which wraps the physical JdbcTableDestinationConfiguration). It may refer to
 			// itself or to any data source available to it.
-			if (t instanceof EtlDataSource && tryToSelectDsToRelatedConfiguration((EtlDataSource) t)) {
+			if (t instanceof EtlDataSource && this.tryToSelectDsToRelatedConfiguration((EtlDataSource) t)) {
 				return;
 			}
 
 			if (t != null && !(t instanceof JdbcTableDestinationConfiguration)
-					&& tryToSelectDsToRelatedConfiguration(t.findDataSource(this.confName))) {
+					&& this.tryToSelectDsToRelatedConfiguration(t.findDataSource(this.confName))) {
 				return;
 			}
 
 			if (t instanceof JdbcTableDestinationConfiguration) {
 
-				if (tryToSelectDsToRelatedConfiguration(tryToLocateDsWithinSrcConf((JdbcTableDestinationConfiguration) t))) {
+				if (this.tryToSelectDsToRelatedConfiguration(
+						this.tryToLocateDsWithinSrcConf((JdbcTableDestinationConfiguration) t))) {
 					return;
 				}
 			}
 
 			ds = ((FieldsMapping) context).getTransformationTargetObject().getPrimaryDataSource();
 
-			if (tryToSelectDsToRelatedConfiguration(tryToLocateDsWithinSrcConf(ds))) {
+			if (this.tryToSelectDsToRelatedConfiguration(this.tryToLocateDsWithinSrcConf(ds))) {
 				return;
 			}
 
@@ -114,22 +116,23 @@ public class EtlConfCheckExpression {
 
 		if (context instanceof TransformableDataSourceField) {
 			EtlDataSource ds = ((TransformableDataSourceField) context).getTransformationTargetObject()
-			        .getPrimaryDataSource();
+					.getPrimaryDataSource();
 
-			if (tryToSelectDsToRelatedConfiguration(tryToLocateDsWithinSrcConf(ds))) {
+			if (this.tryToSelectDsToRelatedConfiguration(this.tryToLocateDsWithinSrcConf(ds))) {
 				return;
 			}
 
 		}
 
-		if (relatedConfiguration == null) {
+		if (this.relatedConfiguration == null) {
 			throw new MissingEtlConfException("The related Etl Conf cannot be found within the given context " + this);
 		}
 	}
 
 	private boolean tryToSelectDsToRelatedConfiguration(EtlDataSource ds) {
+
 		if (ds != null && ds.hasAlias() && ds.getAlias().equals(this.confName)) {
-			relatedConfiguration = ds;
+			this.relatedConfiguration = ds;
 			return true;
 		}
 
@@ -156,13 +159,16 @@ public class EtlConfCheckExpression {
 		}
 
 		if (primaryDataSource != null) {
+
 			if (primaryDataSource.hasAlias() && primaryDataSource.getAlias().equals(this.confName)) {
 				return primaryDataSource;
 			}
 
 			if (primaryDataSource.getParentSource() != null) {
+
 				for (EtlAdditionalDataSource additional : primaryDataSource.getParentSource()
 						.getAvailableAdditionalDataSources()) {
+
 					if (additional.hasAlias() && additional.getAlias().equals(this.confName)) {
 						return additional;
 					}

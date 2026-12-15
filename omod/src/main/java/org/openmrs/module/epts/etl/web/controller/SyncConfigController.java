@@ -38,9 +38,9 @@ public class SyncConfigController {
 	@SuppressWarnings("unused")
 	private static final Logger LOGGER = LoggerFactory.getLogger(SyncConfigController.class);
 
-	//@SuppressWarnings("unused")
-	//@Autowired
-	//private SyncConfigurationService syncConfigurationService;
+	// @SuppressWarnings("unused")
+	// @Autowired
+	// private SyncConfigurationService syncConfigurationService;
 
 	@SuppressWarnings("unused")
 	@Autowired
@@ -54,39 +54,42 @@ public class SyncConfigController {
 	public void initConfig(ModelMap model) {
 		model.addAttribute("user", Context.getAuthenticatedUser());
 	}
-	
+
 	@RequestMapping(value = "/module/epts/etl/loadOperation", method = RequestMethod.GET)
-	public ModelAndView loadOperation(Model model, HttpServletRequest request, @RequestParam String operationType) throws IOException {
+	public ModelAndView loadOperation(Model model, HttpServletRequest request, @RequestParam String operationType)
+			throws IOException {
 		ConfVM vm = (ConfVM) request.getSession().getAttribute("vm");
-		
+
 		vm.selectOperation(EtlOperationType.valueOf(operationType));
-		
+
 		return new ModelAndView("redirect:dstConf.form?installationType=");
 	}
-	
+
 	@RequestMapping(value = "/module/epts/etl/loadTable", method = RequestMethod.GET)
-	public ModelAndView loadTable(Model model, HttpServletRequest request, @RequestParam String tableName) throws IOException {
+	public ModelAndView loadTable(Model model, HttpServletRequest request, @RequestParam String tableName)
+			throws IOException {
 		ConfVM vm = (ConfVM) request.getSession().getAttribute("vm");
-		
+
 		vm.selectTable(tableName);
-		
+
 		return new ModelAndView("redirect:dstConf.form?installationType=");
 	}
-	
+
 	@RequestMapping(value = "/module/epts/etl/activeteTab", method = RequestMethod.GET)
-	public ModelAndView activateTab(Model model, HttpServletRequest request, @RequestParam String tab) throws IOException {
+	public ModelAndView activateTab(Model model, HttpServletRequest request, @RequestParam String tab)
+			throws IOException {
 		ConfVM vm = (ConfVM) request.getSession().getAttribute("vm");
-		
+
 		vm.activateTab(tab);
-		
+
 		vm.save();
-		
+
 		return new ModelAndView("redirect:dstConf.form?installationType=");
 	}
-	
+
 	@RequestMapping(value = "/module/epts/etl/dstConf", method = RequestMethod.GET)
-	public void config(Model model,@RequestParam String installationType) throws IOException, DBException {
-		
+	public void config(Model model, @RequestParam String installationType) throws IOException, DBException {
+
 		if (!installationType.isEmpty()) {
 			model.addAttribute("vm", ConfVM.getInstance(installationType));
 		}
@@ -95,16 +98,17 @@ public class SyncConfigController {
 	@RequestMapping(value = "/module/epts/etl/saveConfig", method = RequestMethod.POST)
 	public ModelAndView save(@ModelAttribute("vm") ConfVM vm, Model model) {
 		EtlConfiguration confi = vm.getSyncConfiguration();
+
 		confi.refreshTables();
-	
+
 		try {
 			confi.validate();
-			
+
 			vm.save();
 		} catch (ForbiddenOperationException e) {
 			vm.setStatusMessage(e.getLocalizedMessage());
 		}
-	
+
 		return new ModelAndView("redirect:dstConf.form?installationType=");
 	}
 }

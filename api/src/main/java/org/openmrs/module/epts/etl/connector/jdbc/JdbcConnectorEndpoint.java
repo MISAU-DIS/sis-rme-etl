@@ -29,7 +29,7 @@ public final class JdbcConnectorEndpoint implements ConnectorEndpoint {
 	}
 
 	public DBConnectionInfo getConnectionInfo() {
-		return connectionInfo;
+		return this.connectionInfo;
 	}
 
 	@Override
@@ -39,17 +39,17 @@ public final class JdbcConnectorEndpoint implements ConnectorEndpoint {
 
 	@Override
 	public String getUri() {
-		return connectionInfo.getConnectionURI();
+		return this.connectionInfo.getConnectionURI();
 	}
 
 	@Override
 	public String getUserName() {
-		return connectionInfo.getDataBaseUserName();
+		return this.connectionInfo.getDataBaseUserName();
 	}
 
 	@Override
 	public String getPassword() {
-		return connectionInfo.getDataBaseUserPassword();
+		return this.connectionInfo.getDataBaseUserPassword();
 	}
 
 	@Override
@@ -60,8 +60,8 @@ public final class JdbcConnectorEndpoint implements ConnectorEndpoint {
 	@Override
 	public <T> T unwrap(Class<T> nativeType) {
 
-		if (nativeType != null && nativeType.isInstance(connectionInfo)) {
-			return nativeType.cast(connectionInfo);
+		if (nativeType != null && nativeType.isInstance(this.connectionInfo)) {
+			return nativeType.cast(this.connectionInfo);
 		}
 		throw new IllegalArgumentException(
 				"JDBC endpoint cannot be unwrapped as " + (nativeType == null ? "null" : nativeType.getName()));
@@ -69,7 +69,7 @@ public final class JdbcConnectorEndpoint implements ConnectorEndpoint {
 
 	@Override
 	public String toString() {
-		return "JdbcConnectorEndpoint[type=" + getType() + ", uri=" + getUri() + ", userName=" + getUserName()
-				+ ", capabilities=" + getCapabilities() + "]";
+		return "JdbcConnectorEndpoint[type=" + this.getType() + ", uri=" + this.getUri() + ", userName="
+				+ this.getUserName() + ", capabilities=" + this.getCapabilities() + "]";
 	}
 }

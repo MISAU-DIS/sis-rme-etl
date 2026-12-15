@@ -5,6 +5,7 @@ public enum ConditionClauseScope {
 	JOIN_CLAUSE,
 	WHERE_CLAUSE;
 	// @formatter:on
+
 	public boolean isJoinClause() {
 		return this.equals(JOIN_CLAUSE);
 	}

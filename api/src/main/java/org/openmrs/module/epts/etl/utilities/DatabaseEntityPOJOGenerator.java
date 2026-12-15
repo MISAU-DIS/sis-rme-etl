@@ -50,15 +50,18 @@ public class DatabaseEntityPOJOGenerator {
 
 	public static Class<EtlDatabaseObject> generate(EtlObjectConfiguration pojoble, EtlSide side)
 			throws IOException, SQLException, ClassNotFoundException {
+		EtlConfiguration etl;
+		Side legancySide;
+
 		pojoble.setEtlSide(side);
 
 		if (!pojoble.isFullLoaded()) {
 			pojoble.fullLoad();
 		}
 
-		EtlConfiguration etl = pojoble.getRelatedEtlConf();
+		etl = pojoble.getRelatedEtlConf();
 
-		Side legancySide = side.isDst() ? Side.DST : Side.SRC;
+		legancySide = side.isDst() ? Side.DST : Side.SRC;
 
 		return generate(pojoble, DatabaseModelGenerationContext.legacy(legancySide, etl.getDataModelId(side),
 				etl.getPojoPackage(side), null));
@@ -66,24 +69,51 @@ public class DatabaseEntityPOJOGenerator {
 
 	public static Class<EtlDatabaseObject> generate(EtlObjectConfiguration pojoble,
 			DatabaseModelGenerationContext context) throws IOException, SQLException, ClassNotFoundException {
+		String className;
+		String pojoRootFolder;
+		File sourceFile;
+		String fullClassName;
+		Class<EtlDatabaseObject> existingCLass;
+		String attsDefinition = "";
+		String gettersAndSetterDefinition = "";
+		String resultSetLoadDefinition = "";
+		String insertSQLFieldsWithoutObjectId = "";
+		String insertSQLFieldsWithObjectId = "";
+		String insertSQLQuestionMarksWithoutObjectId = "";
+		String insertSQLQuestionMarksWithObjectId = "";
+		String updateSQLDefinition;
+		String insertParamsWithoutObjectId = "";
+		String insertParamsWithObjectId = "";
+		String updateParamsDefinition = "Object[] params = {";
+		String insertValuesWithoutObjectIdDefinition = "";
+		String insertValuesWithObjectIdDefinition = "";
+		AttDefinedElements attElements;
+		List<Field> pojoFields;
+		int qtyAttrs;
+		String insertSQLDefinitionWithoutObjectId;
+		String insertSQLDefinitionWithObjectId;
+		String insertParamsWithoutObjectIdDefinition;
+		String insertParamsWithObjectIdDefinition;
+		String methodFromSuperClass = "";
+		String classDefinition;
+
 		pojoble.setEtlSide(context.getSide() == Side.DST ? EtlSide.DST : EtlSide.SRC);
 
 		if (!pojoble.isFullLoaded()) {
 			pojoble.fullLoad(context.getConnection());
 		}
 
-		String className = pojoble.generateClassName();
+		className = pojoble.generateClassName();
 
-		String pojoRootFolder = pojoble.getPOJOSourceFilesDirectory().getAbsolutePath();
+		pojoRootFolder = pojoble.getPOJOSourceFilesDirectory().getAbsolutePath();
 
 		pojoRootFolder += "/org/openmrs/module/epts/etl/model/pojo/";
 
-		File sourceFile = new File(
-				pojoRootFolder + pojoble.getClassPackageForForder(context) + "/" + className + ".java");
+		sourceFile = new File(pojoRootFolder + pojoble.getClassPackageForForder(context) + "/" + className + ".java");
 
-		String fullClassName = pojoble.generateFullClassName(context);
+		fullClassName = pojoble.generateFullClassName(context);
 
-		Class<EtlDatabaseObject> existingCLass = shouldOverrideExistingDataModelElement(pojoble) ? null
+		existingCLass = shouldOverrideExistingDataModelElement(pojoble) ? null
 				: tryToGetExistingCLass(fullClassName, pojoble.getRelatedEtlConf());
 
 		if (existingCLass != null && !shouldOverrideExistingDataModelElement(pojoble)) {
@@ -92,38 +122,20 @@ public class DatabaseEntityPOJOGenerator {
 
 		generateCompileTimeDependencies(pojoble, context, fullClassName);
 
-		String attsDefinition = "";
+		updateSQLDefinition = "UPDATE " + pojoble.getObjectName() + " SET ";
 
-		String gettersAndSetterDefinition = "";
-		String resultSetLoadDefinition = "";
-
-		String insertSQLFieldsWithoutObjectId = "";
-		String insertSQLFieldsWithObjectId = "";
-
-		String insertSQLQuestionMarksWithoutObjectId = "";
-		String insertSQLQuestionMarksWithObjectId = "";
-
-		String updateSQLDefinition = "UPDATE " + pojoble.getObjectName() + " SET ";
-
-		String insertParamsWithoutObjectId = "";
-		String insertParamsWithObjectId = "";
-
-		String updateParamsDefinition = "Object[] params = {";
-
-		String insertValuesWithoutObjectIdDefinition = "";
-		String insertValuesWithObjectIdDefinition = "";
-
-		AttDefinedElements attElements;
-		List<Field> pojoFields = resolvePojoFields(pojoble);
+		pojoFields = resolvePojoFields(pojoble);
 
 		for (Field pojoField : pojoFields) {
+
+			AttDefinedElements additionalElements;
 
 			if (isIgnorableField(pojoField.getName()) || containsField(pojoble.getFields(), pojoField.getName())) {
 				continue;
 			}
 
-			AttDefinedElements additionalElements = AttDefinedElements.define(pojoField.getName(),
-					pojoField.getDataType(), false, pojoble, true);
+			additionalElements = AttDefinedElements.define(pojoField.getName(), pojoField.getDataType(), false, pojoble,
+					true);
 			attsDefinition = utilities.concatStringsWithSeparator(attsDefinition, additionalElements.getAttDefinition(),
 					"\n");
 			gettersAndSetterDefinition = utilities.concatStrings(gettersAndSetterDefinition,
@@ -134,7 +146,7 @@ public class DatabaseEntityPOJOGenerator {
 					+ "\")) {\n\t" + additionalElements.getResultSetLoadDefinition() + "\t\t}\n\n";
 		}
 
-		int qtyAttrs = pojoble.getFields().size();
+		qtyAttrs = pojoble.getFields().size();
 
 		for (int i = 0; i < qtyAttrs - 1; i++) {
 			Field field = pojoble.getFields().get(i);
@@ -250,17 +262,15 @@ public class DatabaseEntityPOJOGenerator {
 
 		}
 
-		String insertSQLDefinitionWithoutObjectId = "INSERT INTO " + pojoble.getObjectName() + "("
+		insertSQLDefinitionWithoutObjectId = "INSERT INTO " + pojoble.getObjectName() + "("
 				+ insertSQLFieldsWithoutObjectId + ") VALUES( " + insertSQLQuestionMarksWithoutObjectId + ");";
 
-		String insertSQLDefinitionWithObjectId = "INSERT INTO " + pojoble.getObjectName() + "("
-				+ insertSQLFieldsWithObjectId + ") VALUES( " + insertSQLQuestionMarksWithObjectId + ");";
+		insertSQLDefinitionWithObjectId = "INSERT INTO " + pojoble.getObjectName() + "(" + insertSQLFieldsWithObjectId
+				+ ") VALUES( " + insertSQLQuestionMarksWithObjectId + ");";
 
-		String insertParamsWithoutObjectIdDefinition = "Object[] params = {" + insertParamsWithoutObjectId + "};";
+		insertParamsWithoutObjectIdDefinition = "Object[] params = {" + insertParamsWithoutObjectId + "};";
 
-		String insertParamsWithObjectIdDefinition = "Object[] params = {" + insertParamsWithObjectId + "};";
-
-		String methodFromSuperClass = "";
+		insertParamsWithObjectIdDefinition = "Object[] params = {" + insertParamsWithObjectId + "};";
 
 		methodFromSuperClass += "	@Override\n";
 		methodFromSuperClass += "	public void load(ResultSet rs) throws SQLException{ \n";
@@ -399,7 +409,7 @@ public class DatabaseEntityPOJOGenerator {
 		methodFromSuperClass += "		return " + utilities.quote(pojoble.getObjectName()) + ";\n";
 		methodFromSuperClass += "	}\n\n";
 
-		String classDefinition = "package " + pojoble.generateFullPackageName(context) + ";\n\n";
+		classDefinition = "package " + pojoble.generateFullPackageName(context) + ";\n\n";
 
 		classDefinition += "import org.openmrs.module.epts.etl.model.pojo.generic.*; \n \n";
 		classDefinition += "import org.openmrs.module.epts.etl.model.EtlDatabaseObject; \n \n";
@@ -465,6 +475,7 @@ public class DatabaseEntityPOJOGenerator {
 
 		if (usesSharedPk(pojoble)) {
 			ParentTable shared = resolveSharedPkConfiguration(pojoble.requireRelatedTableConf());
+
 			commonMethods += "\t\tsetSharedPkObj(new " + shared.generateFullClassName(context) + "());\n";
 		}
 		commonMethods += "	} \n \n";
@@ -521,6 +532,7 @@ public class DatabaseEntityPOJOGenerator {
 		if (usesSharedPk(pojoble)) {
 			ParentTable shared = resolveSharedPkConfiguration(pojoble.requireRelatedTableConf());
 			String sharedClass = shared.generateFullClassName(context);
+
 			commonMethods += "\t@JsonIgnore\n";
 			commonMethods += "\t@Override\n";
 			commonMethods += "\tpublic " + sharedClass + " getSharedPkObj() {\n";
@@ -600,6 +612,7 @@ public class DatabaseEntityPOJOGenerator {
 
 	private static boolean usesSharedPk(EtlObjectConfiguration configuration) {
 		TableConfiguration tableConfiguration = physicalTableConfiguration(configuration);
+
 		return tableConfiguration != null && tableConfiguration.useSharedPKKey();
 	}
 
@@ -646,10 +659,12 @@ public class DatabaseEntityPOJOGenerator {
 
 	static String generateSharedPkLoad(EtlObjectConfiguration configuration) {
 
+		String code;
+
 		if (!usesSharedPk(configuration)) {
 			return "";
 		}
-		String code = "\t\tif (!hasRelatedConfiguration()) throw new "
+		code = "\t\tif (!hasRelatedConfiguration()) throw new "
 				+ "org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException("
 				+ "\"The relatedConfiguration is not set\");\n";
 		code += "\t\tif (!getSharedPkObj().isLoadedFromDb()) getSharedPkObj().load(rs);\n";
@@ -658,10 +673,11 @@ public class DatabaseEntityPOJOGenerator {
 
 	static String generateSharedPkPostLoad(EtlObjectConfiguration configuration) {
 
+		String code = "\n";
+
 		if (!usesSharedPk(configuration)) {
 			return "";
 		}
-		String code = "\n";
 		code += "\t\tif (!utilities.stringHasValue(getUuid()) && getSharedPkObj() != null "
 				+ "&& utilities.stringHasValue(getSharedPkObj().getUuid())) {\n";
 		code += "\t\t\tsetUuid(getSharedPkObj().getUuid());\n";
@@ -705,33 +721,35 @@ public class DatabaseEntityPOJOGenerator {
 	public static Class<EtlDatabaseObject> generateSkeleton(EtlObjectConfiguration pojoable, EtlSide side)
 			throws IOException, SQLException, ClassNotFoundException {
 
+		String pojoRootPackage;
+		File sourceFile;
+		String fullClassName = "org.openmrs.module.epts.etl.model.pojo";
+		Class<EtlDatabaseObject> existingCLass;
+		String classDefinition = "package org.openmrs.module.epts.etl.model.pojo.";
+
 		if (!pojoable.isFullLoaded()) {
 			pojoable.fullLoad();
 		}
 
-		String pojoRootPackage = pojoable.getPOJOSourceFilesDirectory().getAbsolutePath();
+		pojoRootPackage = pojoable.getPOJOSourceFilesDirectory().getAbsolutePath();
 
 		pojoRootPackage += pojoable.isDestinationInstallationType() ? "/org/openmrs/module/epts.etl/model/pojo/"
 				: "/org/openmrs/module/epts.etl/model/pojo/source/";
 
-		File sourceFile = new File(
+		sourceFile = new File(
 				pojoRootPackage + pojoable.getClassPackage(side) + "/" + pojoable.generateClassName() + ".java");
-
-		String fullClassName = "org.openmrs.module.epts.etl.model.pojo";
 
 		fullClassName += pojoable.isDestinationInstallationType() ? "." : fullClassName + "source.";
 
 		fullClassName += pojoable.getClassPackage(side) + "."
 				+ FileUtilities.generateFileNameFromRealPathWithoutExtension(sourceFile.getName());
 
-		Class<EtlDatabaseObject> existingCLass = shouldOverrideExistingDataModelElement(pojoable) ? null
+		existingCLass = shouldOverrideExistingDataModelElement(pojoable) ? null
 				: tryToGetExistingCLass(fullClassName, pojoable.getRelatedEtlConf());
 
 		if (existingCLass != null && !shouldOverrideExistingDataModelElement(pojoable)) {
 			return existingCLass;
 		}
-
-		String classDefinition = "package org.openmrs.module.epts.etl.model.pojo.";
 
 		classDefinition += pojoable.isDestinationInstallationType() ? "" : "source.";
 
@@ -755,20 +773,25 @@ public class DatabaseEntityPOJOGenerator {
 
 	private static void writeSourceFile(File sourceFile, String classDefinition, EtlConfiguration etlConfiguration)
 			throws IOException {
+		File formatterProfile;
+		String source;
+
 		FileUtilities.tryToCreateDirectoryStructureForFile(sourceFile.getAbsolutePath());
-		File formatterProfile = resolveFormatterProfile(etlConfiguration);
-		String source = EclipseJavaSourceFormatter.format(classDefinition, formatterProfile);
+		formatterProfile = resolveFormatterProfile(etlConfiguration);
+		source = EclipseJavaSourceFormatter.format(classDefinition, formatterProfile);
 		Files.write(sourceFile.toPath(), source.getBytes(StandardCharsets.UTF_8));
 	}
 
 	private static File resolveFormatterProfile(EtlConfiguration etlConfiguration) {
+
+		File configuredFile;
 
 		if (etlConfiguration == null
 				|| !utilities.stringHasValue(etlConfiguration.getDataModel().getJavaFormatterConfigurationFile())) {
 			return null;
 		}
 
-		File configuredFile = new File(etlConfiguration.getDataModel().getJavaFormatterConfigurationFile());
+		configuredFile = new File(etlConfiguration.getDataModel().getJavaFormatterConfigurationFile());
 
 		if (configuredFile.isAbsolute()) {
 			return configuredFile;
@@ -808,11 +831,13 @@ public class DatabaseEntityPOJOGenerator {
 
 	static void addAllToClassPath(List<File> classPath, File file) {
 
+		File normalizedFile;
+
 		if (file == null) {
 			return;
 		}
 
-		File normalizedFile = file.toPath().toAbsolutePath().normalize().toFile();
+		normalizedFile = file.toPath().toAbsolutePath().normalize().toFile();
 
 		addClassPathEntry(classPath, normalizedFile);
 
@@ -823,11 +848,13 @@ public class DatabaseEntityPOJOGenerator {
 
 	private static void addClassPathEntry(List<File> classPath, File file) {
 
+		File normalizedFile;
+
 		if (file == null) {
 			return;
 		}
 
-		File normalizedFile = file.toPath().toAbsolutePath().normalize().toFile();
+		normalizedFile = file.toPath().toAbsolutePath().normalize().toFile();
 
 		if (!classPath.contains(normalizedFile)) {
 			classPath.add(normalizedFile);
@@ -856,12 +883,14 @@ public class DatabaseEntityPOJOGenerator {
 
 	private static boolean isArchive(File file) {
 		String name = file.getName().toLowerCase(Locale.ROOT);
+
 		return name.endsWith(".jar") || name.endsWith(".zip");
 	}
 
 	static List<File> resolveCompilationClassPath(StandardJavaFileManager fileManager, File destinationFile,
 			List<File> configuredClassPath) {
 		List<File> classPath = new ArrayList<>();
+		Iterable<? extends File> runtimeClassPath;
 
 		addClassPathEntry(classPath, destinationFile);
 
@@ -872,7 +901,7 @@ public class DatabaseEntityPOJOGenerator {
 			}
 		}
 
-		Iterable<? extends File> runtimeClassPath = fileManager.getLocation(StandardLocation.CLASS_PATH);
+		runtimeClassPath = fileManager.getLocation(StandardLocation.CLASS_PATH);
 
 		if (runtimeClassPath != null) {
 
@@ -899,26 +928,29 @@ public class DatabaseEntityPOJOGenerator {
 
 	private static void compileInternal(File sourceFile, EtlObjectConfiguration pojoble) throws IOException {
 		File destinationFile = pojoble.getPOJOCopiledFilesDirectory();
+		JavaCompiler compiler;
 
 		if (!destinationFile.exists()) {
 			FileUtilities.tryToCreateDirectoryStructure(destinationFile.getAbsolutePath());
 		}
 
-		JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
+		compiler = ToolProvider.getSystemJavaCompiler();
 
 		if (compiler == null) {
 			throw new IOException("A JDK is required to compile generated POJO classes.");
 		}
 
 		try (StandardJavaFileManager fileManager = compiler.getStandardFileManager(null, null, null)) {
+			List<File> classPathFiles;
+			Boolean compiled;
+
 			fileManager.setLocation(StandardLocation.CLASS_OUTPUT, Arrays.asList(destinationFile));
 
-			List<File> classPathFiles = resolveCompilationClassPath(fileManager, destinationFile,
-					pojoble.getClassPath());
+			classPathFiles = resolveCompilationClassPath(fileManager, destinationFile, pojoble.getClassPath());
 
 			fileManager.setLocation(StandardLocation.CLASS_PATH, classPathFiles);
 
-			Boolean compiled = compiler.getTask(null, fileManager, null, null, null,
+			compiled = compiler.getTask(null, fileManager, null, null, null,
 					fileManager.getJavaFileObjectsFromFiles(Arrays.asList(sourceFile))).call();
 
 			if (!Boolean.TRUE.equals(compiled)) {

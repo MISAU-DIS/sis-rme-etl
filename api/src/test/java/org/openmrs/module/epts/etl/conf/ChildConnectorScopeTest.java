@@ -32,14 +32,19 @@ class ChildConnectorScopeTest {
 	void shouldRegisterChildPrimarySourceInReaderScope() throws Exception {
 		TestItem parent = new TestItem();
 		OpenConnection etlConnection = OpenConnectionTestFactory.create(parent);
-		parent.setRelatedEtlConf(etlConfiguration(etlConnection));
-		JsonPrimaryDataSourceConfiguration parentPrimary = configureSource(parent, "parent", resource("parent"));
+		JsonPrimaryDataSourceConfiguration parentPrimary;
+		EtlChildItemConfiguration child;
+		JsonPrimaryDataSourceConfiguration childPrimary;
+		ConnectorRecordReadersAggregator readers;
 
-		EtlChildItemConfiguration child = new EtlChildItemConfiguration();
-		JsonPrimaryDataSourceConfiguration childPrimary = configureSource(child, "child", resource("child"));
+		parent.setRelatedEtlConf(this.etlConfiguration(etlConnection));
+		parentPrimary = this.configureSource(parent, "parent", this.resource("parent"));
+
+		child = new EtlChildItemConfiguration();
+		childPrimary = this.configureSource(child, "child", this.resource("child"));
 		parent.setChildItemConf(Collections.singletonList(child));
 
-		ConnectorRecordReadersAggregator readers = parent.createSourceReaders(null, parent, null);
+		readers = parent.createSourceReaders(null, parent, null);
 
 		assertSame(parent.getResolvedSrcResource(), readers.get(parentPrimary).getResource());
 		assertSame(child.getResolvedSrcResource(), readers.get(childPrimary).getResource());
@@ -47,19 +52,22 @@ class ChildConnectorScopeTest {
 
 	@Test
 	void shouldShareOneOpenConnectionForSourcesUsingTheSameConnector() throws Exception {
-		ConnectorEndpoint sharedConnector = endpoint(ConnectorType.JDBC, "jdbc:test:shared");
+		ConnectorEndpoint sharedConnector = this.endpoint(ConnectorType.JDBC, "jdbc:test:shared");
 		TestItem parent = new TestItem();
 		OpenConnection sharedConnection = OpenConnectionTestFactory.create(parent);
-		parent.setPrimaryConnection(sharedConnection);
-		parent.setRelatedEtlConf(etlConfiguration(sharedConnection));
+		EtlChildItemConfiguration child;
+		JsonPrimaryDataSourceConfiguration childPrimary;
+		ConnectorRecordReadersAggregator readers;
 
-		configureSource(parent, "parent", resource("parent", sharedConnector));
-		EtlChildItemConfiguration child = new EtlChildItemConfiguration();
-		JsonPrimaryDataSourceConfiguration childPrimary = configureSource(child, "child",
-				resource("child", sharedConnector));
+		parent.setPrimaryConnection(sharedConnection);
+		parent.setRelatedEtlConf(this.etlConfiguration(sharedConnection));
+
+		this.configureSource(parent, "parent", this.resource("parent", sharedConnector));
+		child = new EtlChildItemConfiguration();
+		childPrimary = this.configureSource(child, "child", this.resource("child", sharedConnector));
 		parent.setChildItemConf(Collections.singletonList(child));
 
-		ConnectorRecordReadersAggregator readers = parent.createSourceReaders(null, parent, null);
+		readers = parent.createSourceReaders(null, parent, null);
 
 		assertSame(sharedConnection, readers.get(childPrimary).unwrap(OpenConnection.class));
 	}
@@ -67,11 +75,14 @@ class ChildConnectorScopeTest {
 	private JsonPrimaryDataSourceConfiguration configureSource(EtlItemConfiguration item, String name,
 			ConnectorResource resource) {
 		JsonPrimaryDataSourceConfiguration primary = new JsonPrimaryDataSourceConfiguration();
+		EtlSourceConfiguration source;
+		SourceResourceConfiguration configuredResource;
+
 		primary.setName(name);
 		primary.setFields(Collections.singletonList(Field.fastCreateField("id")));
-		EtlSourceConfiguration source = new EtlSourceConfiguration();
+		source = new EtlSourceConfiguration();
 		source.setJsonDataSource(primary);
-		SourceResourceConfiguration configuredResource = new SourceResourceConfiguration();
+		configuredResource = new SourceResourceConfiguration();
 		configuredResource.setConnector("file");
 		configuredResource.setName(name + ".json");
 		source.setResource(configuredResource);
@@ -96,7 +107,7 @@ class ChildConnectorScopeTest {
 	}
 
 	private ConnectorResource resource(String name) {
-		return resource(name, endpoint(ConnectorType.FILE, name + ".json"));
+		return this.resource(name, this.endpoint(ConnectorType.FILE, name + ".json"));
 	}
 
 	private ConnectorEndpoint endpoint(ConnectorType type, String uri) {
@@ -170,7 +181,7 @@ class ChildConnectorScopeTest {
 				AbstractEtlSearchParams<T> searchParams, BaseConfiguration openedFrom, OpenConnection etlSrcConn,
 				ConnectorRecordWritersAggregator writers) throws DBException {
 			return (ConnectorRecordReader<T>) new ResourceBoundConnectorRecordReader<EtlDatabaseObject>(
-					getResolvedSrcResource(), primaryConnection);
+					super.getResolvedSrcResource(), this.primaryConnection);
 		}
 	}
 }

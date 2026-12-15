@@ -37,28 +37,32 @@ public final class JsonRecordParser {
 
 	public EtlDatabaseObject parse(JsonNode recordNode, String recordDescription) {
 
+		Set<String> structuralFields;
+		EtlDatabaseObject primary;
+		List<EtlDatabaseObject> auxiliary;
+
 		if (recordNode == null || !recordNode.isObject()) {
 			throw new EtlConfException("Expected one JSON object at " + recordDescription);
 		}
 
-		Set<String> structuralFields = new HashSet<>();
+		structuralFields = new HashSet<>();
 
-		if (!extraDataSources.isEmpty()) {
+		if (!this.extraDataSources.isEmpty()) {
 
-			for (JsonRecordDataSourceConfiguration extra : extraDataSources) {
-				structuralFields.add(firstPathSegment(extra.getPath()));
+			for (JsonRecordDataSourceConfiguration extra : this.extraDataSources) {
+				structuralFields.add(this.firstPathSegment(extra.getPath()));
 			}
 		}
 
-		EtlDatabaseObject primary = parseObject(recordNode, primaryConfiguration.getFields(), structuralFields,
-				primaryConfiguration, recordDescription);
+		primary = this.parseObject(recordNode, this.primaryConfiguration.getFields(), structuralFields,
+				this.primaryConfiguration, recordDescription);
 
-		List<EtlDatabaseObject> auxiliary = new ArrayList<>();
+		auxiliary = new ArrayList<>();
 
-		if (!extraDataSources.isEmpty()) {
+		if (!this.extraDataSources.isEmpty()) {
 
-			for (JsonRecordDataSourceConfiguration extra : extraDataSources) {
-				parseExtra(recordNode, extra, auxiliary, recordDescription);
+			for (JsonRecordDataSourceConfiguration extra : this.extraDataSources) {
+				this.parseExtra(recordNode, extra, auxiliary, recordDescription);
 			}
 		}
 
@@ -82,14 +86,15 @@ public final class JsonRecordParser {
 
 		if (configuration.getCardinality() == JsonRecordCardinality.MANY) {
 
+			int index = 0;
+
 			if (!selected.isArray()) {
 				throw new EtlConfException("JSON data source '" + configuration.getName()
 						+ "' expects an array at path '" + configuration.getPath() + "'");
 			}
-			int index = 0;
 
 			for (JsonNode child : selected) {
-				target.add(parseObject(child, configuration.getFields(), java.util.Collections.emptySet(),
+				target.add(this.parseObject(child, configuration.getFields(), java.util.Collections.emptySet(),
 						configuration, recordDescription + configuration.getPath() + "[" + index++ + "]"));
 			}
 			return;
@@ -99,24 +104,28 @@ public final class JsonRecordParser {
 			throw new EtlConfException("JSON data source '" + configuration.getName() + "' expects an object at path '"
 					+ configuration.getPath() + "'");
 		}
-		target.add(parseObject(selected, configuration.getFields(), java.util.Collections.emptySet(), configuration,
-				recordDescription + configuration.getPath()));
+		target.add(this.parseObject(selected, configuration.getFields(), java.util.Collections.emptySet(),
+				configuration, recordDescription + configuration.getPath()));
 	}
 
 	private EtlDatabaseObject parseObject(JsonNode node, List<Field> fields, Set<String> ignoredStructuralFields,
 			org.openmrs.module.epts.etl.model.pojo.generic.EtlObjectConfiguration configuration, String description) {
 
+		Set<String> knownFields;
+		Iterator<String> names;
+		EtlDatabaseObject object;
+
 		if (node == null || !node.isObject()) {
 			throw new EtlConfException("Expected JSON object at " + description);
 		}
 
-		Set<String> knownFields = new HashSet<>();
+		knownFields = new HashSet<>();
 
 		for (Field field : fields) {
 			knownFields.add(field.getName());
 		}
 
-		Iterator<String> names = node.fieldNames();
+		names = node.fieldNames();
 
 		while (names.hasNext()) {
 			String name = names.next();
@@ -126,16 +135,17 @@ public final class JsonRecordParser {
 			}
 		}
 
-		validateRequiredFields(node, fields, description);
+		this.validateRequiredFields(node, fields, description);
 
-		EtlDatabaseObject object = configuration.createRecordInstance();
+		object = configuration.createRecordInstance();
 
 		for (Field field : fields) {
 			JsonNode value = node.get(field.getName());
 
 			Object converted = value == null || value.isNull() ? null
-					: field.getTypeClass() == null ? mapper.convertValue(value, Object.class)
-							: mapper.convertValue(value, field.getTypeClass());
+					: field.getTypeClass() == null ? this.mapper.convertValue(value, Object.class)
+							: this.mapper.convertValue(value, field.getTypeClass());
+
 			object.setFieldValue(field.getName(), converted);
 		}
 
@@ -154,26 +164,31 @@ public final class JsonRecordParser {
 		}
 	}
 
+	private String firstPathSegment(String pointer) {
+
+		String normalized;
+		int separator;
+
+		if (pointer == null || pointer.trim().isEmpty() || "/".equals(pointer.trim())) {
+			throw new EtlConfException("An extraJsonRecordDataSource path must identify a child node");
+		}
+		normalized = pointer.startsWith("/") ? pointer.substring(1) : pointer;
+		separator = normalized.indexOf('/');
+		return (separator < 0 ? normalized : normalized.substring(0, separator)).replace("~1", "/").replace("~0", "~");
+	}
+
 	public static JsonNode select(JsonNode root, String pointer) {
+
+		String normalized;
 
 		if (root == null || pointer == null || pointer.trim().isEmpty() || "/".equals(pointer.trim())) {
 			return root;
 		}
-		String normalized = pointer.trim();
+		normalized = pointer.trim();
 
 		if (!normalized.startsWith("/")) {
 			throw new EtlConfException("JSON path must use JSON Pointer syntax and start with '/': " + pointer);
 		}
 		return root.at(normalized);
-	}
-
-	private String firstPathSegment(String pointer) {
-
-		if (pointer == null || pointer.trim().isEmpty() || "/".equals(pointer.trim())) {
-			throw new EtlConfException("An extraJsonRecordDataSource path must identify a child node");
-		}
-		String normalized = pointer.startsWith("/") ? pointer.substring(1) : pointer;
-		int separator = normalized.indexOf('/');
-		return (separator < 0 ? normalized : normalized.substring(0, separator)).replace("~1", "/").replace("~0", "~");
 	}
 }

@@ -25,26 +25,26 @@ public class MozartLInkedFileSearchParams extends EtlDatabaseObjectSearchParams 
 		this.relatedEngine = engine;
 	}
 
+	public Engine<EtlDatabaseObject> getRelatedEngine() {
+		return this.relatedEngine;
+	}
+
+	public GenericOperationController getRelatedController() {
+		return (GenericOperationController) this.getRelatedEngine().getRelatedOperationController();
+	}
+
 	@Override
 	public List<EtlDatabaseObject> searchNextRecordsInMultiThreads(IntervalExtremeRecord interval,
 			EtlDatabaseObject parentObject, List<EtlDatabaseObject> auxDataSourceObjects, Connection srcConn,
 			Connection dstConn) throws DBException {
-		return search(interval, parentObject, auxDataSourceObjects, srcConn, dstConn);
-	}
-
-	public Engine<EtlDatabaseObject> getRelatedEngine() {
-		return relatedEngine;
-	}
-
-	public GenericOperationController getRelatedController() {
-		return (GenericOperationController) getRelatedEngine().getRelatedOperationController();
+		return this.search(interval, parentObject, auxDataSourceObjects, srcConn, dstConn);
 	}
 
 	@Override
 	public List<EtlDatabaseObject> search(IntervalExtremeRecord intervalExtremeRecord, EtlDatabaseObject parentObject,
 			List<EtlDatabaseObject> auxDataSourceObjects, Connection srcConn, Connection dstCOnn) throws DBException {
 
-		if (getRelatedController().isDone()) {
+		if (this.getRelatedController().isDone()) {
 			return null;
 		}
 
@@ -66,7 +66,7 @@ public class MozartLInkedFileSearchParams extends EtlDatabaseObjectSearchParams 
 	@Override
 	public synchronized int countNotProcessedRecords(OperationController<EtlDatabaseObject> controller, Connection conn)
 			throws DBException {
-		return getRelatedController().isDone() ? 0 : 1;
+		return this.getRelatedController().isDone() ? 0 : 1;
 	}
 
 	@Override

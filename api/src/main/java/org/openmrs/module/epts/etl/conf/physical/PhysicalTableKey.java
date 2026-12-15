@@ -7,7 +7,8 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
  * Stable identity used by generated/persisted metadata. Unlike
- * {@link PhysicalTableIdentity}, it contains no connection URL or database user.
+ * {@link PhysicalTableIdentity}, it contains no connection URL or database
+ * user.
  */
 public final class PhysicalTableKey {
 
@@ -28,33 +29,56 @@ public final class PhysicalTableKey {
 		this.tableName = normalize(tableName);
 	}
 
-	private static String normalize(String value) {
-		return value == null ? "" : value.trim();
+	public String getLogicalDatabaseId() {
+		return this.logicalDatabaseId;
 	}
 
-	public String getLogicalDatabaseId() { return logicalDatabaseId; }
-	public String getDatabaseDialect() { return databaseDialect; }
-	public String getCatalog() { return catalog; }
-	public String getSchema() { return schema; }
-	public String getTableName() { return tableName; }
+	public String getDatabaseDialect() {
+		return this.databaseDialect;
+	}
+
+	public String getCatalog() {
+		return this.catalog;
+	}
+
+	public String getSchema() {
+		return this.schema;
+	}
+
+	public String getTableName() {
+		return this.tableName;
+	}
 
 	@Override
 	public boolean equals(Object object) {
-		if (this == object) return true;
-		if (!(object instanceof PhysicalTableKey)) return false;
-		PhysicalTableKey other = (PhysicalTableKey) object;
-		return Objects.equals(logicalDatabaseId, other.logicalDatabaseId)
-				&& Objects.equals(databaseDialect, other.databaseDialect) && Objects.equals(catalog, other.catalog)
-				&& Objects.equals(schema, other.schema) && Objects.equals(tableName, other.tableName);
+		PhysicalTableKey other;
+
+		if (this == object) {
+			return true;
+		}
+
+		if (!(object instanceof PhysicalTableKey)) {
+			return false;
+		}
+		other = (PhysicalTableKey) object;
+		return Objects.equals(this.logicalDatabaseId, other.logicalDatabaseId)
+				&& Objects.equals(this.databaseDialect, other.databaseDialect)
+				&& Objects.equals(this.catalog, other.catalog) && Objects.equals(this.schema, other.schema)
+				&& Objects.equals(this.tableName, other.tableName);
 	}
 
 	@Override
 	public int hashCode() {
-		return Objects.hash(logicalDatabaseId, databaseDialect, catalog, schema, tableName);
+		return Objects.hash(this.logicalDatabaseId, this.databaseDialect, this.catalog, this.schema, this.tableName);
 	}
 
 	@Override
 	public String toString() {
-		return logicalDatabaseId + "|" + databaseDialect + "|" + catalog + "|" + schema + "." + tableName;
+		return this.logicalDatabaseId + "|" + this.databaseDialect + "|" + this.catalog + "|" + this.schema + "."
+				+ this.tableName;
+	}
+
+	private static String normalize(String value) {
+		return value == null ? "" : value.trim();
 	}
 }

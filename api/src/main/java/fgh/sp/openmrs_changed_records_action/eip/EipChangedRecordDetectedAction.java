@@ -21,77 +21,76 @@ import fgh.spi.changedrecordsdetector.DetectedRecordAction;
  * @author jpboane
  */
 public class EipChangedRecordDetectedAction implements DetectedRecordAction {
-	
+
 	private DBConnectionService dbService;
-	
+
 	public EipChangedRecordDetectedAction() {
 	}
-	
-	public OpenConnection openConnection(BaseConfiguration openedFrom) throws DBException {
-		return dbService.openConnection(openedFrom);
-	}
-	
-	@Override
-	public void performeAction(ChangedRecord record, AbstractTableConfiguration abstractTableConfiguration) {
-		SenderRetryQueueItem item = new SenderRetryQueueItem();
-		
-		Event event = new Event();
-		
-		event.setTableName(record.getTableName());
-		event.setPrimaryKeyId("" + record.getObjectId());
-		event.setIdentifier(record.getUuid());
-		event.setOperation("" + record.getOperationType());
-		event.setSnapshot(Boolean.FALSE);
-		
-		item.setAttemptCount(0);
-		item.setMessage("RE-SYNC FOR FILL GAPES");
-		item.setDateCreated(record.getDateCreated());
-		item.setDateChanged(record.getDateChanged());
-		
-		item.setEvent(event);
-		
-		OpenConnection conn = null;
-		
-		try {
-			
-			conn = openConnection(this);
-			
-			SenderRetryQueueItemDAO.insert(item, conn);
-			
-			conn.markAsSuccessifullyTerminated();
-		}
-		catch (Exception e) {
-			throw new RuntimeException(e);
-		}
-		finally {
-			if (conn != null)
-				conn.finalizeConnection(this);
-		}
-	}
-	
+
 	@Override
 	public String getAppCode() {
 		return "eip";
 	}
-	
+
 	@Override
 	public boolean isDBServiceConfigured() {
 		return this.dbService != null;
-	}
-	
-	@Override
-	public void configureDBService(DBConnectionInfo dbConnectionInfo) {
-		this.dbService = DBConnectionService.init(dbConnectionInfo);
-	}
-	
-	@Override
-	public void performeAction(List<ChangedRecord> record, AbstractTableConfiguration abstractTableConfiguration) {
-		throw new ForbiddenOperationException("Not supported batch performing");
 	}
 
 	@Override
 	public EtlConfiguration getRelatedEtlConf() {
 		// TODO Auto-generated method stub
 		return null;
+	}
+
+	public OpenConnection openConnection(BaseConfiguration openedFrom) throws DBException {
+		return this.dbService.openConnection(openedFrom);
+	}
+
+	@Override
+	public void performeAction(ChangedRecord record, AbstractTableConfiguration abstractTableConfiguration) {
+		SenderRetryQueueItem item = new SenderRetryQueueItem();
+
+		Event event = new Event();
+		OpenConnection conn = null;
+
+		event.setTableName(record.getTableName());
+		event.setPrimaryKeyId("" + record.getObjectId());
+		event.setIdentifier(record.getUuid());
+		event.setOperation("" + record.getOperationType());
+		event.setSnapshot(Boolean.FALSE);
+
+		item.setAttemptCount(0);
+		item.setMessage("RE-SYNC FOR FILL GAPES");
+		item.setDateCreated(record.getDateCreated());
+		item.setDateChanged(record.getDateChanged());
+
+		item.setEvent(event);
+
+		try {
+
+			conn = this.openConnection(this);
+
+			SenderRetryQueueItemDAO.insert(item, conn);
+
+			conn.markAsSuccessifullyTerminated();
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		} finally {
+
+			if (conn != null) {
+				conn.finalizeConnection(this);
+			}
+		}
+	}
+
+	@Override
+	public void configureDBService(DBConnectionInfo dbConnectionInfo) {
+		this.dbService = DBConnectionService.init(dbConnectionInfo);
+	}
+
+	@Override
+	public void performeAction(List<ChangedRecord> record, AbstractTableConfiguration abstractTableConfiguration) {
+		throw new ForbiddenOperationException("Not supported batch performing");
 	}
 }

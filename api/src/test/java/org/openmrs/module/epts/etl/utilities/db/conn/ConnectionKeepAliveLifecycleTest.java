@@ -24,8 +24,11 @@ import org.junit.Test;
 public class ConnectionKeepAliveLifecycleTest {
 	@Test
 	public void completedBatchesMustNotAccumulateInManager() throws Exception {
+
 		try (ConnectionKeepAliveManager manager = new ConnectionKeepAliveManager()) {
+
 			for (int i = 0; i < 1000; i++) {
+
 				try (ConnectionKeepAlive registration = manager.register(null, new ReentrantLock(), null)) {
 					assertEquals(1, registrations(manager).size());
 				}
@@ -36,13 +39,16 @@ public class ConnectionKeepAliveLifecycleTest {
 
 	@Test
 	public void failedBatchMustAlsoReleaseRegistration() throws Exception {
+
 		try (ConnectionKeepAliveManager manager = new ConnectionKeepAliveManager()) {
 			RuntimeException failure = new IllegalStateException("transformation failed");
 			RuntimeException thrown = assertThrows(RuntimeException.class, () -> {
+
 				try (ConnectionKeepAlive registration = manager.register(null, new ReentrantLock(), null)) {
 					throw failure;
 				}
 			});
+
 			assertSame(failure, thrown);
 			assertTrue(registrations(manager).isEmpty());
 		}
@@ -50,9 +56,11 @@ public class ConnectionKeepAliveLifecycleTest {
 
 	@Test
 	public void closingOneRegistrationMustPreserveOtherRegistrations() throws Exception {
+
 		try (ConnectionKeepAliveManager manager = new ConnectionKeepAliveManager()) {
 			ConnectionKeepAlive first = manager.register(null, new ReentrantLock(), null);
 			ConnectionKeepAlive second = manager.register(null, new ReentrantLock(), null);
+
 			first.close();
 			first.close();
 			assertEquals(1, registrations(manager).size());
@@ -64,6 +72,7 @@ public class ConnectionKeepAliveLifecycleTest {
 
 	@Test
 	public void managerCloseMustReleaseRegistrationsAndStopScheduler() throws Exception {
+
 		try (ConnectionKeepAliveManager manager = new ConnectionKeepAliveManager()) {
 			manager.register(null, new ReentrantLock(), null);
 			manager.register(null, new ReentrantLock(), null);
@@ -72,26 +81,30 @@ public class ConnectionKeepAliveLifecycleTest {
 			assertTrue(registrations(manager).isEmpty());
 			assertTrue(scheduler(manager).isShutdown());
 			assertTrue(scheduler(manager).awaitTermination(5, TimeUnit.SECONDS));
-			assertThrows(IllegalStateException.class,
-					() -> manager.register(null, new ReentrantLock(), null));
+			assertThrows(IllegalStateException.class, () -> manager.register(null, new ReentrantLock(), null));
 		}
 	}
 
 	@Test(timeout = 10000)
 	public void concurrentBatchesMustLeaveNoRegistrationsBehind() throws Exception {
 		ExecutorService executor = Executors.newFixedThreadPool(4);
+
 		try (ConnectionKeepAliveManager manager = new ConnectionKeepAliveManager()) {
 			List<Future<?>> batches = new ArrayList<>();
+
 			for (int worker = 0; worker < 4; worker++) {
 				batches.add(executor.submit(() -> {
+
 					for (int batch = 0; batch < 250; batch++) {
+
 						try (ConnectionKeepAlive registration = manager.register(null, new ReentrantLock(), null)) {
 							// A batch owns its registration only for this scope.
 						}
 					}
 				}));
 			}
-			for (Future<?> batch : batches) batch.get(5, TimeUnit.SECONDS);
+			for (Future<?> batch : batches)
+				batch.get(5, TimeUnit.SECONDS);
 			assertTrue(registrations(manager).isEmpty());
 		} finally {
 			executor.shutdownNow();
@@ -105,32 +118,52 @@ public class ConnectionKeepAliveLifecycleTest {
 		CountDownLatch closeStarted = new CountDownLatch(1);
 		AtomicInteger executions = new AtomicInteger();
 		AtomicInteger statementsClosed = new AtomicInteger();
-		PreparedStatement statement = (PreparedStatement) Proxy.newProxyInstance(getClass().getClassLoader(),
+		PreparedStatement statement = (PreparedStatement) Proxy.newProxyInstance(this.getClass().getClassLoader(),
 				new Class<?>[] { PreparedStatement.class }, (proxy, method, args) -> {
+
 					switch (method.getName()) {
-						case "setQueryTimeout": return null;
-						case "execute":
-							executions.incrementAndGet();
-							pingStarted.countDown();
-							if (!releasePing.await(5, TimeUnit.SECONDS)) throw new AssertionError("Ping not released");
-							return true;
-						case "close": statementsClosed.incrementAndGet(); return null;
-						default: throw new AssertionError("Unexpected statement call: " + method.getName());
+					case "setQueryTimeout":
+						return null;
+
+					case "execute":
+						executions.incrementAndGet();
+						pingStarted.countDown();
+						if (!releasePing.await(5, TimeUnit.SECONDS)) {
+							throw new AssertionError("Ping not released");
+						}
+						return true;
+
+					case "close":
+						statementsClosed.incrementAndGet();
+						return null;
+
+					default:
+						throw new AssertionError("Unexpected statement call: " + method.getName());
 					}
 				});
-		Connection connection = (Connection) Proxy.newProxyInstance(getClass().getClassLoader(),
+		Connection connection = (Connection) Proxy.newProxyInstance(this.getClass().getClassLoader(),
 				new Class<?>[] { Connection.class }, (proxy, method, args) -> {
+
 					switch (method.getName()) {
-						case "isClosed": return false;
-						case "prepareStatement": return statement;
-						case "toString": return "keep-alive test connection";
-						default: throw new AssertionError("Keep-alive must not close the JDBC connection");
+					case "isClosed":
+						return false;
+
+					case "prepareStatement":
+						return statement;
+
+					case "toString":
+						return "keep-alive test connection";
+
+					default:
+						throw new AssertionError("Keep-alive must not close the JDBC connection");
 					}
 				});
 		ExecutorService executor = Executors.newFixedThreadPool(2);
+
 		try (ConnectionKeepAliveManager manager = new ConnectionKeepAliveManager()) {
 			ConnectionKeepAlive registration = manager.register(connection, new ReentrantLock(), null);
 			Future<?> ping = executor.submit(registration::pingSafely);
+
 			try {
 				assertTrue(pingStarted.await(5, TimeUnit.SECONDS));
 				Future<?> closing = executor.submit(() -> {
@@ -156,12 +189,14 @@ public class ConnectionKeepAliveLifecycleTest {
 
 	private static Map<?, ?> registrations(ConnectionKeepAliveManager manager) throws Exception {
 		Field field = ConnectionKeepAliveManager.class.getDeclaredField("connections");
+
 		field.setAccessible(true);
 		return (Map<?, ?>) field.get(manager);
 	}
 
 	private static ScheduledExecutorService scheduler(ConnectionKeepAliveManager manager) throws Exception {
 		Field field = ConnectionKeepAliveManager.class.getDeclaredField("scheduler");
+
 		field.setAccessible(true);
 		return (ScheduledExecutorService) field.get(manager);
 	}

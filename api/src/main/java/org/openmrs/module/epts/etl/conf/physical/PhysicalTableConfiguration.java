@@ -31,21 +31,38 @@ public final class PhysicalTableConfiguration {
 	}
 
 	public PhysicalTableIdentity getIdentity() {
-		return identity;
+		return this.identity;
+	}
+
+	public synchronized boolean isPrimaryKeyLoaded() {
+		return this.primaryKeyLoaded;
+	}
+
+	public synchronized List<PhysicalForeignKeyMetadata> getImportedForeignKeys() {
+		return this.importedForeignKeys;
+	}
+
+	public synchronized List<PhysicalExportedForeignKeyMetadata> getExportedForeignKeys() {
+		return this.exportedForeignKeys;
 	}
 
 	public synchronized boolean hasFields() {
-		return fields != null;
+		return this.fields != null;
 	}
 
 	public synchronized void initializeFields(List<Field> loadedFields) {
-		if (fields != null) return;
+		List<PhysicalColumnMetadata> copies;
 
-		List<PhysicalColumnMetadata> copies = new ArrayList<>(loadedFields.size());
+		if (this.fields != null) {
+			return;
+		}
+
+		copies = new ArrayList<>(loadedFields.size());
+
 		for (Field field : loadedFields) {
 			copies.add(PhysicalColumnMetadata.fromField(field));
 		}
-		fields = Collections.unmodifiableList(copies);
+		this.fields = Collections.unmodifiableList(copies);
 	}
 
 	/**
@@ -53,127 +70,162 @@ public final class PhysicalTableConfiguration {
 	 * AttDefinedElements later in TableConfiguration.fullLoad().
 	 */
 	public synchronized List<Field> copyFields() {
-		if (fields == null) return null;
+		List<Field> copies;
 
-		List<Field> copies = new ArrayList<>(fields.size());
-		for (PhysicalColumnMetadata field : fields) {
+		if (this.fields == null) {
+			return null;
+		}
+
+		copies = new ArrayList<>(this.fields.size());
+
+		for (PhysicalColumnMetadata field : this.fields) {
 			copies.add(field.toField());
 		}
 		return copies;
 	}
 
-	public synchronized boolean isPrimaryKeyLoaded() {
-		return primaryKeyLoaded;
-	}
-
 	public synchronized void initializePrimaryKey(PrimaryKey loadedPrimaryKey) {
-		if (primaryKeyLoaded) return;
+
+		if (this.primaryKeyLoaded) {
+			return;
+		}
 		this.primaryKey = loadedPrimaryKey == null ? null : PhysicalKeyMetadata.fromKey(loadedPrimaryKey);
 		this.primaryKeyLoaded = true;
 	}
 
 	public synchronized PrimaryKey copyPrimaryKey(TableConfiguration context) {
-		return primaryKey == null ? null : primaryKey.toPrimaryKey(context);
+		return this.primaryKey == null ? null : this.primaryKey.toPrimaryKey(context);
 	}
 
 	public synchronized boolean areUniqueKeysLoaded() {
-		return uniqueKeysLoaded;
+		return this.uniqueKeysLoaded;
 	}
 
 	public synchronized void initializeUniqueKeys(List<UniqueKeyInfo> loadedUniqueKeys) {
-		if (uniqueKeysLoaded) return;
+
+		if (this.uniqueKeysLoaded) {
+			return;
+		}
+
 		if (loadedUniqueKeys == null) {
 			this.uniqueKeys = null;
 		} else {
 			List<PhysicalKeyMetadata> metadata = new ArrayList<>(loadedUniqueKeys.size());
-			for (UniqueKeyInfo key : loadedUniqueKeys) metadata.add(PhysicalKeyMetadata.fromKey(key));
+
+			for (UniqueKeyInfo key : loadedUniqueKeys)
+				metadata.add(PhysicalKeyMetadata.fromKey(key));
 			this.uniqueKeys = Collections.unmodifiableList(metadata);
 		}
 		this.uniqueKeysLoaded = true;
 	}
 
 	public synchronized List<UniqueKeyInfo> copyUniqueKeys(TableConfiguration context) {
-		if (uniqueKeys == null) return null;
-		List<UniqueKeyInfo> copies = new ArrayList<>(uniqueKeys.size());
-		for (PhysicalKeyMetadata uniqueKey : uniqueKeys) copies.add(uniqueKey.toUniqueKey(context));
+		List<UniqueKeyInfo> copies;
+
+		if (this.uniqueKeys == null) {
+			return null;
+		}
+		copies = new ArrayList<>(this.uniqueKeys.size());
+		for (PhysicalKeyMetadata uniqueKey : this.uniqueKeys)
+			copies.add(uniqueKey.toUniqueKey(context));
 		return copies;
 	}
 
 	public synchronized boolean areImportedForeignKeysLoaded() {
-		return importedForeignKeysLoaded;
+		return this.importedForeignKeysLoaded;
 	}
 
 	public synchronized void initializeImportedForeignKeys(List<PhysicalForeignKeyMetadata> loadedForeignKeys) {
-		if (importedForeignKeysLoaded) return;
+
+		if (this.importedForeignKeysLoaded) {
+			return;
+		}
 		this.importedForeignKeys = loadedForeignKeys == null ? null
 				: Collections.unmodifiableList(new ArrayList<>(loadedForeignKeys));
 		this.importedForeignKeysLoaded = true;
 	}
 
-	public synchronized List<PhysicalForeignKeyMetadata> getImportedForeignKeys() {
-		return importedForeignKeys;
+	public synchronized boolean areExportedForeignKeysLoaded() {
+		return this.exportedForeignKeysLoaded;
 	}
 
-	public synchronized boolean areExportedForeignKeysLoaded() { return exportedForeignKeysLoaded; }
+	public synchronized void initializeExportedForeignKeys(List<PhysicalExportedForeignKeyMetadata> loadedForeignKeys) {
 
-	public synchronized void initializeExportedForeignKeys(
-			List<PhysicalExportedForeignKeyMetadata> loadedForeignKeys) {
-		if (exportedForeignKeysLoaded) return;
+		if (this.exportedForeignKeysLoaded) {
+			return;
+		}
 		this.exportedForeignKeys = loadedForeignKeys == null ? null
 				: Collections.unmodifiableList(new ArrayList<>(loadedForeignKeys));
 		this.exportedForeignKeysLoaded = true;
 	}
 
-	public synchronized List<PhysicalExportedForeignKeyMetadata> getExportedForeignKeys() {
-		return exportedForeignKeys;
-	}
-
 	public synchronized void initialize(PhysicalTableMetadata metadata) {
-		if (!hasFields()) {
+
+		if (!this.hasFields()) {
 			List<Field> loadedFields = new ArrayList<>();
-			for (PhysicalColumnMetadata column : metadata.getColumns()) loadedFields.add(column.toField());
-			initializeFields(loadedFields);
+
+			for (PhysicalColumnMetadata column : metadata.getColumns())
+				loadedFields.add(column.toField());
+			this.initializeFields(loadedFields);
 		}
-		if (!isPrimaryKeyLoaded()) {
-			initializePrimaryKey(metadata.getPrimaryKey() == null ? null : metadata.getPrimaryKey().toPrimaryKey(null));
+
+		if (!this.isPrimaryKeyLoaded()) {
+			this.initializePrimaryKey(
+					metadata.getPrimaryKey() == null ? null : metadata.getPrimaryKey().toPrimaryKey(null));
 		}
-		if (!areUniqueKeysLoaded()) {
+
+		if (!this.areUniqueKeysLoaded()) {
 			List<UniqueKeyInfo> loadedKeys = new ArrayList<>();
-			for (PhysicalKeyMetadata key : metadata.getUniqueKeys()) loadedKeys.add(key.toUniqueKey(null));
-			initializeUniqueKeys(loadedKeys);
+
+			for (PhysicalKeyMetadata key : metadata.getUniqueKeys())
+				loadedKeys.add(key.toUniqueKey(null));
+			this.initializeUniqueKeys(loadedKeys);
 		}
-		if (!areImportedForeignKeysLoaded()) initializeImportedForeignKeys(metadata.getImportedForeignKeys());
-		if (!areExportedForeignKeysLoaded()) initializeExportedForeignKeys(metadata.getExportedForeignKeys());
+
+		if (!this.areImportedForeignKeysLoaded()) {
+			this.initializeImportedForeignKeys(metadata.getImportedForeignKeys());
+		}
+
+		if (!this.areExportedForeignKeysLoaded()) {
+			this.initializeExportedForeignKeys(metadata.getExportedForeignKeys());
+		}
 	}
 
 	/**
-	 * Replaces the cached physical state with a definitive, complete snapshot.
-	 * This is intended for database-model generation after the related table has
+	 * Replaces the cached physical state with a definitive, complete snapshot. This
+	 * is intended for database-model generation after the related table has
 	 * completed its loading lifecycle. Runtime/contextual table information must
 	 * not be passed through this method.
 	 */
 	public synchronized void replaceWith(PhysicalTableMetadata metadata) {
 		List<PhysicalColumnMetadata> replacementFields = new ArrayList<>(metadata.getColumns());
+
 		this.fields = Collections.unmodifiableList(replacementFields);
 		this.primaryKey = metadata.getPrimaryKey();
 		this.primaryKeyLoaded = true;
 		this.uniqueKeys = Collections.unmodifiableList(new ArrayList<>(metadata.getUniqueKeys()));
 		this.uniqueKeysLoaded = true;
-		this.importedForeignKeys = Collections
-				.unmodifiableList(new ArrayList<>(metadata.getImportedForeignKeys()));
+		this.importedForeignKeys = Collections.unmodifiableList(new ArrayList<>(metadata.getImportedForeignKeys()));
 		this.importedForeignKeysLoaded = true;
-		this.exportedForeignKeys = Collections
-				.unmodifiableList(new ArrayList<>(metadata.getExportedForeignKeys()));
+		this.exportedForeignKeys = Collections.unmodifiableList(new ArrayList<>(metadata.getExportedForeignKeys()));
 		this.exportedForeignKeysLoaded = true;
 	}
 
-	/** Synchronizes the reusable physical state from an already full-loaded table. */
+	/**
+	 * Synchronizes the reusable physical state from an already full-loaded table.
+	 */
 	public synchronized void synchronizeFromLoadedTable(List<Field> loadedFields, PrimaryKey loadedPrimaryKey,
 			List<UniqueKeyInfo> loadedUniqueKeys, List<PhysicalForeignKeyMetadata> loadedImportedForeignKeys,
 			List<PhysicalExportedForeignKeyMetadata> loadedExportedForeignKeys) {
 		List<PhysicalColumnMetadata> synchronizedFields = new ArrayList<>();
-		if (this.fields != null) synchronizedFields.addAll(this.fields);
+		List<PhysicalKeyMetadata> synchronizedUniqueKeys;
+
+		if (this.fields != null) {
+			synchronizedFields.addAll(this.fields);
+		}
+
 		if (loadedFields != null) {
+
 			for (Field field : loadedFields) {
 				synchronizedFields.removeIf(existing -> existing.getName().equalsIgnoreCase(field.getName()));
 				synchronizedFields.add(PhysicalColumnMetadata.fromField(field));
@@ -183,9 +235,11 @@ public final class PhysicalTableConfiguration {
 		this.primaryKey = loadedPrimaryKey == null ? null : PhysicalKeyMetadata.fromKey(loadedPrimaryKey);
 		this.primaryKeyLoaded = true;
 
-		List<PhysicalKeyMetadata> synchronizedUniqueKeys = new ArrayList<>();
+		synchronizedUniqueKeys = new ArrayList<>();
+
 		if (loadedUniqueKeys != null) {
-			for (UniqueKeyInfo key : loadedUniqueKeys) synchronizedUniqueKeys.add(PhysicalKeyMetadata.fromKey(key));
+			for (UniqueKeyInfo key : loadedUniqueKeys)
+				synchronizedUniqueKeys.add(PhysicalKeyMetadata.fromKey(key));
 		}
 		this.uniqueKeys = Collections.unmodifiableList(synchronizedUniqueKeys);
 		this.uniqueKeysLoaded = true;
@@ -196,26 +250,44 @@ public final class PhysicalTableConfiguration {
 	}
 
 	public synchronized PhysicalTableMetadata toMetadata(PhysicalTableKey key) {
-		if (!hasFields() || !isPrimaryKeyLoaded() || !areUniqueKeysLoaded() || !areImportedForeignKeysLoaded()
-				|| !areExportedForeignKeysLoaded()) {
+
+		if (!this.hasFields() || !this.isPrimaryKeyLoaded() || !this.areUniqueKeysLoaded()
+				|| !this.areImportedForeignKeysLoaded() || !this.areExportedForeignKeysLoaded()) {
 			List<String> pending = new ArrayList<>();
-			if (!hasFields()) pending.add("fields");
-			if (!isPrimaryKeyLoaded()) pending.add("primaryKey");
-			if (!areUniqueKeysLoaded()) pending.add("uniqueKeys");
-			if (!areImportedForeignKeysLoaded()) pending.add("importedForeignKeys");
-			if (!areExportedForeignKeysLoaded()) pending.add("exportedForeignKeys");
-			throw new IllegalStateException("Physical table configuration is not completely loaded: " + identity
+
+			if (!this.hasFields()) {
+				pending.add("fields");
+			}
+
+			if (!this.isPrimaryKeyLoaded()) {
+				pending.add("primaryKey");
+			}
+
+			if (!this.areUniqueKeysLoaded()) {
+				pending.add("uniqueKeys");
+			}
+
+			if (!this.areImportedForeignKeysLoaded()) {
+				pending.add("importedForeignKeys");
+			}
+
+			if (!this.areExportedForeignKeysLoaded()) {
+				pending.add("exportedForeignKeys");
+			}
+			throw new IllegalStateException("Physical table configuration is not completely loaded: " + this.identity
 					+ ". Pending sections: " + pending);
 		}
-		return new PhysicalTableMetadata(key, fields, primaryKey, uniqueKeys, importedForeignKeys, exportedForeignKeys);
+		return new PhysicalTableMetadata(key, this.fields, this.primaryKey, this.uniqueKeys, this.importedForeignKeys,
+				this.exportedForeignKeys);
 	}
 
 	@Override
 	public synchronized String toString() {
-		return "PhysicalTableConfiguration{identity=" + identity + ", fields=" + fields + ", primaryKeyLoaded="
-				+ primaryKeyLoaded + ", primaryKey=" + primaryKey + ", uniqueKeysLoaded=" + uniqueKeysLoaded
-				+ ", uniqueKeys=" + uniqueKeys + ", importedForeignKeysLoaded=" + importedForeignKeysLoaded
-				+ ", importedForeignKeys=" + importedForeignKeys + ", exportedForeignKeysLoaded="
-				+ exportedForeignKeysLoaded + ", exportedForeignKeys=" + exportedForeignKeys + "}";
+		return "PhysicalTableConfiguration{identity=" + this.identity + ", fields=" + this.fields
+				+ ", primaryKeyLoaded=" + this.primaryKeyLoaded + ", primaryKey=" + this.primaryKey
+				+ ", uniqueKeysLoaded=" + this.uniqueKeysLoaded + ", uniqueKeys=" + this.uniqueKeys
+				+ ", importedForeignKeysLoaded=" + this.importedForeignKeysLoaded + ", importedForeignKeys="
+				+ this.importedForeignKeys + ", exportedForeignKeysLoaded=" + this.exportedForeignKeysLoaded
+				+ ", exportedForeignKeys=" + this.exportedForeignKeys + "}";
 	}
 }

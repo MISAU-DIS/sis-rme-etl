@@ -4,7 +4,6 @@ import java.util.List;
 
 import org.openmrs.module.epts.etl.conf.EtlConfiguration;
 import org.openmrs.module.epts.etl.conf.EtlItemConfiguration;
-import org.openmrs.module.epts.etl.etl.model.EtlDynamicSearchParams;
 import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
 import org.openmrs.module.epts.etl.utilities.CommonUtilities;
@@ -24,57 +23,18 @@ public class DynamicProcessStarter extends ProcessStarter implements ControllerS
 		super(configs, logger);
 	}
 
-	public static DynamicProcessStarter init(List<EtlConfiguration> configs, EtlLogger logger)
-			throws ForbiddenOperationException, DBException {
-
-		if (configs == null || configs.size() != 1) {
-			throw new ForbiddenOperationException(
-					"DynamicProcessStarter requires exactly one Dynamic Configuration file");
-		}
-
-		if (!configs.get(0).isDynamic()) {
-			throw new ForbiddenOperationException(
-					"The ETL configuration is not dynamic: " + configs.get(0).getConfigFilePath());
-		}
-
-		DynamicProcessStarter starter = new DynamicProcessStarter(configs, logger);
-
-		return starter;
-	}
-
 	@Override
 	public ProcessStarter recreate() throws ForbiddenOperationException, DBException {
-		return DynamicProcessStarter.init(configs, getLogger());
+		return DynamicProcessStarter.init(super.configs, super.getLogger());
 	}
 
 	private List<EtlDatabaseObject> loadAvaliableSrcObjects(EtlConfiguration etlConfig) {
-		OpenConnection conn = null;
 
 		try {
-
-			if (!etlConfig.hasMainConnInfo()) {
-				throw new ForbiddenOperationException(
-						"For dynamic etl configuration you must setup the mainConnInfo!!!");
-			}
-
-			conn = etlConfig.getMainConnInfo().openConnection(etlConfig);
-
-			EtlItemConfiguration itemConf = EtlItemConfiguration.fastCreate(etlConfig.getDynamicSrcConf(), false, conn);
-			itemConf.setRelatedEtlConf(etlConfig);
-
-			etlConfig.getDynamicSrcConf().setParentConf(itemConf);
-			etlConfig.getDynamicSrcConf().fullLoad(conn);
-
-			EtlDynamicSearchParams searchParams = new EtlDynamicSearchParams(etlConfig.getDynamicSrcConf());
-
-			return searchParams.search(null, null, null, conn, conn);
-		} catch (DBException e) {
+			return etlConfig.getDynamicSrcConf().loadRecords(etlConfig, "The dynamicSrcConf", etlConfig);
+		}
+		catch (DBException e) {
 			throw new RuntimeException(e);
-		} finally {
-
-			if (conn != null) {
-				conn.finalizeConnection(etlConfig);
-			}
 		}
 	}
 
@@ -98,21 +58,21 @@ public class DynamicProcessStarter extends ProcessStarter implements ControllerS
 
 		try {
 
-			if (!markStarted()) {
-				throw new ForbiddenOperationException("DynamicProcessStarter has already been started");
-			}
-
-			applyStartupDebugDelayIfConfigured();
-
 			ProcessController controller = null;
 			int discoveredSources = 0;
 
+			if (!super.markStarted()) {
+				throw new ForbiddenOperationException("DynamicProcessStarter has already been started");
+			}
+
+			super.applyStartupDebugDelayIfConfigured();
+
 			for (EtlConfiguration etlConfig : this.configs) {
 
-				for (EtlDatabaseObject src : loadAvaliableSrcObjects(etlConfig)) {
+				for (EtlDatabaseObject src : this.loadAvaliableSrcObjects(etlConfig)) {
 					discoveredSources++;
 
-					controller = init(etlConfig, src);
+					controller = this.init(etlConfig, src);
 
 					this.currentControllers.add(controller);
 
@@ -141,31 +101,55 @@ public class DynamicProcessStarter extends ProcessStarter implements ControllerS
 			throw e;
 		} catch (DBException e) {
 			throw new RuntimeException(e);
+		} finally {
+			super.endExternalDataSourcesRun();
 		}
 	}
 
 	@Override
 	public void handleControllerFinalization(Controller c) {
+		ProcessController controller;
+
 		c.killSelfCreatedThreads();
 
-		ProcessController controller = (ProcessController) c;
+		controller = (ProcessController) c;
 
 		if (c.isFinished()) {
 
 			if (controller.getRelatedEtlConf().getChildConfigFilePath() != null) {
-				finalizeController(controller, true);
+				super.finalizeController(controller, true);
 				throw new ForbiddenOperationException(
 						"You cannot configure childConfigFilePath on dynamic etl configuration!!!!");
 			}
 		} else if (c.isStopped()) {
 			LOG.warn("THE APPLICATION IS STOPPING DUE STOP REQUESTED!");
-			finalizeController(controller, true);
+			super.finalizeController(controller, true);
 		}
 
 		if (c.isFinished()) {
-			finalizeController(controller, true);
+			super.finalizeController(controller, true);
 		}
 
+	}
+
+	public static DynamicProcessStarter init(List<EtlConfiguration> configs, EtlLogger logger)
+			throws ForbiddenOperationException, DBException {
+
+		DynamicProcessStarter starter;
+
+		if (configs == null || configs.size() != 1) {
+			throw new ForbiddenOperationException(
+					"DynamicProcessStarter requires exactly one Dynamic Configuration file");
+		}
+
+		if (!configs.get(0).isDynamic()) {
+			throw new ForbiddenOperationException(
+					"The ETL configuration is not dynamic: " + configs.get(0).getConfigFilePath());
+		}
+
+		starter = new DynamicProcessStarter(configs, logger);
+
+		return starter;
 	}
 
 }

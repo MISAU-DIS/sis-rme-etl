@@ -2,6 +2,22 @@
 
 NOTE that All the demo examples use mysql as dbms, but you can change the db configuration to run with any of the following databases: postgres, oracle, sqlserver.
 
+### Demo environment
+
+All the demos read their configuration values (database server, credentials, directories and
+processing settings) from a single environment file, [env.properties](env.properties), through
+`${...}` [placeholders](../guide/configuration.md#placeholders-). Before running any demo:
+
+- set `demoDir` to the absolute path of this directory; each demo uses its own subdirectory as
+  `etlRootDirectory`;
+- set `dbHost`, `dbPort`, `dbUserName` and `dbUserPassword` for your database server.
+
+Then run a demo passing the environment file with `etl.env.file`:
+
+```bash
+java -Detl.env.file=/path/to/sis-rme-etl/docs/demo/env.properties -jar sisrme-etl-api-1.0.jar /path/to/sis-rme-etl/docs/demo/quick-demo/conf.json
+```
+
 #### Simple etl process.
 This example shows the basic ETL process where the records from one database are copied to the destination database. This is a very basic process because there is no transformation between the processes. The src and dst structure is the very same between the two databases.
 
@@ -10,9 +26,9 @@ This example shows the basic ETL process where the records from one database are
 **To run this demo follow the instructions below:**
 
 - (1) Download the content of [this directory](quick-demo).
-- (2) Edit the [conf.json](quick-demo/conf.json) file placing the correct values for the following attributes: "etlRootDirectory", "dataBaseUserName" and "dataBaseUserPassword".
+- (2) Fill in the [demo environment](#demo-environment) in [env.properties](env.properties).
 - (3) Run the [sql script](quick-demo/db_schema_and_data.sql) to create the databases. This script creates a src database filled with data and an empty dst database.
-- (4) [Run the application using the conf.json as configuration file](https://github.com/csaude/openmrs-module-epts-etl/tree/master?tab=readme-ov-file#running-the-application)
+- (4) Run the application with its conf.json, passing the [demo environment](#demo-environment) with `-Detl.env.file`
 
 #### Etl with transformation (Desnormalization example)
 This example demonstrates how to perform a transformation on the ETL process. The transformation is needed when there are differences between the source table and destination table or if there are multiple data sources to one destination. We want to bring together data from two tables. The process is based on [this configuration file](etl-with-transformation/conf.json). This is a basic example showing the denormalization process of two related tables into one table.
@@ -30,9 +46,9 @@ Let's take a look at the configuration file. We will be focused on "etlItemConfi
   **To run this demo example follow the instrunctions below:**
   
  - (1) Download the content of [this directory](etl-with-transformation).
-- (2) Edit the [conf.json](etl-with-transformation/conf.json) file placing the correct values for the following attributes: "etlRootDirectory", "dataBaseUserName" and "dataBaseUserPassword".
+- (2) Fill in the [demo environment](#demo-environment) in [env.properties](env.properties).
 - (3) Run the [sql script](etl-with-transformation/db_schema_and_data.sql) to create the databases. This script creates a src database filled with data and an empty dst database.
-- (4) [Run the application using the conf.json as configuration file](https://github.com/csaude/openmrs-module-epts-etl/tree/master?tab=readme-ov-file#running-the-application). 
+- (4) Run the application with its conf.json, passing the [demo environment](#demo-environment) with `-Detl.env.file`. 
 
 #### Etl with transformation (Using query datasource)
 This example demonstrates how to perform a transformation on the ETL process using a sql query as additional data source. This example is similar to the previous one since the data models are the same, but in this case we will be using "extraQueryDataSource" instead of "extraTableDataSource". Note that sometimes we can use both in some cases. The process is based on [this configuration file](etl-with-query-data-source/conf.json).
@@ -49,9 +65,9 @@ Let's take a look at the configuration file. We will be focused on "etlItemConfi
 
 **To run this demo example follow the instructions below:**
 - (1) Download the content of [this directory](etl-with-query-data-source).
-- (2) Edit the [conf.json](etl-with-query-data-source/conf.json) file placing the correct values for the following attributes: "etlRootDirectory", "dataBaseUserName" and "dataBaseUserPassword".
+- (2) Fill in the [demo environment](#demo-environment) in [env.properties](env.properties).
 - (3) Run the [sql script](etl-with-query-data-source/db_schema_and_data.sql) to create the databases. This script creates a src database filled with data and an empty dst database.
-- (4) [Run the application using the conf.json as configuration file](https://github.com/csaude/openmrs-module-epts-etl/tree/master?tab=readme-ov-file#running-the-application)
+- (4) Run the application with its conf.json, passing the [demo environment](#demo-environment) with `-Detl.env.file`
 
   
 
@@ -62,18 +78,18 @@ Sometime there is a need to use complex queries to define extraction rules. The 
 
 Here the extra extraction rules are defined by two elements: the "auxExtractTable" and "extraConditionForExtract"
  
-- (1) the "auxExtractTable" is a list of tables which helps to add conditions from other tables related to the main table. In this example, the main table is "person" and we want to add an extra extract condition from the table "office". So we listed it as a "auxExtractTable". Note that from the data model there is "joinFields" between the two tables as the "person" table has foreign reference to the "office" table. In case were there is no relationship defined from the data model the "joinFields" could be specified manually (see [auxExtractTable configuration](https://github.com/csaude/openmrs-module-epts-etl/tree/master?tab=readme-ov-file#the-auxExtractTable-table-configuration)).
+- (1) the "auxExtractTable" is a list of tables which helps to add conditions from other tables related to the main table. In this example, the main table is "person" and we want to add an extra extract condition from the table "office". So we listed it as a "auxExtractTable". Note that from the data model there is "joinFields" between the two tables as the "person" table has foreign reference to the "office" table. In case were there is no relationship defined from the data model the "joinFields" could be specified manually (see [auxExtractTable configuration](../guide/sources.md#auxiliary-extraction-tables-auxextracttable)).
 - (2) within the "auxExtractTable" we can include additional joining conditions using the attribute "joinExtraCondition". In our example we want to extract only people which are allocated to an annexed office;
 - (3) we can also add extra extract condition which does not use auxiliary extracting tables; the attribute "extraConditionForExtract" allow a generic way to include extra condition for extraction in an ETL process. In our example we want to extract only people which are not present in the destination table which is etl_demo_with_extraction_rules_dst_db.person_data.
 
 **To run this demo example follow the instrunctions below:**
  - (1) Download the content of [this directory](extraction-rules).
-- (2) Edit the [conf.json](extraction-rules/conf.json) file placing the correct values for the following attributes: "etlRootDirectory", "dataBaseUserName" and "dataBaseUserPassword".
+- (2) Fill in the [demo environment](#demo-environment) in [env.properties](env.properties).
 - (3) Run the [sql script](extraction-rules/db_schema_and_data.sql) to create the databases. This script creates a src database filled with data and an empty dst database.
-- (4) [Run the application using the conf.json as configuration file](https://github.com/csaude/openmrs-module-epts-etl/tree/master?tab=readme-ov-file#running-the-application)
+- (4) Run the application with its conf.json, passing the [demo environment](#demo-environment) with `-Detl.env.file`
 
 #### The power of parameters
-Parameters allow users to pass dynamic values to queries within the ETL item configuration. As detailed [here](https://github.com/csaude/openmrs-module-epts-etl/tree/master?tab=readme-ov-file#the-use-of-params-whithin-src-configuration) , parameters can be utilized in four contexts: (1) as a SELECT field, (2) in a COMPARISON clause, (3) in an "IN" clause, and (4) as a DB RESOURCE.
+Parameters allow users to pass dynamic values to queries within the ETL item configuration. As detailed [here](../guide/sources.md#parameters-in-sql-param) , parameters can be utilized in four contexts: (1) as a SELECT field, (2) in a COMPARISON clause, (3) in an "IN" clause, and (4) as a DB RESOURCE.
 
 In this demo, we will illustrate the versatility of parameters with an example that covers nearly all the contexts mentioned above.
 
@@ -99,12 +115,12 @@ In this ETL we have "system_table" as the main source table. Our destination tab
 
 **To run this demo example follow the instrunctions below:**
  - (1) Download the content of [this directory](the-power-of-parameters).
-- (2) Edit the [conf.json](the-power-of-parameters/conf.json) file placing the correct values for the following attributes: "etlRootDirectory", "dataBaseUserName" and "dataBaseUserPassword".
+- (2) Fill in the [demo environment](#demo-environment) in [env.properties](env.properties).
 - (3) Run the [sql script](the-power-of-parameters/db_schema_and_data.sql) to create the databases. This script creates a src database filled with data and an empty dst database.
-- (4) [Run the application using the conf.json as configuration file](https://github.com/csaude/openmrs-module-epts-etl/tree/master?tab=readme-ov-file#running-the-application)
+- (4) Run the application with its conf.json, passing the [demo environment](#demo-environment) with `-Detl.env.file`
 
 #### Exploring ObjectDataSource Field Transformers
-As explained [here](https://github.com/csaude/openmrs-module-epts-etl/blob/master/README.md#the-extraobjectdatasource-configuration) ObjectDataSource allows to add an object as an extra datasource. In this demo example we will be showing a simple ObjectDataSource which doesn't use a custom Object fields Generator. The field value will be fixed and transformed using "transformers". A transformer allows custom transformation of datasource field value. There are 4 types of field transformers that can be used out of the box, namely:
+As explained [here](../guide/sources.md#extraobjectdatasource) ObjectDataSource allows to add an object as an extra datasource. In this demo example we will be showing a simple ObjectDataSource which doesn't use a custom Object fields Generator. The field value will be fixed and transformed using "transformers". A transformer allows custom transformation of datasource field value. There are 4 types of field transformers that can be used out of the box, namely:
  - (1) the **ArithmeticFieldTransformer** which allow the evaluation of arithmetic expressions;
  - (2) **StringTranformer** which allow the transformation through string methods;
  - (3) the **MappingFieldTransformer** which allows the transformation through a database table mapping. This transformer require 3 parameters which must be passed within () as shown:

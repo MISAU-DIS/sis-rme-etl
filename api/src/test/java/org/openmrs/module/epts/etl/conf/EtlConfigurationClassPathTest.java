@@ -12,9 +12,8 @@ public class EtlConfigurationClassPathTest {
 
 	@Test
 	public void shouldConfigureMultipleClassPaths() throws Exception {
-		EtlConfiguration configuration = new ObjectMapperProvider().getContext(EtlConfiguration.class)
-				.readValue("{\"dataModel\":{\"classPath\":[\"lib/api.jar\",\"lib/driver.jar\"]}}",
-						EtlConfiguration.class);
+		EtlConfiguration configuration = new ObjectMapperProvider().getContext(EtlConfiguration.class).readValue(
+				"{\"dataModel\":{\"classPath\":[\"lib/api.jar\",\"lib/driver.jar\"]}}", EtlConfiguration.class);
 
 		assertEquals(Arrays.asList("lib/api.jar", "lib/driver.jar"), configuration.getClassPath());
 		assertEquals(Arrays.asList(new File("lib/api.jar"), new File("lib/driver.jar")),
@@ -44,9 +43,11 @@ public class EtlConfigurationClassPathTest {
 	@Test
 	public void shouldNormalizeParentSegmentsInClassPath() {
 		EtlConfiguration configuration = new EtlConfiguration();
+		File expected;
+
 		configuration.setClassPath(Arrays.asList("docs/demo/connectors/../../../api/target/classes"));
 
-		File expected = new File("api/target/classes");
+		expected = new File("api/target/classes");
 
 		assertEquals(Arrays.asList(expected), configuration.getClassPathAsFiles());
 	}

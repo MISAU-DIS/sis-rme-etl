@@ -31,7 +31,7 @@ public abstract class AbstractResultPartitioningProcessingStrategy implements En
 				return;
 			}
 
-			processInterval(engine, interval, threadFactory);
+			this.processInterval(engine, interval, threadFactory);
 		}
 	}
 
@@ -46,17 +46,19 @@ public abstract class AbstractResultPartitioningProcessingStrategy implements En
 
 		try {
 			List<T> records = engine.extract(interval, engine.primaryReader(readers));
+			int processorCount;
+			Queue<T> queue;
 
 			if (!UTILITIES.listHasElement(records)) {
 				this.persistCompletedInterval(engine, interval, readers, writers, persistWork);
 				return;
 			}
 
-			int processorCount = engine.getRelatedEtlOperationConfig().getMaxSupportedProcessors();
+			processorCount = engine.getRelatedEtlOperationConfig().getMaxSupportedProcessors();
 
-			Queue<T> queue = new ConcurrentLinkedQueue<>(records);
+			queue = new ConcurrentLinkedQueue<>(records);
 
-			processQueue(engine, interval, records, queue, processorCount, threadFactory, readers, writers);
+			this.processQueue(engine, interval, records, queue, processorCount, threadFactory, readers, writers);
 
 			this.persistCompletedInterval(engine, interval, readers, writers, persistWork);
 		} catch (Exception e) {

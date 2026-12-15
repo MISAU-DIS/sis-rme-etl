@@ -58,48 +58,17 @@ public interface EtlDatabaseObject extends EtlObject {
 	public static final int CONSISTENCE_STATUS = 1;
 	public static final int INCONSISTENCE_STATUS = -1;
 
-	void refreshLastSyncDateOnOrigin(TableConfiguration tableConfiguration, String recordOriginLocationCode,
-			Connection conn);
-
-	void refreshLastSyncDateOnDestination(TableConfiguration tableConfiguration, String recordOriginLocationCode,
-			Connection conn);
-
 	List<EtlDatabaseObject> getChildObjects();
 
 	void setChildObjects(List<EtlDatabaseObject> childObjs);
 
 	List<EtlDatabaseObject> getDestinationObjects();
 
-	EtlDatabaseObject createACopy();
-
-	void setEtlStageObjectInfo(EtlStageObjectInfo etlStageObjectInfo);
+	void setDestinationObjects(List<EtlDatabaseObject> destinationObjects);
 
 	EtlStageObjectInfo getEtlStageObjectInfo();
 
-	default EtlException getEtlDefaultEtlException() {
-
-		if (this.isInEtlProcess()) {
-
-			if (this.getEtlInfo().hasExceptionOnEtl()) {
-				return this.getEtlInfo().getExceptionOnEtl();
-			}
-		} else if (hasDestinationRecordsRecursively()) {
-
-			for (EtlDatabaseObject dst : this.getDestinationObjectsRecursively()) {
-
-				if (dst.isInEtlProcess()) {
-
-					if (dst.getEtlInfo().hasExceptionOnEtl()) {
-						return dst.getEtlInfo().getExceptionOnEtl();
-					}
-				}
-			}
-		}
-
-		return null;
-	}
-
-	void setDestinationObjects(List<EtlDatabaseObject> destinationObjects);
+	void setEtlStageObjectInfo(EtlStageObjectInfo etlStageObjectInfo);
 
 	Oid getObjectId();
 
@@ -118,15 +87,6 @@ public interface EtlDatabaseObject extends EtlObject {
 
 	void setAuxLoadObject(List<EtlDatabaseObject> auxLoadObjects);
 
-	/**
-	 * Load the destination parents id to this object
-	 *
-	 * @param conn
-	 * @throws DBException
-	 */
-	void loadDestParentInfo(TableConfiguration tableInfo, String recordOriginLocationCode, Connection conn)
-			throws ParentNotYetMigratedException, DBException;
-
 	Object[] getInsertParamsWithoutObjectId();
 
 	String getInsertSQLWithoutObjectId();
@@ -139,27 +99,110 @@ public interface EtlDatabaseObject extends EtlObject {
 
 	Object[] getUpdateParams();
 
-	String generateInsertValuesWithoutObjectId();
-
-	String generateInsertValuesWithObjectId();
+	String getInsertSQLQuestionMarksWithObjectId();
 
 	void setInsertSQLQuestionMarksWithObjectId(String insertQuestionMarks);
 
-	String getInsertSQLQuestionMarksWithObjectId();
+	String getInsertSQLQuestionMarksWithoutObjectId();
 
 	void setInsertSQLQuestionMarksWithoutObjectId(String insertQuestionMarks);
 
-	String getInsertSQLQuestionMarksWithoutObjectId();
+	String getUuid();
+
+	void setUuid(String uuid);
+
+	EtlDatabaseObject getSharedPkObj();
+
+	void setSharedPkObj(EtlDatabaseObject sharedPkObj);
+
+	EtlInfo getEtlInfo();
+
+	void setEtlInfo(EtlInfo info);
+
+	EtlStageRecordVO getRelatedSyncInfo();
+
+	void setRelatedSyncInfo(EtlStageRecordVO relatedSyncInfo);
+
+	void setParentToNull(ParentTableImpl refInfo);
+
+	Date getDateChanged();
+
+	Date getDateVoided();
+
+	Date getDateCreated();
+
+	boolean isLoadedFromDb();
+
+	void setLoadedFromDb(boolean loadedFromDb);
+
+	default EtlObjectConfiguration getRelatedConfiguration() {
+		return null;
+	}
+
+	default void setRelatedConfiguration(EtlObjectConfiguration config) {
+	}
+
+	default boolean isInEtlProcess() {
+		return this.getEtlInfo() != null;
+	}
+
+	default boolean isSrcObject() {
+		return this.getRelatedConfiguration() instanceof EtlSrcConf;
+	}
+
+	default boolean isDstObject() {
+		return this.getRelatedConfiguration() instanceof EtlDestinationConfiguration;
+	}
+
+	void refreshLastSyncDateOnOrigin(TableConfiguration tableConfiguration, String recordOriginLocationCode,
+			Connection conn);
+
+	void refreshLastSyncDateOnDestination(TableConfiguration tableConfiguration, String recordOriginLocationCode,
+			Connection conn);
+
+	EtlDatabaseObject createACopy();
+
+	default EtlException getEtlDefaultEtlException() {
+
+		if (this.isInEtlProcess()) {
+
+			if (this.getEtlInfo().hasExceptionOnEtl()) {
+				return this.getEtlInfo().getExceptionOnEtl();
+			}
+		} else if (this.hasDestinationRecordsRecursively()) {
+
+			for (EtlDatabaseObject dst : this.getDestinationObjectsRecursively()) {
+
+				if (dst.isInEtlProcess()) {
+
+					if (dst.getEtlInfo().hasExceptionOnEtl()) {
+						return dst.getEtlInfo().getExceptionOnEtl();
+					}
+				}
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * Load the destination parents id to this object
+	 *
+	 * @param conn
+	 * @throws DBException
+	 */
+	void loadDestParentInfo(TableConfiguration tableInfo, String recordOriginLocationCode, Connection conn)
+			throws ParentNotYetMigratedException, DBException;
+
+	String generateInsertValuesWithoutObjectId();
+
+	String generateInsertValuesWithObjectId();
 
 	void save(TableConfiguration syncTableInfo, ConflictResolutionType onConflict, Connection conn) throws DBException;
 
 	void save(TableConfiguration syncTableInfo, Connection conn) throws DBException;
 
 	void update(TableConfiguration syncTableInfo, Connection conn) throws DBException;
-
-	String getUuid();
-
-	void setUuid(String uuid);
 
 	boolean hasParents();
 
@@ -169,14 +212,6 @@ public interface EtlDatabaseObject extends EtlObject {
 	String generateTableName();
 
 	String generateFullFilledUpdateSql();
-
-	EtlDatabaseObject getSharedPkObj();
-
-	void setSharedPkObj(EtlDatabaseObject sharedPkObj);
-
-	EtlInfo getEtlInfo();
-
-	void setEtlInfo(EtlInfo info);
 
 	/**
 	 * Consolidate data for database consistency
@@ -216,10 +251,6 @@ public interface EtlDatabaseObject extends EtlObject {
 			TableConfiguration parentTableConfiguration, boolean ignorable, Connection conn)
 			throws ParentNotYetMigratedException, DBException;
 
-	EtlStageRecordVO getRelatedSyncInfo();
-
-	void setRelatedSyncInfo(EtlStageRecordVO relatedSyncInfo);
-
 	String generateMissingInfo(Map<ParentTableImpl, Integer> missingParents);
 
 	void remove(Connection conn) throws DBException;
@@ -231,18 +262,10 @@ public interface EtlDatabaseObject extends EtlObject {
 
 	void changeParentValue(ParentTable refInfo, EtlDatabaseObject newParent);
 
-	void setParentToNull(ParentTableImpl refInfo);
-
 	void changeObjectId(TableConfiguration abstractTableConfiguration, Connection conn) throws DBException;
 
 	void changeParentForAllChildren(EtlDatabaseObject newParent, TableConfiguration syncTableInfo, Connection conn)
 			throws DBException;
-
-	Date getDateChanged();
-
-	Date getDateVoided();
-
-	Date getDateCreated();
 
 	default boolean hasValuedObjectId() {
 		return this.getObjectId() != null && this.getObjectId().hasFildsFilled();
@@ -262,10 +285,6 @@ public interface EtlDatabaseObject extends EtlObject {
 
 	void loadWithDefaultValues(Connection srcConn, Connection dstConn) throws DBException;
 
-	void setLoadedFromDb(boolean loadedFromDb);
-
-	boolean isLoadedFromDb();
-
 	/**
 	 * Checks if there are recursive relashioship between the
 	 * {@link #getRelatedConfiguration()} and the one passed by parameter
@@ -280,15 +299,17 @@ public interface EtlDatabaseObject extends EtlObject {
 	default boolean checkIfAllRelationshipCanBeresolved(TableConfiguration otherTabConf, Connection conn)
 			throws DBException, ForbiddenOperationException {
 
+		TableConfiguration thisTabConf;
+
 		if (otherTabConf.getDefaultObject(conn) != null) {
 			return true;
 		}
 
-		if (getRelatedConfiguration() == null) {
+		if (this.getRelatedConfiguration() == null) {
 			throw new ForbiddenOperationException("The related table configuration is not set");
 		}
 
-		TableConfiguration thisTabConf = getRelatedConfiguration().requireRelatedTableConf();
+		thisTabConf = this.getRelatedConfiguration().requireRelatedTableConf();
 
 		if (!thisTabConf.isFullLoaded()) {
 			thisTabConf.fullLoad(conn);
@@ -311,10 +332,11 @@ public interface EtlDatabaseObject extends EtlObject {
 	default EtlDatabaseObject findOnDB(TableConfiguration tabConf, Connection conn)
 			throws DBException, ForbiddenOperationException {
 		Oid pk = this.getObjectId();
+		String sql;
 
 		pk.setTabConf(tabConf);
 
-		String sql = tabConf.generateSelectFromQuery();
+		sql = tabConf.generateSelectFromQuery();
 
 		sql += " WHERE " + pk.parseToParametrizedStringConditionWithAlias();
 
@@ -342,7 +364,7 @@ public interface EtlDatabaseObject extends EtlObject {
 	}
 
 	default void loadObjectIdData(TableConfiguration tabConf) {
-		loadObjectIdData((EtlObjectConfiguration) tabConf);
+		this.loadObjectIdData((EtlObjectConfiguration) tabConf);
 	}
 
 	default void loadObjectIdData(EtlObjectConfiguration configuration, Object keyValue) {
@@ -360,7 +382,7 @@ public interface EtlDatabaseObject extends EtlObject {
 	}
 
 	default void loadObjectIdData(TableConfiguration tabConf, Object keyValue) {
-		loadObjectIdData((EtlObjectConfiguration) tabConf, keyValue);
+		this.loadObjectIdData((EtlObjectConfiguration) tabConf, keyValue);
 	}
 
 	default void loadObjectIdData() throws ForbiddenOperationException {
@@ -405,11 +427,13 @@ public interface EtlDatabaseObject extends EtlObject {
 	 */
 	default boolean hasAtLeastOnUniqueKeyWIthAllFieldsFilled() {
 
-		if (!hasRelatedConfiguration()) {
+		TableConfiguration tabConf;
+
+		if (!this.hasRelatedConfiguration()) {
 			throw new ForbiddenOperationException("The related configuration is not defined!");
 		}
 
-		TableConfiguration tabConf = getRelatedConfiguration().requireRelatedTableConf();
+		tabConf = this.getRelatedConfiguration().requireRelatedTableConf();
 
 		if (!tabConf.hasUniqueKeys()) {
 			throw new ForbiddenOperationException(
@@ -436,22 +460,6 @@ public interface EtlDatabaseObject extends EtlObject {
 		return false;
 	}
 
-	@SuppressWarnings("unchecked")
-	static <T extends EtlDatabaseObject> List<T> collectAllSrcRelatedOBjects(List<EtlDatabaseObject> objs) {
-		List<T> list = new ArrayList<>(objs.size());
-
-		for (EtlDatabaseObject o : objs) {
-
-			if (!o.hasSrcRelatedObject()) {
-				throw new ForbiddenOperationException("The object " + o + " is not in an etl process");
-			}
-
-			list.add((T) o.getEtlInfo().getRelatedSrcObject());
-		}
-
-		return list;
-	}
-
 	default boolean hasSrcRelatedObject() {
 		return this.getEtlInfo() != null;
 	}
@@ -473,6 +481,8 @@ public interface EtlDatabaseObject extends EtlObject {
 	default Object[] getUniqueKeysFieldValues(TableConfiguration tableConfiguration)
 			throws ForbiddenOperationException {
 
+		List<Object> values;
+
 		if (!tableConfiguration.isFullLoaded()) {
 
 			try {
@@ -485,7 +495,7 @@ public interface EtlDatabaseObject extends EtlObject {
 			}
 		}
 
-		List<Object> values = new ArrayList<>();
+		values = new ArrayList<>();
 
 		for (UniqueKeyInfo uniqueKey : tableConfiguration.getUniqueKeys()) {
 			Object[] fieldValues = new Object[uniqueKey.getFields().size()];
@@ -515,12 +525,12 @@ public interface EtlDatabaseObject extends EtlObject {
 	}
 
 	default boolean hasSharedPkObj() {
-		return getSharedPkObj() != null;
+		return this.getSharedPkObj() != null;
 	}
 
 	default UniqueKeyInfo getUniqueKeyInfo(UniqueKeyInfo keyToFind) {
 
-		if (hasUniqueKeys()) {
+		if (this.hasUniqueKeys()) {
 
 			for (UniqueKeyInfo key : this.getUniqueKeysInfo()) {
 
@@ -534,18 +544,11 @@ public interface EtlDatabaseObject extends EtlObject {
 	}
 
 	default boolean hasUniqueKeys() {
-		return utils.listHasElement(getUniqueKeysInfo());
-	}
-
-	default void setRelatedConfiguration(EtlObjectConfiguration config) {
-	}
-
-	default EtlObjectConfiguration getRelatedConfiguration() {
-		return null;
+		return utils.listHasElement(this.getUniqueKeysInfo());
 	}
 
 	default boolean hasRelatedConfiguration() {
-		return getRelatedConfiguration() != null;
+		return this.getRelatedConfiguration() != null;
 	}
 
 	/**
@@ -585,26 +588,29 @@ public interface EtlDatabaseObject extends EtlObject {
 	}
 
 	default void loadUniqueKeyValues(TableConfiguration tabConf) {
-		loadUniqueKeyValues((EtlObjectConfiguration) tabConf);
+		this.loadUniqueKeyValues((EtlObjectConfiguration) tabConf);
 	}
 
 	default void loadUniqueKeyValues() {
-		this.loadUniqueKeyValues(getRelatedConfiguration());
+		this.loadUniqueKeyValues(this.getRelatedConfiguration());
 	}
 
 	default void loadSharedKeyParentRelatedObject(Connection conn) throws DBException {
 		TableConfiguration tabConf = this.getRelatedConfiguration().requireRelatedTableConf();
+		ParentTable sharedKeyConf;
+		Oid key;
+		EtlDatabaseObject obj;
 
 		if (!tabConf.useSharedPKKey()) {
 			throw new ForbiddenOperationException(
 					"The table '" + tabConf.getFullTableDescription() + " does not use shared key");
 		}
 
-		ParentTable sharedKeyConf = tabConf.getSharedKeyRefInfo(conn);
+		sharedKeyConf = tabConf.getSharedKeyRefInfo(conn);
 
-		Oid key = sharedKeyConf.generateParentOidFromChild(this);
+		key = sharedKeyConf.generateParentOidFromChild(this);
 
-		EtlDatabaseObject obj = DatabaseObjectDAO.getByOid(sharedKeyConf, key, conn);
+		obj = DatabaseObjectDAO.getByOid(sharedKeyConf, key, conn);
 
 		this.setSharedPkObj(obj);
 	}
@@ -612,6 +618,8 @@ public interface EtlDatabaseObject extends EtlObject {
 	default EtlDatabaseObject getSharedKeyChildRelatedObject(TableConfiguration childTabConf, Connection conn)
 			throws DBException {
 		TableConfiguration tabConf = this.getRelatedConfiguration().requireRelatedTableConf();
+		Oid key;
+		EtlDatabaseObject child;
 
 		if (!childTabConf.useSharedPKKey()) {
 			throw new ForbiddenOperationException(
@@ -623,9 +631,9 @@ public interface EtlDatabaseObject extends EtlObject {
 					+ " does not share primary key with " + tabConf.getFullTableDescription());
 		}
 
-		Oid key = childTabConf.getSharedKeyRefInfo(conn).generateChildOidFromParent(this);
+		key = childTabConf.getSharedKeyRefInfo(conn).generateChildOidFromParent(this);
 
-		EtlDatabaseObject child = DatabaseObjectDAO.getByOid(childTabConf, key, conn);
+		child = DatabaseObjectDAO.getByOid(childTabConf, key, conn);
 
 		if (child != null) {
 			child.setSharedPkObj(this);
@@ -673,17 +681,17 @@ public interface EtlDatabaseObject extends EtlObject {
 	}
 
 	default boolean checkIfExistsOnDstDb(Connection dstConn) throws DBException {
-		return findDstDb(dstConn) != null;
+		return this.findDstDb(dstConn) != null;
 	}
 
 	default boolean checkIfExistsOnSrc(Connection srcConn) throws DBException {
-		EtlDatabaseObject recOnDb = findOnDB(this.getRelatedConfiguration().requireRelatedTableConf(), srcConn);
+		EtlDatabaseObject recOnDb = this.findOnDB(this.getRelatedConfiguration().requireRelatedTableConf(), srcConn);
 
 		return recOnDb != null;
 	}
 
 	default EtlDatabaseObject retrieveParentByOid(ParentTable refInfo, Connection conn) throws DBException {
-		return retrieveParentByOid(refInfo, refInfo.generateParentOidFromChild(this), conn);
+		return this.retrieveParentByOid(refInfo, refInfo.generateParentOidFromChild(this), conn);
 	}
 
 	default EtlDatabaseObject retrieveParentByOid(ParentTable refInfo, Oid parentId, Connection conn)
@@ -695,6 +703,7 @@ public interface EtlDatabaseObject extends EtlObject {
 			Connection dstConn) throws DBException {
 
 		EtlDatabaseObject recInDst = refInfo.createRecordInstance();
+
 		recInDst.copyFrom(parentInOrigin);
 		recInDst.loadUniqueKeyValues(refInfo);
 		recInDst.loadObjectIdData(refInfo);
@@ -704,7 +713,7 @@ public interface EtlDatabaseObject extends EtlObject {
 
 	default boolean hasResolvedConflict() {
 
-		if (isInEtlProcess()) {
+		if (this.isInEtlProcess()) {
 			throw new ForbiddenOperationException("The object " + this + " is not in an etl process");
 		}
 
@@ -716,6 +725,7 @@ public interface EtlDatabaseObject extends EtlObject {
 			throws DBException, ForbiddenOperationException {
 
 		EtlDatabaseObject recordOnDB = null;
+		boolean existingRecordIsOutdated = false;
 
 		if (tableConfiguration.getRelatedEtlConf().isDoNotTransformsPrimaryKeys()) {
 			recordOnDB = DatabaseObjectDAO.getByOid(tableConfiguration, this.getObjectId(), conn);
@@ -732,8 +742,6 @@ public interface EtlDatabaseObject extends EtlObject {
 
 			recordOnDB = DatabaseObjectDAO.getByUniqueKeys(this, conn);
 		}
-
-		boolean existingRecordIsOutdated = false;
 
 		// Quickly abort the conflict resolution if the resolution type is
 		// ConflictResolutionType.KEEP_EXISTING
@@ -875,7 +883,7 @@ public interface EtlDatabaseObject extends EtlObject {
 	default boolean contaisField(String fieldName) {
 
 		try {
-			return getField(fieldName) != null;
+			return this.getField(fieldName) != null;
 		} catch (MissingFieldException e) {
 			return false;
 		}
@@ -912,7 +920,7 @@ public interface EtlDatabaseObject extends EtlObject {
 	default void addDestinationRecord(EtlDatabaseObject dstObject) {
 
 		if (this.getDestinationObjects() == null) {
-			setDestinationObjects(new ArrayList<>());
+			this.setDestinationObjects(new ArrayList<>());
 		}
 
 		this.getDestinationObjects().add(dstObject);
@@ -920,7 +928,7 @@ public interface EtlDatabaseObject extends EtlObject {
 
 	default EtlDatabaseObject retriveDestinationRecord(EtlDestinationConfiguration dstConf) {
 
-		if (hasDestinationRecords()) {
+		if (this.hasDestinationRecords()) {
 
 			for (EtlDatabaseObject obj : this.getDestinationObjects()) {
 
@@ -943,11 +951,11 @@ public interface EtlDatabaseObject extends EtlObject {
 
 	default boolean hasDestinationRecordsRecursively() {
 
-		if (hasDestinationRecords()) {
+		if (this.hasDestinationRecords()) {
 			return true;
 		}
 
-		if (hasChildObjects()) {
+		if (this.hasChildObjects()) {
 
 			for (EtlDatabaseObject obj : this.getChildObjects()) {
 
@@ -963,14 +971,14 @@ public interface EtlDatabaseObject extends EtlObject {
 	default List<EtlDatabaseObject> getDestinationObjectsRecursively() {
 		List<EtlDatabaseObject> destinationRecords = new ArrayList<>();
 
-		if (hasDestinationRecords()) {
+		if (this.hasDestinationRecords()) {
 
 			for (EtlDatabaseObject obj : this.getDestinationObjects()) {
 				destinationRecords.add(obj);
 			}
 		}
 
-		if (hasChildObjects()) {
+		if (this.hasChildObjects()) {
 
 			for (EtlDatabaseObject obj : this.getChildObjects()) {
 				List<EtlDatabaseObject> childs = obj.getDestinationObjectsRecursively();
@@ -984,18 +992,17 @@ public interface EtlDatabaseObject extends EtlObject {
 		return destinationRecords;
 	}
 
-	default boolean isInEtlProcess() {
-		return this.getEtlInfo() != null;
-	}
-
 	default EtlLoadStatus getLoadStatus() {
 
-		if (!hasDestinationRecordsRecursively()) {
+		List<EtlDatabaseObject> succed;
+		List<EtlDatabaseObject> faild;
+
+		if (!this.hasDestinationRecordsRecursively()) {
 			throw new EtlExceptionImpl("No destination found for this object " + this);
 		}
 
-		List<EtlDatabaseObject> succed = filterDestinationRecords(EtlStatus.SUCCESS);
-		List<EtlDatabaseObject> faild = filterDestinationRecords(EtlStatus.FAIL);
+		succed = this.filterDestinationRecords(EtlStatus.SUCCESS);
+		faild = this.filterDestinationRecords(EtlStatus.FAIL);
 
 		if (succed.size() == this.getDestinationObjectsRecursively().size()) {
 			return EtlLoadStatus.FULL_LOADED;
@@ -1014,13 +1021,15 @@ public interface EtlDatabaseObject extends EtlObject {
 
 	default List<EtlDatabaseObject> filterDestinationRecords(EtlStatus status) {
 
-		if (!hasDestinationRecordsRecursively()) {
+		List<EtlDatabaseObject> dstOfStatus;
+
+		if (!this.hasDestinationRecordsRecursively()) {
 			throw new EtlExceptionImpl("No destination found for this object " + this);
 		}
 
-		List<EtlDatabaseObject> dstOfStatus = new ArrayList<>();
+		dstOfStatus = new ArrayList<>();
 
-		if (hasDestinationRecords()) {
+		if (this.hasDestinationRecords()) {
 
 			for (EtlDatabaseObject obj : this.getDestinationObjects()) {
 
@@ -1030,7 +1039,7 @@ public interface EtlDatabaseObject extends EtlObject {
 			}
 		}
 
-		if (hasChildObjects()) {
+		if (this.hasChildObjects()) {
 
 			for (EtlDatabaseObject obj : this.getChildObjects()) {
 				List<EtlDatabaseObject> childs = obj.filterDestinationRecords(status);
@@ -1059,14 +1068,6 @@ public interface EtlDatabaseObject extends EtlObject {
 		}
 	}
 
-	default boolean isSrcObject() {
-		return this.getRelatedConfiguration() instanceof EtlSrcConf;
-	}
-
-	default boolean isDstObject() {
-		return this.getRelatedConfiguration() instanceof EtlDestinationConfiguration;
-	}
-
 	default Set<EtlDatabaseObject> collectAllAvaliableSrcObjects() {
 		Set<EtlDatabaseObject> avaliableSrcOjects = new LinkedHashSet<>();
 
@@ -1076,12 +1077,13 @@ public interface EtlDatabaseObject extends EtlObject {
 
 			boolean isParentDstConf = this.isDstObject()
 					&& ((EtlDestinationConfiguration) this.getRelatedConfiguration()).hasChildDstConf();
+			Set<EtlDatabaseObject> avaliable;
 
 			if (isDataSourceDstObject || isParentDstConf) {
 				avaliableSrcOjects.add(this);
 			}
 
-			Set<EtlDatabaseObject> avaliable = this.getEtlInfo().getAvaliableSrcObjects();
+			avaliable = this.getEtlInfo().getAvaliableSrcObjects();
 
 			if (utils.setHasElement(avaliable)) {
 				avaliableSrcOjects.addAll(avaliable);
@@ -1111,16 +1113,18 @@ public interface EtlDatabaseObject extends EtlObject {
 			}
 		}
 
-		if (hasAuxLoadObject()) {
+		if (this.hasAuxLoadObject()) {
 
 			for (EtlDatabaseObject a : this.getAuxLoadObject()) {
+
+				Set<EtlDatabaseObject> colectedFromAux;
 
 				if (this == a) {
 					// Prevent recursion when the object is auxLoadObject to it self
 					continue;
 				}
 
-				Set<EtlDatabaseObject> colectedFromAux = a.collectAllAvaliableSrcObjects();
+				colectedFromAux = a.collectAllAvaliableSrcObjects();
 
 				if (utils.setHasElement(colectedFromAux)) {
 					avaliableSrcOjects.addAll(colectedFromAux);
@@ -1171,33 +1175,39 @@ public interface EtlDatabaseObject extends EtlObject {
 
 	default boolean isTrackable() {
 
+		PrimaryDataSourceConfiguration primarySource;
+		JdbcTablePrimaryDataSourceConfiguration srcConf;
+
 		if (!(this.getRelatedConfiguration() instanceof PrimaryDataSourceConfiguration)) {
 			return false;
 		}
 
-		PrimaryDataSourceConfiguration primarySource = (PrimaryDataSourceConfiguration) this.getRelatedConfiguration();
+		primarySource = (PrimaryDataSourceConfiguration) this.getRelatedConfiguration();
 
 		if (!primarySource.isJdbc()) {
 			return false;
 		}
 
-		JdbcTablePrimaryDataSourceConfiguration srcConf = primarySource.requireJdbc();
+		srcConf = primarySource.requireJdbc();
 
 		return srcConf.isTrackabled();
 	}
 
 	default void changeStatusToProcessing(Connection srcConn) throws DBException {
-		changeStatus(EtlLoadStatus.PROCESSING, srcConn);
+		this.changeStatus(EtlLoadStatus.PROCESSING, srcConn);
 	}
 
 	default void changeStatus(EtlLoadStatus status, Connection srcConn) throws DBException {
 
-		if (!isTrackable()) {
+		PrimaryDataSourceConfiguration primarySource;
+		JdbcTablePrimaryDataSourceConfiguration srcConf;
+
+		if (!this.isTrackable()) {
 			throw new ForbiddenOperationException("Attempt to track not trackable object " + this);
 		}
 
-		PrimaryDataSourceConfiguration primarySource = (PrimaryDataSourceConfiguration) this.getRelatedConfiguration();
-		JdbcTablePrimaryDataSourceConfiguration srcConf = primarySource.requireJdbc();
+		primarySource = (PrimaryDataSourceConfiguration) this.getRelatedConfiguration();
+		srcConf = primarySource.requireJdbc();
 
 		srcConf.changeObjectStatus(this, status, srcConn);
 
@@ -1206,16 +1216,33 @@ public interface EtlDatabaseObject extends EtlObject {
 
 	default void validateIfRecordExistsOnDB(Connection conn) throws RecordNotFoundException, DBException {
 		TableConfiguration conf = this.getRelatedConfiguration().requireRelatedTableConf();
+		EtlDatabaseObject obj;
 
 		this.loadObjectIdData();
 
-		EtlDatabaseObject obj = DatabaseObjectDAO.getByOid(conf, this.getObjectId(), conn);
+		obj = DatabaseObjectDAO.getByOid(conf, this.getObjectId(), conn);
 
 		if (obj == null) {
 			throw new RecordNotFoundException(conf, this);
 		}
 
 		this.setLoadedFromDb(obj.isLoadedFromDb());
+	}
+
+	@SuppressWarnings("unchecked")
+	static <T extends EtlDatabaseObject> List<T> collectAllSrcRelatedOBjects(List<EtlDatabaseObject> objs) {
+		List<T> list = new ArrayList<>(objs.size());
+
+		for (EtlDatabaseObject o : objs) {
+
+			if (!o.hasSrcRelatedObject()) {
+				throw new ForbiddenOperationException("The object " + o + " is not in an etl process");
+			}
+
+			list.add((T) o.getEtlInfo().getRelatedSrcObject());
+		}
+
+		return list;
 	}
 
 }

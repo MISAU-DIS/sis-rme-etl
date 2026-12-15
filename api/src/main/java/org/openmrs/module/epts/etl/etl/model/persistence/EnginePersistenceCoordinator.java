@@ -24,43 +24,46 @@ public class EnginePersistenceCoordinator {
 
 	public synchronized void register(Object owner, EnginePersistenceRequest request) {
 
+		List<EnginePersistenceRequest> ownerPending;
+
 		if (request == null || request.size() == 0) {
 			return;
 		}
 
-		List<EnginePersistenceRequest> ownerPending = pendingByOwner.get(owner);
+		ownerPending = this.pendingByOwner.get(owner);
 
 		if (ownerPending == null) {
 			ownerPending = new ArrayList<>();
-			pendingByOwner.put(owner, ownerPending);
+			this.pendingByOwner.put(owner, ownerPending);
 		}
 		ownerPending.add(request);
 	}
 
 	public void flush(ConnectorRecordReadersAggregator readers, ConnectorRecordWritersAggregator writers)
 			throws DBException {
-		flush(null, null, readers, writers);
+		this.flush(null, null, readers, writers);
 	}
 
 	public void flush(Object owner, ConnectorRecordReadersAggregator readers, ConnectorRecordWritersAggregator writers)
 			throws DBException {
-		flush(owner, null, readers, writers);
+		this.flush(owner, null, readers, writers);
 	}
 
 	public void flush(PersistenceType type, ConnectorRecordReadersAggregator readers,
 			ConnectorRecordWritersAggregator writers) throws DBException {
-		flush(null, type, readers, writers);
+		this.flush(null, type, readers, writers);
 	}
 
 	public void flush(Object owner, PersistenceType type, ConnectorRecordReadersAggregator readers,
 			ConnectorRecordWritersAggregator writers) throws DBException {
-		flushLock.lock();
+		this.flushLock.lock();
 
 		try {
-			Map<Object, List<EnginePersistenceRequest>> toPersist = drain(owner, type);
-			persist(toPersist, readers, writers);
+			Map<Object, List<EnginePersistenceRequest>> toPersist = this.drain(owner, type);
+
+			this.persist(toPersist, readers, writers);
 		} finally {
-			flushLock.unlock();
+			this.flushLock.unlock();
 		}
 	}
 
@@ -76,34 +79,39 @@ public class EnginePersistenceCoordinator {
 				}
 			}
 		} catch (DBException e) {
-			restore(toPersist);
+			this.restore(toPersist);
 			throw e;
 		} catch (RuntimeException e) {
-			restore(toPersist);
+			this.restore(toPersist);
 			throw e;
 		}
 	}
 
 	private synchronized Map<Object, List<EnginePersistenceRequest>> drain(Object owner, PersistenceType type) {
 
+		Iterator<Map.Entry<Object, List<EnginePersistenceRequest>>> owners;
+
 		if (owner == null && type == null) {
-			Map<Object, List<EnginePersistenceRequest>> drained = pendingByOwner;
-			pendingByOwner = new LinkedHashMap<>();
+			Map<Object, List<EnginePersistenceRequest>> drained = this.pendingByOwner;
+
+			this.pendingByOwner = new LinkedHashMap<>();
 			return drained;
 		}
 
 		Map<Object, List<EnginePersistenceRequest>> drained = new LinkedHashMap<>();
-		Iterator<Map.Entry<Object, List<EnginePersistenceRequest>>> owners = pendingByOwner.entrySet().iterator();
+		owners = this.pendingByOwner.entrySet().iterator();
 
 		while (owners.hasNext()) {
 			Map.Entry<Object, List<EnginePersistenceRequest>> entry = owners.next();
+			List<EnginePersistenceRequest> selected;
+			Iterator<EnginePersistenceRequest> requests;
 
 			if (owner != null && !Objects.equals(owner, entry.getKey())) {
 				continue;
 			}
 
-			List<EnginePersistenceRequest> selected = new ArrayList<>();
-			Iterator<EnginePersistenceRequest> requests = entry.getValue().iterator();
+			selected = new ArrayList<>();
+			requests = entry.getValue().iterator();
 
 			while (requests.hasNext()) {
 				EnginePersistenceRequest request = requests.next();
@@ -127,9 +135,10 @@ public class EnginePersistenceCoordinator {
 
 	private synchronized void restore(Map<Object, List<EnginePersistenceRequest>> notPersisted) {
 		Map<Object, List<EnginePersistenceRequest>> restored = new LinkedHashMap<>();
-		merge(restored, notPersisted);
-		merge(restored, pendingByOwner);
-		pendingByOwner = restored;
+
+		this.merge(restored, notPersisted);
+		this.merge(restored, this.pendingByOwner);
+		this.pendingByOwner = restored;
 	}
 
 	private void merge(Map<Object, List<EnginePersistenceRequest>> target,
@@ -147,29 +156,29 @@ public class EnginePersistenceCoordinator {
 	}
 
 	public synchronized void discard(Object owner) {
-		pendingByOwner.remove(owner);
+		this.pendingByOwner.remove(owner);
 	}
 
 	public synchronized void discardPending() {
-		pendingByOwner.clear();
+		this.pendingByOwner.clear();
 	}
 
 	public synchronized int pendingCount() {
-		return pendingCount(null, null);
+		return this.pendingCount(null, null);
 	}
 
 	public synchronized int pendingCount(Object owner) {
-		return pendingCount(owner, null);
+		return this.pendingCount(owner, null);
 	}
 
 	public synchronized int pendingCount(PersistenceType type) {
-		return pendingCount(null, type);
+		return this.pendingCount(null, type);
 	}
 
 	public synchronized int pendingCount(Object owner, PersistenceType type) {
 		int count = 0;
 
-		for (Map.Entry<Object, List<EnginePersistenceRequest>> entry : pendingByOwner.entrySet()) {
+		for (Map.Entry<Object, List<EnginePersistenceRequest>> entry : this.pendingByOwner.entrySet()) {
 
 			if (owner != null && !Objects.equals(owner, entry.getKey())) {
 				continue;

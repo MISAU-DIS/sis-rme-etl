@@ -30,7 +30,7 @@ public class DetectGapesSearchParams extends EtlDatabaseObjectSearchParams {
 	}
 
 	public DetectGapesController getRelatedController() {
-		return (DetectGapesController) engine.getController();
+		return (DetectGapesController) this.engine.getController();
 	}
 
 	@Override
@@ -45,15 +45,15 @@ public class DetectGapesSearchParams extends EtlDatabaseObjectSearchParams {
 		searchClauses.addToClauseFrom(tableInfo.generateFullTableNameWithAlias(srcConn));
 		searchClauses.addColumnToSelect(tableInfo.generateFullAliasedSelectColumns());
 
-		tryToAddLimits(limits, searchClauses);
+		super.tryToAddLimits(limits, searchClauses);
 
-		tryToAddExtraConditionForExport(searchClauses, parentObject, auxDataSourceObjects,
+		super.tryToAddExtraConditionForExport(searchClauses, parentObject, auxDataSourceObjects,
 				DbmsType.determineFromConnection(srcConn),
 				org.openmrs.module.epts.etl.connector.jdbc.JdbcConnectorRuntimeAdapters.reader(srcConn),
 				org.openmrs.module.epts.etl.connector.jdbc.JdbcConnectorRuntimeAdapters.writer(dstCOnn));
 
-		if (utilities.stringHasValue(getExtraCondition())) {
-			searchClauses.addToClauses(getExtraCondition());
+		if (utilities.stringHasValue(super.getExtraCondition())) {
+			searchClauses.addToClauses(super.getExtraCondition());
 		}
 
 		return searchClauses;
@@ -62,14 +62,18 @@ public class DetectGapesSearchParams extends EtlDatabaseObjectSearchParams {
 
 	@Override
 	public int countAllRecords(OperationController<EtlDatabaseObject> controller, Connection conn) throws DBException {
-		if (this.savedCount > 0)
-			return this.savedCount;
+		ThreadRecordIntervalsManager<EtlDatabaseObject> bkpLimits;
+		int count;
 
-		ThreadRecordIntervalsManager<EtlDatabaseObject> bkpLimits = this.getThreadRecordIntervalsManager();
+		if (this.savedCount > 0) {
+			return this.savedCount;
+		}
+
+		bkpLimits = this.getThreadRecordIntervalsManager();
 
 		this.removeLimits();
 
-		int count = SearchParamsDAO.countAll(this, null, conn);
+		count = SearchParamsDAO.countAll(this, null, conn);
 
 		this.setThreadRecordIntervalsManager(bkpLimits);
 
@@ -81,6 +85,6 @@ public class DetectGapesSearchParams extends EtlDatabaseObjectSearchParams {
 	@Override
 	public synchronized int countNotProcessedRecords(OperationController<EtlDatabaseObject> controller, Connection conn)
 			throws DBException {
-		return countAllRecords(controller, conn);
+		return this.countAllRecords(controller, conn);
 	}
 }

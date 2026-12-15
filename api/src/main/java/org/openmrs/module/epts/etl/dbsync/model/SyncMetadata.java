@@ -3,35 +3,35 @@ package org.openmrs.module.epts.etl.dbsync.model;
 import java.time.LocalDateTime;
 
 /**
- * Encapsulates descriptive data about a sync payload i.e. the unique ID of the site sending the.
- * payload, the date it was sent, snapshot and request uuid in case of a message sent in response to
- * sync request.
+ * Encapsulates descriptive data about a sync payload i.e. the unique ID of the
+ * site sending the. payload, the date it was sent, snapshot and request uuid in
+ * case of a message sent in response to sync request.
  */
 public class SyncMetadata {
-	
+
 	private String sourceIdentifier;
-	
+
 	private String operation;
-	
+
 	private LocalDateTime dateSent;
-	
+
 	private String requestUuid;
-	
+
 	private String messageUuid;
-	
+
 	private Boolean snapshot = false;
-	
+
 	private String syncVersion;
-	
+
 	/**
 	 * Gets the sourceIdentifier
 	 *
 	 * @return the sourceIdentifier
 	 */
 	public String getSourceIdentifier() {
-		return sourceIdentifier;
+		return this.sourceIdentifier;
 	}
-	
+
 	/**
 	 * Sets the sourceIdentifier
 	 *
@@ -40,16 +40,16 @@ public class SyncMetadata {
 	public void setSourceIdentifier(String sourceIdentifier) {
 		this.sourceIdentifier = sourceIdentifier;
 	}
-	
+
 	/**
 	 * Gets the operation
 	 *
 	 * @return the operation
 	 */
 	public String getOperation() {
-		return operation;
+		return this.operation;
 	}
-	
+
 	/**
 	 * Sets the operation
 	 *
@@ -58,16 +58,16 @@ public class SyncMetadata {
 	public void setOperation(String operation) {
 		this.operation = operation;
 	}
-	
+
 	/**
 	 * Gets the dateSent
 	 *
 	 * @return the dateSent
 	 */
 	public LocalDateTime getDateSent() {
-		return dateSent;
+		return this.dateSent;
 	}
-	
+
 	/**
 	 * Sets the dateSent
 	 *
@@ -76,16 +76,16 @@ public class SyncMetadata {
 	public void setDateSent(LocalDateTime dateSent) {
 		this.dateSent = dateSent;
 	}
-	
+
 	/**
 	 * Gets the requestUuid
 	 *
 	 * @return the requestUuid
 	 */
 	public String getRequestUuid() {
-		return requestUuid;
+		return this.requestUuid;
 	}
-	
+
 	/**
 	 * Sets the requestUuid
 	 *
@@ -94,24 +94,24 @@ public class SyncMetadata {
 	public void setRequestUuid(String requestUuid) {
 		this.requestUuid = requestUuid;
 	}
-	
+
 	public String getMessageUuid() {
-		return messageUuid;
+		return this.messageUuid;
 	}
-	
+
 	public void setMessageUuid(String messageUuid) {
 		this.messageUuid = messageUuid;
 	}
-	
+
 	/**
 	 * Gets the snapshot
 	 *
 	 * @return the snapshot
 	 */
 	public Boolean getSnapshot() {
-		return snapshot;
+		return this.snapshot;
 	}
-	
+
 	/**
 	 * Sets the snapshot
 	 *
@@ -120,20 +120,20 @@ public class SyncMetadata {
 	public void setSnapshot(Boolean snapshot) {
 		this.snapshot = snapshot;
 	}
-	
+
 	public String getSyncVersion() {
-		return syncVersion;
+		return this.syncVersion;
 	}
-	
+
 	public void setSyncVersion(String syncVersion) {
 		this.syncVersion = syncVersion;
 	}
-	
+
 	@Override
 	public String toString() {
-		return getClass().getSimpleName() + "{sourceIdentifier=" + sourceIdentifier + ", operation=" + operation
-		        + ", dateSent=" + dateSent + ", requestUuid=" + requestUuid + ", messageUuid=" + messageUuid + ", snapshot="
-		        + snapshot + "}";
+		return this.getClass().getSimpleName() + "{sourceIdentifier=" + this.sourceIdentifier + ", operation="
+				+ this.operation + ", dateSent=" + this.dateSent + ", requestUuid=" + this.requestUuid
+				+ ", messageUuid=" + this.messageUuid + ", snapshot=" + this.snapshot + "}";
 	}
-	
+
 }

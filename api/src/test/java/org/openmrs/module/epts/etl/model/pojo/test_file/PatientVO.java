@@ -13,23 +13,27 @@ public class PatientVO extends GenericDatabaseObject {
 
 	@Override
 	public Object getFieldValue(String fieldName) {
+
 		if ("patient_id".equals(fieldName)) {
-			return patientId.getValue();
+			return this.patientId.getValue();
 		}
+
 		if ("name".equals(fieldName)) {
-			return name.getValue();
+			return this.name.getValue();
 		}
 		return super.getFieldValue(fieldName);
 	}
 
 	@Override
 	public void setFieldValue(String fieldName, Object value) {
+
 		if ("patient_id".equals(fieldName)) {
-			patientId.setValue(value);
+			this.patientId.setValue(value);
 			return;
 		}
+
 		if ("name".equals(fieldName)) {
-			name.setValue(value);
+			this.name.setValue(value);
 			return;
 		}
 		super.setFieldValue(fieldName, value);

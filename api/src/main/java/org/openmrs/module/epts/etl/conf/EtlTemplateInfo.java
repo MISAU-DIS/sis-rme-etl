@@ -50,6 +50,46 @@ public class EtlTemplateInfo extends AbstractEtlDataConfiguration {
 		this.parameters = parameters;
 	}
 
+	public String getName() {
+		return this.name;
+	}
+
+	public void setName(String name) {
+		this.name = name;
+	}
+
+	public Map<String, Object> getParameters() {
+		return this.parameters;
+	}
+
+	public void setParameters(Map<String, Object> parameters) {
+		this.parameters = parameters;
+	}
+
+	public List<TemplateOverride> getOverride() {
+		return this.override;
+	}
+
+	public void setOverride(List<TemplateOverride> override) {
+		this.override = override;
+	}
+
+	public EtlTemplateInfo getParentTemplate() {
+		return this.parentTemplate;
+	}
+
+	public void setParentTemplate(EtlTemplateInfo parentTemplate) {
+		this.parentTemplate = parentTemplate;
+	}
+
+	public EtlTemplateInfo getChildTemplate() {
+		return this.childTemplate;
+	}
+
+	public void setChildTemplate(EtlTemplateInfo childTemplate) {
+		this.childTemplate = childTemplate;
+	}
+
 	@Override
 	public EtlConfiguration getRelatedEtlConf() {
 		return this.relatedEtlConf;
@@ -57,6 +97,15 @@ public class EtlTemplateInfo extends AbstractEtlDataConfiguration {
 
 	public void setRelatedEtlConf(EtlConfiguration relatedEtlConf) {
 		this.relatedEtlConf = relatedEtlConf;
+	}
+
+	public Map<String, Object> getAllAvailableParameters() {
+		return this.getAllAvaliableParameters(new HashSet<>());
+	}
+
+	@Override
+	public EtlDataConfiguration getParentConf() {
+		return null;
 	}
 
 	public EtlTemplateInfo cloneAndEnsureParametersAndOverridePlaceholdersReplacement(Map<String, Object> inputParams) {
@@ -88,6 +137,7 @@ public class EtlTemplateInfo extends AbstractEtlDataConfiguration {
 	}
 
 	private List<TemplateOverride> cloneOverride(Map<String, Object> inputParams) {
+
 		if (this.hasOverride()) {
 			List<TemplateOverride> clonedOverrides = new ArrayList<>();
 
@@ -97,14 +147,14 @@ public class EtlTemplateInfo extends AbstractEtlDataConfiguration {
 
 				if (clonedOverride.getValue() != null) {
 
-					JsonNode resolved = resolveJsonNodePlaceholders(clonedOverride.getValue(), inputParams);
+					JsonNode resolved = this.resolveJsonNodePlaceholders(clonedOverride.getValue(), inputParams);
 
 					clonedOverride.setValue(resolved);
 				}
 
 				if (clonedOverride.getMatch() != null) {
 
-					JsonNode resolved = resolveJsonNodePlaceholders(clonedOverride.getMatch(), inputParams);
+					JsonNode resolved = this.resolveJsonNodePlaceholders(clonedOverride.getMatch(), inputParams);
 
 					clonedOverride.setMatch(resolved);
 				}
@@ -116,14 +166,6 @@ public class EtlTemplateInfo extends AbstractEtlDataConfiguration {
 		}
 
 		return null;
-	}
-
-	public EtlTemplateInfo getChildTemplate() {
-		return childTemplate;
-	}
-
-	public void setChildTemplate(EtlTemplateInfo childTemplate) {
-		this.childTemplate = childTemplate;
 	}
 
 	private JsonNode resolveJsonNodePlaceholders(JsonNode node, Map<String, Object> params) {
@@ -144,7 +186,7 @@ public class EtlTemplateInfo extends AbstractEtlDataConfiguration {
 			ObjectNode newObj = JsonNodeFactory.instance.objectNode();
 
 			node.fields().forEachRemaining(entry -> {
-				newObj.set(entry.getKey(), resolveJsonNodePlaceholders(entry.getValue(), params));
+				newObj.set(entry.getKey(), this.resolveJsonNodePlaceholders(entry.getValue(), params));
 			});
 
 			return newObj;
@@ -155,7 +197,7 @@ public class EtlTemplateInfo extends AbstractEtlDataConfiguration {
 			ArrayNode newArray = JsonNodeFactory.instance.arrayNode();
 
 			for (JsonNode element : node) {
-				newArray.add(resolveJsonNodePlaceholders(element, params));
+				newArray.add(this.resolveJsonNodePlaceholders(element, params));
 			}
 
 			return newArray;
@@ -165,60 +207,13 @@ public class EtlTemplateInfo extends AbstractEtlDataConfiguration {
 		return node;
 	}
 
-	public static String jsonNodeToRawText(JsonNode node) {
-
-		if (node == null || node.isNull()) {
-			return null;
-		}
-
-		if (node.isTextual()) {
-			return node.asText();
-		}
-
-		return node.toString();
-	}
-
 	public boolean hasParentTemplate() {
 		return this.getParentTemplate() != null;
 	}
 
-	public EtlTemplateInfo getParentTemplate() {
-		return parentTemplate;
-	}
-
-	public void setParentTemplate(EtlTemplateInfo parentTemplate) {
-		this.parentTemplate = parentTemplate;
-	}
-
-	public List<TemplateOverride> getOverride() {
-		return override;
-	}
-
-	public void setOverride(List<TemplateOverride> override) {
-		this.override = override;
-	}
-
-	public String getName() {
-		return name;
-	}
-
-	public void setName(String name) {
-		this.name = name;
-	}
-
-	public Map<String, Object> getParameters() {
-		return parameters;
-	}
-
-	public void setParameters(Map<String, Object> parameters) {
-		this.parameters = parameters;
-	}
-
-	public Map<String, Object> getAllAvailableParameters() {
-		return getAllAvaliableParameters(new HashSet<>());
-	}
-
 	private Map<String, Object> getAllAvaliableParameters(Set<EtlTemplateInfo> visited) {
+
+		Map<String, Object> avaliableParameters;
 
 		if (visited.contains(this)) {
 			throw new EtlExceptionImpl("Circular reference detected in template hierarchy");
@@ -226,7 +221,7 @@ public class EtlTemplateInfo extends AbstractEtlDataConfiguration {
 
 		visited.add(this);
 
-		Map<String, Object> avaliableParameters = new HashMap<>();
+		avaliableParameters = new HashMap<>();
 
 		if (this.parentTemplate != null) {
 			avaliableParameters.putAll(this.parentTemplate.getAllAvaliableParameters(visited));
@@ -249,16 +244,24 @@ public class EtlTemplateInfo extends AbstractEtlDataConfiguration {
 	}
 
 	@Override
-	public EtlDataConfiguration getParentConf() {
-		return null;
-	}
-
-	@Override
 	public void tryToReplacePlaceholders(EtlDatabaseObject schemaInfoSrc) {
 	}
 
 	public boolean hasParameters() {
 		return this.parameters != null && !this.parameters.isEmpty();
+	}
+
+	public static String jsonNodeToRawText(JsonNode node) {
+
+		if (node == null || node.isNull()) {
+			return null;
+		}
+
+		if (node.isTextual()) {
+			return node.asText();
+		}
+
+		return node.toString();
 	}
 
 }

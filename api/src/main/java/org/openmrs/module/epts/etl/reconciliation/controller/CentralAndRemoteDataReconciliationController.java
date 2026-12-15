@@ -36,15 +36,28 @@ public class CentralAndRemoteDataReconciliationController extends OperationContr
 		super(processController, operationConfig);
 	}
 
+	public boolean isMissingRecordsDetector() {
+		return this.getOperationType().isMissingRecordsDetector();
+	}
+
+	public boolean isOutdateRecordsDetector() {
+		return this.getOperationType().isOutdatedRecordsDetector();
+	}
+
+	public boolean isPhantomRecordsDetector() {
+		return this.getOperationType().isPhantomRecordsDetector();
+	}
+
 	@Override
 	public AbstractEtlSearchParams<EtlDatabaseObject> initMainSearchParams(
 			ThreadRecordIntervalsManager<EtlDatabaseObject> intervalsMgt, Engine<EtlDatabaseObject> engine) {
 
 		AbstractEtlSearchParams<EtlDatabaseObject> searchParams = new CentralAndRemoteDataReconciliationSearchParams(
 				engine, intervalsMgt, this.getOperationType());
-		searchParams.setQtdRecordPerSelected(getQtyRecordsPerProcessing());
 
-		searchParams.setSyncStartDate(getEtlConfiguration().getStartDate());
+		searchParams.setQtdRecordPerSelected(super.getQtyRecordsPerProcessing());
+
+		searchParams.setSyncStartDate(super.getEtlConfiguration().getStartDate());
 
 		return searchParams;
 	}
@@ -54,8 +67,8 @@ public class CentralAndRemoteDataReconciliationController extends OperationContr
 
 		try {
 
-			if (!existDataReconciliationInfoTable()) {
-				generateDataReconciliationInfoTable();
+			if (!this.existDataReconciliationInfoTable()) {
+				this.generateDataReconciliationInfoTable();
 			}
 		} catch (DBException e) {
 			throw e.parseToRuntimeException();
@@ -70,38 +83,26 @@ public class CentralAndRemoteDataReconciliationController extends OperationContr
 		return new CentralAndRemoteDataReconciliationProcessor(monitor, limits, runningInConcurrency);
 	}
 
-	public boolean isMissingRecordsDetector() {
-		return this.getOperationType().isMissingRecordsDetector();
-	}
-
-	public boolean isOutdateRecordsDetector() {
-		return this.getOperationType().isOutdatedRecordsDetector();
-	}
-
-	public boolean isPhantomRecordsDetector() {
-		return this.getOperationType().isPhantomRecordsDetector();
-	}
-
 	@Override
 	public long getMinRecordId(Engine<? extends EtlDatabaseObject> engine) {
-		if (engine.getJdbcPrimaryDataSource().getTableName().equalsIgnoreCase("users"))
-			return 0;
-
 		OpenConnection conn = null;
-
 		int id = 0;
 
-		try {
-			conn = openSrcConnection(this);
+		if (engine.getJdbcPrimaryDataSource().getTableName().equalsIgnoreCase("users")) {
+			return 0;
+		}
 
-			if (isMissingRecordsDetector()) {
+		try {
+			conn = super.openSrcConnection(this);
+
+			if (this.isMissingRecordsDetector()) {
 				EtlStageRecordVO record = SyncImportInfoDAO
 						.getFirstMissingRecordInDestination(engine.getJdbcPrimaryDataSource(), conn);
 
 				id = record != null ? record.getId() : 0;
-			} else if (isOutdateRecordsDetector()) {
+			} else if (this.isOutdateRecordsDetector()) {
 				id = DatabaseObjectDAO.getFirstRecord(engine.getJdbcPrimaryDataSource(), conn);
-			} else if (isPhantomRecordsDetector()) {
+			} else if (this.isPhantomRecordsDetector()) {
 				EtlDatabaseObject record = DatabaseObjectDAO
 						.getFirstPhantomRecordInDestination(engine.getJdbcPrimaryDataSource(), conn);
 
@@ -114,30 +115,30 @@ public class CentralAndRemoteDataReconciliationController extends OperationContr
 
 			throw new RuntimeException(e);
 		} finally {
-			finalizeConnection(conn);
+			this.finalizeConnection(conn);
 		}
 	}
 
 	@Override
 	public long getMaxRecordId(Engine<? extends EtlDatabaseObject> engine) {
-		if (engine.getJdbcPrimaryDataSource().getTableName().equalsIgnoreCase("users"))
-			return 0;
-
 		OpenConnection conn = null;
-
 		int id = 0;
 
-		try {
-			conn = openSrcConnection(this);
+		if (engine.getJdbcPrimaryDataSource().getTableName().equalsIgnoreCase("users")) {
+			return 0;
+		}
 
-			if (isMissingRecordsDetector()) {
+		try {
+			conn = super.openSrcConnection(this);
+
+			if (this.isMissingRecordsDetector()) {
 				EtlStageRecordVO record = SyncImportInfoDAO
 						.getLastMissingRecordInDestination(engine.getJdbcPrimaryDataSource(), conn);
 
 				id = record != null ? record.getId() : 0;
-			} else if (isOutdateRecordsDetector()) {
+			} else if (this.isOutdateRecordsDetector()) {
 				id = DatabaseObjectDAO.getLastRecord(engine.getJdbcPrimaryDataSource(), conn);
-			} else if (isPhantomRecordsDetector()) {
+			} else if (this.isPhantomRecordsDetector()) {
 				EtlDatabaseObject record = DatabaseObjectDAO
 						.getLastPhantomRecordInDestination(engine.getJdbcPrimaryDataSource(), conn);
 
@@ -150,7 +151,7 @@ public class CentralAndRemoteDataReconciliationController extends OperationContr
 
 			throw new RuntimeException(e);
 		} finally {
-			finalizeConnection(conn);
+			this.finalizeConnection(conn);
 		}
 	}
 
@@ -161,11 +162,11 @@ public class CentralAndRemoteDataReconciliationController extends OperationContr
 
 	public boolean existDataReconciliationInfoTable() throws DBException {
 
-		String schema = getEtlConfiguration().getSyncStageSchema();
+		String schema = super.getEtlConfiguration().getSyncStageSchema();
 		String resourceType = DBUtilities.RESOURCE_TYPE_TABLE;
 		String tabName = "data_conciliation_info";
 
-		OpenConnection conn = openSrcConnection(this);
+		OpenConnection conn = super.openSrcConnection(this);
 
 		try {
 
@@ -185,7 +186,7 @@ public class CentralAndRemoteDataReconciliationController extends OperationContr
 
 		String sql = "";
 
-		sql += "CREATE TABLE " + getEtlConfiguration().getSyncStageSchema() + ".data_conciliation_info (\n";
+		sql += "CREATE TABLE " + super.getEtlConfiguration().getSyncStageSchema() + ".data_conciliation_info (\n";
 		sql += "id int(11) NOT NULL AUTO_INCREMENT,\n";
 		sql += "record_uuid varchar(100) NOT NULL,\n";
 		sql += "record_origin_location_code varchar(100) NOT NULL,\n";
@@ -196,9 +197,11 @@ public class CentralAndRemoteDataReconciliationController extends OperationContr
 		sql += ") ENGINE=InnoDB;\n";
 
 		try {
-			conn = openSrcConnection(this);
+			Statement st;
 
-			Statement st = conn.createStatement();
+			conn = super.openSrcConnection(this);
+
+			st = conn.createStatement();
 			st.addBatch(sql);
 			st.executeBatch();
 
@@ -210,8 +213,10 @@ public class CentralAndRemoteDataReconciliationController extends OperationContr
 
 			throw new RuntimeException(e);
 		} finally {
-			if (conn != null)
+
+			if (conn != null) {
 				conn.finalizeConnection(this);
+			}
 		}
 	}
 

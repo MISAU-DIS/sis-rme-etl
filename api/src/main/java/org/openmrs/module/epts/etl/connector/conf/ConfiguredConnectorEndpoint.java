@@ -18,37 +18,43 @@ final class ConfiguredConnectorEndpoint implements ConnectorEndpoint {
 
 	@Override
 	public ConnectorType getType() {
-		return configuration.getType();
+		return this.configuration.getType();
 	}
 
 	@Override
 	public String getUri() {
-		return configuration.getUri();
+		return this.configuration.getUri();
 	}
 
 	@Override
 	public String getUserName() {
-		return configuration.getUserName();
+		return this.configuration.getUserName();
 	}
 
 	@Override
 	public String getPassword() {
-		return configuration.getPassword();
+		return this.configuration.getPassword();
 	}
 
 	@Override
 	public Set<ConnectorCapability> getCapabilities() {
-		if (configuration.getType() == ConnectorType.FILE) {
+
+		if (this.configuration.getType() == ConnectorType.FILE) {
 			return java.util.EnumSet.of(ConnectorCapability.READ, ConnectorCapability.BATCH_READ,
 					ConnectorCapability.WRITE, ConnectorCapability.BATCH_WRITE);
+		}
+
+		if (this.configuration.getType() == ConnectorType.CONSOLE) {
+			return java.util.EnumSet.of(ConnectorCapability.WRITE, ConnectorCapability.BATCH_WRITE);
 		}
 		return Collections.emptySet();
 	}
 
 	@Override
 	public <T> T unwrap(Class<T> nativeType) {
-		if (nativeType != null && nativeType.isInstance(configuration)) {
-			return nativeType.cast(configuration);
+
+		if (nativeType != null && nativeType.isInstance(this.configuration)) {
+			return nativeType.cast(this.configuration);
 		}
 		throw new IllegalArgumentException(
 				"Configured endpoint cannot be unwrapped as " + (nativeType == null ? "null" : nativeType.getName()));
@@ -56,6 +62,6 @@ final class ConfiguredConnectorEndpoint implements ConnectorEndpoint {
 
 	@Override
 	public String toString() {
-		return configuration.toString();
+		return this.configuration.toString();
 	}
 }

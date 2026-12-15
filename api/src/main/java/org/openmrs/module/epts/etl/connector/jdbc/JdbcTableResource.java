@@ -20,21 +20,23 @@ public final class JdbcTableResource implements ConnectorResource {
 
 	public JdbcTableResource(TableConfiguration tableConfiguration, EtlSide direction,
 			DBConnectionInfo connectionInfo) {
-		this(tableConfiguration, direction,
-				connectionInfo == null ? null : new JdbcConnectorEndpoint(connectionInfo));
+		this(tableConfiguration, direction, connectionInfo == null ? null : new JdbcConnectorEndpoint(connectionInfo));
 	}
 
-	public JdbcTableResource(TableConfiguration tableConfiguration, EtlSide direction,
-			ConnectorEndpoint endpoint) {
+	public JdbcTableResource(TableConfiguration tableConfiguration, EtlSide direction, ConnectorEndpoint endpoint) {
+
 		if (tableConfiguration == null) {
 			throw new IllegalArgumentException("tableConfiguration cannot be null");
 		}
+
 		if (direction == null) {
 			throw new IllegalArgumentException("direction cannot be null");
 		}
+
 		if (endpoint == null) {
 			throw new IllegalArgumentException("tableConfiguration must have related connection information");
 		}
+
 		if (endpoint.getType() != org.openmrs.module.epts.etl.connector.ConnectorType.JDBC) {
 			throw new IllegalArgumentException("JDBC table resource requires a JDBC endpoint");
 		}
@@ -44,37 +46,38 @@ public final class JdbcTableResource implements ConnectorResource {
 	}
 
 	@Override
-	public String getName() {
-		return tableConfiguration.getTableName();
-	}
-
-	@Override
-	public String getAlias() {
-		return tableConfiguration.getAlias();
-	}
-
-	@Override
 	public EtlSide getDirection() {
-		return direction;
+		return this.direction;
 	}
 
 	@Override
 	public ConnectorEndpoint getEndpoint() {
-		return endpoint;
+		return this.endpoint;
+	}
+
+	@Override
+	public String getName() {
+		return this.tableConfiguration.getTableName();
+	}
+
+	@Override
+	public String getAlias() {
+		return this.tableConfiguration.getAlias();
 	}
 
 	@Override
 	public <T> T unwrap(Class<T> nativeType) {
-		if (nativeType != null && nativeType.isInstance(tableConfiguration)) {
-			return nativeType.cast(tableConfiguration);
+
+		if (nativeType != null && nativeType.isInstance(this.tableConfiguration)) {
+			return nativeType.cast(this.tableConfiguration);
 		}
-		throw new IllegalArgumentException("JDBC table resource cannot be unwrapped as "
-				+ (nativeType == null ? "null" : nativeType.getName()));
+		throw new IllegalArgumentException(
+				"JDBC table resource cannot be unwrapped as " + (nativeType == null ? "null" : nativeType.getName()));
 	}
 
 	@Override
 	public String toString() {
-		return "JdbcTableResource[name=" + getName() + ", alias=" + getAlias() + ", direction=" + direction
-				+ ", endpoint=" + endpoint + "]";
+		return "JdbcTableResource[name=" + this.getName() + ", alias=" + this.getAlias() + ", direction="
+				+ this.direction + ", endpoint=" + this.endpoint + "]";
 	}
 }

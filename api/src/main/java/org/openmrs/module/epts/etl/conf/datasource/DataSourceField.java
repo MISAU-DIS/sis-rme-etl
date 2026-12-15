@@ -15,17 +15,8 @@ public class DataSourceField extends Field {
 	public DataSourceField() {
 	}
 
-	public static DataSourceField fastCreate(String name, Object value) {
-		DataSourceField ds = new DataSourceField();
-
-		ds.setValue(value);
-		ds.setName(name);
-
-		return ds;
-	}
-
 	public EtlDataSource getParent() {
-		return parent;
+		return this.parent;
 	}
 
 	public void setParent(EtlDataSource parent) {
@@ -38,15 +29,28 @@ public class DataSourceField extends Field {
 
 		if (f instanceof DataSourceField) {
 			DataSourceField fDs = (DataSourceField) f;
+
 			this.setExtension(fDs.getExtension());
 		}
 	}
 
-	public static List<DataSourceField> cloneAll(List<DataSourceField> toCloneFrom, TransformableDataSource toCloneTo) {
-		if (toCloneFrom == null)
-			return null;
+	public static DataSourceField fastCreate(String name, Object value) {
+		DataSourceField ds = new DataSourceField();
 
-		List<DataSourceField> clonedItems = new ArrayList<>(toCloneFrom.size());
+		ds.setValue(value);
+		ds.setName(name);
+
+		return ds;
+	}
+
+	public static List<DataSourceField> cloneAll(List<DataSourceField> toCloneFrom, TransformableDataSource toCloneTo) {
+		List<DataSourceField> clonedItems;
+
+		if (toCloneFrom == null) {
+			return null;
+		}
+
+		clonedItems = new ArrayList<>(toCloneFrom.size());
 
 		for (DataSourceField dsF : toCloneFrom) {
 			DataSourceField clonedItem = new DataSourceField();

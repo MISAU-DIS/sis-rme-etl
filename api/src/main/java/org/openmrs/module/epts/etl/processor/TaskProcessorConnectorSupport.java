@@ -21,10 +21,12 @@ final class TaskProcessorConnectorSupport {
 	}
 
 	static <T extends EtlDatabaseObject> void initializeIdGenerators(TaskProcessor<T> processor, List<T> records,
-			ConnectorRecordWritersAggregator writers, Consumer<org.openmrs.module.epts.etl.conf.IdGeneratorManager> collector)
-			throws DBException {
+			ConnectorRecordWritersAggregator writers,
+			Consumer<org.openmrs.module.epts.etl.conf.IdGeneratorManager> collector) throws DBException {
 
-		for (JdbcTableDestinationConfiguration destination : processor.getEtlItemConfiguration().getJdbcDestinations()) {
+		for (JdbcTableDestinationConfiguration destination : processor.getEtlItemConfiguration()
+				.getJdbcDestinations()) {
+
 			if (!destination.isDisabled() && destination.useManualGeneratedObjectId()) {
 				Connection connection = writers.get(destination).unwrap(Connection.class);
 				// collector.accept(destination.initIdGenerator(processor, records,

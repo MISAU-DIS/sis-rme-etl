@@ -18,6 +18,12 @@ public class TestEtlObject extends AbstractDatabaseObject {
 	}
 
 	@Override
+	public void setAuxLoadObject(List<EtlDatabaseObject> auxLoadObjects) {
+		// TODO Auto-generated method stub
+
+	}
+
+	@Override
 	public Object[] getInsertParamsWithoutObjectId() {
 		// TODO Auto-generated method stub
 		return null;
@@ -54,13 +60,7 @@ public class TestEtlObject extends AbstractDatabaseObject {
 	}
 
 	@Override
-	public String generateInsertValuesWithoutObjectId() {
-		// TODO Auto-generated method stub
-		return null;
-	}
-
-	@Override
-	public String generateInsertValuesWithObjectId() {
+	public String getInsertSQLQuestionMarksWithObjectId() {
 		// TODO Auto-generated method stub
 		return null;
 	}
@@ -72,7 +72,7 @@ public class TestEtlObject extends AbstractDatabaseObject {
 	}
 
 	@Override
-	public String getInsertSQLQuestionMarksWithObjectId() {
+	public String getInsertSQLQuestionMarksWithoutObjectId() {
 		// TODO Auto-generated method stub
 		return null;
 	}
@@ -84,7 +84,13 @@ public class TestEtlObject extends AbstractDatabaseObject {
 	}
 
 	@Override
-	public String getInsertSQLQuestionMarksWithoutObjectId() {
+	public String generateInsertValuesWithoutObjectId() {
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+	@Override
+	public String generateInsertValuesWithObjectId() {
 		// TODO Auto-generated method stub
 		return null;
 	}
@@ -118,15 +124,20 @@ public class TestEtlObject extends AbstractDatabaseObject {
 
 	@Override
 	public Object getFieldValue(String paramName) throws ForbiddenOperationException {
+
 		switch (paramName) {
 		case "a":
 			return "25"; // For @a
+
 		case "b":
 			return "'male'"; // For @b
+
 		case "tableName":
 			return "persons"; // For @tableName
+
 		case "columnName":
 			return "id"; // For @columnName
+
 		default:
 			return ""; // Return empty string if no match found
 		}
@@ -134,12 +145,6 @@ public class TestEtlObject extends AbstractDatabaseObject {
 
 	@Override
 	public void tryToReplaceFieldValueWithKeyValue(Key k) {
-		// TODO Auto-generated method stub
-
-	}
-
-	@Override
-	public void setAuxLoadObject(List<EtlDatabaseObject> auxLoadObjects) {
 		// TODO Auto-generated method stub
 
 	}

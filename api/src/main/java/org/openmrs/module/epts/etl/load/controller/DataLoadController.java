@@ -21,124 +21,134 @@ import org.openmrs.module.epts.etl.utilities.io.FileUtilities;
 /**
  * This class is responsible for control the loading of sync data to stage area.
  * <p>
- * This load consist on readding the JSON content from the sync directory and load them to temp
- * tables on sync stage.
+ * This load consist on readding the JSON content from the sync directory and
+ * load them to temp tables on sync stage.
  * 
  * @author jpboane
  */
 public class DataLoadController extends EtlController {
-	
+
 	public DataLoadController(ProcessController processController, EtlOperationConfig operationConfig,
-	    String appOriginLocationCode) {
+			String appOriginLocationCode) {
 		super(processController, operationConfig, appOriginLocationCode);
 	}
-	
+
 	@Override
 	public TaskProcessor<EtlDatabaseObject> initRelatedTaskProcessor(Engine<EtlDatabaseObject> monitor,
-	        IntervalExtremeRecord limits, boolean runningInConcurrency) {
+			IntervalExtremeRecord limits, boolean runningInConcurrency) {
 		return new DataLoadProcessor(monitor, limits, runningInConcurrency);
 	}
-	
+
 	@Override
-	public AbstractEtlSearchParams<EtlDatabaseObject> initMainSearchParams(ThreadRecordIntervalsManager<EtlDatabaseObject> intervalsMgt,
-	        Engine<EtlDatabaseObject> engine) {
-		
+	public AbstractEtlSearchParams<EtlDatabaseObject> initMainSearchParams(
+			ThreadRecordIntervalsManager<EtlDatabaseObject> intervalsMgt, Engine<EtlDatabaseObject> engine) {
+
 		AbstractEtlSearchParams<EtlDatabaseObject> searchParams = new LoadSyncDataSearchParams(engine, intervalsMgt);
+
 		searchParams.setQtdRecordPerSelected(2500);
-		
+
 		return searchParams;
 	}
-	
+
 	@SuppressWarnings("unchecked")
 	@Override
 	public long getMinRecordId(Engine<? extends EtlDatabaseObject> engine) {
 		LoadSyncDataSearchParams searchParams = new LoadSyncDataSearchParams((Engine<EtlDatabaseObject>) engine, null);
-		
-		File[] files = getSyncDirectory(engine.getJdbcPrimaryDataSource()).listFiles(searchParams);
-		
-		if (files == null || files.length == 0)
+
+		File[] files = this.getSyncDirectory(engine.getJdbcPrimaryDataSource()).listFiles(searchParams);
+		File firstFile;
+		String[] pats;
+
+		if (files == null || files.length == 0) {
 			return 0;
-		
+		}
+
 		Arrays.sort(files);
-		
-		File firstFile = files[0];
-		
-		//THIS ASSUME THAT THE FILE NAME USE THIS PATHERN TABLENAME_FIRSTRECORDID_LASTRECORDID.JSON
-		
-		String[] pats = FileUtilities.generateFileNameFromRealPathWithoutExtension(firstFile.getName()).split("_");
-		
+
+		firstFile = files[0];
+
+		// THIS ASSUME THAT THE FILE NAME USE THIS PATHERN
+		// TABLENAME_FIRSTRECORDID_LASTRECORDID.JSON
+
+		pats = FileUtilities.generateFileNameFromRealPathWithoutExtension(firstFile.getName()).split("_");
+
 		return Long.parseLong(pats[pats.length - 2]);
 	}
-	
+
 	@SuppressWarnings("unchecked")
 	@Override
 	public long getMaxRecordId(Engine<? extends EtlDatabaseObject> engine) {
 		LoadSyncDataSearchParams searchParams = new LoadSyncDataSearchParams((Engine<EtlDatabaseObject>) engine, null);
-		
-		File[] files = getSyncDirectory(engine.getJdbcPrimaryDataSource()).listFiles(searchParams);
-		
-		if (files == null || files.length == 0)
+
+		File[] files = this.getSyncDirectory(engine.getJdbcPrimaryDataSource()).listFiles(searchParams);
+		File lastFile;
+		String[] pats;
+
+		if (files == null || files.length == 0) {
 			return 0;
-		
+		}
+
 		Arrays.sort(files);
-		
-		File lastFile = files[files.length - 1];
-		
-		//THIS ASSUME THAT THE FILE NAME USE THIS PATHERN TABLENAME_FIRSTRECORDID_LASTRECORDID.JSON
-		
-		String[] pats = FileUtilities.generateFileNameFromRealPathWithoutExtension(lastFile.getName()).split("_");
-		
+
+		lastFile = files[files.length - 1];
+
+		// THIS ASSUME THAT THE FILE NAME USE THIS PATHERN
+		// TABLENAME_FIRSTRECORDID_LASTRECORDID.JSON
+
+		pats = FileUtilities.generateFileNameFromRealPathWithoutExtension(lastFile.getName()).split("_");
+
 		return Long.parseLong(pats[pats.length - 1]);
 	}
-	
+
 	public File getSyncDirectory(AbstractTableConfiguration syncInfo) {
 		String fileName = "";
-		
+
 		fileName += syncInfo.getRelatedEtlConf().getEtlRootDirectory();
 		fileName += FileUtilities.getPathSeparator();
-		
+
 		fileName += "import";
 		fileName += FileUtilities.getPathSeparator();
-		
+
 		fileName += this.appOriginLocationCode;
 		fileName += FileUtilities.getPathSeparator();
-		
+
 		fileName += syncInfo.getTableName();
-		
+
 		return new File(fileName);
 	}
-	
+
 	public File getSyncBkpDirectory(AbstractTableConfiguration syncInfo) throws IOException {
 		String fileName = "";
-		
+		File bkpDirectory;
+
 		fileName += syncInfo.getRelatedEtlConf().getEtlRootDirectory();
 		fileName += FileUtilities.getPathSeparator();
-		
+
 		fileName += "import_bkp";
 		fileName += FileUtilities.getPathSeparator();
-		
+
 		fileName += this.appOriginLocationCode;
 		fileName += FileUtilities.getPathSeparator();
-		
+
 		fileName += syncInfo.getTableName();
-		
-		File bkpDirectory = new File(fileName);
-		
+
+		bkpDirectory = new File(fileName);
+
 		if (!bkpDirectory.exists()) {
 			FileUtilities.tryToCreateDirectoryStructure(bkpDirectory.getAbsolutePath());
 		}
-		
+
 		return bkpDirectory;
 	}
-	
+
 	@Override
 	public boolean mustRestartInTheEnd() {
-		return hasNestedController() ? false : true;
+		return super.hasNestedController() ? false : true;
 	}
-	
+
 	@Override
 	public boolean canBeRunInMultipleEngines() {
 		return false;
 	}
-	
+
 }

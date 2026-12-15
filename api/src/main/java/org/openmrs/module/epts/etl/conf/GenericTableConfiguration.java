@@ -18,25 +18,8 @@ public class GenericTableConfiguration extends AbstractTableConfiguration {
 	public GenericTableConfiguration() {
 	}
 
-	@Override
-	public EtlConfiguration getRelatedEtlConf() {
-
-		if (super.getRelatedEtlConf() != null) {
-			return super.getRelatedEtlConf();
-		} else if (this.getRelatedTableConf() != null) {
-			return this.getRelatedTableConf().getRelatedEtlConf();
-		} else {
-			return null;
-		}
-
-	}
-
-	public AbstractTableConfiguration getRelatedTableConf() {
-		return relatedTableConf;
-	}
-
 	public GenericTableConfiguration(String tableName) {
-		setTableName(tableName);
+		super.setTableName(tableName);
 	}
 
 	public GenericTableConfiguration(String tableName, TableConfiguration relatedTableConf) {
@@ -53,9 +36,31 @@ public class GenericTableConfiguration extends AbstractTableConfiguration {
 
 	}
 
+	public AbstractTableConfiguration getRelatedTableConf() {
+		return this.relatedTableConf;
+	}
+
+	@Override
+	public EtlConfiguration getRelatedEtlConf() {
+
+		if (super.getRelatedEtlConf() != null) {
+			return super.getRelatedEtlConf();
+		} else if (this.getRelatedTableConf() != null) {
+			return this.getRelatedTableConf().getRelatedEtlConf();
+		} else {
+			return null;
+		}
+
+	}
+
 	@Override
 	public Boolean isGeneric() {
 		return true_();
+	}
+
+	@Override
+	public String getName() {
+		return this.getTableAlias() != null ? this.getTableAlias() : this.getTableName();
 	}
 
 	@Override
@@ -104,10 +109,5 @@ public class GenericTableConfiguration extends AbstractTableConfiguration {
 				: "";
 
 		return this.generateSelectFromQuery() + " WHERE " + condition;
-	}
-
-	@Override
-	public String getName() {
-		return this.getTableAlias() != null ? this.getTableAlias() : this.getTableName();
 	}
 }

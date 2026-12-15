@@ -8,7 +8,7 @@ package org.openmrs.module.epts.etl.utilities.concurrent;
  *
  */
 public interface TimeCountDownInitializer {
-	public void onFinish();
-	
 	public String getThreadNamingPattern();
+
+	public void onFinish();
 }

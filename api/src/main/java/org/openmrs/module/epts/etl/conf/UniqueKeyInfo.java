@@ -48,25 +48,25 @@ public class UniqueKeyInfo implements Comparable<UniqueKeyInfo> {
 		this.objectConf = tabConf;
 	}
 
-	public static UniqueKeyInfo init(EtlObjectConfiguration tabConf, String keyName) {
-		UniqueKeyInfo uk = new UniqueKeyInfo(tabConf);
-		uk.keyName = keyName;
-
-		return uk;
+	public String getKeyName() {
+		return this.keyName;
 	}
 
-	@JsonIgnore
-	public Boolean isManualConfigured() {
-		return manualConfigured != null && manualConfigured;
+	public void setKeyName(String keyName) {
+		this.keyName = keyName;
 	}
 
-	public void setManualConfigured(Boolean manualConfigured) {
-		this.manualConfigured = manualConfigured;
+	public List<Key> getFields() {
+		return this.fields;
+	}
+
+	public void setFields(List<Key> fields) {
+		this.fields = fields;
 	}
 
 	@JsonIgnore
 	public Boolean isFieldValuesLoaded() {
-		return fieldValuesLoaded != null && fieldValuesLoaded;
+		return this.fieldValuesLoaded != null && this.fieldValuesLoaded;
 	}
 
 	public void setFieldValuesLoaded(Boolean fieldValuesLoaded) {
@@ -74,8 +74,26 @@ public class UniqueKeyInfo implements Comparable<UniqueKeyInfo> {
 	}
 
 	@JsonIgnore
+	public EtlObjectConfiguration getObjectConf() {
+		return this.objectConf;
+	}
+
+	@JsonIgnore
+	public Boolean isManualConfigured() {
+		return this.manualConfigured != null && this.manualConfigured;
+	}
+
+	public void setManualConfigured(Boolean manualConfigured) {
+		this.manualConfigured = manualConfigured;
+	}
+
+	@JsonIgnore
 	public Boolean isCompositeKey() {
 		return utilities.arrayHasMoreThanOneElements(this.fields);
+	}
+
+	public void setTabConf(EtlObjectConfiguration tabConf) {
+		this.setTabConf(tabConf, true);
 	}
 
 	/**
@@ -86,20 +104,22 @@ public class UniqueKeyInfo implements Comparable<UniqueKeyInfo> {
 	 */
 	@JsonIgnore
 	public Key retrieveSimpleKey() throws ForbiddenOperationException {
-		if (isCompositeKey())
+
+		if (this.isCompositeKey()) {
 			throw new ForbiddenOperationException("The key is composite, you cannot retrive the SimpleKey");
+		}
 
 		return this.fields.get(0);
 	}
 
 	@JsonIgnore
 	public String retrieveSimpleKeyColumnName() {
-		return retrieveSimpleKey().getName();
+		return this.retrieveSimpleKey().getName();
 	}
 
 	@JsonIgnore
 	public String retrieveSimpleKeyColumnNameAsClassAtt() {
-		return retrieveSimpleKey().getNameAsClassAtt();
+		return this.retrieveSimpleKey().getNameAsClassAtt();
 	}
 
 	@JsonIgnore
@@ -111,22 +131,6 @@ public class UniqueKeyInfo implements Comparable<UniqueKeyInfo> {
 		}
 
 		return fieldsAsName;
-	}
-
-	public String getKeyName() {
-		return keyName;
-	}
-
-	public void setKeyName(String keyName) {
-		this.keyName = keyName;
-	}
-
-	public List<Key> getFields() {
-		return fields;
-	}
-
-	public void setFields(List<Key> fields) {
-		this.fields = fields;
 	}
 
 	public void loadValuesToFields(EtlDatabaseObject object) {
@@ -165,109 +169,6 @@ public class UniqueKeyInfo implements Comparable<UniqueKeyInfo> {
 		this.fieldValuesLoaded = true;
 	}
 
-	public static List<UniqueKeyInfo> loadUniqueKeysInfo(TableConfiguration tabConf, Connection conn)
-			throws DBException {
-
-		List<UniqueKeyInfo> uniqueKeysInfo = new ArrayList<UniqueKeyInfo>();
-
-		ResultSet rs = null;
-
-		try {
-
-			String tableName = SQLUtilities.extractTableNameFromFullTableName(tabConf.getTableName());
-
-			String catalog = conn.getCatalog();
-
-			if (DBUtilities.isMySQLDB(conn)) {
-				catalog = tabConf.getSchema();
-			}
-
-			rs = conn.getMetaData().getIndexInfo(catalog, tabConf.getSchema(), tableName, true, true);
-
-			String prevIndexName = null;
-
-			List<Key> keyElements = null;
-
-			String indexName = "";
-
-			while (rs.next()) {
-				indexName = rs.getString("INDEX_NAME");
-
-				if (!indexName.equals(prevIndexName)) {
-					addUniqueKey(prevIndexName, keyElements, uniqueKeysInfo, tabConf, conn);
-
-					prevIndexName = indexName;
-					keyElements = new ArrayList<>();
-				}
-
-				if (!tabConf.isIgnorableField(Field.fastCreateField(rs.getString("COLUMN_NAME")))) {
-					Field f = tabConf.getField(rs.getString("COLUMN_NAME"));
-
-					if (keyElements != null) {
-						keyElements.add(Key.fastCreateTyped(f.getName(), f.getDataType()));
-					} else {
-						throw new EtlConfException("keyElements cannot be null!");
-					}
-				}
-			}
-
-			addUniqueKey(prevIndexName, keyElements, uniqueKeysInfo, tabConf, conn);
-
-			if (tabConf.useSharedPKKey()) {
-				ParentTable p = tabConf.getSharedKeyRefInfo(conn);
-
-				if (!p.isFullLoaded()) {
-					p.loadFields(conn);
-					p.loadPrimaryKeyInfo(conn);
-					p.loadUniqueKeys(conn);
-				}
-
-				if (p.hasUniqueKeys()) {
-					uniqueKeysInfo.addAll(p.getUniqueKeys());
-				}
-			}
-
-			return uniqueKeysInfo;
-		} catch (SQLException e) {
-
-			if (rs != null) {
-
-				try {
-					rs.close();
-				} catch (SQLException e1) {
-				}
-			}
-
-			throw new DBException(e);
-		}
-
-	}
-
-	private static Boolean addUniqueKey(String keyName, List<Key> keyElements, List<UniqueKeyInfo> uniqueKeys,
-			TableConfiguration config, Connection conn) {
-
-		if (keyElements == null || keyElements.isEmpty())
-			return false;
-
-		if (uniqueKeys == null)
-			uniqueKeys = new ArrayList<>();
-
-		UniqueKeyInfo uk = UniqueKeyInfo.init(config, keyName);
-		uk.fields = keyElements;
-
-		// Don't add PK as uniqueKey
-		if (config.getPrimaryKey() != null && config.getPrimaryKey().equals(uk)) {
-			return false;
-		} else {
-
-			if (!uk.isContained(uniqueKeys)) {
-				uniqueKeys.add(uk);
-			}
-
-			return true;
-		}
-	}
-
 	public Boolean isContained(List<UniqueKeyInfo> uniqueKeys) {
 
 		if (!utilities.listHasElement(uniqueKeys)) {
@@ -287,12 +188,17 @@ public class UniqueKeyInfo implements Comparable<UniqueKeyInfo> {
 	@Override
 	@JsonIgnore
 	public boolean equals(Object obj) {
-		if (obj == null)
-			return false;
-		if (!(obj instanceof UniqueKeyInfo))
-			return false;
+		UniqueKeyInfo other;
 
-		UniqueKeyInfo other = (UniqueKeyInfo) obj;
+		if (obj == null) {
+			return false;
+		}
+
+		if (!(obj instanceof UniqueKeyInfo)) {
+			return false;
+		}
+
+		other = (UniqueKeyInfo) obj;
 
 		if (utilities.stringHasValue(this.keyName) && this.keyName.equals(other.keyName)) {
 			return true;
@@ -335,13 +241,17 @@ public class UniqueKeyInfo implements Comparable<UniqueKeyInfo> {
 		}
 
 		for (Field field : this.getFields()) {
-			if (!other.getFields().contains(field))
+
+			if (!other.getFields().contains(field)) {
 				return false;
+			}
 		}
 
 		for (Field field : other.getFields()) {
-			if (!this.getFields().contains(field))
+
+			if (!this.getFields().contains(field)) {
 				return false;
+			}
 		}
 
 		return true;
@@ -349,22 +259,25 @@ public class UniqueKeyInfo implements Comparable<UniqueKeyInfo> {
 
 	@JsonIgnore
 	public Boolean hasName() {
-		return utilities.stringHasValue(getKeyName());
+		return utilities.stringHasValue(this.getKeyName());
 	}
 
 	@Override
 	@JsonIgnore
 	public String toString() {
 
-		if (this.fields == null)
-			return "";
-
-		String toString = hasName() ? this.getKeyName() + " " : "";
-
-		toString += "[";
+		String toString;
 		int i = 0;
 
-		if (hasFields()) {
+		if (this.fields == null) {
+			return "";
+		}
+
+		toString = this.hasName() ? this.getKeyName() + " " : "";
+
+		toString += "[";
+
+		if (this.hasFields()) {
 			List<Field> sortedFields = new ArrayList<>(this.getFields());
 
 			sortedFields
@@ -389,30 +302,19 @@ public class UniqueKeyInfo implements Comparable<UniqueKeyInfo> {
 	}
 
 	public void addKey(Key key) {
-		if (this.fields == null)
+
+		if (this.fields == null) {
 			this.fields = new ArrayList<Key>();
+		}
 
 		if (!this.fields.contains(key)) {
 			this.fields.add(key);
 		}
 	}
 
-	public static UniqueKeyInfo generateFromFieldList(AbstractTableConfiguration tabConf, List<String> fields) {
-		if (!utilities.listHasElement(fields))
-			throw new ForbiddenOperationException("The list cannot be empty");
-
-		UniqueKeyInfo uk = new UniqueKeyInfo(tabConf);
-
-		for (String fieldName : fields) {
-			uk.addKey(new Key(fieldName));
-		}
-
-		return uk;
-	}
-
 	@JsonIgnore
 	public UniqueKeyInfo cloneMe() {
-		UniqueKeyInfo uk = UniqueKeyInfo.init(this.objectConf, keyName);
+		UniqueKeyInfo uk = UniqueKeyInfo.init(this.objectConf, this.keyName);
 
 		for (Field field : this.getFields()) {
 			uk.addKey(Key.fastCreateTyped(field.getName(), field.getDataType()));
@@ -423,62 +325,14 @@ public class UniqueKeyInfo implements Comparable<UniqueKeyInfo> {
 	public void copy(UniqueKeyInfo srcInfo) {
 
 		if (srcInfo.hasFields()) {
-			setFields(new ArrayList<>());
+			this.setFields(new ArrayList<>());
 
 			for (Key key : srcInfo.getFields()) {
-				addKey(key.createACopy());
+				this.addKey(key.createACopy());
 			}
 		} else {
-			setFields(null);
+			this.setFields(null);
 		}
-	}
-
-	public static List<UniqueKeyInfo> cloneAllAndLoadValues(List<UniqueKeyInfo> uniqueKeysInfo, EtlDatabaseObject obj) {
-		// Since this is usually for an object, null the keyName to avoid "equals" 2
-		// object because they have same keyName
-		return cloneAllAndLoadValues(uniqueKeysInfo, obj, false);
-
-	}
-
-	public static List<UniqueKeyInfo> cloneAllWithKeyNameAndLoadValues(List<UniqueKeyInfo> uniqueKeysInfo,
-			EtlDatabaseObject obj) {
-		return cloneAllAndLoadValues(uniqueKeysInfo, obj, true);
-	}
-
-	public static List<UniqueKeyInfo> cloneAllAndLoadValues(List<UniqueKeyInfo> uniqueKeysInfo, EtlDatabaseObject obj,
-			Boolean keepUkName) {
-		List<UniqueKeyInfo> uks = cloneAll_(uniqueKeysInfo);
-
-		if (utilities.listHasElement(uks)) {
-
-			for (UniqueKeyInfo uk : uks) {
-
-				if (!keepUkName) {
-					// Since this is usually for an object, null the keyName to avoid "equals" 2
-					// object because they have same keyName
-					uk.setKeyName(null);
-				}
-
-				uk.loadValuesToFields(obj);
-			}
-		}
-
-		return uks;
-	}
-
-	public static List<UniqueKeyInfo> cloneAll_(List<UniqueKeyInfo> uniqueKeysInfo) {
-
-		if (uniqueKeysInfo == null) {
-			return null;
-		}
-
-		List<UniqueKeyInfo> cloned = new ArrayList<>(uniqueKeysInfo.size());
-
-		for (UniqueKeyInfo uk : uniqueKeysInfo) {
-			cloned.add(uk.cloneMe());
-		}
-
-		return cloned;
 	}
 
 	@JsonIgnore
@@ -556,39 +410,41 @@ public class UniqueKeyInfo implements Comparable<UniqueKeyInfo> {
 	@JsonIgnore
 	public String parseToFilledStringConditionWithAlias() {
 
-		if (getObjectConf() == null) {
+		if (this.getObjectConf() == null) {
 			throw new ForbiddenOperationException("The tabConf is needed");
 		}
 
-		if (!getObjectConf().hasAlias()) {
-			throw new ForbiddenOperationException("The table " + getObjectConf().getObjectName() + " has no alias!");
+		if (!this.getObjectConf().hasAlias()) {
+			throw new ForbiddenOperationException(
+					"The table " + this.getObjectConf().getObjectName() + " has no alias!");
 		}
 
-		return parseToFilledStringCondition(getObjectConf().getAlias());
+		return this.parseToFilledStringCondition(this.getObjectConf().getAlias());
 	}
 
 	@JsonIgnore
 	public String parseToFilledStringConditionWithoutAlias() {
-		return parseToFilledStringCondition("");
+		return this.parseToFilledStringCondition("");
 	}
 
 	@JsonIgnore
 	public String parseToParametrizedStringConditionWithAlias() {
 
-		if (getObjectConf() == null) {
+		if (this.getObjectConf() == null) {
 			throw new ForbiddenOperationException("The tabConf is needed");
 		}
 
-		if (!getObjectConf().hasAlias()) {
-			throw new ForbiddenOperationException("The table " + getObjectConf().getObjectName() + " has no alias!");
+		if (!this.getObjectConf().hasAlias()) {
+			throw new ForbiddenOperationException(
+					"The table " + this.getObjectConf().getObjectName() + " has no alias!");
 		}
 
-		return parseToParametrizedStringCondition(getObjectConf().getAlias());
+		return this.parseToParametrizedStringCondition(this.getObjectConf().getAlias());
 	}
 
 	@JsonIgnore
 	public String parseToParametrizedStringConditionWithoutAlias() {
-		return parseToParametrizedStringCondition("");
+		return this.parseToParametrizedStringCondition("");
 	}
 
 	private String parseToFilledStringCondition(String alias) {
@@ -639,6 +495,351 @@ public class UniqueKeyInfo implements Comparable<UniqueKeyInfo> {
 		}
 
 		return fields;
+	}
+
+	public void setTabConf(EtlObjectConfiguration conf, Boolean checkFields) {
+
+		if (!checkFields) {
+			this.objectConf = conf;
+		} else {
+
+			if (!conf.containsAllFields(utilities.parseList(this.getFields(), Field.class),
+					conf.getIgnorableFields())) {
+
+				TableConfiguration tabConf = conf.retrieveRelatedTableConf();
+
+				if (tabConf != null) {
+
+					if (tabConf.useSharedPKKey()) {
+						conf = tabConf.getSharedKeyRefInfo(null);
+					}
+				}
+			}
+
+			if (conf.containsAllFields(utilities.parseList(this.getFields(), Field.class), conf.getIgnorableFields())) {
+				this.objectConf = conf;
+			} else {
+				throw new ForbiddenOperationException("The table [" + conf.getObjectName()
+						+ "] you a setting for this UniqueKeyInfo does not contain one or more fields contained by the UniqueKeyInfo");
+			}
+		}
+	}
+
+	@JsonIgnore
+	public String generateSqlNullCheckWithDisjunction() {
+
+		String fields = "";
+
+		if (this.objectConf == null) {
+			throw new ForbiddenOperationException("The tabConf is not set");
+		}
+
+		for (int i = 0; i < this.getFields().size(); i++) {
+			Key key = this.getFields().get(i);
+
+			if (utilities.stringHasValue(fields)) {
+				fields += " OR ";
+			}
+
+			fields += this.objectConf.getAlias() + "." + key.getName() + " is null ";
+		}
+
+		return fields;
+	}
+
+	@JsonIgnore
+	public String generateSqlNotNullCheckWithDisjunction() {
+
+		String fields = "";
+
+		if (this.objectConf == null) {
+			throw new ForbiddenOperationException("The tabConf is not set");
+		}
+
+		for (int i = 0; i < this.getFields().size(); i++) {
+			Key key = this.getFields().get(i);
+
+			if (utilities.stringHasValue(fields)) {
+				fields += " OR ";
+			}
+
+			fields += this.objectConf.getAlias() + "." + key.getName() + " is not null ";
+		}
+
+		return fields;
+	}
+
+	@JsonIgnore
+	public String generateSqlNotNullCheckWithIntersetion() {
+		String fields = "";
+
+		for (int i = 0; i < this.getFields().size(); i++) {
+			Key key = this.getFields().get(i);
+
+			if (utilities.stringHasValue(fields)) {
+				fields += " AND ";
+			}
+
+			fields += this.objectConf.getAlias() + "." + key.getName() + " is not null ";
+		}
+
+		return fields;
+	}
+
+	public Key getKey(String name) {
+
+		if (!utilities.listHasElement(this.fields)) {
+			return null;
+		}
+
+		for (Key key : this.fields) {
+
+			if (key.getName().equals(name)) {
+				return key;
+			}
+		}
+
+		return null;
+	}
+
+	public Boolean containsKey(Key key) {
+		return this.getKey(key.getName()) != null;
+	}
+
+	@JsonIgnore
+	public Boolean hasFields() {
+		return utilities.listHasElement(this.fields);
+	}
+
+	@JsonIgnore
+	public Boolean hasNullFields() {
+
+		if (!this.isFieldValuesLoaded()) {
+			throw new ForbiddenOperationException(
+					"The values for the fields was not loaded. Please call loadValuesToFields(EtlDatabaseObject object) before you try to call this method");
+		}
+
+		for (Key k : this.fields) {
+
+			if (k.getValue() == null) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	@JsonIgnore
+	public Key asSimpleKey() {
+		return this.retrieveSimpleKey();
+	}
+
+	@Override
+	public int compareTo(UniqueKeyInfo o) {
+		return this.getKeyName().compareTo(o.getKeyName());
+	}
+
+	@JsonIgnore
+	public String parseToJson() {
+
+		if (this.hasFields()) {
+			Collections.sort(this.getFields());
+		}
+
+		return utilities.parseToJSON(this);
+	}
+
+	@JsonIgnore
+	public String generateCompactedObject() {
+		return this.toString();
+	}
+
+	public void tryToReplacePlaceholders(EtlDatabaseObject schemaInfoSrc) {
+
+		if (this.hasFields()) {
+
+			for (Key k : this.getFields()) {
+				k.tryToReplacePlaceholders(schemaInfoSrc);
+			}
+		}
+	}
+
+	public static UniqueKeyInfo init(EtlObjectConfiguration tabConf, String keyName) {
+		UniqueKeyInfo uk = new UniqueKeyInfo(tabConf);
+
+		uk.keyName = keyName;
+
+		return uk;
+	}
+
+	public static List<UniqueKeyInfo> loadUniqueKeysInfo(TableConfiguration tabConf, Connection conn)
+			throws DBException {
+
+		List<UniqueKeyInfo> uniqueKeysInfo = new ArrayList<UniqueKeyInfo>();
+
+		ResultSet rs = null;
+
+		try {
+
+			String tableName = SQLUtilities.extractTableNameFromFullTableName(tabConf.getTableName());
+
+			String catalog = conn.getCatalog();
+			String prevIndexName = null;
+			List<Key> keyElements = null;
+			String indexName = "";
+
+			if (DBUtilities.isMySQLDB(conn)) {
+				catalog = tabConf.getSchema();
+			}
+
+			rs = conn.getMetaData().getIndexInfo(catalog, tabConf.getSchema(), tableName, true, true);
+
+			while (rs.next()) {
+				indexName = rs.getString("INDEX_NAME");
+
+				if (!indexName.equals(prevIndexName)) {
+					addUniqueKey(prevIndexName, keyElements, uniqueKeysInfo, tabConf, conn);
+
+					prevIndexName = indexName;
+					keyElements = new ArrayList<>();
+				}
+
+				if (!tabConf.isIgnorableField(Field.fastCreateField(rs.getString("COLUMN_NAME")))) {
+					Field f = tabConf.getField(rs.getString("COLUMN_NAME"));
+
+					if (keyElements != null) {
+						keyElements.add(Key.fastCreateTyped(f.getName(), f.getDataType()));
+					} else {
+						throw new EtlConfException("keyElements cannot be null!");
+					}
+				}
+			}
+
+			addUniqueKey(prevIndexName, keyElements, uniqueKeysInfo, tabConf, conn);
+
+			if (tabConf.useSharedPKKey()) {
+				ParentTable p = tabConf.getSharedKeyRefInfo(conn);
+
+				if (!p.isFullLoaded()) {
+					p.loadFields(conn);
+					p.loadPrimaryKeyInfo(conn);
+					p.loadUniqueKeys(conn);
+				}
+
+				if (p.hasUniqueKeys()) {
+					uniqueKeysInfo.addAll(p.getUniqueKeys());
+				}
+			}
+
+			return uniqueKeysInfo;
+		} catch (SQLException e) {
+
+			if (rs != null) {
+
+				try {
+					rs.close();
+				} catch (SQLException e1) {
+				}
+			}
+
+			throw new DBException(e);
+		}
+
+	}
+
+	private static Boolean addUniqueKey(String keyName, List<Key> keyElements, List<UniqueKeyInfo> uniqueKeys,
+			TableConfiguration config, Connection conn) {
+
+		UniqueKeyInfo uk;
+
+		if (keyElements == null || keyElements.isEmpty()) {
+			return false;
+		}
+
+		if (uniqueKeys == null) {
+			uniqueKeys = new ArrayList<>();
+		}
+
+		uk = UniqueKeyInfo.init(config, keyName);
+		uk.fields = keyElements;
+
+		// Don't add PK as uniqueKey
+		if (config.getPrimaryKey() != null && config.getPrimaryKey().equals(uk)) {
+			return false;
+		} else {
+
+			if (!uk.isContained(uniqueKeys)) {
+				uniqueKeys.add(uk);
+			}
+
+			return true;
+		}
+	}
+
+	public static UniqueKeyInfo generateFromFieldList(AbstractTableConfiguration tabConf, List<String> fields) {
+		UniqueKeyInfo uk;
+
+		if (!utilities.listHasElement(fields)) {
+			throw new ForbiddenOperationException("The list cannot be empty");
+		}
+
+		uk = new UniqueKeyInfo(tabConf);
+
+		for (String fieldName : fields) {
+			uk.addKey(new Key(fieldName));
+		}
+
+		return uk;
+	}
+
+	public static List<UniqueKeyInfo> cloneAllAndLoadValues(List<UniqueKeyInfo> uniqueKeysInfo, EtlDatabaseObject obj) {
+		// Since this is usually for an object, null the keyName to avoid "equals" 2
+		// object because they have same keyName
+		return cloneAllAndLoadValues(uniqueKeysInfo, obj, false);
+
+	}
+
+	public static List<UniqueKeyInfo> cloneAllWithKeyNameAndLoadValues(List<UniqueKeyInfo> uniqueKeysInfo,
+			EtlDatabaseObject obj) {
+		return cloneAllAndLoadValues(uniqueKeysInfo, obj, true);
+	}
+
+	public static List<UniqueKeyInfo> cloneAllAndLoadValues(List<UniqueKeyInfo> uniqueKeysInfo, EtlDatabaseObject obj,
+			Boolean keepUkName) {
+		List<UniqueKeyInfo> uks = cloneAll_(uniqueKeysInfo);
+
+		if (utilities.listHasElement(uks)) {
+
+			for (UniqueKeyInfo uk : uks) {
+
+				if (!keepUkName) {
+					// Since this is usually for an object, null the keyName to avoid "equals" 2
+					// object because they have same keyName
+					uk.setKeyName(null);
+				}
+
+				uk.loadValuesToFields(obj);
+			}
+		}
+
+		return uks;
+	}
+
+	public static List<UniqueKeyInfo> cloneAll_(List<UniqueKeyInfo> uniqueKeysInfo) {
+
+		List<UniqueKeyInfo> cloned;
+
+		if (uniqueKeysInfo == null) {
+			return null;
+		}
+
+		cloned = new ArrayList<>(uniqueKeysInfo.size());
+
+		for (UniqueKeyInfo uk : uniqueKeysInfo) {
+			cloned.add(uk.cloneMe());
+		}
+
+		return cloned;
 	}
 
 	public static String parseToFilledStringConditionToAllWithAlias(List<UniqueKeyInfo> uks) {
@@ -695,168 +896,6 @@ public class UniqueKeyInfo implements Comparable<UniqueKeyInfo> {
 		return fields;
 	}
 
-	@JsonIgnore
-	public EtlObjectConfiguration getObjectConf() {
-		return objectConf;
-	}
-
-	public void setTabConf(EtlObjectConfiguration tabConf) {
-		setTabConf(tabConf, true);
-	}
-
-	public void setTabConf(EtlObjectConfiguration conf, Boolean checkFields) {
-
-		if (!checkFields) {
-			this.objectConf = conf;
-		} else {
-
-			if (!conf.containsAllFields(utilities.parseList(this.getFields(), Field.class),
-					conf.getIgnorableFields())) {
-
-				TableConfiguration tabConf = conf.retrieveRelatedTableConf();
-
-				if (tabConf != null) {
-
-					if (tabConf.useSharedPKKey()) {
-						conf = tabConf.getSharedKeyRefInfo(null);
-					}
-				}
-			}
-
-			if (conf.containsAllFields(utilities.parseList(this.getFields(), Field.class), conf.getIgnorableFields())) {
-				this.objectConf = conf;
-			} else {
-				throw new ForbiddenOperationException("The table [" + conf.getObjectName()
-						+ "] you a setting for this UniqueKeyInfo does not contain one or more fields contained by the UniqueKeyInfo");
-			}
-		}
-	}
-
-	@JsonIgnore
-	public String generateSqlNullCheckWithDisjunction() {
-
-		if (objectConf == null)
-			throw new ForbiddenOperationException("The tabConf is not set");
-
-		String fields = "";
-
-		for (int i = 0; i < this.getFields().size(); i++) {
-			Key key = this.getFields().get(i);
-
-			if (utilities.stringHasValue(fields)) {
-				fields += " OR ";
-			}
-
-			fields += this.objectConf.getAlias() + "." + key.getName() + " is null ";
-		}
-
-		return fields;
-	}
-
-	@JsonIgnore
-	public String generateSqlNotNullCheckWithDisjunction() {
-
-		if (objectConf == null)
-			throw new ForbiddenOperationException("The tabConf is not set");
-
-		String fields = "";
-
-		for (int i = 0; i < this.getFields().size(); i++) {
-			Key key = this.getFields().get(i);
-
-			if (utilities.stringHasValue(fields)) {
-				fields += " OR ";
-			}
-
-			fields += this.objectConf.getAlias() + "." + key.getName() + " is not null ";
-		}
-
-		return fields;
-	}
-
-	@JsonIgnore
-	public String generateSqlNotNullCheckWithIntersetion() {
-		String fields = "";
-
-		for (int i = 0; i < this.getFields().size(); i++) {
-			Key key = this.getFields().get(i);
-
-			if (utilities.stringHasValue(fields)) {
-				fields += " AND ";
-			}
-
-			fields += this.objectConf.getAlias() + "." + key.getName() + " is not null ";
-		}
-
-		return fields;
-	}
-
-	public Key getKey(String name) {
-
-		if (!utilities.listHasElement(this.fields)) {
-			return null;
-		}
-
-		for (Key key : this.fields) {
-
-			if (key.getName().equals(name)) {
-				return key;
-			}
-		}
-
-		return null;
-	}
-
-	public Boolean containsKey(Key key) {
-		return getKey(key.getName()) != null;
-	}
-
-	@JsonIgnore
-	public Boolean hasFields() {
-		return utilities.listHasElement(this.fields);
-	}
-
-	@JsonIgnore
-	public Boolean hasNullFields() {
-		if (!isFieldValuesLoaded())
-			throw new ForbiddenOperationException(
-					"The values for the fields was not loaded. Please call loadValuesToFields(EtlDatabaseObject object) before you try to call this method");
-
-		for (Key k : this.fields) {
-
-			if (k.getValue() == null) {
-				return true;
-			}
-		}
-
-		return false;
-	}
-
-	@JsonIgnore
-	public Key asSimpleKey() {
-		return retrieveSimpleKey();
-	}
-
-	@Override
-	public int compareTo(UniqueKeyInfo o) {
-		return this.getKeyName().compareTo(o.getKeyName());
-	}
-
-	@JsonIgnore
-	public String parseToJson() {
-
-		if (hasFields()) {
-			Collections.sort(this.getFields());
-		}
-
-		return utilities.parseToJSON(this);
-	}
-
-	@JsonIgnore
-	public String generateCompactedObject() {
-		return toString();
-	}
-
 	public static String compactAll(List<UniqueKeyInfo> uks) {
 		String compacted = "";
 
@@ -870,16 +909,6 @@ public class UniqueKeyInfo implements Comparable<UniqueKeyInfo> {
 		}
 
 		return compacted;
-	}
-
-	public void tryToReplacePlaceholders(EtlDatabaseObject schemaInfoSrc) {
-
-		if (hasFields()) {
-
-			for (Key k : getFields()) {
-				k.tryToReplacePlaceholders(schemaInfoSrc);
-			}
-		}
 	}
 
 	public static void tryToReplacePlaceholders(List<UniqueKeyInfo> uniqueKeys, EtlDatabaseObject schemaInfoSrc) {

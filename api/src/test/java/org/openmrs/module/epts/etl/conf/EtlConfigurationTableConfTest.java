@@ -10,9 +10,11 @@ public class EtlConfigurationTableConfTest {
 	@Test
 	public void shouldUseSourceSideForInternalEtlStateTables() {
 		EtlConfiguration configuration = new EtlConfiguration();
+		EtlConfigurationTableConf table;
+
 		configuration.setSyncStageSchema("etl_stage");
 
-		EtlConfigurationTableConf table = new EtlConfigurationTableConf("person_src_stage", configuration);
+		table = new EtlConfigurationTableConf("person_src_stage", configuration);
 
 		assertEquals(EtlSide.SRC, table.requireEtlSide());
 	}

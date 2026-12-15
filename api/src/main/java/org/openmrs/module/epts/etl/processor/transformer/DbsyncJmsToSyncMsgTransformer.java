@@ -34,22 +34,29 @@ public class DbsyncJmsToSyncMsgTransformer implements EtlRecordTransformer {
 	CommonUtilities utilities = CommonUtilities.getInstance();
 
 	@Override
-	public EtlDatabaseObject transform(EtlProcessor processor, EtlDatabaseObject srcObject, EtlDestinationConfiguration dstConf,
-			EtlDatabaseObject migratedDstParent, TransformationType transformationType, ConnectorRecordReader<?> reader,
-			ConnectorRecordWriter<?> writer) throws DBException, EtlTransformationException {
+	public EtlDatabaseObject transform(EtlProcessor processor, EtlDatabaseObject srcObject,
+			EtlDestinationConfiguration dstConf, EtlDatabaseObject migratedDstParent,
+			TransformationType transformationType, ConnectorRecordReader<?> reader, ConnectorRecordWriter<?> writer)
+			throws DBException, EtlTransformationException {
 		Connection srcConn = reader.unwrap(Connection.class);
 
 		TableConfiguration srcConf = srcObject.getRelatedConfiguration().requireRelatedTableConf();
+		String body;
+		SyncModel syncModel;
+		SyncMetadata md;
+		EtlDatabaseObject syncMessage;
+		Integer id;
+		Integer syncMsgMaxId;
 
 		srcObject.loadObjectIdData(srcConf);
 		srcObject.getObjectId().setTabConf(srcConf);
 
-		String body = new String((byte[]) srcObject.getFieldValue("body"), StandardCharsets.UTF_8);
-		SyncModel syncModel = JsonUtils.unmarshalSyncModel(body);
+		body = new String((byte[]) srcObject.getFieldValue("body"), StandardCharsets.UTF_8);
+		syncModel = JsonUtils.unmarshalSyncModel(body);
 
-		SyncMetadata md = syncModel.getMetadata();
+		md = syncModel.getMetadata();
 
-		EtlDatabaseObject syncMessage = new GenericDatabaseObject(dstConf);
+		syncMessage = new GenericDatabaseObject(dstConf);
 
 		syncMessage.setFieldValue("entityPayload", body);
 		syncMessage.setFieldValue("identifier", syncModel.getModel().getUuid());
@@ -65,15 +72,32 @@ public class DbsyncJmsToSyncMsgTransformer implements EtlRecordTransformer {
 		syncMessage.setFieldValue("dateSentBySender", md.getDateSent());
 		syncMessage.setFieldValue("dateCreated", srcObject.getFieldValue("dateCreated"));
 
-		Integer id = (Integer) srcObject.getFieldValue("id");
-		Integer syncMsgMaxId = Integer
-				.parseInt(dstConf.getRelatedEtlConf().getParamValue("idIncrementValue").toString());
+		id = (Integer) srcObject.getFieldValue("id");
+		syncMsgMaxId = Integer.parseInt(dstConf.getRelatedEtlConf().getParamValue("idIncrementValue").toString());
 
 		syncMessage.setFieldValue("id", (id + syncMsgMaxId));
 
 		// syncMessage.setSrcRelatedObject(srcObject);
 
 		return syncMessage;
+	}
+
+	@Override
+	public EtlDatabaseObject transform(EtlProcessor processor, EtlDatabaseObject srcObject,
+			Set<EtlDatabaseObject> collectedSrcObjects, EtlDestinationConfiguration dstConf,
+			EtlDatabaseObject migratedDstParent, TransformationType transformationType, ConnectorRecordReader<?> reader,
+			ConnectorRecordWriter<?> writer) throws DBException, EtlTransformationException {
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+	@Override
+	public Set<EtlDatabaseObject> collectSourceObjects(EtlProcessor processor, EtlDatabaseObject srcObject,
+			EtlDatabaseObject srcObjectExpansion, EtlDatabaseObject dstObject, EtlDatabaseObject migratedDstParent,
+			EtlDestinationConfiguration dstConf, TransformationType transformationType, ConnectorRecordReader<?> reader,
+			ConnectorRecordWriter<?> writer) throws DBException {
+		// TODO Auto-generated method stub
+		return null;
 	}
 
 	static void addToLoadedSites(GenericDatabaseObject loadedSite) {
@@ -103,30 +127,14 @@ public class DbsyncJmsToSyncMsgTransformer implements EtlRecordTransformer {
 	}
 
 	static GenericDatabaseObject findSiteOnLoadedSites(String identifier) {
+
 		for (GenericDatabaseObject site : loadedSites) {
+
 			if (site.getFieldValue("identifier").equals(identifier)) {
 				return site;
 			}
 		}
 
-		return null;
-	}
-
-	@Override
-	public EtlDatabaseObject transform(EtlProcessor processor, EtlDatabaseObject srcObject,
-			Set<EtlDatabaseObject> collectedSrcObjects, EtlDestinationConfiguration dstConf, EtlDatabaseObject migratedDstParent,
-			TransformationType transformationType, ConnectorRecordReader<?> reader, ConnectorRecordWriter<?> writer)
-			throws DBException, EtlTransformationException {
-		// TODO Auto-generated method stub
-		return null;
-	}
-
-	@Override
-	public Set<EtlDatabaseObject> collectSourceObjects(EtlProcessor processor, EtlDatabaseObject srcObject,
-			EtlDatabaseObject srcObjectExpansion, EtlDatabaseObject dstObject, EtlDatabaseObject migratedDstParent,
-			EtlDestinationConfiguration dstConf, TransformationType transformationType, ConnectorRecordReader<?> reader,
-			ConnectorRecordWriter<?> writer) throws DBException {
-		// TODO Auto-generated method stub
 		return null;
 	}
 

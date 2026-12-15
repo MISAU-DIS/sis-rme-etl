@@ -19,14 +19,15 @@ public class FilePhysicalTableMetadataRepositoryTest {
 
 	@Test
 	public void shouldAtomicallyPersistAndReadCompleteMetadata() throws Exception {
-		Path root = temporaryFolder.newFolder("schema-metadata").toPath();
+		Path root = this.temporaryFolder.newFolder("schema-metadata").toPath();
 		FilePhysicalTableMetadataRepository repository = new FilePhysicalTableMetadataRepository(root.toFile());
-		PhysicalTableMetadata expected = metadata(key("person"));
+		PhysicalTableMetadata expected = this.metadata(this.key("person"));
+		Path expectedFile;
 
 		repository.save(expected);
 
 		assertEquals(expected, repository.find(expected.getKey()).get());
-		Path expectedFile = root.resolve("source-openmrs/mysql/openmrs/openmrs/person.json");
+		expectedFile = root.resolve("source-openmrs/mysql/openmrs/openmrs/person.json");
 		assertTrue(Files.isRegularFile(expectedFile));
 		assertFalse(Files.list(expectedFile.getParent()).anyMatch(path -> path.toString().endsWith(".tmp")));
 	}
@@ -34,19 +35,19 @@ public class FilePhysicalTableMetadataRepositoryTest {
 	@Test
 	public void shouldReturnEmptyWhenMetadataDoesNotExist() throws Exception {
 		FilePhysicalTableMetadataRepository repository = new FilePhysicalTableMetadataRepository(
-				temporaryFolder.newFolder("empty").toPath().toFile());
+				this.temporaryFolder.newFolder("empty").toPath().toFile());
 
-		assertFalse(repository.find(key("missing_table")).isPresent());
+		assertFalse(repository.find(this.key("missing_table")).isPresent());
 	}
 
 	@Test
 	public void shouldPreserveOrOverrideExistingMetadataAccordingToPolicy() throws Exception {
 		FilePhysicalTableMetadataRepository repository = new FilePhysicalTableMetadataRepository(
-				temporaryFolder.newFolder("overwrite-policy").toPath().toFile());
-		PhysicalTableMetadata original = metadata(key("person"));
+				this.temporaryFolder.newFolder("overwrite-policy").toPath().toFile());
+		PhysicalTableMetadata original = this.metadata(this.key("person"));
 		PhysicalTableMetadata replacement = new PhysicalTableMetadata(original.getKey(),
-				Arrays.asList(new PhysicalColumnMetadata("replacement_id", "int", 11, 0, false, true, false)),
-				null, null, null, null);
+				Arrays.asList(new PhysicalColumnMetadata("replacement_id", "int", 11, 0, false, true, false)), null,
+				null, null, null);
 
 		assertTrue(repository.save(original, false));
 		assertFalse(repository.save(replacement, false));
@@ -57,9 +58,10 @@ public class FilePhysicalTableMetadataRepositoryTest {
 
 	@Test
 	public void shouldFindMetadataWithoutKnowingDialectOrCatalog() throws Exception {
-		Path root = temporaryFolder.newFolder("schema-lookup").toPath();
+		Path root = this.temporaryFolder.newFolder("schema-lookup").toPath();
 		FilePhysicalTableMetadataRepository repository = new FilePhysicalTableMetadataRepository(root.toFile());
-		PhysicalTableMetadata expected = metadata(key("person"));
+		PhysicalTableMetadata expected = this.metadata(this.key("person"));
+
 		repository.save(expected);
 
 		assertEquals(expected, repository.find("source-openmrs", "openmrs", "person").get());
@@ -67,10 +69,10 @@ public class FilePhysicalTableMetadataRepositoryTest {
 
 	@Test
 	public void shouldPersistAndFindMetadataByStableDataModelIdentity() throws Exception {
-		Path root = temporaryFolder.newFolder("stable-model").toPath();
+		Path root = this.temporaryFolder.newFolder("stable-model").toPath();
 		FilePhysicalTableMetadataRepository repository = new FilePhysicalTableMetadataRepository(root.toFile());
 		PhysicalTableKey stableKey = new PhysicalTableKey("openmrs-2.6", "", "", "", "person");
-		PhysicalTableMetadata expected = metadata(stableKey);
+		PhysicalTableMetadata expected = this.metadata(stableKey);
 
 		repository.save(expected);
 
@@ -80,23 +82,24 @@ public class FilePhysicalTableMetadataRepositoryTest {
 
 	@Test
 	public void shouldDescribeTheCompletePhysicalMetadataGraph() {
-		String description = metadata(key("person")).toString();
+		String description = this.metadata(this.key("person")).toString();
 
 		assertTrue(description.contains("PhysicalTableMetadata{formatVersion=2"));
 		assertTrue(description.contains("PhysicalColumnMetadata{name='person_id'"));
 		assertTrue(description.contains("PhysicalKeyMetadata{name='PRIMARY'"));
 		assertTrue(description.contains("PhysicalForeignKeyMetadata{name='fk_person_location'"));
 		assertTrue(description.contains("PhysicalExportedForeignKeyMetadata{name='fk_obs_person'"));
-		assertTrue(description.contains("PhysicalForeignKeyMapping{childColumn='person_id', parentColumn='person_id'}"));
+		assertTrue(
+				description.contains("PhysicalForeignKeyMapping{childColumn='person_id', parentColumn='person_id'}"));
 	}
 
 	@Test(expected = java.io.IOException.class)
 	public void shouldRejectUnsafePathElements() throws Exception {
 		FilePhysicalTableMetadataRepository repository = new FilePhysicalTableMetadataRepository(
-				temporaryFolder.newFolder("safe-root").toPath().toFile());
+				this.temporaryFolder.newFolder("safe-root").toPath().toFile());
 		PhysicalTableKey unsafe = new PhysicalTableKey("../outside", "mysql", "openmrs", "openmrs", "person");
 
-		repository.save(metadata(unsafe));
+		repository.save(this.metadata(unsafe));
 	}
 
 	private PhysicalTableKey key(String table) {
@@ -108,15 +111,17 @@ public class FilePhysicalTableMetadataRepositoryTest {
 		PhysicalColumnMetadata location = new PhysicalColumnMetadata("location_id", "int", 11, 0, false, false, false);
 		PhysicalKeyMetadata primaryKey = new PhysicalKeyMetadata("PRIMARY",
 				Arrays.asList(new PhysicalKeyMetadata.PhysicalKeyColumnMetadata("person_id", "int")), false);
-		PhysicalKeyMetadata uniqueKey = new PhysicalKeyMetadata("uk_person_location", Arrays.asList(
-				new PhysicalKeyMetadata.PhysicalKeyColumnMetadata("person_id", "int"),
-				new PhysicalKeyMetadata.PhysicalKeyColumnMetadata("location_id", "int")), false);
+		PhysicalKeyMetadata uniqueKey = new PhysicalKeyMetadata("uk_person_location",
+				Arrays.asList(new PhysicalKeyMetadata.PhysicalKeyColumnMetadata("person_id", "int"),
+						new PhysicalKeyMetadata.PhysicalKeyColumnMetadata("location_id", "int")),
+				false);
 		PhysicalForeignKeyMetadata foreignKey = new PhysicalForeignKeyMetadata("fk_person_location", "openmrs",
-				"openmrs", "location", Arrays.asList(
-						new PhysicalForeignKeyMetadata.PhysicalForeignKeyMapping("location_id", "location_id")));
+				"openmrs", "location",
+				Arrays.asList(new PhysicalForeignKeyMetadata.PhysicalForeignKeyMapping("location_id", "location_id")));
 		PhysicalExportedForeignKeyMetadata exportedForeignKey = new PhysicalExportedForeignKeyMetadata("fk_obs_person",
-				"openmrs", "openmrs", "obs", Arrays.asList(
-						new PhysicalForeignKeyMetadata.PhysicalForeignKeyMapping("person_id", "person_id")));
+				"openmrs", "openmrs", "obs",
+				Arrays.asList(new PhysicalForeignKeyMetadata.PhysicalForeignKeyMapping("person_id", "person_id")));
+
 		return new PhysicalTableMetadata(key, Arrays.asList(id, location), primaryKey, Arrays.asList(uniqueKey),
 				Arrays.asList(foreignKey), Arrays.asList(exportedForeignKey));
 	}

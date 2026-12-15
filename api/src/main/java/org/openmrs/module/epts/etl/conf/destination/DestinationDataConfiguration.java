@@ -41,11 +41,11 @@ public interface DestinationDataConfiguration {
 
 	Set<ConnectorWriteMode> getSupportedWriteModes();
 
-	default boolean supports(ConnectorWriteMode mode) {
-		return mode != null && getSupportedWriteModes().contains(mode);
-	}
-
 	default ActionOnEtlIssue getInconsistencyBehavior() {
 		return this.getMainDestination().getGeneralBehaviourOnEtlException();
+	}
+
+	default boolean supports(ConnectorWriteMode mode) {
+		return mode != null && this.getSupportedWriteModes().contains(mode);
 	}
 }

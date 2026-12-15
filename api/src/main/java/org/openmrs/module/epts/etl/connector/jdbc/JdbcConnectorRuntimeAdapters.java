@@ -103,10 +103,12 @@ public final class JdbcConnectorRuntimeAdapters {
 	public static ConnectorRecordWritersAggregator writers(EtlItemConfiguration item, Connection connection) {
 		Map<ConnectorResource, ConnectorRecordWriter<? extends EtlDatabaseObject>> writers = new IdentityHashMap<>();
 		Map<EtlDestinationConfiguration, ConnectorResource> resources = new IdentityHashMap<>();
+		ConnectorRecordWritersAggregator ag;
+
 		collectWriters(item, connection, writers, resources,
 				java.util.Collections.newSetFromMap(new IdentityHashMap<>()));
 
-		ConnectorRecordWritersAggregator ag = new ConnectorRecordWritersAggregator(writers, resources);
+		ag = new ConnectorRecordWritersAggregator(writers, resources);
 
 		return ag;
 	}
@@ -123,8 +125,11 @@ public final class JdbcConnectorRuntimeAdapters {
 
 			for (EtlDestinationConfiguration destination : item.getDestinations()) {
 				ConnectorResource resource = item.getResolvedDstResource(destination);
-				writers.put(resource, ConnectorRecordWriterFactory.create(resource,
-						destination.isJdbcDestination() ? destination.requireJdbcTableDestination() : null, connection));
+
+				writers.put(resource,
+						ConnectorRecordWriterFactory.create(resource,
+								destination.isJdbcDestination() ? destination.requireJdbcTableDestination() : null,
+								connection));
 				resources.put(destination, resource);
 			}
 		}

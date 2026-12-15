@@ -19,6 +19,30 @@ public class FieldsMappingIssues {
 		this.notAvaliableInAnyDataSource = new ArrayList<>();
 	}
 
+	public List<FieldsMapping> getAvaliableInMultiDataSources() {
+		return this.avaliableInMultiDataSources;
+	}
+
+	public void setAvaliableInMultiDataSources(List<FieldsMapping> avaliableInMultiDataSources) {
+		this.avaliableInMultiDataSources = avaliableInMultiDataSources;
+	}
+
+	public List<FieldsMapping> getNotAvaliableInSpecifiedDataSource() {
+		return this.notAvaliableInSpecifiedDataSource;
+	}
+
+	public void setNotAvaliableInSpecifiedDataSource(List<FieldsMapping> notAvaliableInSpecifiedDataSource) {
+		this.notAvaliableInSpecifiedDataSource = notAvaliableInSpecifiedDataSource;
+	}
+
+	public List<FieldsMapping> getNotAvaliableInAnyDataSource() {
+		return this.notAvaliableInAnyDataSource;
+	}
+
+	public void setNotAvaliableInAnyDataSource(List<FieldsMapping> notAvaliableInAnyDataSource) {
+		this.notAvaliableInAnyDataSource = notAvaliableInAnyDataSource;
+	}
+
 	public List<String> extractDstFieldInAvaliableInMultiDataSources() {
 		List<String> extracted = new ArrayList<>();
 
@@ -49,37 +73,16 @@ public class FieldsMappingIssues {
 		return extracted;
 	}
 
-	public List<FieldsMapping> getAvaliableInMultiDataSources() {
-		return avaliableInMultiDataSources;
-	}
-
-	public void setAvaliableInMultiDataSources(List<FieldsMapping> avaliableInMultiDataSources) {
-		this.avaliableInMultiDataSources = avaliableInMultiDataSources;
-	}
-
-	public List<FieldsMapping> getNotAvaliableInSpecifiedDataSource() {
-		return notAvaliableInSpecifiedDataSource;
-	}
-
-	public void setNotAvaliableInSpecifiedDataSource(List<FieldsMapping> notAvaliableInSpecifiedDataSource) {
-		this.notAvaliableInSpecifiedDataSource = notAvaliableInSpecifiedDataSource;
-	}
-
-	public List<FieldsMapping> getNotAvaliableInAnyDataSource() {
-		return notAvaliableInAnyDataSource;
-	}
-
-	public void setNotAvaliableInAnyDataSource(List<FieldsMapping> notAvaliableInAnyDataSource) {
-		this.notAvaliableInAnyDataSource = notAvaliableInAnyDataSource;
-	}
-
 	public boolean contains(FieldsMapping fm) {
+
 		if (this.getAvaliableInMultiDataSources().contains(fm)) {
 			return true;
 		}
+
 		if (this.getNotAvaliableInAnyDataSource().contains(fm)) {
 			return true;
 		}
+
 		if (this.getNotAvaliableInSpecifiedDataSource().contains(fm)) {
 			return true;
 		}
@@ -87,12 +90,15 @@ public class FieldsMappingIssues {
 	}
 
 	public boolean hasIssue() {
+
 		if (!this.getAvaliableInMultiDataSources().isEmpty()) {
 			return true;
 		}
+
 		if (!this.getNotAvaliableInAnyDataSource().isEmpty()) {
 			return true;
 		}
+
 		if (!this.getNotAvaliableInSpecifiedDataSource().isEmpty()) {
 			return true;
 		}

@@ -29,6 +29,10 @@ public class DatabaseIntegrityConsolidationSearchParams extends EtlDatabaseObjec
 		this.relatedEngine = engine;
 	}
 
+	public Engine<EtlDatabaseObject> getRelatedEngine() {
+		return this.relatedEngine;
+	}
+
 	@Override
 	public SearchClauses<EtlDatabaseObject> generateSearchClauses(IntervalExtremeRecord limits,
 			EtlDatabaseObject parentObject, List<EtlDatabaseObject> auxDataSourceObjects, Connection srcConn,
@@ -46,9 +50,9 @@ public class DatabaseIntegrityConsolidationSearchParams extends EtlDatabaseObjec
 			searchClauses.addToClauses("last_sync_date is null or last_sync_date < ?");
 			searchClauses.addToParameters(this.getSyncStartDate());
 
-			tryToAddLimits(limits, searchClauses);
+			super.tryToAddLimits(limits, searchClauses);
 
-			tryToAddExtraConditionForExport(searchClauses, parentObject, auxDataSourceObjects,
+			super.tryToAddExtraConditionForExport(searchClauses, parentObject, auxDataSourceObjects,
 					DbmsType.determineFromConnection(srcConn),
 					org.openmrs.module.epts.etl.connector.jdbc.JdbcConnectorRuntimeAdapters.reader(srcConn),
 					org.openmrs.module.epts.etl.connector.jdbc.JdbcConnectorRuntimeAdapters.writer(dstConn));
@@ -57,14 +61,11 @@ public class DatabaseIntegrityConsolidationSearchParams extends EtlDatabaseObjec
 		return searchClauses;
 	}
 
-	public Engine<EtlDatabaseObject> getRelatedEngine() {
-		return relatedEngine;
-	}
-
 	@Override
 	public int countAllRecords(OperationController<EtlDatabaseObject> controller, Connection conn) throws DBException {
 		DatabaseIntegrityConsolidationSearchParams auxSearchParams = new DatabaseIntegrityConsolidationSearchParams(
 				this.getRelatedEngine(), this.getThreadRecordIntervalsManager());
+
 		auxSearchParams.selectAllRecords = true;
 
 		return SearchParamsDAO.countAll(auxSearchParams, null, conn);
@@ -74,10 +75,11 @@ public class DatabaseIntegrityConsolidationSearchParams extends EtlDatabaseObjec
 	public synchronized int countNotProcessedRecords(OperationController<EtlDatabaseObject> controller, Connection conn)
 			throws DBException {
 		ThreadRecordIntervalsManager<EtlDatabaseObject> bkpLimits = this.getThreadRecordIntervalsManager();
+		int count;
 
 		this.setThreadRecordIntervalsManager(null);
 
-		int count = SearchParamsDAO.countAll(this, null, conn);
+		count = SearchParamsDAO.countAll(this, null, conn);
 
 		this.setThreadRecordIntervalsManager(bkpLimits);
 

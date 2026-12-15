@@ -30,12 +30,12 @@ class ParentTableCloneConnectorContextTest {
 
 	@Test
 	void shouldLoadClonedParentWithDestinationContext(@TempDir Path metadata) throws Exception {
-		assertCloneContext(metadata, EtlSide.SRC, EtlSide.DST);
+		this.assertCloneContext(metadata, EtlSide.SRC, EtlSide.DST);
 	}
 
 	@Test
 	void shouldUseTargetContextWhenCloningBackToSource(@TempDir Path metadata) throws Exception {
-		assertCloneContext(metadata, EtlSide.DST, EtlSide.SRC);
+		this.assertCloneContext(metadata, EtlSide.DST, EtlSide.SRC);
 	}
 
 	private void assertCloneContext(Path metadata, EtlSide originalSide, EtlSide targetSide) throws Exception {
@@ -65,28 +65,35 @@ class ParentTableCloneConnectorContextTest {
 				return targetConnection;
 			}
 		};
+		ConnectorResource targetResource;
+		GenericTableConfiguration original;
+		ParentTableImpl parent;
+		List<ParentTable> cloned;
+		ParentTable actual;
+
 		target.setParentConf(conf);
 		target.setSchema("target_schema");
 		target.setEtlSide(targetSide);
-		ConnectorResource targetResource = new JdbcTableResource(target, targetSide, targetConnection);
+		targetResource = new JdbcTableResource(target, targetSide, targetConnection);
 		target.setResolvedResource(targetResource);
 		// Supply physical fields without a live database. The real metadata lookup
 		// still runs first, reproducing requireEtlSide in the reported stack trace.
-		conf.getPhysicalTableConfigurationRegistry().getOrCreate(new PhysicalTableIdentity(
-				targetConnection.getConnectionURI(), targetConnection.getDataBaseUserName(), "", "target_schema", "users"))
+		conf.getPhysicalTableConfigurationRegistry()
+				.getOrCreate(new PhysicalTableIdentity(targetConnection.getConnectionURI(),
+						targetConnection.getDataBaseUserName(), "", "target_schema", "users"))
 				.initializeFields(Collections.singletonList(Field.fastCreateWithType("user_id", "INT")));
 
-		GenericTableConfiguration original = new GenericTableConfiguration("users");
+		original = new GenericTableConfiguration("users");
 		original.setEtlSide(originalSide);
-		ParentTableImpl parent = ParentTableImpl.init("users", "creator_fk", original);
+		parent = ParentTableImpl.init("users", "creator_fk", original);
 		parent.setEtlSide(originalSide);
 		parent.setRefMapping(Collections.singletonList(RefMapping.fastCreate("creator", "user_id")));
 		parent.setDefaultValueDueInconsistency(1);
 		original.setParents(Collections.singletonList(parent));
 
-		List<ParentTable> cloned = original.tryToCloneAllParentsForOtherTable(target, tableExistsConnection());
+		cloned = original.tryToCloneAllParentsForOtherTable(target, this.tableExistsConnection());
 		assertEquals(1, cloned.size());
-		ParentTable actual = cloned.get(0);
+		actual = cloned.get(0);
 		assertEquals(targetSide, actual.requireEtlSide());
 		assertEquals(targetSide, selectedModelSide.get());
 		assertSame(targetResource, actual.getResolvedResource());
@@ -101,21 +108,37 @@ class ParentTableCloneConnectorContextTest {
 	}
 
 	private Connection tableExistsConnection() {
-		ResultSet result = proxy(ResultSet.class, (p, method, args) -> {
-			if (method.getName().equals("next")) return true;
+		ResultSet result = this.proxy(ResultSet.class, (p, method, args) -> {
+
+			if (method.getName().equals("next")) {
+				return true;
+			}
 			throw new AssertionError("Unexpected result call: " + method.getName());
 		});
-		PreparedStatement statement = proxy(PreparedStatement.class, (p, method, args) -> {
-			if (method.getName().equals("executeQuery")) return result;
+		PreparedStatement statement = this.proxy(PreparedStatement.class, (p, method, args) -> {
+
+			if (method.getName().equals("executeQuery")) {
+				return result;
+			}
 			throw new AssertionError("Unexpected statement call: " + method.getName());
 		});
-		DatabaseMetaData metadata = proxy(DatabaseMetaData.class, (p, method, args) -> {
-			if (method.getName().equals("getDriverName")) return "MySQL";
+		DatabaseMetaData metadata = this.proxy(DatabaseMetaData.class, (p, method, args) -> {
+
+			if (method.getName().equals("getDriverName")) {
+				return "MySQL";
+			}
 			throw new AssertionError("Unexpected metadata call: " + method.getName());
 		});
-		return proxy(Connection.class, (p, method, args) -> {
-			if (method.getName().equals("getMetaData")) return metadata;
-			if (method.getName().equals("prepareStatement")) return statement;
+
+		return this.proxy(Connection.class, (p, method, args) -> {
+
+			if (method.getName().equals("getMetaData")) {
+				return metadata;
+			}
+
+			if (method.getName().equals("prepareStatement")) {
+				return statement;
+			}
 			throw new AssertionError("Unexpected connection call: " + method.getName());
 		});
 	}

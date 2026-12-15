@@ -39,28 +39,6 @@ public class TableOperationProgressInfo extends BaseVO {
 		this.originAppLocationCode = "";
 	}
 
-	@Override
-	public void load(ResultSet resultSet) throws SQLException {
-		super.load(resultSet);
-
-		int minRecordId = resultSet.getInt("min_record_id");
-		int maxRecordId = resultSet.getInt("max_record_id");
-		int total = resultSet.getInt("total_records");
-		double processing_time = resultSet.getInt("processing_time");
-		double pause_time = resultSet.getInt("pause_time");
-		EtlOperationStatus status = EtlOperationStatus.valueOf(resultSet.getString("status"));
-
-		int processed = resultSet.getInt("total_processed_records");
-
-		Date startTime = resultSet.getTimestamp("started_at");
-		Date stopTime = null;
-
-		stopTime = resultSet.getTimestamp("last_refresh_at");
-
-		this.progressMeter = EtlProgressMeter.fullInit(status, startTime, stopTime, processing_time, pause_time,
-				minRecordId, maxRecordId, total, processed);
-	}
-
 	public TableOperationProgressInfo(OperationController<? extends EtlDatabaseObject> controller,
 			EtlItemConfiguration etlItemConfiguration) {
 
@@ -68,22 +46,33 @@ public class TableOperationProgressInfo extends BaseVO {
 
 		this.controller = controller;
 		this.etlItemConfiguration = etlItemConfiguration;
-		this.originAppLocationCode = determineAppLocationCode(controller);
-		this.progressMeter = EtlProgressMeter.defaultProgressMeter(getOperationId());
+		this.originAppLocationCode = this.determineAppLocationCode(controller);
+		this.progressMeter = EtlProgressMeter.defaultProgressMeter(this.getOperationId());
 	}
 
-	private String determineAppLocationCode(OperationController<? extends EtlDatabaseObject> controller) {
+	public EtlProgressMeter getProgressMeter() {
+		return this.progressMeter;
+	}
 
-		return controller.getEtlConfiguration().getOriginAppLocationCode();
+	public void setProgressMeter(EtlProgressMeter progressMeter) {
+		this.progressMeter = progressMeter;
 	}
 
 	public void setController(OperationController<? extends EtlDatabaseObject> controller) {
 		this.controller = controller;
 	}
 
+	public String getOriginAppLocationCode() {
+		return this.originAppLocationCode;
+	}
+
+	public void setOriginAppLocationCode(String originAppLocationCode) {
+		this.originAppLocationCode = originAppLocationCode;
+	}
+
 	@JsonIgnore
 	public EtlItemConfiguration getEtlConfiguration() {
-		return etlItemConfiguration;
+		return this.etlItemConfiguration;
 	}
 
 	public void setEtlConfiguration(EtlItemConfiguration etlItemConfiguration) {
@@ -91,7 +80,7 @@ public class TableOperationProgressInfo extends BaseVO {
 	}
 
 	public String getOperationId() {
-		return generateOperationId(controller, etlItemConfiguration);
+		return generateOperationId(this.controller, this.etlItemConfiguration);
 	}
 
 	public String getOperationName() {
@@ -102,40 +91,55 @@ public class TableOperationProgressInfo extends BaseVO {
 		return this.etlItemConfiguration.getConfigCode();
 	}
 
-	public EtlProgressMeter getProgressMeter() {
-		return progressMeter;
+	@Override
+	public void load(ResultSet resultSet) throws SQLException {
+		int minRecordId;
+		int maxRecordId;
+		int total;
+		double processing_time;
+		double pause_time;
+		EtlOperationStatus status;
+		int processed;
+		Date startTime;
+		Date stopTime = null;
+
+		super.load(resultSet);
+
+		minRecordId = resultSet.getInt("min_record_id");
+		maxRecordId = resultSet.getInt("max_record_id");
+		total = resultSet.getInt("total_records");
+		processing_time = resultSet.getInt("processing_time");
+		pause_time = resultSet.getInt("pause_time");
+		status = EtlOperationStatus.valueOf(resultSet.getString("status"));
+
+		processed = resultSet.getInt("total_processed_records");
+
+		startTime = resultSet.getTimestamp("started_at");
+		stopTime = resultSet.getTimestamp("last_refresh_at");
+
+		this.progressMeter = EtlProgressMeter.fullInit(status, startTime, stopTime, processing_time, pause_time,
+				minRecordId, maxRecordId, total, processed);
 	}
 
-	public void setProgressMeter(EtlProgressMeter progressMeter) {
-		this.progressMeter = progressMeter;
-	}
+	private String determineAppLocationCode(OperationController<? extends EtlDatabaseObject> controller) {
 
-	public String getOriginAppLocationCode() {
-		return originAppLocationCode;
-	}
-
-	public void setOriginAppLocationCode(String originAppLocationCode) {
-		this.originAppLocationCode = originAppLocationCode;
-	}
-
-	public static String generateOperationId(OperationController<? extends EtlDatabaseObject> operationController,
-			EtlItemConfiguration config) {
-		return (operationController.getOperationType().name().toLowerCase() +  "_for_" + config.getConfigCode() + "_using_" + operationController.getProcessController().getControllerId()).toLowerCase();
+		return controller.getEtlConfiguration().getOriginAppLocationCode();
 	}
 
 	public synchronized void save(Connection conn) throws DBException {
 		TableOperationProgressInfo recordOnDB = TableOperationProgressInfoDAO.find(this.controller,
-				getEtlConfiguration(), conn);
+				this.getEtlConfiguration(), conn);
 
 		if (recordOnDB != null) {
-			TableOperationProgressInfoDAO.update(this, getEtlConfiguration(), conn);
+			TableOperationProgressInfoDAO.update(this, this.getEtlConfiguration(), conn);
 		} else {
-			TableOperationProgressInfoDAO.insert(this, getEtlConfiguration(), conn);
+			TableOperationProgressInfoDAO.insert(this, this.getEtlConfiguration(), conn);
 		}
 	}
 
 	@JsonIgnore
 	public String parseToJSON() {
+
 		try {
 			return new ObjectMapperProvider().getContext(TableOperationProgressInfo.class).writeValueAsString(this);
 		} catch (JsonProcessingException e) {
@@ -143,7 +147,28 @@ public class TableOperationProgressInfo extends BaseVO {
 		}
 	}
 
+	public void refreshProgressMeter() {
+
+	}
+
+	public void clear(Connection conn) throws DBException {
+		TableOperationProgressInfoDAO.delete(this, this.etlItemConfiguration, conn);
+	}
+
+	@Override
+	public void setFieldValue(String fieldName, Object value) {
+		// TODO Auto-generated method stub
+
+	}
+
+	public static String generateOperationId(OperationController<? extends EtlDatabaseObject> operationController,
+			EtlItemConfiguration config) {
+		return (operationController.getOperationType().name().toLowerCase() + "_for_" + config.getConfigCode()
+				+ "_using_" + operationController.getProcessController().getControllerId()).toLowerCase();
+	}
+
 	public static TableOperationProgressInfo loadFromFile(File file) {
+
 		try {
 			TableOperationProgressInfo top = TableOperationProgressInfo
 					.loadFromJSON(new String(Files.readAllBytes(file.toPath())));
@@ -156,6 +181,7 @@ public class TableOperationProgressInfo extends BaseVO {
 	}
 
 	public static TableOperationProgressInfo loadFromJSON(String json) {
+
 		try {
 			TableOperationProgressInfo config = new ObjectMapperProvider().getContext(TableOperationProgressInfo.class)
 					.readValue(json, TableOperationProgressInfo.class);
@@ -174,20 +200,6 @@ public class TableOperationProgressInfo extends BaseVO {
 
 			throw new RuntimeException(e);
 		}
-	}
-
-	public void refreshProgressMeter() {
-
-	}
-
-	public void clear(Connection conn) throws DBException {
-		TableOperationProgressInfoDAO.delete(this, this.etlItemConfiguration, conn);
-	}
-
-	@Override
-	public void setFieldValue(String fieldName, Object value) {
-		// TODO Auto-generated method stub
-
 	}
 
 }

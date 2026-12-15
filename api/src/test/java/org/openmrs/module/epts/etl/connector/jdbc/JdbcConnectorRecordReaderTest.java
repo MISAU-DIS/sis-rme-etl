@@ -30,10 +30,10 @@ class JdbcConnectorRecordReaderTest {
 
 	@Test
 	void shouldDelegateSingleThreadReadToExistingSearchPath() throws DBException {
-		JdbcTableResource resource = resource(EtlSide.SRC);
+		JdbcTableResource resource = this.resource(EtlSide.SRC);
 		TrackingSearchParams searchParams = new TrackingSearchParams();
 		ConnectorRecordReader<GenericDatabaseObject> reader = ConnectorRecordReaderFactory.create(resource,
-				searchParams, newConnectionMarker());
+				searchParams, this.newConnectionMarker());
 		IntervalExtremeRecord interval = new IntervalExtremeRecord(1, 10);
 
 		List<GenericDatabaseObject> result = reader.read(new ConnectorReadRequest<>(interval, null, null, false));
@@ -46,9 +46,9 @@ class JdbcConnectorRecordReaderTest {
 
 	@Test
 	void shouldExposeJdbcConnectionOnlyThroughNativeUnwrap() {
-		OpenConnection connection = newConnectionMarker();
+		OpenConnection connection = this.newConnectionMarker();
 		ConnectorRecordReader<GenericDatabaseObject> reader = ConnectorRecordReaderFactory
-				.create(resource(EtlSide.SRC), new TrackingSearchParams(), connection);
+				.create(this.resource(EtlSide.SRC), new TrackingSearchParams(), connection);
 
 		assertSame(connection, reader.unwrap(Connection.class));
 		assertThrows(IllegalArgumentException.class, () -> reader.unwrap(String.class));
@@ -58,7 +58,7 @@ class JdbcConnectorRecordReaderTest {
 	void shouldDelegateParallelReadWithoutChangingJdbcSemantics() throws DBException {
 		TrackingSearchParams searchParams = new TrackingSearchParams();
 		ConnectorRecordReader<GenericDatabaseObject> reader = ConnectorRecordReaderFactory
-				.create(resource(EtlSide.SRC), searchParams, newConnectionMarker());
+				.create(this.resource(EtlSide.SRC), searchParams, this.newConnectionMarker());
 
 		List<GenericDatabaseObject> result = reader
 				.read(new ConnectorReadRequest<>(new IntervalExtremeRecord(1, 10), null, null, true));
@@ -71,7 +71,7 @@ class JdbcConnectorRecordReaderTest {
 	@Test
 	void shouldRejectDestinationResourceAsReaderSource() {
 		assertThrows(IllegalArgumentException.class, () -> ConnectorRecordReaderFactory
-				.create(resource(EtlSide.DST), new TrackingSearchParams(), null));
+				.create(this.resource(EtlSide.DST), new TrackingSearchParams(), null));
 	}
 
 	private JdbcTableResource resource(EtlSide direction) {
@@ -95,29 +95,34 @@ class JdbcConnectorRecordReaderTest {
 		}
 
 		@Override
+		protected VOLoaderHelper getLoaderHealper() {
+			return null;
+		}
+
+		@Override
+		public Class<GenericDatabaseObject> getRecordClass() {
+			return GenericDatabaseObject.class;
+		}
+
+		@Override
 		public List<GenericDatabaseObject> search(IntervalExtremeRecord interval, GenericDatabaseObject parent,
 				List<GenericDatabaseObject> auxiliary, Connection src, Connection dst) {
-			singleCalls++;
-			receivedInterval = interval;
-			return singleResult;
+			this.singleCalls++;
+			this.receivedInterval = interval;
+			return this.singleResult;
 		}
 
 		@Override
 		public List<GenericDatabaseObject> searchNextRecordsInMultiThreads(IntervalExtremeRecord interval,
 				GenericDatabaseObject parent, List<GenericDatabaseObject> auxiliary, Connection src, Connection dst) {
-			parallelCalls++;
-			receivedInterval = interval;
-			return parallelResult;
+			this.parallelCalls++;
+			this.receivedInterval = interval;
+			return this.parallelResult;
 		}
 
 		@Override
 		public AbstractEtlSearchParams<GenericDatabaseObject> cloneMe() {
 			return this;
-		}
-
-		@Override
-		protected VOLoaderHelper getLoaderHealper() {
-			return null;
 		}
 
 		@Override
@@ -135,11 +140,6 @@ class JdbcConnectorRecordReaderTest {
 				GenericDatabaseObject parentObject, List<GenericDatabaseObject> auxiliary, Connection srcConn,
 				Connection dstConn) {
 			return null;
-		}
-
-		@Override
-		public Class<GenericDatabaseObject> getRecordClass() {
-			return GenericDatabaseObject.class;
 		}
 	}
 }

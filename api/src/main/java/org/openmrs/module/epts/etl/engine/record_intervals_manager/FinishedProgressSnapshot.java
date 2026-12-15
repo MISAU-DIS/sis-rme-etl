@@ -9,9 +9,9 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 
 /**
  * Snapshot of the progress of an etl item when it is finished. It is written in
- * the item file under the "threads" folder so that, with {@code quickStatusCheck},
- * a finished item can be recognized on start without querying the
- * table_operation_progress_info.
+ * the item file under the "threads" folder so that, with
+ * {@code quickStatusCheck}, a finished item can be recognized on start without
+ * querying the table_operation_progress_info.
  */
 public class FinishedProgressSnapshot {
 
@@ -41,12 +41,99 @@ public class FinishedProgressSnapshot {
 	public FinishedProgressSnapshot() {
 	}
 
+	public String getStatus() {
+		return this.status;
+	}
+
+	public void setStatus(String status) {
+		this.status = status;
+	}
+
+	public long getMinRecordId() {
+		return this.minRecordId;
+	}
+
+	public void setMinRecordId(long minRecordId) {
+		this.minRecordId = minRecordId;
+	}
+
+	public long getMaxRecordId() {
+		return this.maxRecordId;
+	}
+
+	public void setMaxRecordId(long maxRecordId) {
+		this.maxRecordId = maxRecordId;
+	}
+
+	public int getTotal() {
+		return this.total;
+	}
+
+	public void setTotal(int total) {
+		this.total = total;
+	}
+
+	public int getProcessed() {
+		return this.processed;
+	}
+
+	public void setProcessed(int processed) {
+		this.processed = processed;
+	}
+
+	public double getProcessingTime() {
+		return this.processingTime;
+	}
+
+	public void setProcessingTime(double processingTime) {
+		this.processingTime = processingTime;
+	}
+
+	public double getPauseTime() {
+		return this.pauseTime;
+	}
+
+	public void setPauseTime(double pauseTime) {
+		this.pauseTime = pauseTime;
+	}
+
+	public Long getStartTime() {
+		return this.startTime;
+	}
+
+	public void setStartTime(Long startTime) {
+		this.startTime = startTime;
+	}
+
+	public Long getFinishTime() {
+		return this.finishTime;
+	}
+
+	public void setFinishTime(Long finishTime) {
+		this.finishTime = finishTime;
+	}
+
 	public boolean isIntroMode() {
-		return introMode;
+		return this.introMode;
 	}
 
 	public void setIntroMode(boolean introMode) {
 		this.introMode = introMode;
+	}
+
+	@JsonIgnore
+	public boolean isFinished() {
+		return this.status != null && EtlOperationStatus.valueOf(this.status).finished();
+	}
+
+	/**
+	 * Rebuilds the progress meter as it would be loaded from the
+	 * table_operation_progress_info
+	 */
+	public EtlProgressMeter toProgressMeter() {
+		return EtlProgressMeter.fullInit(EtlOperationStatus.valueOf(this.status), toDate(this.startTime),
+				toDate(this.finishTime), this.processingTime, this.pauseTime, this.minRecordId, this.maxRecordId,
+				this.total, this.processed);
 	}
 
 	public static FinishedProgressSnapshot fromProgressMeter(EtlProgressMeter pm) {
@@ -65,93 +152,7 @@ public class FinishedProgressSnapshot {
 		return s;
 	}
 
-	/**
-	 * Rebuilds the progress meter as it would be loaded from the
-	 * table_operation_progress_info
-	 */
-	public EtlProgressMeter toProgressMeter() {
-		return EtlProgressMeter.fullInit(EtlOperationStatus.valueOf(status), toDate(startTime), toDate(finishTime),
-				processingTime, pauseTime, minRecordId, maxRecordId, total, processed);
-	}
-
-	@JsonIgnore
-	public boolean isFinished() {
-		return status != null && EtlOperationStatus.valueOf(status).finished();
-	}
-
 	private static Date toDate(Long time) {
 		return time != null ? new Date(time) : null;
-	}
-
-	public String getStatus() {
-		return status;
-	}
-
-	public void setStatus(String status) {
-		this.status = status;
-	}
-
-	public long getMinRecordId() {
-		return minRecordId;
-	}
-
-	public void setMinRecordId(long minRecordId) {
-		this.minRecordId = minRecordId;
-	}
-
-	public long getMaxRecordId() {
-		return maxRecordId;
-	}
-
-	public void setMaxRecordId(long maxRecordId) {
-		this.maxRecordId = maxRecordId;
-	}
-
-	public int getTotal() {
-		return total;
-	}
-
-	public void setTotal(int total) {
-		this.total = total;
-	}
-
-	public int getProcessed() {
-		return processed;
-	}
-
-	public void setProcessed(int processed) {
-		this.processed = processed;
-	}
-
-	public double getProcessingTime() {
-		return processingTime;
-	}
-
-	public void setProcessingTime(double processingTime) {
-		this.processingTime = processingTime;
-	}
-
-	public double getPauseTime() {
-		return pauseTime;
-	}
-
-	public void setPauseTime(double pauseTime) {
-		this.pauseTime = pauseTime;
-	}
-
-	public Long getStartTime() {
-		return startTime;
-	}
-
-	public void setStartTime(Long startTime) {
-		this.startTime = startTime;
-	}
-
-	public Long getFinishTime() {
-		return finishTime;
-	}
-
-	public void setFinishTime(Long finishTime) {
-		this.finishTime = finishTime;
 	}
 }

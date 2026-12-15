@@ -28,13 +28,23 @@ import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
  * flow.
  */
 public interface EtlAdditionalDataSource extends EtlDataSource, ConditionalEtlElement {
-	default ActionOnEtlIssue onMultipleSrcObjectsFound() {
-		return ActionOnEtlIssue.ABORT_PROCESS;
-	}
-
 	PrimaryDataSourceConfiguration getRelatedPrimaryDataSource();
 
 	void setRelatedPrimaryDataSource(PrimaryDataSourceConfiguration primaryDataSource);
+
+	/**
+	 * Indicates whether this data source is mandatory.
+	 * <p>
+	 * If this data source is marked as required and no data is returned, the main
+	 * destination record will be skipped (i.e., not written to the destination).
+	 *
+	 * @return {@code true} if the data source is required; {@code false} otherwise
+	 */
+	Boolean isRequired();
+
+	default ActionOnEtlIssue onMultipleSrcObjectsFound() {
+		return ActionOnEtlIssue.ABORT_PROCESS;
+	}
 
 	/**
 	 * Loads related source object based on the current data source configuration.
@@ -52,16 +62,6 @@ public interface EtlAdditionalDataSource extends EtlDataSource, ConditionalEtlEl
 			EtlDatabaseObject dstObject, List<EtlDatabaseObject> avaliableSrcObjects, ConnectorRecordReader<?> reader)
 			throws DBException;
 
-	/**
-	 * Indicates whether this data source is mandatory.
-	 * <p>
-	 * If this data source is marked as required and no data is returned, the main
-	 * destination record will be skipped (i.e., not written to the destination).
-	 *
-	 * @return {@code true} if the data source is required; {@code false} otherwise
-	 */
-	Boolean isRequired();
-
 	@Override
 	default Map<String, Object> retrieveAllAvailableTemplateParameters() {
 		Map<String, Object> allParameters = new HashMap<>();
@@ -69,20 +69,22 @@ public interface EtlAdditionalDataSource extends EtlDataSource, ConditionalEtlEl
 		// 1. Parameters inherited from the parent source configuration
 		Map<String, Object> parentParameters = this.getRelatedPrimaryDataSource()
 				.retrieveAllAvailableTemplateParameters();
+		Map<String, Object> ownParameters;
+		EtlConfiguration etlConfiguration;
 
 		if (parentParameters != null && !parentParameters.isEmpty()) {
 			allParameters.putAll(parentParameters);
 		}
 
 		// 2. Parameters defined by this additional data source
-		Map<String, Object> ownParameters = EtlDataSource.super.retrieveAllAvailableTemplateParameters();
+		ownParameters = EtlDataSource.super.retrieveAllAvailableTemplateParameters();
 
 		if (ownParameters != null && !ownParameters.isEmpty()) {
 			allParameters.putAll(ownParameters);
 		}
 
 		// 3. Global ETL parameters defined in EtlConfiguration
-		EtlConfiguration etlConfiguration = this.getRelatedPrimaryDataSource().getRelatedEtlConf();
+		etlConfiguration = this.getRelatedPrimaryDataSource().getRelatedEtlConf();
 
 		if (etlConfiguration != null && etlConfiguration.getParams() != null
 				&& !etlConfiguration.getParams().isEmpty()) {

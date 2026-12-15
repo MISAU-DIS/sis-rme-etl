@@ -17,19 +17,22 @@ public class SingleThreadProcessingStrategy implements EngineProcessingStrategy 
 
 		for (IntervalExtremeRecord interval : intervals) {
 
+			TaskProcessor<T> processor;
+			boolean persistWork;
+			ConnectorRecordWritersAggregator writers;
+			ConnectorRecordReadersAggregator readers;
+
 			if (engine.stopRequested() || engine.isStopped()) {
 				engine.logWarn("Aborting engine as stop requested!", 10, true);
 				return;
 			}
 
-			TaskProcessor<T> processor = engine.initTaskProcessor(interval, false, engine.getEngineId());
+			processor = engine.initTaskProcessor(interval, false, engine.getEngineId());
 
-			boolean persistWork = !engine.getRelatedEtlConf().hasTestingItem();
+			persistWork = !engine.getRelatedEtlConf().hasTestingItem();
 
-			ConnectorRecordWritersAggregator writers = engine.getEtlItemConfiguration()
-					.createDestinationWriters(engine);
-			ConnectorRecordReadersAggregator readers = engine.getEtlItemConfiguration()
-					.createSourceReaders(engine.getSearchParams(), engine, writers);
+			writers = engine.getEtlItemConfiguration().createDestinationWriters(engine);
+			readers = engine.getEtlItemConfiguration().createSourceReaders(engine.getSearchParams(), engine, writers);
 
 			try {
 				engine.performExtractTransformationAndLoading(processor, true, persistWork, readers, writers);

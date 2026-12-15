@@ -18,15 +18,25 @@ public interface VO {
 
 	public static final CommonUtilities utils = CommonUtilities.getInstance();
 
-	void load(ResultSet rs) throws SQLException;
-
-	String generateTableName();
-
 	boolean isExcluded();
 
 	void setExcluded(boolean excluded);
 
 	List<Field> getFields();
+
+	@JsonIgnore
+	default List<String> getFieldValuesAsString() {
+		return this.getFieldValuesAsString(null);
+	}
+
+	@JsonIgnore
+	default List<Object> getFieldValues() {
+		return this.getFieldValues(null);
+	}
+
+	void load(ResultSet rs) throws SQLException;
+
+	String generateTableName();
 
 	/**
 	 * Return a value of given field
@@ -51,7 +61,8 @@ public interface VO {
 
 		SimpleDateFormat sdf = new SimpleDateFormat("MM/dd/yyyy HH:mm:ss");
 
-		for (Object o : getFieldValues(fieldsNames)) {
+		for (Object o : this.getFieldValues(fieldsNames)) {
+
 			if (o == null) {
 				fieldValues.add("");
 			} else if (o instanceof Date) {
@@ -65,35 +76,28 @@ public interface VO {
 	}
 
 	@JsonIgnore
-	default List<String> getFieldValuesAsString() {
-		return getFieldValuesAsString(null);
-	}
-
-	@JsonIgnore
 	default List<Object> getFieldValues(List<String> excludedFields) {
-		List<Object> fieldsValues = new ArrayList<>(getFields().size());
+		List<Object> fieldsValues = new ArrayList<>(this.getFields().size());
 
 		for (Field field : this.getFields()) {
+			String fieldNameInSnakeCase;
+			String fieldNameInCameCase;
+
 			if (excludedFields != null && utils.containsAll(excludedFields, field.getName())) {
 				continue;
 			}
 
-			String fieldNameInSnakeCase = utils.parsetoSnakeCase(field.getName());
-			String fieldNameInCameCase = utils.parseToCamelCase(field.getName());
+			fieldNameInSnakeCase = utils.parsetoSnakeCase(field.getName());
+			fieldNameInCameCase = utils.parseToCamelCase(field.getName());
 
 			try {
-				fieldsValues.add(getFieldValue(fieldNameInSnakeCase));
+				fieldsValues.add(this.getFieldValue(fieldNameInSnakeCase));
 			} catch (ForbiddenOperationException e) {
-				fieldsValues.add(getFieldValue(fieldNameInCameCase));
+				fieldsValues.add(this.getFieldValue(fieldNameInCameCase));
 			}
 		}
 
 		return fieldsValues;
-	}
-
-	@JsonIgnore
-	default List<Object> getFieldValues() {
-		return getFieldValues(null);
 	}
 
 }

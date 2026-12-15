@@ -8,32 +8,32 @@ import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
 public class QuickLoadLimits extends ThreadRecordIntervalsManager<EtlDatabaseObject> {
-	
+
 	private DBQuickLoadSearchParams searchParams;
-	
+
 	public QuickLoadLimits() {
 	}
-	
+
+	@JsonIgnore
+	public DBQuickLoadSearchParams getRelatedSearchParams() {
+		return this.searchParams;
+	}
+
+	public void setRelatedSearchParams(DBQuickLoadSearchParams searchParams) {
+		this.searchParams = searchParams;
+	}
+
 	@Override
 	public boolean canGoNext() {
+
 		try {
-			return searchParams.countNotProcessedRecords(getEngine().getController(), null) > 0;
-		}
-		catch (DBException e) {
+			return this.searchParams.countNotProcessedRecords(super.getEngine().getController(), null) > 0;
+		} catch (DBException e) {
 			throw new RuntimeException(e);
 		}
 	}
-	
+
 	@Override
 	public synchronized void moveNext() {
-	}
-	
-	@JsonIgnore
-	public DBQuickLoadSearchParams getRelatedSearchParams() {
-		return searchParams;
-	}
-	
-	public void setRelatedSearchParams(DBQuickLoadSearchParams searchParams) {
-		this.searchParams = searchParams;
 	}
 }

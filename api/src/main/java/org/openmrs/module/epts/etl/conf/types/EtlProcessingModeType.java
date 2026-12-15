@@ -2,10 +2,8 @@ package org.openmrs.module.epts.etl.conf.types;
 
 public enum EtlProcessingModeType {
 	// @formatter:off
-
 	SERIAL,
 	PARALLEL;
-
 	// @formatter:on
 
 	public boolean isSerial() {

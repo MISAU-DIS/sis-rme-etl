@@ -22,8 +22,8 @@ class ConnectorRecordReadersAggregatorTest {
 
 	@Test
 	void shouldResolveReadersByConfigurationIdentity() {
-		ConnectorResource primaryResource = resource("patient");
-		ConnectorResource additionalResource = resource("person");
+		ConnectorResource primaryResource = this.resource("patient");
+		ConnectorResource additionalResource = this.resource("person");
 		JdbcTablePrimaryDataSourceConfiguration primary = new JdbcTablePrimaryDataSourceConfiguration();
 		TransformableDataSource additional = new TransformableDataSource();
 		Object primaryNativeState = new Object();
@@ -35,9 +35,11 @@ class ConnectorRecordReadersAggregatorTest {
 				additionalResource, additionalNativeState);
 
 		Map<ConnectorResource, ConnectorRecordReader<? extends EtlDatabaseObject>> readers = new IdentityHashMap<>();
+		Map<EtlDataSource, ConnectorResource> resources;
+
 		readers.put(primaryResource, primaryReader);
 		readers.put(additionalResource, additionalReader);
-		Map<EtlDataSource, ConnectorResource> resources = new IdentityHashMap<>();
+		resources = new IdentityHashMap<>();
 		resources.put(primary, primaryResource);
 		resources.put(additional, additionalResource);
 
@@ -55,15 +57,16 @@ class ConnectorRecordReadersAggregatorTest {
 
 	@Test
 	void shouldReturnEachNativeStateOnlyOnceByIdentity() {
-		ConnectorResource first = resource("first");
-		ConnectorResource second = resource("second");
+		ConnectorResource first = this.resource("first");
+		ConnectorResource second = this.resource("second");
 		Object sharedNativeState = new Object();
 		Map<ConnectorResource, ConnectorRecordReader<? extends EtlDatabaseObject>> readers = new IdentityHashMap<>();
+		ConnectorRecordReadersAggregator scope;
+
 		readers.put(first, new ResourceBoundConnectorRecordReader<>(first, sharedNativeState));
 		readers.put(second, new ResourceBoundConnectorRecordReader<>(second, sharedNativeState));
 
-		ConnectorRecordReadersAggregator scope = new ConnectorRecordReadersAggregator(null, readers,
-				Collections.emptyMap());
+		scope = new ConnectorRecordReadersAggregator(null, readers, Collections.emptyMap());
 
 		assertEquals(1, scope.unwrapAll(Object.class).size());
 		assertSame(sharedNativeState, scope.unwrapAll(Object.class).get(0));

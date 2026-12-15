@@ -18,6 +18,7 @@ import org.openmrs.module.epts.etl.conf.destination.EtlDestinationConfiguration;
 import org.openmrs.module.epts.etl.exceptions.EtlExceptionImpl;
 import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
 import org.openmrs.module.epts.etl.exceptions.MissingFieldException;
+import org.openmrs.module.epts.etl.model.DefaultObjectGenerationContext;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
 import org.openmrs.module.epts.etl.model.Field;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
@@ -31,6 +32,34 @@ public class GenericDatabaseObject extends AbstractDatabaseObject {
 	private List<Field> fields;
 
 	public GenericDatabaseObject() {
+	}
+
+	public GenericDatabaseObject(EtlObjectConfiguration relatedConfiguration) {
+		this.setRelatedConfiguration(relatedConfiguration);
+	}
+
+	@Override
+	@JsonIgnore
+	public EtlObjectConfiguration getRelatedConfiguration() {
+		return this.relatedConfiguration;
+	}
+
+	@Override
+	public void setRelatedConfiguration(EtlObjectConfiguration tableConfiguration) {
+		TableConfiguration tabConf;
+
+		this.relatedConfiguration = tableConfiguration;
+
+		this.fields = this.getRelatedConfiguration().cloneFields(this);
+
+		tabConf = this.physicalTableConfiguration();
+
+		if (tabConf != null) {
+
+			if (tabConf.getSharePkWith() != null) {
+				this.setSharedPkObj(new GenericDatabaseObject(tabConf.getSharedKeyRefInfo(null)));
+			}
+		}
 	}
 
 	@Override
@@ -54,8 +83,36 @@ public class GenericDatabaseObject extends AbstractDatabaseObject {
 		return super.getUuid();
 	}
 
-	public GenericDatabaseObject(EtlObjectConfiguration relatedConfiguration) {
-		setRelatedConfiguration(relatedConfiguration);
+	@Override
+	@JsonIgnore
+	public String getObjectName() {
+		return this.generateTableName();
+	}
+
+	@Override
+	public void setParentToNull(ParentTableImpl refInfo) {
+
+		for (RefMapping map : refInfo.getRefMapping()) {
+			this.setFieldValue(map.getChildFieldName(), null);
+		}
+	}
+
+	@Override
+	@JsonIgnore
+	public Date getDateChanged() {
+		return super.getDateChanged();
+	}
+
+	@Override
+	@JsonIgnore
+	public Date getDateCreated() {
+		return super.getDateCreated();
+	}
+
+	@Override
+	@JsonIgnore
+	public Date getDateVoided() {
+		return super.getDateVoided();
 	}
 
 	@Override
@@ -72,7 +129,7 @@ public class GenericDatabaseObject extends AbstractDatabaseObject {
 				return utilities.getFieldValueOnFieldList(utilities.parseList(this.fields, Field.class),
 						fieldNameInCameCase);
 			} catch (ForbiddenOperationException e1) {
-				TableConfiguration tableConfiguration = physicalTableConfiguration();
+				TableConfiguration tableConfiguration = this.physicalTableConfiguration();
 
 				if (tableConfiguration != null) {
 
@@ -94,18 +151,21 @@ public class GenericDatabaseObject extends AbstractDatabaseObject {
 
 	private boolean applyKnownDefaultValue(Field field) {
 
+		String fieldName;
+		Object defaultValue;
+
 		if (field == null || field.getName() == null) {
 			return false;
 		}
 
-		String fieldName = field.getName().toLowerCase();
+		fieldName = field.getName().toLowerCase();
 
 		if (!this.getRelatedConfiguration().getRelatedEtlConf().hasDefaultFieldsValues()
-				|| !getRelatedConfiguration().getRelatedEtlConf().getDefaultFieldValues().containsKey(fieldName)) {
+				|| !this.getRelatedConfiguration().getRelatedEtlConf().getDefaultFieldValues().containsKey(fieldName)) {
 			return false;
 		}
 
-		Object defaultValue = getRelatedConfiguration().getRelatedEtlConf().getDefaultFieldValues().get(fieldName);
+		defaultValue = this.getRelatedConfiguration().getRelatedEtlConf().getDefaultFieldValues().get(fieldName);
 
 		field.setValue(utilities.parseValue(defaultValue, field.getTypeClass()));
 
@@ -115,23 +175,25 @@ public class GenericDatabaseObject extends AbstractDatabaseObject {
 	@Override
 	public void loadWithDefaultValues(Connection srcConn, Connection dstConn) throws DBException {
 
+		TableConfiguration conf;
+
 		if (this.relatedConfiguration == null) {
 			throw new ForbiddenOperationException("The relatedConfiguration is not set");
 		}
 
-		TableConfiguration conf = physicalTableConfiguration();
+		conf = this.physicalTableConfiguration();
 
 		for (Field f : this.fields) {
 
 			ParentTable parent = conf == null ? null : conf.getFieldIsRelatedParent(f);
 
 			if (parent != null) {
-				loadDefaultParentValue(conf, parent, srcConn, dstConn);
+				this.loadDefaultParentValue(conf, parent, srcConn, dstConn);
 
 				continue;
 			}
 
-			if (applyKnownDefaultValue(f)) {
+			if (this.applyKnownDefaultValue(f)) {
 				continue;
 			}
 
@@ -149,6 +211,7 @@ public class GenericDatabaseObject extends AbstractDatabaseObject {
 		EtlDatabaseObject defaultParent = null;
 
 		try {
+
 			if (!parent.hasAlias()) {
 				parent.tryToGenerateTableAlias(conf.getRelatedEtlConf());
 			}
@@ -164,35 +227,20 @@ public class GenericDatabaseObject extends AbstractDatabaseObject {
 		}
 
 		if (defaultParent == null) {
-			defaultParent = generateDefaultParent(conf, parent, srcConn, dstConn);
+
+			if (DefaultObjectGenerationContext.tryToDeferRecursiveParent(this, parent)) {
+				return;
+			}
+
+			defaultParent = parent.generateAndSaveDefaultObject(srcConn, dstConn);
 		}
 
 		this.changeParentValue(parent, defaultParent);
 	}
 
-	private EtlDatabaseObject generateDefaultParent(TableConfiguration conf, ParentTable parent, Connection srcConn,
-			Connection dstConn) throws DBException {
-
-		try {
-			EtlDatabaseObject defaultParent = conf.getEtlRecordClass().getDeclaredConstructor().newInstance();
-
-			defaultParent.setRelatedConfiguration(parent);
-
-			if (defaultParent.checkIfAllRelationshipCanBeresolved(conf, dstConn)) {
-				return parent.generateAndSaveDefaultObject(srcConn, dstConn);
-			}
-
-			throw new ForbiddenOperationException("There are recursive relationships between " + conf.getTableName()
-					+ " and " + parent.getTableName() + " which cannot be automatically resolved. "
-					+ "Please manually create default dstRecord for one of these tables using id '-1'.");
-
-		} catch (ReflectiveOperationException e) {
-			throw new EtlExceptionImpl(e);
-		}
-	}
-
 	@Override
 	public void setFieldValue(String fieldName, Object value) {
+
 		try {
 			super.setFieldValue(fieldName, value);
 		} catch (ForbiddenOperationException e) {
@@ -211,28 +259,6 @@ public class GenericDatabaseObject extends AbstractDatabaseObject {
 	}
 
 	@Override
-	public void setRelatedConfiguration(EtlObjectConfiguration tableConfiguration) {
-		this.relatedConfiguration = tableConfiguration;
-
-		this.fields = this.getRelatedConfiguration().cloneFields(this);
-
-		TableConfiguration tabConf = physicalTableConfiguration();
-
-		if (tabConf != null) {
-
-			if (tabConf.getSharePkWith() != null) {
-				this.setSharedPkObj(new GenericDatabaseObject(tabConf.getSharedKeyRefInfo(null)));
-			}
-		}
-	}
-
-	@Override
-	@JsonIgnore
-	public EtlObjectConfiguration getRelatedConfiguration() {
-		return this.relatedConfiguration;
-	}
-
-	@Override
 	public void load(ResultSet rs) throws SQLException {
 
 		super.load(rs);
@@ -244,11 +270,10 @@ public class GenericDatabaseObject extends AbstractDatabaseObject {
 		for (Field field : this.fields) {
 
 			try {
-				TableConfiguration tableConfiguration = physicalTableConfiguration();
+				TableConfiguration tableConfiguration = this.physicalTableConfiguration();
 
 				if (tableConfiguration != null) {
-					field.setValue(retrieveFieldValue(
-							field.generateAliasedColumn(tableConfiguration),
+					field.setValue(retrieveFieldValue(field.generateAliasedColumn(tableConfiguration),
 							field.getDataType(), rs));
 				} else {
 					field.setValue(retrieveFieldValue(field.getName(), field.getDataType(), rs));
@@ -259,6 +284,7 @@ public class GenericDatabaseObject extends AbstractDatabaseObject {
 			try {
 				super.setFieldValue(field.getNameAsClassAtt(), field.getValue());
 			} catch (IllegalArgumentException e) {
+
 				// ignore if field is objectId as there is name clash with super.objectId
 				if (!field.getNameAsClassAtt().equals("objectId")) {
 					throw e;
@@ -275,13 +301,14 @@ public class GenericDatabaseObject extends AbstractDatabaseObject {
 
 		this.loadObjectIdData(this.getRelatedConfiguration());
 
-		loadedFromDb = true;
+		super.loadedFromDb = true;
 	}
 
 	@Override
 	@JsonIgnore
 	public Object[] getInsertParamsWithoutObjectId() {
-		TableConfiguration tableConfiguration = physicalTableConfiguration();
+		TableConfiguration tableConfiguration = this.physicalTableConfiguration();
+
 		if (tableConfiguration != null) {
 			return tableConfiguration.generateInsertParamsWithoutObjectId(this);
 		}
@@ -292,7 +319,8 @@ public class GenericDatabaseObject extends AbstractDatabaseObject {
 	@Override
 	@JsonIgnore
 	public String getInsertSQLWithoutObjectId() {
-		TableConfiguration tableConfiguration = physicalTableConfiguration();
+		TableConfiguration tableConfiguration = this.physicalTableConfiguration();
+
 		if (tableConfiguration != null) {
 			return tableConfiguration.getInsertSQLWithoutObjectId();
 		}
@@ -303,7 +331,8 @@ public class GenericDatabaseObject extends AbstractDatabaseObject {
 	@Override
 	@JsonIgnore
 	public Object[] getInsertParamsWithObjectId() {
-		TableConfiguration tableConfiguration = physicalTableConfiguration();
+		TableConfiguration tableConfiguration = this.physicalTableConfiguration();
+
 		if (tableConfiguration != null) {
 			return tableConfiguration.generateInsertParamsWithObjectId(this);
 		}
@@ -314,7 +343,8 @@ public class GenericDatabaseObject extends AbstractDatabaseObject {
 	@Override
 	@JsonIgnore
 	public String getInsertSQLWithObjectId() {
-		TableConfiguration tableConfiguration = physicalTableConfiguration();
+		TableConfiguration tableConfiguration = this.physicalTableConfiguration();
+
 		if (tableConfiguration != null) {
 			return tableConfiguration.getInsertSQLWithObjectId();
 		}
@@ -325,7 +355,8 @@ public class GenericDatabaseObject extends AbstractDatabaseObject {
 	@Override
 	@JsonIgnore
 	public String getUpdateSQL() {
-		TableConfiguration tableConfiguration = physicalTableConfiguration();
+		TableConfiguration tableConfiguration = this.physicalTableConfiguration();
+
 		if (tableConfiguration != null) {
 			return tableConfiguration.getUpdateSql();
 		}
@@ -336,7 +367,8 @@ public class GenericDatabaseObject extends AbstractDatabaseObject {
 	@Override
 	@JsonIgnore
 	public Object[] getUpdateParams() {
-		TableConfiguration tableConfiguration = physicalTableConfiguration();
+		TableConfiguration tableConfiguration = this.physicalTableConfiguration();
+
 		if (tableConfiguration != null) {
 			return tableConfiguration.generateUpdateParams(this);
 		}
@@ -347,7 +379,8 @@ public class GenericDatabaseObject extends AbstractDatabaseObject {
 	@Override
 	@JsonIgnore
 	public String generateInsertValuesWithoutObjectId() {
-		TableConfiguration tableConfiguration = physicalTableConfiguration();
+		TableConfiguration tableConfiguration = this.physicalTableConfiguration();
+
 		if (tableConfiguration != null) {
 			return tableConfiguration.generateInsertValuesWithoutObjectId(this);
 		}
@@ -358,7 +391,8 @@ public class GenericDatabaseObject extends AbstractDatabaseObject {
 	@Override
 	@JsonIgnore
 	public String generateInsertValuesWithObjectId() {
-		TableConfiguration tableConfiguration = physicalTableConfiguration();
+		TableConfiguration tableConfiguration = this.physicalTableConfiguration();
+
 		if (tableConfiguration != null) {
 			return tableConfiguration.generateInsertValuesWithObjectId(this);
 		}
@@ -368,7 +402,8 @@ public class GenericDatabaseObject extends AbstractDatabaseObject {
 
 	@Override
 	public void setInsertSQLQuestionMarksWithObjectId(String insertQuestionMarks) {
-		TableConfiguration tableConfiguration = physicalTableConfiguration();
+		TableConfiguration tableConfiguration = this.physicalTableConfiguration();
+
 		if (tableConfiguration != null) {
 			tableConfiguration.setInsertSQLQuestionMarksWithObjectId(insertQuestionMarks);
 		}
@@ -377,7 +412,8 @@ public class GenericDatabaseObject extends AbstractDatabaseObject {
 	@Override
 	@JsonIgnore
 	public String getInsertSQLQuestionMarksWithObjectId() {
-		TableConfiguration tableConfiguration = physicalTableConfiguration();
+		TableConfiguration tableConfiguration = this.physicalTableConfiguration();
+
 		if (tableConfiguration != null) {
 			return tableConfiguration.getInsertSQLQuestionMarksWithObjectId();
 		}
@@ -387,7 +423,8 @@ public class GenericDatabaseObject extends AbstractDatabaseObject {
 
 	@Override
 	public void setInsertSQLQuestionMarksWithoutObjectId(String insertQuestionMarks) {
-		TableConfiguration tableConfiguration = physicalTableConfiguration();
+		TableConfiguration tableConfiguration = this.physicalTableConfiguration();
+
 		if (tableConfiguration != null) {
 			tableConfiguration.setInsertSQLQuestionMarksWithoutObjectId(insertQuestionMarks);
 		}
@@ -396,7 +433,8 @@ public class GenericDatabaseObject extends AbstractDatabaseObject {
 	@Override
 	@JsonIgnore
 	public String getInsertSQLQuestionMarksWithoutObjectId() {
-		TableConfiguration tableConfiguration = physicalTableConfiguration();
+		TableConfiguration tableConfiguration = this.physicalTableConfiguration();
+
 		if (tableConfiguration != null) {
 			return tableConfiguration.getInsertSQLQuestionMarksWithoutObjectId();
 		}
@@ -407,7 +445,8 @@ public class GenericDatabaseObject extends AbstractDatabaseObject {
 	@Override
 	@JsonIgnore
 	public String generateFullFilledUpdateSql() {
-		TableConfiguration tableConfiguration = physicalTableConfiguration();
+		TableConfiguration tableConfiguration = this.physicalTableConfiguration();
+
 		if (tableConfiguration != null) {
 			return tableConfiguration.generateFullFilledUpdateSql(this);
 		}
@@ -418,10 +457,14 @@ public class GenericDatabaseObject extends AbstractDatabaseObject {
 	@Override
 	@JsonIgnore
 	public boolean hasParents() {
+
 		if (utilities.listHasElement(this.relatedConfiguration.getParentRefInfo())) {
+
 			for (ParentTable refInfo : this.relatedConfiguration.getParentRefInfo()) {
+
 				for (RefMapping map : refInfo.getRefMapping()) {
-					if (getFieldValue(map.getChildFieldName()) != null) {
+
+					if (this.getFieldValue(map.getChildFieldName()) != null) {
 						return true;
 					}
 				}
@@ -433,12 +476,13 @@ public class GenericDatabaseObject extends AbstractDatabaseObject {
 
 	@Override
 	public Object getParentValue(String parentFieldName) {
-		return getFieldValue(parentFieldName);
+		return this.getFieldValue(parentFieldName);
 	}
 
 	@Override
 	@JsonIgnore
 	public String generateTableName() {
+
 		if (this.relatedConfiguration == null) {
 			throw new ForbiddenOperationException("The relatedConfiguration  is not set for dstRecord [" + this + "]");
 		}
@@ -447,50 +491,14 @@ public class GenericDatabaseObject extends AbstractDatabaseObject {
 	}
 
 	@Override
-	@JsonIgnore
-	public String getObjectName() {
-		return generateTableName();
-	}
-
-	public static GenericDatabaseObject fastCreate(EtlStageRecordVO syncImportInfo, TableConfiguration tableConf) {
-		GenericDatabaseObject obj = new GenericDatabaseObject();
-
-		obj.setRelatedConfiguration(tableConf);
-
-		obj.setObjectId(Oid.fastCreate("", syncImportInfo.getRecordOriginId()));
-
-		return obj;
-	}
-
-	public static GenericDatabaseObject fastCreate(String tableName, List<Field> fields, EtlConfiguration etlConf) {
-		TableConfiguration tabConf = new GenericTableConfiguration(tableName);
-
-		tabConf.tryToGenerateTableAlias(etlConf);
-
-		tabConf.setFields(Field.cloneFields(fields, null));
-
-		GenericDatabaseObject obj = new GenericDatabaseObject(tabConf);
-
-		obj.setFields(fields);
-		obj.setRelatedConfiguration(tabConf);
-
-		return obj;
-	}
-
-	@Override
-	public void setParentToNull(ParentTableImpl refInfo) {
-		for (RefMapping map : refInfo.getRefMapping()) {
-			setFieldValue(map.getChildFieldName(), null);
-		}
-	}
-
-	@Override
 	public void changeParentValue(ParentTable refInfo, EtlDatabaseObject newParent) {
+
 		for (RefMapping map : refInfo.getRefMapping()) {
 			String parentFieldName = map.getParentFieldName();
 			String childFieldName = map.getChildFieldName();
 
 			Object parentValue = newParent.getFieldValue(parentFieldName);
+
 			this.setFieldValue(childFieldName, parentValue);
 		}
 
@@ -499,26 +507,32 @@ public class GenericDatabaseObject extends AbstractDatabaseObject {
 	@Override
 	public void copyFrom(EtlDatabaseObject copyFrom) {
 
+		TableConfiguration tableConfiguration;
+
 		if (copyFrom == null) {
 			throw new ForbiddenOperationException("You cannot copy from empty record!!!");
 		}
 
-		if (!hasRelatedConfiguration())
+		if (!this.hasRelatedConfiguration()) {
 			throw new ForbiddenOperationException("The relatedConfiguration  is not set for dstRecord [" + this + "]");
+		}
 
-		if (!getRelatedConfiguration().isFullLoaded())
+		if (!this.getRelatedConfiguration().isFullLoaded()) {
 			throw new ForbiddenOperationException("The relatedConfiguration  is not full loaded");
+		}
 
-		TableConfiguration tableConfiguration = physicalTableConfiguration();
+		tableConfiguration = this.physicalTableConfiguration();
 
 		for (Field f : this.fields) {
-			if (isIgnorableField(f, tableConfiguration)) {
+
+			if (this.isIgnorableField(f, tableConfiguration)) {
 				continue;
 			}
 
 			try {
 				f.setValue(copyFrom.getFieldValue(f.getName()));
 			} catch (ForbiddenOperationException e) {
+
 				try {
 					f.setValue(copyFrom.getFieldValue(f.getNameAsClassAtt()));
 				} catch (ForbiddenOperationException e1) {
@@ -527,7 +541,7 @@ public class GenericDatabaseObject extends AbstractDatabaseObject {
 			}
 		}
 
-		this.loadUniqueKeyValues(getRelatedConfiguration());
+		this.loadUniqueKeyValues(this.getRelatedConfiguration());
 
 		if (this.hasSharedPkObj()) {
 			this.getSharedPkObj().copyFrom(copyFrom.getSharedPkObj());
@@ -536,13 +550,13 @@ public class GenericDatabaseObject extends AbstractDatabaseObject {
 	}
 
 	private TableConfiguration physicalTableConfiguration() {
-		return relatedConfiguration != null ? relatedConfiguration.retrieveRelatedTableConf() : null;
+		return this.relatedConfiguration != null ? this.relatedConfiguration.retrieveRelatedTableConf() : null;
 	}
 
 	private boolean isIgnorableField(Field field, TableConfiguration tableConfiguration) {
 
-		if (relatedConfiguration instanceof EtlDestinationConfiguration) {
-			return ((EtlDestinationConfiguration) relatedConfiguration).isIgnorableField(field);
+		if (this.relatedConfiguration instanceof EtlDestinationConfiguration) {
+			return ((EtlDestinationConfiguration) this.relatedConfiguration).isIgnorableField(field);
 		}
 
 		return tableConfiguration != null && tableConfiguration.isIgnorableField(field);
@@ -550,13 +564,15 @@ public class GenericDatabaseObject extends AbstractDatabaseObject {
 
 	@Override
 	public List<Field> generateFields() {
+
 		if (this.relatedConfiguration == null) {
 			throw new ForbiddenOperationException("The relatedConfiguration  is not set");
 		}
 
-		if (fields == null)
+		if (this.fields == null) {
 			throw new ForbiddenOperationException(
 					"Unkown object state, the field should not be empty as the relatedConfiguration is not empty");
+		}
 
 		return this.fields;
 	}
@@ -572,30 +588,6 @@ public class GenericDatabaseObject extends AbstractDatabaseObject {
 	}
 
 	@Override
-	@JsonIgnore
-	public Date getDateChanged() {
-		return super.getDateChanged();
-	}
-
-	@Override
-	@JsonIgnore
-	public Date getDateCreated() {
-		return super.getDateCreated();
-	}
-
-	@Override
-	@JsonIgnore
-	public Date getDateVoided() {
-		return super.getDateVoided();
-	}
-
-	public static List<EtlDatabaseObject> createDefaultObjectListUsingConfParams(EtlConfiguration etlConf) {
-		GenericDatabaseObject g = new GenericDatabaseObject();
-
-		return utilities.parseToList(g);
-	}
-
-	@Override
 	public EtlDatabaseObject createACopy() {
 		GenericDatabaseObject copy = new GenericDatabaseObject(this.relatedConfiguration);
 
@@ -606,5 +598,37 @@ public class GenericDatabaseObject extends AbstractDatabaseObject {
 		copy.copyFrom(this);
 
 		return copy;
+	}
+
+	public static GenericDatabaseObject fastCreate(EtlStageRecordVO syncImportInfo, TableConfiguration tableConf) {
+		GenericDatabaseObject obj = new GenericDatabaseObject();
+
+		obj.setRelatedConfiguration(tableConf);
+
+		obj.setObjectId(Oid.fastCreate("", syncImportInfo.getRecordOriginId()));
+
+		return obj;
+	}
+
+	public static GenericDatabaseObject fastCreate(String tableName, List<Field> fields, EtlConfiguration etlConf) {
+		TableConfiguration tabConf = new GenericTableConfiguration(tableName);
+		GenericDatabaseObject obj;
+
+		tabConf.tryToGenerateTableAlias(etlConf);
+
+		tabConf.setFields(Field.cloneFields(fields, null));
+
+		obj = new GenericDatabaseObject(tabConf);
+
+		obj.setFields(fields);
+		obj.setRelatedConfiguration(tabConf);
+
+		return obj;
+	}
+
+	public static List<EtlDatabaseObject> createDefaultObjectListUsingConfParams(EtlConfiguration etlConf) {
+		GenericDatabaseObject g = new GenericDatabaseObject();
+
+		return utilities.parseToList(g);
 	}
 }

@@ -13,13 +13,16 @@ class DatabaseModelGenerationContextTest {
 	@Test
 	void shouldResolveModelIdentityWithoutAConnectionInfo() {
 		DataModelConfiguration dataModel = new DataModelConfiguration();
+		DatabaseModelGenerationContext source;
+		DatabaseModelGenerationContext destination;
+
 		dataModel.setSrcDataModelId("openmrs_2_6_sesp");
 		dataModel.setSrcPojoPackageName("openmrs_2_6.sesp");
 		dataModel.setDstDataModelId("openmrs_2_6_sisrme");
 		dataModel.setDstPojoPackageName("openmrs_2_6.sisrme");
 
-		DatabaseModelGenerationContext source = DatabaseModelGenerationContext.source(dataModel, null);
-		DatabaseModelGenerationContext destination = DatabaseModelGenerationContext.destination(dataModel, null);
+		source = DatabaseModelGenerationContext.source(dataModel, null);
+		destination = DatabaseModelGenerationContext.destination(dataModel, null);
 
 		assertEquals(Side.SRC, source.getSide());
 		assertEquals("openmrs_2_6_sesp", source.getDataModelId());
@@ -32,11 +35,13 @@ class DatabaseModelGenerationContextTest {
 	@Test
 	void shouldResolveModelIdentityFromTheExplicitEtlSide() {
 		DataModelConfiguration dataModel = new DataModelConfiguration();
+		EtlConfiguration configuration;
+
 		dataModel.setSrcDataModelId("source-model");
 		dataModel.setSrcPojoPackageName("source.model");
 		dataModel.setDstDataModelId("destination-model");
 		dataModel.setDstPojoPackageName("destination.model");
-		EtlConfiguration configuration = new EtlConfiguration();
+		configuration = new EtlConfiguration();
 		configuration.setDataModel(dataModel);
 
 		assertEquals("source.model", configuration.getPojoPackage(EtlSide.SRC));

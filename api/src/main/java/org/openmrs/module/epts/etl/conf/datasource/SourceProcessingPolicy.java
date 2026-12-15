@@ -2,7 +2,9 @@ package org.openmrs.module.epts.etl.conf.datasource;
 
 import org.openmrs.module.epts.etl.conf.types.ActionOnEtlIssue;
 
-/** Policies that belong to source processing rather than to its physical form. */
+/**
+ * Policies that belong to source processing rather than to its physical form.
+ */
 public class SourceProcessingPolicy {
 
 	private Boolean limitToOneResult;
@@ -12,7 +14,7 @@ public class SourceProcessingPolicy {
 	private ActionOnEtlIssue missingRequiredObjectBehavior;
 
 	public Boolean getLimitToOneResult() {
-		return limitToOneResult;
+		return this.limitToOneResult;
 	}
 
 	public void setLimitToOneResult(Boolean limitToOneResult) {
@@ -20,7 +22,7 @@ public class SourceProcessingPolicy {
 	}
 
 	public Boolean getTrackProcessingState() {
-		return trackProcessingState;
+		return this.trackProcessingState;
 	}
 
 	public void setTrackProcessingState(Boolean trackProcessingState) {
@@ -28,7 +30,7 @@ public class SourceProcessingPolicy {
 	}
 
 	public ActionOnEtlIssue getMissingRequiredObjectBehavior() {
-		return missingRequiredObjectBehavior;
+		return this.missingRequiredObjectBehavior;
 	}
 
 	public void setMissingRequiredObjectBehavior(ActionOnEtlIssue missingRequiredObjectBehavior) {

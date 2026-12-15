@@ -19,7 +19,7 @@ public class DBUtilitiesAutoIncrementTest {
 	public void shouldSetTheNativeMySqlAutoIncrementValue() throws Exception {
 		List<String> statements = new ArrayList<>();
 
-		DBUtilities.setMySQLAutoIncrementValue("openmrs.person", 1000, mysqlConnection(statements));
+		DBUtilities.setMySQLAutoIncrementValue("openmrs.person", 1000, this.mysqlConnection(statements));
 
 		assertEquals(1, statements.size());
 		assertEquals("ALTER TABLE openmrs.person AUTO_INCREMENT = 1000", statements.get(0));
@@ -27,67 +27,90 @@ public class DBUtilitiesAutoIncrementTest {
 
 	@Test
 	public void shouldOnlyReportATableAsEmptyWhenNoRecordExists() throws Exception {
-		assertEquals(true, DBUtilities.isTableEmpty("openmrs.person", tableContentConnection(false)));
-		assertEquals(false, DBUtilities.isTableEmpty("openmrs.person", tableContentConnection(true)));
+		assertEquals(true, DBUtilities.isTableEmpty("openmrs.person", this.tableContentConnection(false)));
+		assertEquals(false, DBUtilities.isTableEmpty("openmrs.person", this.tableContentConnection(true)));
 	}
 
 	private Connection tableContentConnection(boolean hasRecord) {
-		ResultSet resultSet = (ResultSet) Proxy.newProxyInstance(getClass().getClassLoader(),
+		ResultSet resultSet = (ResultSet) Proxy.newProxyInstance(this.getClass().getClassLoader(),
 				new Class<?>[] { ResultSet.class }, (proxy, method, args) -> {
-					if ("next".equals(method.getName())) return hasRecord;
-					return defaultValue(method.getReturnType());
+
+					if ("next".equals(method.getName())) {
+						return hasRecord;
+					}
+					return this.defaultValue(method.getReturnType());
 				});
 
-		PreparedStatement statement = (PreparedStatement) Proxy.newProxyInstance(getClass().getClassLoader(),
+		PreparedStatement statement = (PreparedStatement) Proxy.newProxyInstance(this.getClass().getClassLoader(),
 				new Class<?>[] { PreparedStatement.class }, (proxy, method, args) -> {
-					if ("executeQuery".equals(method.getName())) return resultSet;
-					return defaultValue(method.getReturnType());
+
+					if ("executeQuery".equals(method.getName())) {
+						return resultSet;
+					}
+					return this.defaultValue(method.getReturnType());
 				});
 
-		return (Connection) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] { Connection.class },
-				(proxy, method, args) -> {
-					if ("prepareStatement".equals(method.getName())) return statement;
-					return defaultValue(method.getReturnType());
+		return (Connection) Proxy.newProxyInstance(this.getClass().getClassLoader(),
+				new Class<?>[] { Connection.class }, (proxy, method, args) -> {
+
+					if ("prepareStatement".equals(method.getName())) {
+						return statement;
+					}
+					return this.defaultValue(method.getReturnType());
 				});
 	}
 
 	private Connection mysqlConnection(List<String> statements) {
-		DatabaseMetaData metadata = (DatabaseMetaData) Proxy.newProxyInstance(getClass().getClassLoader(),
+		DatabaseMetaData metadata = (DatabaseMetaData) Proxy.newProxyInstance(this.getClass().getClassLoader(),
 				new Class<?>[] { DatabaseMetaData.class }, (proxy, method, args) -> {
+
 					if ("getDriverName".equals(method.getName())) {
 						return "MySQL Connector/J";
 					}
-					return defaultValue(method.getReturnType());
+					return this.defaultValue(method.getReturnType());
 				});
 
-		Statement statement = (Statement) Proxy.newProxyInstance(getClass().getClassLoader(),
+		Statement statement = (Statement) Proxy.newProxyInstance(this.getClass().getClassLoader(),
 				new Class<?>[] { Statement.class }, (proxy, method, args) -> {
+
 					if ("addBatch".equals(method.getName())) {
 						statements.add((String) args[0]);
 						return null;
 					}
+
 					if ("executeBatch".equals(method.getName())) {
 						return new int[statements.size()];
 					}
-					return defaultValue(method.getReturnType());
+					return this.defaultValue(method.getReturnType());
 				});
 
-		return (Connection) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] { Connection.class },
-				(proxy, method, args) -> {
+		return (Connection) Proxy.newProxyInstance(this.getClass().getClassLoader(),
+				new Class<?>[] { Connection.class }, (proxy, method, args) -> {
+
 					if ("getMetaData".equals(method.getName())) {
 						return metadata;
 					}
+
 					if ("createStatement".equals(method.getName())) {
 						return statement;
 					}
-					return defaultValue(method.getReturnType());
+					return this.defaultValue(method.getReturnType());
 				});
 	}
 
 	private Object defaultValue(Class<?> type) {
-		if (type == boolean.class) return false;
-		if (type == int.class) return 0;
-		if (type == long.class) return 0L;
+
+		if (type == boolean.class) {
+			return false;
+		}
+
+		if (type == int.class) {
+			return 0;
+		}
+
+		if (type == long.class) {
+			return 0L;
+		}
 		return null;
 	}
 }

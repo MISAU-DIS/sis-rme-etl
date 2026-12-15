@@ -19,13 +19,49 @@ public interface RelatedTable extends TableConfiguration {
 
 	void setManualyConfigured(Boolean manualyConfigured);
 
+	String getRefCode();
+
+	void setRefCode(String refCode);
+
+	List<RefMapping> getRefMapping();
+
+	void setRefMapping(List<RefMapping> mapping);
+
+	default String getParentColumnOnSimpleMapping() {
+		return this.getSimpleRefMapping().getParentField().getName();
+	}
+
+	default String getChildColumnOnSimpleMapping() {
+		return this.getSimpleRefMapping().getChildField().getName();
+	}
+
+	default String getParentColumnAsClassAttOnSimpleMapping() {
+		return this.getSimpleRefMapping().getParentField().getNameAsClassAtt();
+	}
+
+	default String getChildColumnAsClassAttOnSimpleMapping() {
+		return this.getSimpleRefMapping().getChildField().getNameAsClassAtt();
+	}
+
+	default Boolean isSimpleMapping() {
+		return utilities.arraySize(this.getRefMapping()) <= 1;
+	}
+
+	default Boolean isCompositeMapping() {
+		return utilities.arraySize(this.getRefMapping()) > 1;
+	}
+
+	TableConfiguration getRelatedTabConf();
+
+	void setRelatedTabConf(TableConfiguration relatedTabConf);
+
 	default Boolean hasRefCode() {
-		return utilities.stringHasValue(getRefCode());
+		return utilities.stringHasValue(this.getRefCode());
 	}
 
 	default RefMapping getSimpleRefMapping() throws ForbiddenOperationException {
 
-		if (!isSimpleMapping()) {
+		if (!this.isSimpleMapping()) {
 			throw new ForbiddenOperationException("The ref is not simple!");
 		}
 
@@ -38,47 +74,16 @@ public interface RelatedTable extends TableConfiguration {
 			this.setRefMapping(new ArrayList<>());
 		}
 
-		if (this.getRefMapping().contains(mapping))
+		if (this.getRefMapping().contains(mapping)) {
 			throw new DuplicateMappingException("The maaping you tried to add alredy exists on mapping field on table ["
 					+ this.getRelatedTabConf().getTableName() + "]");
+		}
 
 		this.getRefMapping().add(mapping);
 	}
 
-	String getRefCode();
-
-	void setRefCode(String refCode);
-
-	List<RefMapping> getRefMapping();
-
-	void setRefMapping(List<RefMapping> mapping);
-
 	default Boolean hasRelated() {
 		return this.getRelatedTabConf() != null;
-	}
-
-	default String getParentColumnOnSimpleMapping() {
-		return getSimpleRefMapping().getParentField().getName();
-	}
-
-	default String getChildColumnOnSimpleMapping() {
-		return getSimpleRefMapping().getChildField().getName();
-	}
-
-	default String getParentColumnAsClassAttOnSimpleMapping() {
-		return getSimpleRefMapping().getParentField().getNameAsClassAtt();
-	}
-
-	default String getChildColumnAsClassAttOnSimpleMapping() {
-		return getSimpleRefMapping().getChildField().getNameAsClassAtt();
-	}
-
-	default Boolean isSimpleMapping() {
-		return utilities.arraySize(this.getRefMapping()) <= 1;
-	}
-
-	default Boolean isCompositeMapping() {
-		return utilities.arraySize(this.getRefMapping()) > 1;
 	}
 
 	@JsonIgnore
@@ -98,7 +103,7 @@ public interface RelatedTable extends TableConfiguration {
 	default Boolean checkIfContainsRefMappingByChildName(String attName) {
 
 		try {
-			return getRefMappingByChildName(attName) != null;
+			return this.getRefMappingByChildName(attName) != null;
 		} catch (ForbiddenOperationException e) {
 			return false;
 		}
@@ -138,8 +143,10 @@ public interface RelatedTable extends TableConfiguration {
 		RefMapping toFind = RefMapping.fastCreate(childField, parentField);
 
 		for (RefMapping map : this.getRefMapping()) {
-			if (map.equals(toFind))
+
+			if (map.equals(toFind)) {
 				return map;
+			}
 		}
 
 		return null;
@@ -200,10 +207,12 @@ public interface RelatedTable extends TableConfiguration {
 	 * @return the child field from the given object
 	 */
 	default org.openmrs.module.epts.etl.model.Field getChildInstanceField(EtlDatabaseObject obj) {
-		if (isCompositeMapping())
-			throw new ForbiddenOperationException("Not supported for composite mapping!");
 
-		return obj.getField(getSimpleRefMapping().getChildFieldName());
+		if (this.isCompositeMapping()) {
+			throw new ForbiddenOperationException("Not supported for composite mapping!");
+		}
+
+		return obj.getField(this.getSimpleRefMapping().getChildFieldName());
 	}
 
 	/**
@@ -235,10 +244,13 @@ public interface RelatedTable extends TableConfiguration {
 	}
 
 	default List<RefMapping> cloneAllMapping() {
-		if (!hasMapping())
-			return null;
+		List<RefMapping> cloned;
 
-		List<RefMapping> cloned = new ArrayList<>(this.getRefMapping().size());
+		if (!this.hasMapping()) {
+			return null;
+		}
+
+		cloned = new ArrayList<>(this.getRefMapping().size());
 
 		for (RefMapping map : this.getRefMapping()) {
 			cloned.add(map.clone());
@@ -246,10 +258,6 @@ public interface RelatedTable extends TableConfiguration {
 
 		return cloned;
 	}
-
-	TableConfiguration getRelatedTabConf();
-
-	void setRelatedTabConf(TableConfiguration relatedTabConf);
 
 	UniqueKeyInfo parseRelationshipToSelfKey();
 

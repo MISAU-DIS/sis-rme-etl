@@ -20,6 +20,7 @@ public class FlexibleDateDeserializer extends JsonDeserializer<Date> {
 	public Date deserialize(JsonParser parser, DeserializationContext context) throws IOException {
 
 		JsonToken token = parser.getCurrentToken();
+		String value;
 
 		if (token == JsonToken.VALUE_NULL) {
 			return null;
@@ -30,7 +31,7 @@ public class FlexibleDateDeserializer extends JsonDeserializer<Date> {
 			return new Date(parser.getLongValue());
 		}
 
-		String value = parser.getValueAsString();
+		value = parser.getValueAsString();
 
 		if (value == null || value.trim().isEmpty()) {
 			return null;
@@ -52,14 +53,16 @@ public class FlexibleDateDeserializer extends JsonDeserializer<Date> {
 		for (String format : DATE_FORMATS) {
 
 			SimpleDateFormat sdf = new SimpleDateFormat(format);
+			ParsePosition position;
+			Date date;
 
 			sdf.setLenient(false);
 
 			sdf.setTimeZone(TimeZone.getTimeZone("Africa/Maputo"));
 
-			ParsePosition position = new ParsePosition(0);
+			position = new ParsePosition(0);
 
-			Date date = sdf.parse(value, position);
+			date = sdf.parse(value, position);
 
 			if (date != null && position.getIndex() == value.length()) {
 				return date;

@@ -5,8 +5,7 @@ import org.openmrs.module.epts.etl.utilities.EtlLogger;
 
 public class EptsEtlActivator extends BaseModuleActivator {
 
-	private static final EtlLogger LOG =
-			EtlLogger.getLogger(EptsEtlActivator.class);
+	private static final EtlLogger LOG = EtlLogger.getLogger(EptsEtlActivator.class);
 
 	@Override
 	public void willStart() {
@@ -19,20 +18,19 @@ public class EptsEtlActivator extends BaseModuleActivator {
 
 		try {
 			/*
-			 * OpenMRS is now starting the ETL through the
-			 * single official startup entry point.
+			 * OpenMRS is now starting the ETL through the single official startup entry
+			 * point.
 			 *
 			 * Main is responsible for reading:
 			 *
-				 *   eptsetl.enabled
-				 *   eptsetl.startupFile
+			 * eptsetl.enabled eptsetl.startupFile
 			 */
 			Main.startFromOpenMRS();
 
 		} catch (Exception e) {
 			/*
-			 * Do not prevent OpenMRS from continuing its startup
-			 * just because the ETL could not be started.
+			 * Do not prevent OpenMRS from continuing its startup just because the ETL could
+			 * not be started.
 			 */
 			LOG.err("Failed to start ETL from OpenMRS", e);
 		}

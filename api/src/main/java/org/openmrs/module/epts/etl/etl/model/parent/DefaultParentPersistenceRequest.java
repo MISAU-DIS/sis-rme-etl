@@ -23,14 +23,14 @@ public final class DefaultParentPersistenceRequest implements EnginePersistenceR
 
 	@Override
 	public int size() {
-		return etlInfo.getParentsWithDefaultValues().size();
+		return this.etlInfo.getParentsWithDefaultValues().size();
 	}
 
 	@Override
 	public void persist(ConnectorRecordReadersAggregator readers, ConnectorRecordWritersAggregator writers)
 			throws DBException {
 
-		etlInfo.saveRecordsWithDefaultsParents(readers.getEtlSrcConn());
+		this.etlInfo.saveRecordsWithDefaultsParents(readers.getEtlSrcConn());
 	}
 
 }

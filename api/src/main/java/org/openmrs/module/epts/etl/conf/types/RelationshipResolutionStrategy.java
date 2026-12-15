@@ -1,16 +1,16 @@
 package org.openmrs.module.epts.etl.conf.types;
 
 /**
- * Defines how the ETL engine should handle relationship (foreign key) resolution for a field during
- * transformation.
+ * Defines how the ETL engine should handle relationship (foreign key)
+ * resolution for a field during transformation.
  * <p>
- * When a field represents a relationship, the ETL engine may need to resolve the corresponding
- * record in the destination database. This strategy controls how that resolution is performed.
+ * When a field represents a relationship, the ETL engine may need to resolve
+ * the corresponding record in the destination database. This strategy controls
+ * how that resolution is performed.
  * </p>
  */
 public enum RelationshipResolutionStrategy {
 	// @formatter:off
-	
 	/**
 	 * Default behavior.
 	 * <p>
@@ -19,7 +19,6 @@ public enum RelationshipResolutionStrategy {
 	 * </p>
 	 */
 	RESOLVE,
-	
 	/**
 	 * Skips relationship resolution.
 	 * <p>
@@ -32,7 +31,6 @@ public enum RelationshipResolutionStrategy {
 	 * </p>
 	 */
 	SKIP,
-	
 	/**
 	 * Validates the relationship without resolving it.
 	 * <p>
@@ -45,19 +43,18 @@ public enum RelationshipResolutionStrategy {
 	 * </p>
 	 */
 	VALIDATE_ONLY;
-	
 	// @formatter:on
-	
+
 	public boolean resolve() {
 		return this.equals(RESOLVE);
 	}
-	
+
 	public boolean skip() {
 		return this.equals(SKIP);
 	}
-	
+
 	public boolean validateOnly() {
 		return this.equals(VALIDATE_ONLY);
 	}
-	
+
 }

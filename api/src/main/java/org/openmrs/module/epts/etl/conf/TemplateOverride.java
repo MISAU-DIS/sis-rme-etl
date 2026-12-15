@@ -35,7 +35,7 @@ public class TemplateOverride extends AbstractEtlDataConfiguration {
 	private EtlTemplateInfo templateInfo;
 
 	public String getPath() {
-		return path;
+		return this.path;
 	}
 
 	public void setPath(String path) {
@@ -43,7 +43,7 @@ public class TemplateOverride extends AbstractEtlDataConfiguration {
 	}
 
 	public JsonNode getMatch() {
-		return match;
+		return this.match;
 	}
 
 	public void setMatch(JsonNode match) {
@@ -51,7 +51,7 @@ public class TemplateOverride extends AbstractEtlDataConfiguration {
 	}
 
 	public JsonNode getValue() {
-		return value;
+		return this.value;
 	}
 
 	public void setValue(JsonNode value) {
@@ -59,7 +59,7 @@ public class TemplateOverride extends AbstractEtlDataConfiguration {
 	}
 
 	public EtlTemplatOverrideType getType() {
-		return type;
+		return this.type;
 	}
 
 	public void setType(EtlTemplatOverrideType type) {
@@ -69,6 +69,15 @@ public class TemplateOverride extends AbstractEtlDataConfiguration {
 	@Override
 	public EtlConfiguration getRelatedEtlConf() {
 		return this.templateInfo.getRelatedEtlConf();
+	}
+
+	@Override
+	public EtlTemplateInfo getParentConf() {
+		return this.templateInfo;
+	}
+
+	public void setParent(EtlTemplateInfo parent) {
+		this.templateInfo = parent;
 	}
 
 	@SuppressWarnings({ "rawtypes", "unchecked" })
@@ -87,33 +96,38 @@ public class TemplateOverride extends AbstractEtlDataConfiguration {
 		}
 
 		try {
-			ResolvedPath resolvedPath = resolveParentAndField(etlDataConfiguration, this.path);
+			ResolvedPath resolvedPath = this.resolveParentAndField(etlDataConfiguration, this.path);
 			Object parentObject = resolvedPath.parentObject;
 			Field targetField = resolvedPath.field;
+			Object currentFieldValue;
 
 			targetField.setAccessible(true);
 
-			Object currentFieldValue = targetField.get(parentObject);
+			currentFieldValue = targetField.get(parentObject);
 
 			if (!this.type.isOverride() && List.class.isAssignableFrom(targetField.getType())) {
 
 				List targetList = (List) currentFieldValue;
+				Class<?> itemType;
+				int matchedIndex;
 
 				if (targetList == null) {
 					targetList = new ArrayList<>();
 					targetField.set(parentObject, targetList);
 				}
 
-				Class<?> itemType = resolveListItemType(targetField);
+				itemType = this.resolveListItemType(targetField);
 
 				if (this.type.isAddToList()) {
+
+					Object itemValue;
 
 					if (this.value == null || this.value.isNull()) {
 						throw new EtlExceptionImpl(
 								"ADD_TO_LIST override requires a non-null value for path: " + this.path);
 					}
 
-					Object itemValue = prepareValue(templateInfo, itemType);
+					itemValue = this.prepareValue(this.templateInfo, itemType);
 
 					targetList.add(itemValue);
 
@@ -122,7 +136,7 @@ public class TemplateOverride extends AbstractEtlDataConfiguration {
 
 				if (this.type.isAddAllToList()) {
 
-					List<?> valuesToAdd = prepareListValue(templateInfo, targetField);
+					List<?> valuesToAdd = this.prepareListValue(this.templateInfo, targetField);
 
 					if (valuesToAdd == null || valuesToAdd.isEmpty()) {
 						return;
@@ -133,7 +147,7 @@ public class TemplateOverride extends AbstractEtlDataConfiguration {
 					return;
 				}
 
-				int matchedIndex = findMatchingElementIndex(targetList, this.match);
+				matchedIndex = this.findMatchingElementIndex(targetList, this.match);
 
 				if (matchedIndex < 0) {
 					throw new EtlExceptionImpl("No matching element found in list '" + targetField.getName()
@@ -142,11 +156,13 @@ public class TemplateOverride extends AbstractEtlDataConfiguration {
 
 				if (this.type.isUpdateOnList()) {
 
+					Object itemValue;
+
 					if (this.value == null || this.value.isNull()) {
 						throw new EtlExceptionImpl("UPDATE override requires a non-null value for path: " + this.path);
 					}
 
-					Object itemValue = prepareValue(templateInfo, itemType);
+					itemValue = this.prepareValue(this.templateInfo, itemType);
 
 					targetList.set(matchedIndex, itemValue);
 
@@ -162,18 +178,21 @@ public class TemplateOverride extends AbstractEtlDataConfiguration {
 			} else if (this.type.isEmpty()) {
 				targetField.set(parentObject, null);
 			} else if (this.type.isOverride()) {
+				Object newValue;
+
 				if (this.value == null || this.value.isNull()) {
 					throw new EtlExceptionImpl(
 							this.type + " override type requires a non-null value for path: " + this.path);
 				}
 
-				Object newValue = prepareValue(templateInfo, targetField);
+				newValue = this.prepareValue(this.templateInfo, targetField);
 
 				targetField.set(parentObject, newValue);
 
 				return;
-			} else
+			} else {
 				throw new EtlConfException("Unsupported override type " + this.type + " for path: " + this.path);
+			}
 
 		} catch (EtlExceptionImpl e) {
 			throw e;
@@ -184,6 +203,11 @@ public class TemplateOverride extends AbstractEtlDataConfiguration {
 
 	private List<?> prepareListValue(EtlTemplateInfo templateInfo, Field targetField) throws IOException {
 
+		String json;
+		ObjectMapper mapper;
+		Class<?> itemType;
+		JavaType listType;
+
 		if (this.value == null || this.value.isNull()) {
 			return null;
 		}
@@ -193,25 +217,27 @@ public class TemplateOverride extends AbstractEtlDataConfiguration {
 					"ADD_ALL_TO_LIST override requires value to be a JSON array for path: " + this.path);
 		}
 
-		String json = EtlDataConfiguration.resolvePlaceholders(this.value.toString(), null,
+		json = EtlDataConfiguration.resolvePlaceholders(this.value.toString(), null,
 				templateInfo.getAllAvailableParameters(), true);
 
-		ObjectMapper mapper = new ObjectMapperProvider().getContext(targetField.getType());
+		mapper = new ObjectMapperProvider().getContext(targetField.getType());
 
-		Class<?> itemType = resolveListItemType(targetField);
+		itemType = this.resolveListItemType(targetField);
 
-		JavaType listType = mapper.getTypeFactory().constructCollectionType(List.class, itemType);
+		listType = mapper.getTypeFactory().constructCollectionType(List.class, itemType);
 
 		return mapper.readValue(json, listType);
 	}
 
 	private Object prepareValue(EtlTemplateInfo templateInfo, Class<?> type) throws IOException {
 
+		String json;
+
 		if (this.value == null || this.value.isNull()) {
 			return null;
 		}
 
-		String json = EtlDataConfiguration.resolvePlaceholders(this.value.toString(), null,
+		json = EtlDataConfiguration.resolvePlaceholders(this.value.toString(), null,
 				templateInfo.getAllAvailableParameters(), true);
 
 		return new ObjectMapperProvider().getContext(type).readValue(json, type);
@@ -219,17 +245,20 @@ public class TemplateOverride extends AbstractEtlDataConfiguration {
 
 	private Object prepareValue(EtlTemplateInfo templateInfo, Field targetField) throws IOException {
 
+		String json;
+		ObjectMapper mapper;
+
 		if (this.value == null || this.value.isNull()) {
 			return null;
 		}
 
-		String json = EtlDataConfiguration.resolvePlaceholders(this.value.toString(), null,
+		json = EtlDataConfiguration.resolvePlaceholders(this.value.toString(), null,
 				templateInfo.getAllAvailableParameters(), true);
 
-		ObjectMapper mapper = new ObjectMapperProvider().getContext(targetField.getType());
+		mapper = new ObjectMapperProvider().getContext(targetField.getType());
 
 		if (List.class.isAssignableFrom(targetField.getType())) {
-			Class<?> itemType = resolveListItemType(targetField);
+			Class<?> itemType = this.resolveListItemType(targetField);
 
 			JavaType listType = mapper.getTypeFactory().constructCollectionType(List.class, itemType);
 
@@ -240,6 +269,7 @@ public class TemplateOverride extends AbstractEtlDataConfiguration {
 	}
 
 	private int findMatchingElementIndex(List<?> list, JsonNode matchNode) {
+
 		if (matchNode == null || matchNode.isNull() || !matchNode.isObject()) {
 			throw new EtlExceptionImpl("A valid match object is required for UPDATE/DELETE on list path: " + this.path);
 		}
@@ -247,7 +277,7 @@ public class TemplateOverride extends AbstractEtlDataConfiguration {
 		for (int i = 0; i < list.size(); i++) {
 			Object currentItem = list.get(i);
 
-			if (matches(currentItem, matchNode)) {
+			if (this.matches(currentItem, matchNode)) {
 				return i;
 			}
 		}
@@ -256,20 +286,22 @@ public class TemplateOverride extends AbstractEtlDataConfiguration {
 	}
 
 	private boolean matches(Object candidate, JsonNode matchNode) {
+		Iterator<String> fieldNames;
+
 		if (candidate == null) {
 			return false;
 		}
 
-		Iterator<String> fieldNames = matchNode.fieldNames();
+		fieldNames = matchNode.fieldNames();
 
 		while (fieldNames.hasNext()) {
 			String fieldName = fieldNames.next();
 			JsonNode expectedNode = matchNode.get(fieldName);
 
-			Object actualValue = readFieldValue(candidate, fieldName);
+			Object actualValue = this.readFieldValue(candidate, fieldName);
 			JsonNode actualNode = MAPPER.valueToTree(actualValue);
 
-			if (!jsonValuesEqual(actualNode, expectedNode)) {
+			if (!this.jsonValuesEqual(actualNode, expectedNode)) {
 				return false;
 			}
 		}
@@ -278,6 +310,7 @@ public class TemplateOverride extends AbstractEtlDataConfiguration {
 	}
 
 	private boolean jsonValuesEqual(JsonNode actualNode, JsonNode expectedNode) {
+
 		if (actualNode == null || actualNode.isNull()) {
 			return expectedNode == null || expectedNode.isNull();
 		}
@@ -298,8 +331,9 @@ public class TemplateOverride extends AbstractEtlDataConfiguration {
 	}
 
 	private Object readFieldValue(Object target, String fieldName) {
+
 		try {
-			Field field = findField(target.getClass(), fieldName);
+			Field field = this.findField(target.getClass(), fieldName);
 
 			if (field == null) {
 				throw new EtlExceptionImpl(
@@ -316,6 +350,10 @@ public class TemplateOverride extends AbstractEtlDataConfiguration {
 
 	private ResolvedPath resolveParentAndField(Object root, String path) {
 
+		String[] parts;
+		Object currentObject;
+		Field targetField;
+
 		if (root == null) {
 			throw new EtlExceptionImpl("Root object cannot be null while resolving path '" + path + "'");
 		}
@@ -324,19 +362,19 @@ public class TemplateOverride extends AbstractEtlDataConfiguration {
 			throw new EtlExceptionImpl("Invalid override path: " + path);
 		}
 
-		String[] parts = path.split("\\.");
+		parts = path.split("\\.");
 
 		if (parts.length == 0) {
 			throw new EtlExceptionImpl("Invalid override path: " + path);
 		}
 
-		Object currentObject = root;
+		currentObject = root;
 
 		for (int i = 0; i < parts.length - 1; i++) {
 
 			String part = parts[i];
 
-			Field field = findField(currentObject.getClass(), part);
+			Field field = this.findField(currentObject.getClass(), part);
 
 			if (field == null) {
 				throw new EtlExceptionImpl("Field '" + part + "' not found while resolving path '" + path
@@ -376,7 +414,7 @@ public class TemplateOverride extends AbstractEtlDataConfiguration {
 			}
 		}
 
-		Field targetField = findField(currentObject.getClass(), parts[parts.length - 1]);
+		targetField = this.findField(currentObject.getClass(), parts[parts.length - 1]);
 
 		if (targetField == null) {
 			throw new EtlExceptionImpl("Target field '" + parts[parts.length - 1] + "' not found on path '" + path
@@ -390,6 +428,7 @@ public class TemplateOverride extends AbstractEtlDataConfiguration {
 		Class<?> current = clazz;
 
 		while (current != null && current != Object.class) {
+
 			try {
 				return current.getDeclaredField(fieldName);
 			} catch (NoSuchFieldException e) {
@@ -402,18 +441,20 @@ public class TemplateOverride extends AbstractEtlDataConfiguration {
 
 	private Class<?> resolveListItemType(Field field) {
 		Type genericType = field.getGenericType();
+		Type[] args;
+		Type itemType;
 
 		if (!(genericType instanceof ParameterizedType)) {
 			throw new EtlExceptionImpl("List field '" + field.getName() + "' does not declare a generic item type");
 		}
 
-		Type[] args = ((ParameterizedType) genericType).getActualTypeArguments();
+		args = ((ParameterizedType) genericType).getActualTypeArguments();
 
 		if (args.length != 1) {
 			throw new EtlExceptionImpl("Unable to resolve item type for list field '" + field.getName() + "'");
 		}
 
-		Type itemType = args[0];
+		itemType = args[0];
 
 		if (itemType instanceof Class<?>) {
 			return (Class<?>) itemType;
@@ -425,32 +466,6 @@ public class TemplateOverride extends AbstractEtlDataConfiguration {
 
 		throw new EtlExceptionImpl(
 				"Unsupported generic item type for list field '" + field.getName() + "': " + itemType);
-	}
-
-	private static class ResolvedPath {
-
-		private final Object parentObject;
-
-		private final Field field;
-
-		private ResolvedPath(Object parentObject, Field field) {
-			this.parentObject = parentObject;
-			this.field = field;
-		}
-
-		@Override
-		public String toString() {
-			return this.parentObject + " > " + field.getName();
-		}
-	}
-
-	@Override
-	public EtlTemplateInfo getParentConf() {
-		return this.templateInfo;
-	}
-
-	public void setParent(EtlTemplateInfo parent) {
-		this.templateInfo = parent;
 	}
 
 	@Override
@@ -474,5 +489,22 @@ public class TemplateOverride extends AbstractEtlDataConfiguration {
 		clone.setType(this.type);
 
 		return clone;
+	}
+
+	private static class ResolvedPath {
+
+		private final Object parentObject;
+
+		private final Field field;
+
+		private ResolvedPath(Object parentObject, Field field) {
+			this.parentObject = parentObject;
+			this.field = field;
+		}
+
+		@Override
+		public String toString() {
+			return this.parentObject + " > " + this.field.getName();
+		}
 	}
 }

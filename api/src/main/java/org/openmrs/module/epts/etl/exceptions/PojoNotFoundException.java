@@ -9,6 +9,7 @@ public class PojoNotFoundException extends EtlConfException {
 	private static final long serialVersionUID = 1414389901658588032L;
 
 	private Object currentObject;
+
 	private EtlObjectConfiguration conf;
 
 	public PojoNotFoundException(EtlObjectConfiguration conf) {
@@ -36,24 +37,20 @@ public class PojoNotFoundException extends EtlConfException {
 		super(exception);
 	}
 
-	public EtlObjectConfiguration getConf() {
-		return conf;
-	}
-
-	public void setConf(EtlObjectConfiguration conf) {
-		this.conf = conf;
-	}
-
 	public Object getCurrentObject() {
-		return currentObject;
+		return this.currentObject;
 	}
 
 	public void setCurrentObject(Object currentObject) {
 		this.currentObject = currentObject;
 	}
 
-	public static long getSerialversionuid() {
-		return serialVersionUID;
+	public EtlObjectConfiguration getConf() {
+		return this.conf;
+	}
+
+	public void setConf(EtlObjectConfiguration conf) {
+		this.conf = conf;
 	}
 
 	@Override
@@ -69,5 +66,9 @@ public class PojoNotFoundException extends EtlConfException {
 	@Override
 	public EtlObject getEtlObject() {
 		return null;
+	}
+
+	public static long getSerialversionuid() {
+		return serialVersionUID;
 	}
 }

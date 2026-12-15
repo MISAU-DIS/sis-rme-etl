@@ -17,9 +17,9 @@ import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
 
 public class DefaultObjectFieldsValuesGenerator implements JavaObjectFieldsValuesGenerator {
 
-	private static JavaObjectFieldsValuesGenerator defaultGenerator;
-
 	private static final String LOCK_STRING = "LOCK_STRING";
+
+	private static JavaObjectFieldsValuesGenerator defaultGenerator;
 
 	@Override
 	public Map<String, FieldTransformingInfo> generateObjectFields(EtlProcessor processor, EtlDatabaseObject srcObject,
@@ -28,15 +28,18 @@ public class DefaultObjectFieldsValuesGenerator implements JavaObjectFieldsValue
 			throws DBException, ForbiddenOperationException {
 
 		Map<String, FieldTransformingInfo> map = new HashMap<>();
-		org.openmrs.module.epts.etl.connector.capability.ConnectorRecordReader<?> reader =
-				org.openmrs.module.epts.etl.connector.jdbc.JdbcConnectorRuntimeAdapters.reader(srcConn);
-		org.openmrs.module.epts.etl.connector.capability.ConnectorRecordWriter<?> writer =
-				org.openmrs.module.epts.etl.connector.jdbc.JdbcConnectorRuntimeAdapters.writer(dstConn);
+		org.openmrs.module.epts.etl.connector.capability.ConnectorRecordReader<?> reader = org.openmrs.module.epts.etl.connector.jdbc.JdbcConnectorRuntimeAdapters
+				.reader(srcConn);
+		org.openmrs.module.epts.etl.connector.capability.ConnectorRecordWriter<?> writer = org.openmrs.module.epts.etl.connector.jdbc.JdbcConnectorRuntimeAdapters
+				.writer(dstConn);
 
 		Set<EtlDatabaseObject> set = avaliableSrcObjects != null ? new HashSet<>(avaliableSrcObjects) : null;
 
 		for (TransformableDataSourceField field : dataSource.getObjectFields()) {
+
 			if (field.shouldBeProcessed(srcObject, set, reader, writer)) {
+				FieldTransformingInfo fieldInfo;
+
 				if (field.hasAuxFieldMapping()) {
 
 					try {
@@ -56,8 +59,8 @@ public class DefaultObjectFieldsValuesGenerator implements JavaObjectFieldsValue
 					}
 				}
 
-				FieldTransformingInfo fieldInfo = field.getTransformerInstance().transform(processor, srcObject,
-						dstObject, avaliableSrcObjects, field, reader, writer);
+				fieldInfo = field.getTransformerInstance().transform(processor, srcObject, dstObject,
+						avaliableSrcObjects, field, reader, writer);
 
 				if (dstObject.getEtlDefaultEtlException() != null) {
 					throw (EtlExceptionImpl) dstObject.getEtlDefaultEtlException();
@@ -71,11 +74,13 @@ public class DefaultObjectFieldsValuesGenerator implements JavaObjectFieldsValue
 	}
 
 	public static JavaObjectFieldsValuesGenerator getInstance() {
+
 		if (defaultGenerator != null) {
 			return defaultGenerator;
 		}
 
 		synchronized (LOCK_STRING) {
+
 			if (defaultGenerator != null) {
 				return defaultGenerator;
 			}

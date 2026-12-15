@@ -24,14 +24,13 @@ public class DetectMissingRecordsSearchParams extends EtlDatabaseObjectSearchPar
 			ThreadRecordIntervalsManager<EtlDatabaseObject> limits) {
 
 		super(relatedEngine.getJdbcPrimaryDataSource(), limits);
+		OpenConnection dstConn = null;
 
 		this.excludedRecords = null;
 
 		this.relatedDstConf = new JdbcTableDestinationConfiguration();
-		this.relatedDstConf.setTableName(getJdbcPrimaryDataSource().getTableName());
+		this.relatedDstConf.setTableName(super.getJdbcPrimaryDataSource().getTableName());
 		this.relatedDstConf.setParentConf(relatedEngine.getEtlItemConfiguration());
-
-		OpenConnection dstConn = null;
 
 		try {
 			dstConn = relatedEngine.tryToOpenDstConn(this);
@@ -40,7 +39,7 @@ public class DetectMissingRecordsSearchParams extends EtlDatabaseObjectSearchPar
 		} catch (DBException e) {
 			throw new RuntimeException(e);
 		} finally {
-			finalizeConnection(dstConn);
+			this.finalizeConnection(dstConn);
 		}
 
 	}
@@ -53,21 +52,22 @@ public class DetectMissingRecordsSearchParams extends EtlDatabaseObjectSearchPar
 		JdbcTablePrimaryDataSourceConfiguration srcConfig = this.getJdbcPrimaryDataSource();
 
 		SearchClauses<EtlDatabaseObject> searchClauses = new SearchClauses<EtlDatabaseObject>(this);
+		String clauseFrom;
 
 		searchClauses.addColumnToSelect("distinct " + srcConfig.generateFullAliasedSelectColumns() + "\n");
 
-		String clauseFrom = srcConfig.generateSelectFromClauseContent();
+		clauseFrom = srcConfig.generateSelectFromClauseContent();
 
 		// To avoid slowness, don't exclude if there is no limit
-		if (hasLimits()) {
-			clauseFrom += " LEFT JOIN " + relatedDstConf.generateSelectFromClauseContent() + " ON "
-					+ relatedDstConf.generateJoinConditionWithSrc();
+		if (super.hasLimits()) {
+			String extraCondition = "";
+
+			clauseFrom += " LEFT JOIN " + this.relatedDstConf.generateSelectFromClauseContent() + " ON "
+					+ this.relatedDstConf.generateJoinConditionWithSrc();
 
 			searchClauses.addToClauseFrom(clauseFrom);
 
-			String extraCondition = "";
-
-			for (FieldsMapping uk : relatedDstConf.getJoinFields()) {
+			for (FieldsMapping uk : this.relatedDstConf.getJoinFields()) {
 
 				if (!extraCondition.isEmpty()) {
 					extraCondition += " OR ";
@@ -78,18 +78,18 @@ public class DetectMissingRecordsSearchParams extends EtlDatabaseObjectSearchPar
 
 			searchClauses.addToClauses(extraCondition);
 
-			tryToAddLimits(intervalExtremeRecord, searchClauses);
+			super.tryToAddLimits(intervalExtremeRecord, searchClauses);
 		} else {
 			searchClauses.addToClauseFrom(clauseFrom);
 		}
 
-		tryToAddExtraConditionForExport(searchClauses, parentObject, auxDataSourceObjects,
+		super.tryToAddExtraConditionForExport(searchClauses, parentObject, auxDataSourceObjects,
 				DbmsType.determineFromConnection(srcConn),
 				org.openmrs.module.epts.etl.connector.jdbc.JdbcConnectorRuntimeAdapters.reader(srcConn),
 				org.openmrs.module.epts.etl.connector.jdbc.JdbcConnectorRuntimeAdapters.writer(dstConn));
 
-		if (utilities.stringHasValue(getExtraCondition())) {
-			searchClauses.addToClauses(getExtraCondition());
+		if (utilities.stringHasValue(super.getExtraCondition())) {
+			searchClauses.addToClauses(super.getExtraCondition());
 		}
 
 		return searchClauses;

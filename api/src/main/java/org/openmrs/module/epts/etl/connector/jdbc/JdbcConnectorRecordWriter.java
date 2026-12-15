@@ -1,6 +1,5 @@
 package org.openmrs.module.epts.etl.connector.jdbc;
 
-
 import org.openmrs.module.epts.etl.conf.AbstractTableConfiguration;
 import org.openmrs.module.epts.etl.conf.JdbcTableDestinationConfiguration;
 import org.openmrs.module.epts.etl.conf.interfaces.BaseConfiguration;
@@ -41,7 +40,7 @@ public final class JdbcConnectorRecordWriter<T extends EtlDatabaseObject> extend
 
 	@Override
 	public ConnectorResource getResource() {
-		return resource;
+		return this.resource;
 	}
 
 	@Override
@@ -53,16 +52,16 @@ public final class JdbcConnectorRecordWriter<T extends EtlDatabaseObject> extend
 
 		switch (request.getMode()) {
 		case INSERT:
-			return DatabaseObjectDAO.load(cast(request), tableConfiguration, dstConn);
+			return DatabaseObjectDAO.load(this.cast(request), this.tableConfiguration, this.dstConn);
 
 		case UPDATE:
-			return DatabaseObjectDAO.update(cast(request), requireDestinationConfiguration(), dstConn);
+			return DatabaseObjectDAO.update(this.cast(request), this.requireDestinationConfiguration(), this.dstConn);
 
 		case UPDATE_ALL:
-			return DatabaseObjectDAO.updateAll(cast(request), tableConfiguration, dstConn);
+			return DatabaseObjectDAO.updateAll(this.cast(request), this.tableConfiguration, this.dstConn);
 
 		case DELETE_ALL:
-			return DatabaseObjectDAO.deleteAll(cast(request), tableConfiguration, dstConn);
+			return DatabaseObjectDAO.deleteAll(this.cast(request), this.tableConfiguration, this.dstConn);
 
 		default:
 			throw new IllegalArgumentException("Unsupported JDBC write mode " + request.getMode());
@@ -71,11 +70,11 @@ public final class JdbcConnectorRecordWriter<T extends EtlDatabaseObject> extend
 
 	private JdbcTableDestinationConfiguration requireDestinationConfiguration() {
 
-		if (tableConfiguration instanceof JdbcTableDestinationConfiguration) {
-			return (JdbcTableDestinationConfiguration) tableConfiguration;
+		if (this.tableConfiguration instanceof JdbcTableDestinationConfiguration) {
+			return (JdbcTableDestinationConfiguration) this.tableConfiguration;
 		}
 		throw new IllegalArgumentException("JDBC UPDATE requires a JdbcTableDestinationConfiguration, but received "
-				+ tableConfiguration.getClass().getName());
+				+ this.tableConfiguration.getClass().getName());
 	}
 
 	@SuppressWarnings({ "unchecked", "rawtypes" })
@@ -86,8 +85,8 @@ public final class JdbcConnectorRecordWriter<T extends EtlDatabaseObject> extend
 	@Override
 	public <N> N unwrap(Class<N> nativeType) {
 
-		if (nativeType != null && nativeType.isInstance(dstConn)) {
-			return nativeType.cast(dstConn);
+		if (nativeType != null && nativeType.isInstance(this.dstConn)) {
+			return nativeType.cast(this.dstConn);
 		}
 
 		throw new IllegalArgumentException(

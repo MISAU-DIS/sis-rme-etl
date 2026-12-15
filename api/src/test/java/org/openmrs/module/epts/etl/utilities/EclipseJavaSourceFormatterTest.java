@@ -19,20 +19,23 @@ public class EclipseJavaSourceFormatterTest {
 	@Test
 	public void shouldLeaveSourceUnchangedWhenNoProfileIsConfigured() throws Exception {
 		String source = "public class Sample{int value;}";
+
 		assertEquals(source, EclipseJavaSourceFormatter.format(source, null));
 	}
 
 	@Test
 	public void shouldFormatSourceUsingExportedEclipseProfile() throws Exception {
-		File profile = temporaryFolder.newFile("formatter.xml");
+		File profile = this.temporaryFolder.newFile("formatter.xml");
 		String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
 				+ "<profiles version=\"13\"><profile kind=\"CodeFormatterProfile\" name=\"ETL\" version=\"13\">"
 				+ "<setting id=\"org.eclipse.jdt.core.formatter.tabulation.char\" value=\"space\"/>"
 				+ "<setting id=\"org.eclipse.jdt.core.formatter.tabulation.size\" value=\"2\"/>"
 				+ "</profile></profiles>";
+		String formatted;
+
 		Files.write(profile.toPath(), xml.getBytes(StandardCharsets.UTF_8));
 
-		String formatted = EclipseJavaSourceFormatter
+		formatted = EclipseJavaSourceFormatter
 				.format("package example;public class Sample{public void run(){int value=1;}}", profile);
 
 		assertTrue(formatted.contains("public class Sample {"));

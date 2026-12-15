@@ -1,30 +1,42 @@
 {
-	"originAppLocationCode": "${location_name}",
-	"etlRootDirectory": "${etl_root_dir}",
-	"syncStageSchema": "${src_db}_stage_area",
-	"srcConnInfo": {
-		"dataBaseUserName": "${srcUserName}",
-		"dataBaseUserPassword": "${srcUserPassword}",
-		"connectionURI": "${srcConnectionURI}",
-		"driveClassName": "${driveClassName}",
-		"isolationLevel": "${connectionIsolationLevel}",
-		"defaultAutoCommit": "${autoCommit}",
-		"maxActiveConnections": "${maxActiveConnections}",
-		"maxIdleConnections": "${maxIdleConnections}",
-		"minIdleConnections": "${maxIdleConnections}"
-	},
-	"dstConnInfo": {
-		"dataBaseUserName": "${dstUserName}",
-		"dataBaseUserPassword": "${dstUserPassword}",
-		"connectionURI": "${dstConnectionURI}",
-		"driveClassName": "${driveClassName}",
-		"databaseSchemaPath": "art_6mmd_2026_data_model.sql",
-		"isolationLevel": "${connectionIsolationLevel}",
-		"defaultAutoCommit": "${autoCommit}",
-		"maxActiveConnections": "${maxActiveConnections}",
-		"maxIdleConnections": "${maxIdleConnections}",
-		"minIdleConnections": "${maxIdleConnections}"
-	},
+	"originAppLocationCode": "testing_site",
+	"etlRootDirectory": "${demoDir}/misc",
+	"syncStageSchema": "${miscSrcDb}_stage_area",
+	"connectors": [
+		{
+			"id": "src-db",
+			"type": "JDBC",
+			"uri": "jdbc:mysql://${dbHost}:${dbPort}/${miscSrcDb}?${dbUrlOptions}",
+			"userName": "${dbUserName}",
+			"password": "${dbUserPassword}",
+			"properties": {
+				"driverClassName": "${driverClassName}",
+				"isolationLevel": "${connectionIsolationLevel}",
+				"defaultAutoCommit": "${autoCommit}",
+				"maxActiveConnections": "${maxActiveConnections}",
+				"maxIdleConnections": "${maxIdleConnections}",
+				"minIdleConnections": "${minIdleConnections}"
+			}
+		},
+		{
+			"id": "dst-db",
+			"type": "JDBC",
+			"uri": "jdbc:mysql://${dbHost}:${dbPort}/${miscDstDb}?${dbUrlOptions}",
+			"userName": "${dbUserName}",
+			"password": "${dbUserPassword}",
+			"properties": {
+				"driverClassName": "${driverClassName}",
+				"databaseSchemaPath": "art_6mmd_2026_data_model.sql",
+				"isolationLevel": "${connectionIsolationLevel}",
+				"defaultAutoCommit": "${autoCommit}",
+				"maxActiveConnections": "${maxActiveConnections}",
+				"maxIdleConnections": "${maxIdleConnections}",
+				"minIdleConnections": "${minIdleConnections}"
+			}
+		}
+	],
+	"defaultSourceConnector": "src-db",
+	"defaultDestinationConnector": "dst-db",
 	"params": {
 		"anexesOffices": "10002,10003"
 	},
@@ -122,4 +134,4 @@
 			]
 		}
 	]
-}
+}

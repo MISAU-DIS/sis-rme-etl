@@ -13,6 +13,7 @@ public class EtlConfigurationIdentityTest {
 	@Test
 	public void shouldGenerateStableEtlExecutionId() {
 		EtlConfiguration configuration = new EtlConfiguration();
+
 		configuration.setConfigFilePath(new File("conf", "main-workflow.json").getPath());
 		configuration.setOriginAppLocationCode("central");
 
@@ -22,10 +23,13 @@ public class EtlConfigurationIdentityTest {
 	@Test
 	public void shouldUseConfigurationFileAsIdentity() {
 		EtlConfiguration first = new EtlConfiguration();
+		EtlConfiguration same;
+		EtlConfiguration other;
+
 		first.setConfigFilePath(new File("conf", "first.json").getPath());
-		EtlConfiguration same = new EtlConfiguration();
+		same = new EtlConfiguration();
 		same.setConfigFilePath(new File("conf", "first.json").getPath());
-		EtlConfiguration other = new EtlConfiguration();
+		other = new EtlConfiguration();
 		other.setConfigFilePath(new File("conf", "other.json").getPath());
 
 		assertEquals(first, same);
@@ -36,11 +40,11 @@ public class EtlConfigurationIdentityTest {
 	@Test
 	public void shouldNotAddAProcessTypeToStatusDirectory() {
 		EtlConfiguration configuration = new EtlConfiguration();
+
 		configuration.setEtlRootDirectory("work-root");
 		configuration.setConfigFilePath(new File("conf", "main.json").getPath());
 
 		assertEquals("work-root" + FileUtilities.getPathSeparator() + "process_status"
-				+ FileUtilities.getPathSeparator() + "destination",
-				configuration.generateProcessStatusFolder());
+				+ FileUtilities.getPathSeparator() + "destination", configuration.generateProcessStatusFolder());
 	}
 }

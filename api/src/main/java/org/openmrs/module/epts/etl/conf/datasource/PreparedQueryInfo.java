@@ -16,9 +16,7 @@ public class PreparedQueryInfo extends AbstractEtlDataConfiguration {
 	private EtlConfiguration relateConfiguration;
 	private String originalQuery;
 	private final String preparedQuery;
-
 	private final List<FieldTransformingInfo> parameters;
-
 	private final Object[] parametersValues;
 
 	public PreparedQueryInfo(String preparedQuery, String originalQuery, EtlConfiguration relateConfiguration,
@@ -29,33 +27,43 @@ public class PreparedQueryInfo extends AbstractEtlDataConfiguration {
 		this.relateConfiguration = relateConfiguration;
 		this.originalQuery = originalQuery;
 
-		if (relateConfiguration == null)
+		if (relateConfiguration == null) {
 			throw new ForbiddenOperationException(
 					"Empty relateConfiguration was provided for PreparedQueryInfo (" + originalQuery + "");
+		}
 
 		if (utilities.listHasElement(parameters)) {
-			this.trace(
-					"Initializing PreparedQueryInfo for original query={}, prepared query={}, params={}", originalQuery,
-					preparedQuery, parameters);
+			int j = 0;
+
+			this.trace("Initializing PreparedQueryInfo for original query={}, prepared query={}, params={}",
+					originalQuery, preparedQuery, parameters);
 
 			this.parametersValues = new Object[this.determineQtyOfFullParams()];
 
-			int j = 0;
 			for (int i = 0; i < parameters.size(); i++) {
 
-				Object[] paramsWithinParam = determineParamsWithinParam(parameters.get(i).getTransformedValue());
+				Object[] paramsWithinParam = this.determineParamsWithinParam(parameters.get(i).getTransformedValue());
 
 				for (int k = 0; k < paramsWithinParam.length; k++, j++) {
 					this.parametersValues[j] = paramsWithinParam[k];
 				}
 			}
-		} else
+		} else {
 			this.parametersValues = null;
+		}
 
 	}
 
 	public String getOriginalQuery() {
-		return originalQuery;
+		return this.originalQuery;
+	}
+
+	public String getPreparedQuery() {
+		return this.preparedQuery;
+	}
+
+	public List<FieldTransformingInfo> getParameters() {
+		return this.parameters;
 	}
 
 	@Override
@@ -63,11 +71,17 @@ public class PreparedQueryInfo extends AbstractEtlDataConfiguration {
 		return this.relateConfiguration;
 	}
 
-	private int determineQtyOfFullParams() {
-		if (!this.hasParams())
-			return 0;
+	@Override
+	public EtlDataConfiguration getParentConf() {
+		return null;
+	}
 
+	private int determineQtyOfFullParams() {
 		int qty = 0;
+
+		if (!this.hasParams()) {
+			return 0;
+		}
 
 		for (FieldTransformingInfo p : this.parameters) {
 
@@ -104,21 +118,8 @@ public class PreparedQueryInfo extends AbstractEtlDataConfiguration {
 		return utilities.parseObjectToArray(transformedValue);
 	}
 
-	public String getPreparedQuery() {
-		return preparedQuery;
-	}
-
-	public List<FieldTransformingInfo> getParameters() {
-		return parameters;
-	}
-
 	public Object[] extractParametersValueToArray() {
 		return this.parametersValues;
-	}
-
-	@Override
-	public EtlDataConfiguration getParentConf() {
-		return null;
 	}
 
 	@Override
@@ -130,20 +131,20 @@ public class PreparedQueryInfo extends AbstractEtlDataConfiguration {
 
 		StringBuilder sb = new StringBuilder();
 
-		sb.append(getClass().getSimpleName()).append(" {\n");
+		sb.append(this.getClass().getSimpleName()).append(" {\n");
 
-		sb.append("  originalQuery = ").append(originalQuery).append("\n");
+		sb.append("  originalQuery = ").append(this.originalQuery).append("\n");
 
-		sb.append("  preparedQuery = ").append(preparedQuery).append("\n");
+		sb.append("  preparedQuery = ").append(this.preparedQuery).append("\n");
 
 		sb.append("  parameters = ");
 
-		if (parameters == null || parameters.isEmpty()) {
+		if (this.parameters == null || this.parameters.isEmpty()) {
 			sb.append("[]");
 		} else {
 			sb.append("[\n");
 
-			for (FieldTransformingInfo parameter : parameters) {
+			for (FieldTransformingInfo parameter : this.parameters) {
 				sb.append("    - ").append(parameter).append("\n");
 			}
 

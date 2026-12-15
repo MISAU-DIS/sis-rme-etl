@@ -25,54 +25,58 @@ public abstract class AbstractOpenMrsIndexUpdateProcessor extends EtlProcessor {
 		super(monitor, limits, runningInConcurrency.booleanValue());
 	}
 
+	protected abstract OpenMrsIndexConfiguration getIndexConfiguration();
+
+	protected abstract String getIndexModeDescription();
+
 	@Override
 	public final void transformAndLoad(List<EtlDatabaseObject> records, ConnectorRecordReadersAggregator readers,
 			ConnectorRecordWritersAggregator writers) throws DBException {
-		OpenMrsIndexConfiguration configuration = getIndexConfiguration();
-		logInfo("Loaded OpenMRS index configuration: {}", configuration);
-		validateAfterEtlAction();
+		OpenMrsIndexConfiguration configuration = this.getIndexConfiguration();
 
-		beforeBatch(configuration);
+		super.logInfo("Loaded OpenMRS index configuration: {}", configuration);
+		this.validateAfterEtlAction();
+
+		this.beforeBatch(configuration);
+
 		try {
 			for (EtlDatabaseObject record : records)
-				processRecord(record, configuration, readers.getPrimary().unwrap(Connection.class));
+				this.processRecord(record, configuration, readers.getPrimary().unwrap(Connection.class));
 		} finally {
-			afterBatch();
+			this.afterBatch();
 		}
 	}
 
 	private void processRecord(EtlDatabaseObject record, OpenMrsIndexConfiguration configuration, Connection srcConn)
 			throws DBException {
-		try {
-			String resourceType = requiredRecordValue(record, configuration.getResourceTypeField());
-			String uuid = readUuid(record, configuration);
-			String operation = optionalRecordValue(record, configuration.getOperationField());
 
-			updateIndex(resourceType, uuid, operation);
+		try {
+			String resourceType = this.requiredRecordValue(record, configuration.getResourceTypeField());
+			String uuid = this.readUuid(record, configuration);
+			String operation = this.optionalRecordValue(record, configuration.getOperationField());
+
+			this.updateIndex(resourceType, uuid, operation);
 			// Failed records are deliberately retained in staging for a later retry.
 			DatabaseObjectDAO.remove(record, srcConn);
-			getTaskResultInfo().addToRecordsWithNoError(record);
-			logDebug("OpenMRS index updated {} for resource {} with UUID {}", getIndexModeDescription(), resourceType,
-					uuid);
+			super.getTaskResultInfo().addToRecordsWithNoError(record);
+			super.logDebug("OpenMRS index updated {} for resource {} with UUID {}", this.getIndexModeDescription(),
+					resourceType, uuid);
 		} catch (Exception exception) {
-			recordFailure(record, rootCause(exception), srcConn);
+			this.recordFailure(record, this.rootCause(exception), srcConn);
 		}
 	}
 
 	private void validateAfterEtlAction() {
-		EtlActionType afterAction = getRelatedEtlOperationConfig().getAfterEtlActionType();
+		EtlActionType afterAction = super.getRelatedEtlOperationConfig().getAfterEtlActionType();
+
 		if (afterAction == null || !afterAction.isDelete()) {
-			throw new ForbiddenOperationException(getClass().getSimpleName()
+			throw new ForbiddenOperationException(this.getClass().getSimpleName()
 					+ " requires DELETE as afterEtlActionType so that only successfully indexed records are removed "
 					+ "from staging; configured value: " + afterAction);
 		}
 	}
 
-	protected abstract OpenMrsIndexConfiguration getIndexConfiguration();
-
 	protected abstract void updateIndex(String resourceType, String uuid, String operation) throws Exception;
-
-	protected abstract String getIndexModeDescription();
 
 	/** Hook for resources that must be acquired once per batch. */
 	protected void beforeBatch(OpenMrsIndexConfiguration configuration) {
@@ -86,26 +90,36 @@ public abstract class AbstractOpenMrsIndexUpdateProcessor extends EtlProcessor {
 	}
 
 	private String readUuid(EtlDatabaseObject record, OpenMrsIndexConfiguration configuration) {
-		String uuid = optionalRecordValue(record, configuration.getUuidField());
-		if (uuid == null)
+		String uuid = this.optionalRecordValue(record, configuration.getUuidField());
+
+		if (uuid == null) {
 			uuid = record.getUuid();
-		if (uuid == null || uuid.isBlank())
+		}
+
+		if (uuid == null || uuid.isBlank()) {
 			throw new IllegalArgumentException("Staging record does not contain an OpenMRS UUID");
+		}
 		return uuid;
 	}
 
 	private String requiredRecordValue(EtlDatabaseObject record, String fieldName) {
-		String value = optionalRecordValue(record, fieldName);
-		if (value == null)
+		String value = this.optionalRecordValue(record, fieldName);
+
+		if (value == null) {
 			throw new IllegalArgumentException("Staging record field '" + fieldName + "' is required");
+		}
 		return value;
 	}
 
 	private String optionalRecordValue(EtlDatabaseObject record, String fieldName) {
-		if (fieldName == null || fieldName.isBlank())
+
+		if (fieldName == null || fieldName.isBlank()) {
 			return null;
+		}
+
 		try {
 			Object value = record.getFieldValue(fieldName);
+
 			return value == null || value.toString().isBlank() ? null : value.toString().trim();
 		} catch (RuntimeException exception) {
 			return null;
@@ -114,6 +128,7 @@ public abstract class AbstractOpenMrsIndexUpdateProcessor extends EtlProcessor {
 
 	private Exception rootCause(Exception exception) {
 		Throwable cause = exception;
+
 		while (cause.getCause() != null)
 			cause = cause.getCause();
 		return cause instanceof Exception ? (Exception) cause : exception;
@@ -130,7 +145,7 @@ public abstract class AbstractOpenMrsIndexUpdateProcessor extends EtlProcessor {
 				exception.getLocalizedMessage() != null ? exception.getLocalizedMessage()
 						: exception.getClass().getCanonicalName());
 
-		logWarn("Could not update the OpenMRS index for staging record {}. Error: {}", record.getObjectId(),
+		super.logWarn("Could not update the OpenMRS index for staging record {}. Error: {}", record.getObjectId(),
 				record.getFieldValue("processing_error"));
 		record.update(record.getRelatedConfiguration().requireRelatedTableConf(), srcConn);
 	}

@@ -10,7 +10,7 @@ public class CsvDestinationConfiguration extends AbstractRecordDestinationConfig
 	private String escape = "\\";
 
 	public String getDelimiter() {
-		return delimiter;
+		return this.delimiter;
 	}
 
 	public void setDelimiter(String delimiter) {
@@ -18,7 +18,7 @@ public class CsvDestinationConfiguration extends AbstractRecordDestinationConfig
 	}
 
 	public Boolean getHasHeader() {
-		return hasHeader;
+		return this.hasHeader;
 	}
 
 	public void setHasHeader(Boolean hasHeader) {
@@ -26,7 +26,7 @@ public class CsvDestinationConfiguration extends AbstractRecordDestinationConfig
 	}
 
 	public String getCharset() {
-		return charset;
+		return this.charset;
 	}
 
 	public void setCharset(String charset) {
@@ -34,7 +34,7 @@ public class CsvDestinationConfiguration extends AbstractRecordDestinationConfig
 	}
 
 	public String getQuote() {
-		return quote;
+		return this.quote;
 	}
 
 	public void setQuote(String quote) {
@@ -42,7 +42,7 @@ public class CsvDestinationConfiguration extends AbstractRecordDestinationConfig
 	}
 
 	public String getEscape() {
-		return escape;
+		return this.escape;
 	}
 
 	public void setEscape(String escape) {

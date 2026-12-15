@@ -2,23 +2,23 @@ package org.openmrs.module.epts.etl.dbsync.model;
 
 import java.time.LocalDateTime;
 
-public  class BaseModel {
-	
+public class BaseModel {
+
 	private String uuid;
-	
+
 	private String creatorUuid;
-	
+
 	private LocalDateTime dateCreated;
-	
+
 	/**
 	 * Gets the uuid
 	 *
 	 * @return the uuid
 	 */
 	public String getUuid() {
-		return uuid;
+		return this.uuid;
 	}
-	
+
 	/**
 	 * Sets the uuid
 	 *
@@ -27,16 +27,16 @@ public  class BaseModel {
 	public void setUuid(String uuid) {
 		this.uuid = uuid;
 	}
-	
+
 	/**
 	 * Gets the creatorUuid
 	 *
 	 * @return the creatorUuid
 	 */
 	public String getCreatorUuid() {
-		return creatorUuid;
+		return this.creatorUuid;
 	}
-	
+
 	/**
 	 * Sets the creatorUuid
 	 *
@@ -45,16 +45,16 @@ public  class BaseModel {
 	public void setCreatorUuid(String creatorUuid) {
 		this.creatorUuid = creatorUuid;
 	}
-	
+
 	/**
 	 * Gets the dateCreated
 	 *
 	 * @return the dateCreated
 	 */
 	public LocalDateTime getDateCreated() {
-		return dateCreated;
+		return this.dateCreated;
 	}
-	
+
 	/**
 	 * Sets the dateCreated
 	 *
@@ -63,5 +63,5 @@ public  class BaseModel {
 	public void setDateCreated(LocalDateTime dateCreated) {
 		this.dateCreated = dateCreated;
 	}
-	
+
 }

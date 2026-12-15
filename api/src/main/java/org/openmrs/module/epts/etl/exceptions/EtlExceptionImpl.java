@@ -53,13 +53,13 @@ public class EtlExceptionImpl extends RuntimeException implements EtlException {
 		this.etlObject = etlObject;
 	}
 
-	public void setEtlObject(EtlObject etlObject) {
-		this.etlObject = etlObject;
+	@Override
+	public EtlObject getEtlObject() {
+		return this.etlObject;
 	}
 
-	@Override
-	public Throwable getException() {
-		return this;
+	public void setEtlObject(EtlObject etlObject) {
+		this.etlObject = etlObject;
 	}
 
 	@Override
@@ -68,8 +68,8 @@ public class EtlExceptionImpl extends RuntimeException implements EtlException {
 	}
 
 	@Override
-	public EtlObject getEtlObject() {
-		return this.etlObject;
+	public Throwable getException() {
+		return this;
 	}
 
 	@Override
@@ -83,15 +83,20 @@ public class EtlExceptionImpl extends RuntimeException implements EtlException {
 	}
 
 	/**
-	 * Returns the error message without the "Error ocurred o while processing record: ..." prefix
-	 * (and therefore without the record details). Useful when the message is persisted together
-	 * with the record itself, e.g. on the processing_error tracking field.
+	 * Returns the error message without the "Error ocurred o while processing
+	 * record: ..." prefix (and therefore without the record details). Useful when
+	 * the message is persisted together with the record itself, e.g. on the
+	 * processing_error tracking field.
 	 * <p>
-	 * When an {@link EtlExceptionImpl} wraps another one and reuses its message, the wrapped
-	 * exception is inspected recursively so that its record details are also dropped.
+	 * When an {@link EtlExceptionImpl} wraps another one and reuses its message,
+	 * the wrapped exception is inspected recursively so that its record details are
+	 * also dropped.
 	 * </p>
 	 */
 	public static String messageWithoutRecordDetails(Throwable e) {
+		String msg;
+		Throwable cause;
+
 		if (e == null) {
 			return null;
 		}
@@ -100,8 +105,8 @@ public class EtlExceptionImpl extends RuntimeException implements EtlException {
 			return e.getLocalizedMessage();
 		}
 
-		String msg = ((EtlExceptionImpl) e).getSuperLocalizedMessage();
-		Throwable cause = e.getCause();
+		msg = ((EtlExceptionImpl) e).getSuperLocalizedMessage();
+		cause = e.getCause();
 
 		if (cause instanceof EtlExceptionImpl && cause != e && msg != null && msg.equals(cause.getLocalizedMessage())) {
 			return messageWithoutRecordDetails(cause);

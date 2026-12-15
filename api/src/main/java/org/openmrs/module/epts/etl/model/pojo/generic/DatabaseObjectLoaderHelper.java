@@ -22,17 +22,29 @@ public class DatabaseObjectLoaderHelper implements VOLoaderHelper {
 		this.objectConfiguration = objectConfiguration;
 	}
 
+	public EtlObjectConfiguration getTableConf() {
+		return this.objectConfiguration;
+	}
+
+	public void setTableConf(EtlObjectConfiguration objectConfiguration) {
+		this.objectConfiguration = objectConfiguration;
+	}
+
 	@Override
 	public void beforeLoad(ResultSet rs, VO vo) {
+
+		EtlDatabaseObject databaseObject;
+		TableConfiguration tableConfiguration;
 
 		if (!(vo instanceof EtlDatabaseObject)) {
 			throw new ForbiddenOperationException("This method is only applied to EtlDatabaseObject instances");
 		}
 
-		EtlDatabaseObject databaseObject = (EtlDatabaseObject) vo;
+		databaseObject = (EtlDatabaseObject) vo;
 		databaseObject.setRelatedConfiguration(this.objectConfiguration);
 
-		TableConfiguration tableConfiguration = physicalTableConfiguration();
+		tableConfiguration = this.physicalTableConfiguration();
+
 		if (tableConfiguration != null) {
 
 			if (tableConfiguration.useSharedPKKey()) {
@@ -43,7 +55,7 @@ public class DatabaseObjectLoaderHelper implements VOLoaderHelper {
 				}
 
 				databaseObject.getSharedPkObj()
-						.setRelatedConfiguration(resolveLoadedSharedPkConfiguration(tableConfiguration));
+						.setRelatedConfiguration(this.resolveLoadedSharedPkConfiguration(tableConfiguration));
 			}
 		}
 	}
@@ -53,8 +65,10 @@ public class DatabaseObjectLoaderHelper implements VOLoaderHelper {
 		if (tableConfiguration.hasParentRefInfo()) {
 
 			for (ParentTable parent : tableConfiguration.getParentRefInfo()) {
-				if (parent.getTableName().equalsIgnoreCase(tableConfiguration.getSharePkWith()))
+
+				if (parent.getTableName().equalsIgnoreCase(tableConfiguration.getSharePkWith())) {
 					return parent;
+				}
 			}
 		}
 
@@ -65,18 +79,21 @@ public class DatabaseObjectLoaderHelper implements VOLoaderHelper {
 	@Override
 	public void afterLoad(ResultSet rs, VO vo) throws SQLException {
 
-		if (!(vo instanceof EtlDatabaseObject)) {
-			throw new ForbiddenOperationException("This method is only applied to EtlDatabaseObject instances");
-		}
+		EtlDatabaseObject voAsEtlDatabaseObject;
+		TableConfiguration tableConfiguration;
 
 		if (!(vo instanceof EtlDatabaseObject)) {
 			throw new ForbiddenOperationException("This method is only applied to EtlDatabaseObject instances");
 		}
 
-		EtlDatabaseObject voAsEtlDatabaseObject = ((EtlDatabaseObject) vo);
+		if (!(vo instanceof EtlDatabaseObject)) {
+			throw new ForbiddenOperationException("This method is only applied to EtlDatabaseObject instances");
+		}
 
-		TableConfiguration tableConfiguration = physicalTableConfiguration(
-				voAsEtlDatabaseObject.getRelatedConfiguration());
+		voAsEtlDatabaseObject = ((EtlDatabaseObject) vo);
+
+		tableConfiguration = this.physicalTableConfiguration(voAsEtlDatabaseObject.getRelatedConfiguration());
+
 		if (tableConfiguration != null) {
 
 			if (voAsEtlDatabaseObject.getSharedPkObj() != null) {
@@ -93,29 +110,38 @@ public class DatabaseObjectLoaderHelper implements VOLoaderHelper {
 			}
 		}
 
-		loadAuxiliaryObjects(voAsEtlDatabaseObject, rs);
+		this.loadAuxiliaryObjects(voAsEtlDatabaseObject, rs);
 	}
 
 	private void loadAuxiliaryObjects(EtlDatabaseObject databaseObject, ResultSet rs) throws SQLException {
 		EtlObjectConfiguration configuration = databaseObject.getRelatedConfiguration();
 		Object joiningConfiguration = configuration instanceof MainJoiningEntity ? configuration
-				: physicalTableConfiguration(configuration);
-		if (!(joiningConfiguration instanceof MainJoiningEntity))
-			return;
+				: this.physicalTableConfiguration(configuration);
+		MainJoiningEntity mainJoiningEntity;
 
-		MainJoiningEntity mainJoiningEntity = (MainJoiningEntity) joiningConfiguration;
-		if (!mainJoiningEntity.hasAuxExtractTable())
+		if (!(joiningConfiguration instanceof MainJoiningEntity)) {
 			return;
+		}
+
+		mainJoiningEntity = (MainJoiningEntity) joiningConfiguration;
+
+		if (!mainJoiningEntity.hasAuxExtractTable()) {
+			return;
+		}
 
 		databaseObject.setAuxLoadObject(new ArrayList<>());
 
 		for (JoinableEntity auxiliaryConfiguration : mainJoiningEntity.getJoiningTable()) {
-			if (auxiliaryConfiguration.doNotUseAsDatasource())
+			EtlDatabaseObject auxiliaryObject;
+			DatabaseObjectLoaderHelper auxiliaryLoader;
+
+			if (auxiliaryConfiguration.doNotUseAsDatasource()) {
 				continue;
+			}
 
-			EtlDatabaseObject auxiliaryObject = auxiliaryConfiguration.createRecordInstance();
+			auxiliaryObject = auxiliaryConfiguration.createRecordInstance();
 
-			DatabaseObjectLoaderHelper auxiliaryLoader = new DatabaseObjectLoaderHelper(auxiliaryConfiguration);
+			auxiliaryLoader = new DatabaseObjectLoaderHelper(auxiliaryConfiguration);
 
 			auxiliaryLoader.beforeLoad(rs, auxiliaryObject);
 
@@ -132,16 +158,8 @@ public class DatabaseObjectLoaderHelper implements VOLoaderHelper {
 		return this.objectConfiguration.toString();
 	}
 
-	public void setTableConf(EtlObjectConfiguration objectConfiguration) {
-		this.objectConfiguration = objectConfiguration;
-	}
-
-	public EtlObjectConfiguration getTableConf() {
-		return objectConfiguration;
-	}
-
 	private TableConfiguration physicalTableConfiguration() {
-		return physicalTableConfiguration(this.objectConfiguration);
+		return this.physicalTableConfiguration(this.objectConfiguration);
 	}
 
 	private TableConfiguration physicalTableConfiguration(EtlObjectConfiguration configuration) {

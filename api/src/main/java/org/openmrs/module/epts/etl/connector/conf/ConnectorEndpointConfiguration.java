@@ -17,7 +17,7 @@ public class ConnectorEndpointConfiguration {
 	private Map<String, Object> properties;
 
 	public String getId() {
-		return id;
+		return this.id;
 	}
 
 	public void setId(String id) {
@@ -25,7 +25,7 @@ public class ConnectorEndpointConfiguration {
 	}
 
 	public ConnectorType getType() {
-		return type != null ? type : ConnectorType.JDBC;
+		return this.type != null ? this.type : ConnectorType.JDBC;
 	}
 
 	public void setType(ConnectorType type) {
@@ -33,7 +33,7 @@ public class ConnectorEndpointConfiguration {
 	}
 
 	public String getUri() {
-		return uri;
+		return this.uri;
 	}
 
 	public void setUri(String uri) {
@@ -41,7 +41,7 @@ public class ConnectorEndpointConfiguration {
 	}
 
 	public String getUserName() {
-		return userName;
+		return this.userName;
 	}
 
 	public void setUserName(String userName) {
@@ -49,7 +49,7 @@ public class ConnectorEndpointConfiguration {
 	}
 
 	public String getPassword() {
-		return password;
+		return this.password;
 	}
 
 	public void setPassword(String password) {
@@ -57,7 +57,7 @@ public class ConnectorEndpointConfiguration {
 	}
 
 	public Map<String, Object> getProperties() {
-		return properties == null ? Collections.emptyMap() : Collections.unmodifiableMap(properties);
+		return this.properties == null ? Collections.emptyMap() : Collections.unmodifiableMap(this.properties);
 	}
 
 	public void setProperties(Map<String, Object> properties) {
@@ -65,17 +65,16 @@ public class ConnectorEndpointConfiguration {
 	}
 
 	public boolean hasProperty(String name) {
-		return getProperties().containsKey(name);
+		return this.getProperties().containsKey(name);
 	}
 
 	public Object getProperty(String name) {
-		return getProperties().get(name);
+		return this.getProperties().get(name);
 	}
 
 	@Override
 	public String toString() {
-		return "ConnectorEndpointConfiguration[id=" + id + ", type=" + getType() + ", uri=" + uri + ", userName="
-				+ userName + ", properties=" + getProperties().keySet() + "]";
+		return "ConnectorEndpointConfiguration[id=" + this.id + ", type=" + this.getType() + ", uri=" + this.uri
+				+ ", userName=" + this.userName + ", properties=" + this.getProperties().keySet() + "]";
 	}
 }
-

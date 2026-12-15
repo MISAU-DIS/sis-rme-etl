@@ -12,22 +12,25 @@ public final class EngineProcessingStrategies {
 
 	private static final EngineProcessingStrategy RESULT_PARTITIONING = new ResultPartitioningProcessingStrategy();
 
-	private static final EngineProcessingStrategy PARALLEL_TRANSFORM_SERIAL_PERSIST =
-			new ParallelTransformSerialPersistProcessingStrategy();
+	private static final EngineProcessingStrategy PARALLEL_TRANSFORM_SERIAL_PERSIST = new ParallelTransformSerialPersistProcessingStrategy();
 
 	private EngineProcessingStrategies() {
 	}
 
 	public static EngineProcessingStrategy resolve(ParallelProcessingStrategyType type) {
+
 		if (type.isSingleThread()) {
 			return SINGLE_THREAD;
 		}
+
 		if (type.isRangePartitioning()) {
 			return RANGE_PARTITIONING;
 		}
+
 		if (type.isResultPartitioning()) {
 			return RESULT_PARTITIONING;
 		}
+
 		if (type.isParallelTransformSerialPersist()) {
 			return PARALLEL_TRANSFORM_SERIAL_PERSIST;
 		}

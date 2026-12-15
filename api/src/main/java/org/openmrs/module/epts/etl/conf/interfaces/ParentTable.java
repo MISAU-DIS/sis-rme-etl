@@ -35,6 +35,14 @@ public interface ParentTable extends RelatedTable {
 		return Boolean.FALSE;
 	}
 
+	Object getDefaultValueDueInconsistency();
+
+	void setDefaultValueDueInconsistency(Object defaultValueDueInconsistency);
+
+	Boolean isSetNullDueInconsistency();
+
+	void setSetNullDueInconsistency(Boolean setNullDueInconsistency);
+
 	default UniqueKeyInfo parseRelationshipToSelfKey() {
 		UniqueKeyInfo uk = new UniqueKeyInfo(this);
 
@@ -50,12 +58,15 @@ public interface ParentTable extends RelatedTable {
 		String conditionFields = "";
 
 		for (int i = 0; i < this.getRefMapping().size(); i++) {
-			if (i > 0)
+			RefMapping field;
+
+			if (i > 0) {
 				conditionFields += " AND ";
+			}
 
-			RefMapping field = this.getRefMapping().get(i);
+			field = this.getRefMapping().get(i);
 
-			conditionFields += getRelatedTabConf().getTableAlias() + "." + field.getChildFieldName() + " = "
+			conditionFields += this.getRelatedTabConf().getTableAlias() + "." + field.getChildFieldName() + " = "
 					+ this.getTableAlias() + "." + field.getParentFieldName();
 		}
 
@@ -72,12 +83,15 @@ public interface ParentTable extends RelatedTable {
 	 */
 	default boolean matchesConditionalFieldValue(Field conditionalField, Object recordValue) {
 
+		String configuredValue;
+		String currentValue;
+
 		if (conditionalField == null || conditionalField.getValue() == null || recordValue == null) {
 			return false;
 		}
 
-		String configuredValue = conditionalField.getValue().toString();
-		String currentValue = recordValue.toString();
+		configuredValue = conditionalField.getValue().toString();
+		currentValue = recordValue.toString();
 
 		if (!configuredValue.contains(",")) {
 			return configuredValue.equals(currentValue);
@@ -97,9 +111,9 @@ public interface ParentTable extends RelatedTable {
 			throws DBException {
 		List<JdbcTableDestinationConfiguration> allDstForTable = new ArrayList<>();
 
-		for (EtlItemConfiguration conf : getRelatedEtlConf().resolveEtlItems(operationConf)) {
+		for (EtlItemConfiguration conf : this.getRelatedEtlConf().resolveEtlItems(operationConf)) {
 
-			if (conf.containsDstTable(getTableName())) {
+			if (conf.containsDstTable(this.getTableName())) {
 
 				if (!conf.isFullLoaded()) {
 					conf.fullLoad(operationConf);
@@ -120,13 +134,15 @@ public interface ParentTable extends RelatedTable {
 	default PrimaryDataSourceConfiguration findRelatedPrimaryDataSource(EtlOperationConfig operationConf)
 			throws DBException {
 
-		for (EtlItemConfiguration conf : getRelatedEtlConf().resolveEtlItems(operationConf)) {
+		for (EtlItemConfiguration conf : this.getRelatedEtlConf().resolveEtlItems(operationConf)) {
+
+			PrimaryDataSourceConfiguration primary;
 
 			if (!conf.isFullLoaded()) {
 				conf.fullLoad(operationConf);
 			}
 
-			PrimaryDataSourceConfiguration primary = conf.getPrimaryDataSource();
+			primary = conf.getPrimaryDataSource();
 
 			if (primary.getObjectName().equals(this.getTableName())) {
 				return primary;
@@ -147,7 +163,7 @@ public interface ParentTable extends RelatedTable {
 			EtlOperationConfig operationConf) throws DBException {
 		List<PrimaryDataSourceConfiguration> sources = new ArrayList<>();
 
-		for (EtlItemConfiguration conf : getRelatedEtlConf().resolveEtlItems(operationConf)) {
+		for (EtlItemConfiguration conf : this.getRelatedEtlConf().resolveEtlItems(operationConf)) {
 
 			PrimaryDataSourceConfiguration primary = conf.getPrimaryDataSource();
 
@@ -166,32 +182,27 @@ public interface ParentTable extends RelatedTable {
 		return sources;
 	}
 
-	Object getDefaultValueDueInconsistency();
-
-	void setDefaultValueDueInconsistency(Object defaultValueDueInconsistency);
-
-	Boolean isSetNullDueInconsistency();
-
-	void setSetNullDueInconsistency(Boolean setNullDueInconsistency);
-
 	default Boolean hasDefaultValueDueInconsistency() {
-		return getDefaultValueDueInconsistency() != null;
+		return this.getDefaultValueDueInconsistency() != null;
 	}
 
 	default Boolean hasMoreThanOneConditionalFields() {
 
-		if (hasConditionalFields()) {
-			return utilities.arrayHasMoreThanOneElements(getConditionalFields());
+		if (this.hasConditionalFields()) {
+			return utilities.arrayHasMoreThanOneElements(this.getConditionalFields());
 		}
 
 		return false;
 	}
 
 	default List<Field> parseMappingToChildFields() {
-		if (!hasMapping())
-			return null;
+		List<Field> f;
 
-		List<Field> f = new ArrayList<>();
+		if (!this.hasMapping()) {
+			return null;
+		}
+
+		f = new ArrayList<>();
 
 		for (RefMapping map : this.getRefMapping()) {
 			f.add(new Field(map.getChildFieldName()));
@@ -201,10 +212,13 @@ public interface ParentTable extends RelatedTable {
 	}
 
 	default List<Field> parseMappingToParentFields() {
-		if (!hasMapping())
-			return null;
+		List<Field> f;
 
-		List<Field> f = new ArrayList<>();
+		if (!this.hasMapping()) {
+			return null;
+		}
+
+		f = new ArrayList<>();
 
 		for (RefMapping map : this.getRefMapping()) {
 			f.add(new Field(map.getParentFieldName()));
@@ -214,22 +228,26 @@ public interface ParentTable extends RelatedTable {
 	}
 
 	default void addRefMapping(RefMapping cloned) {
-		if (!hasMapping())
-			setRefMapping(new ArrayList<>());
 
-		if (!getRefMapping().contains(cloned)) {
-			getRefMapping().add(cloned);
+		if (!this.hasMapping()) {
+			this.setRefMapping(new ArrayList<>());
+		}
+
+		if (!this.getRefMapping().contains(cloned)) {
+			this.getRefMapping().add(cloned);
 		}
 
 	}
 
 	default String getChildFieldName() {
 
+		RefMapping map;
+
 		if (!this.useSimplePk()) {
 			throw new ForbiddenOperationException("The parent " + this + " does not use simple pk");
 		}
 
-		RefMapping map = this.getRefMapping().get(0);
+		map = this.getRefMapping().get(0);
 
 		return map.getChildFieldName();
 	}

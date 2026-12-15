@@ -21,11 +21,6 @@ public class ParentAsSrcDataSource extends ParentTableImpl implements EtlAdditio
 	}
 
 	@Override
-	public String getName() {
-		return getTableName();
-	}
-
-	@Override
 	public PrimaryDataSourceConfiguration getRelatedPrimaryDataSource() {
 		return this.relatedPrimaryDataSource;
 	}
@@ -36,13 +31,33 @@ public class ParentAsSrcDataSource extends ParentTableImpl implements EtlAdditio
 	}
 
 	@Override
+	public String getName() {
+		return super.getTableName();
+	}
+
+	@Override
+	public Boolean isRequired() {
+		return true_();
+	}
+
+	@Override
+	public String getQuery() {
+		return null;
+	}
+
+	@Override
+	public String getCondition() {
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+	@Override
 	public EtlDatabaseObject loadRelatedSrcObject(EtlProcessor processor, EtlDatabaseObject srcObject,
-			EtlDatabaseObject dstObject,
-			List<EtlDatabaseObject> avaliableSrcObjects, ConnectorRecordReader<?> reader)
+			EtlDatabaseObject dstObject, List<EtlDatabaseObject> avaliableSrcObjects, ConnectorRecordReader<?> reader)
 			throws DBException {
 
-
 		for (EtlDatabaseObject obj : avaliableSrcObjects) {
+
 			if (obj.getRelatedConfiguration().getObjectName().equals(this.getChildTableConf().getName())) {
 				return obj.getSharedPkObj();
 			}
@@ -51,13 +66,9 @@ public class ParentAsSrcDataSource extends ParentTableImpl implements EtlAdditio
 		return null;
 	}
 
-	@Override
-	public Boolean isRequired() {
-		return true_();
-	}
-
-	public static ParentAsSrcDataSource generateFromSrcConfSharedPkParent(JdbcTablePrimaryDataSourceConfiguration mainSrcConf, ParentTable parent,
-			Connection conn) throws ForbiddenOperationException, DBException {
+	public static ParentAsSrcDataSource generateFromSrcConfSharedPkParent(
+			JdbcTablePrimaryDataSourceConfiguration mainSrcConf, ParentTable parent, Connection conn)
+			throws ForbiddenOperationException, DBException {
 		ParentAsSrcDataSource ds = new ParentAsSrcDataSource();
 
 		ds.setChildTableConf(parent.getChildTableConf());
@@ -65,6 +76,7 @@ public class ParentAsSrcDataSource extends ParentTableImpl implements EtlAdditio
 		ds.clone(parent, null, null, conn);
 
 		ds.relatedPrimaryDataSource = mainSrcConf;
+
 		if (mainSrcConf.getParentSource() != null) {
 			ds.setResolvedResource(mainSrcConf.getParentSource().getResolvedResource());
 		}
@@ -77,17 +89,6 @@ public class ParentAsSrcDataSource extends ParentTableImpl implements EtlAdditio
 		ds.setSetNullDueInconsistency(parent.isSetNullDueInconsistency());
 
 		return ds;
-	}
-
-	@Override
-	public String getQuery() {
-		return null;
-	}
-
-	@Override
-	public String getCondition() {
-		// TODO Auto-generated method stub
-		return null;
 	}
 
 }

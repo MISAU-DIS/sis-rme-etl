@@ -50,22 +50,7 @@ public class SimpleValueTransformer extends AbstractEtlFieldTransformer {
 			throws InvalidDataSourceOnFieldDefifitionException, FieldAvaliableInMultipleDataSources, DBException {
 
 		super(parameters, relatedEtlTransformTarget, field);
-		loadParameters();
-	}
-
-	public static SimpleValueTransformer getInstance(List<Object> parameters,
-			EtlTransformTarget relatedEtlTransformTarget, TransformableField field) {
-
-		String key = buildCacheKey(relatedEtlTransformTarget, field, parameters);
-
-		return INSTANCES.computeIfAbsent(key, k -> {
-			try {
-				return new SimpleValueTransformer(parameters, relatedEtlTransformTarget, field);
-			} catch (DBException e) {
-				throw new EtlExceptionImpl(e);
-			}
-		});
-
+		super.loadParameters();
 	}
 
 	@Override
@@ -75,11 +60,12 @@ public class SimpleValueTransformer extends AbstractEtlFieldTransformer {
 			org.openmrs.module.epts.etl.connector.capability.ConnectorRecordWriter<?> writer)
 			throws DBException, EtlTransformationException {
 
-		traceTransformationInitialization(field);
+		super.traceTransformationInitialization(field);
 
 		try {
 			Object valueToTransform = null;
 			FieldTransformingInfo transformingInfo = null;
+			Object result;
 
 			if (this.hasInput()) {
 				transformingInfo = this.input.getTransformerInstance().transform(processor, srcObject,
@@ -94,14 +80,14 @@ public class SimpleValueTransformer extends AbstractEtlFieldTransformer {
 			} else {
 				valueToTransform = field.getValueToTransform();
 			}
+
 			if (valueToTransform == null) {
 				return null;
 			}
 
-			Object result = EtlFieldTransformer
-					.tryToReplaceParametersOnSrcValue(field.getTransformationTargetObject() != null
-							? field.getTransformationTargetObject().getRelatedEtlConf()
-							: null, additionalSrcObjects, valueToTransform);
+			result = EtlFieldTransformer.tryToReplaceParametersOnSrcValue(field.getTransformationTargetObject() != null
+					? field.getTransformationTargetObject().getRelatedEtlConf()
+					: null, additionalSrcObjects, valueToTransform);
 
 			transformingInfo = new FieldTransformingInfo(field, result, null);
 
@@ -109,7 +95,23 @@ public class SimpleValueTransformer extends AbstractEtlFieldTransformer {
 					.setLoadedWithDefaultValue(result != null && result.toString().equals(field.getValueToTransform()));
 			return transformingInfo;
 		} finally {
-			traceTransformationFinalization(field);
+			super.traceTransformationFinalization(field);
 		}
+	}
+
+	public static SimpleValueTransformer getInstance(List<Object> parameters,
+			EtlTransformTarget relatedEtlTransformTarget, TransformableField field) {
+
+		String key = buildCacheKey(relatedEtlTransformTarget, field, parameters);
+
+		return INSTANCES.computeIfAbsent(key, k -> {
+
+			try {
+				return new SimpleValueTransformer(parameters, relatedEtlTransformTarget, field);
+			} catch (DBException e) {
+				throw new EtlExceptionImpl(e);
+			}
+		});
+
 	}
 }

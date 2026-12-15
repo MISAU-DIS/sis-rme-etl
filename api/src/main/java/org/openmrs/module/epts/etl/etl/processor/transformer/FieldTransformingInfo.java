@@ -27,10 +27,45 @@ public class FieldTransformingInfo {
 		this.transformationDatasource = transformationDatasource;
 		this.transformedValue = transformedValue;
 
-		tryToParseValue();
+		this.tryToParseValue();
+	}
+
+	public EtlDataSource getTransformationDatasource() {
+		return this.transformationDatasource;
+	}
+
+	public void setTransformationDatasource(EtlDataSource transformationDatasource) {
+		this.transformationDatasource = transformationDatasource;
+	}
+
+	public TransformableField getSrcField() {
+		return this.srcField;
+	}
+
+	public void setSrcField(TransformableField srcField) {
+		this.srcField = srcField;
+	}
+
+	public Object getTransformedValue() {
+		return this.transformedValue;
+	}
+
+	public void setTransformedValue(Object transformedValue) {
+		this.transformedValue = transformedValue;
+
+		this.tryToParseValue();
+	}
+
+	public boolean isLoadedWithDefaultValue() {
+		return this.loadedWithDefaultValue;
+	}
+
+	public void setLoadedWithDefaultValue(boolean loadedWithDefaultValue) {
+		this.loadedWithDefaultValue = loadedWithDefaultValue;
 	}
 
 	void tryToParseValue() {
+
 		if (!this.srcField.hasDataType()) {
 			return;
 		}
@@ -40,61 +75,29 @@ public class FieldTransformingInfo {
 		}
 
 		if (this.transformedValue != null) {
-			this.transformedValue = utilities.parseValue(transformedValue, srcField.getTypeClass());
+			this.transformedValue = utilities.parseValue(this.transformedValue, this.srcField.getTypeClass());
 		}
 	}
 
-	public EtlDataSource getTransformationDatasource() {
-		return transformationDatasource;
-	}
-
-	public void setTransformationDatasource(EtlDataSource transformationDatasource) {
-		this.transformationDatasource = transformationDatasource;
-	}
-
-	public TransformableField getSrcField() {
-		return srcField;
-	}
-
-	public void setSrcField(TransformableField srcField) {
-		this.srcField = srcField;
-	}
-
-	public Object getTransformedValue() {
-		return transformedValue;
-	}
-
-	public void setTransformedValue(Object transformedValue) {
-		this.transformedValue = transformedValue;
-
-		tryToParseValue();
-	}
-
 	public boolean loadedWithDefaultValue() {
-		return loadedWithDefaultValue;
+		return this.loadedWithDefaultValue;
 	}
 
-	public boolean isLoadedWithDefaultValue() {
-		return loadedWithDefaultValue;
-	}
-
-	public void setLoadedWithDefaultValue(boolean loadedWithDefaultValue) {
-		this.loadedWithDefaultValue = loadedWithDefaultValue;
-	}
-
-	public boolean isLoadedWithDstValue(DBConnectionInfo dstConnInfo) {
+	public boolean isLoadedWithDstValue(DBConnectionInfo dstConnection) {
 
 		boolean isDstDs = false;
 
 		if (this.getTransformationDatasource() != null) {
+
 			if (this.getTransformationDatasource() instanceof JdbcTableDestinationConfiguration) {
 				isDstDs = true;
 			} else {
 				TableConfiguration conf = this.getTransformationDatasource().retrieveRelatedTableConf();
+
 				if (conf != null) {
 
-					if (conf.hasSchema() && utilities.isStringIn(conf.getSchema(), dstConnInfo.getSchema())
-							&& DBUtilities.isSameDatabaseServer(dstConnInfo, conf.getRelatedConnInfo())) {
+					if (conf.hasSchema() && utilities.isStringIn(conf.getSchema(), dstConnection.getSchema())
+							&& DBUtilities.isSameDatabaseServer(dstConnection, conf.getRelatedConnInfo())) {
 
 						isDstDs = true;
 					}
@@ -106,9 +109,9 @@ public class FieldTransformingInfo {
 
 	}
 
-	public boolean skipRelationshipResolution(DBConnectionInfo dstConnInfo) {
-		return isLoadedWithDefaultValue() || isLoadedWithDstValue(dstConnInfo)
-				|| srcField.relationshipResolutionStrategy().skip();
+	public boolean skipRelationshipResolution(DBConnectionInfo dstConnection) {
+		return this.isLoadedWithDefaultValue() || this.isLoadedWithDstValue(dstConnection)
+				|| this.srcField.relationshipResolutionStrategy().skip();
 	}
 
 	@Override

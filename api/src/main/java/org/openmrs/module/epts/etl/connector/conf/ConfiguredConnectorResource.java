@@ -19,31 +19,31 @@ final class ConfiguredConnectorResource implements ConnectorResource {
 	}
 
 	@Override
-	public String getName() {
-		return configuration.getName();
-	}
-
-	@Override
-	public String getAlias() {
-		return configuration.getAlias() == null || configuration.getAlias().trim().isEmpty() ? getName()
-				: configuration.getAlias();
-	}
-
-	@Override
 	public EtlSide getDirection() {
-		return direction;
+		return this.direction;
 	}
 
 	@Override
 	public ConnectorEndpoint getEndpoint() {
-		return endpoint;
+		return this.endpoint;
+	}
+
+	@Override
+	public String getName() {
+		return this.configuration.getName();
+	}
+
+	@Override
+	public String getAlias() {
+		return this.configuration.getAlias() == null || this.configuration.getAlias().trim().isEmpty() ? this.getName()
+				: this.configuration.getAlias();
 	}
 
 	@Override
 	public <T> T unwrap(Class<T> nativeType) {
 
-		if (nativeType != null && nativeType.isInstance(configuration)) {
-			return nativeType.cast(configuration);
+		if (nativeType != null && nativeType.isInstance(this.configuration)) {
+			return nativeType.cast(this.configuration);
 		}
 
 		throw new IllegalArgumentException(
@@ -52,7 +52,7 @@ final class ConfiguredConnectorResource implements ConnectorResource {
 
 	@Override
 	public String toString() {
-		return "ConfiguredConnectorResource[name=" + getName() + ", alias=" + getAlias() + ", direction=" + direction
-				+ ", endpoint=" + endpoint + "]";
+		return "ConfiguredConnectorResource[name=" + this.getName() + ", alias=" + this.getAlias() + ", direction="
+				+ this.direction + ", endpoint=" + this.endpoint + "]";
 	}
 }

@@ -18,102 +18,118 @@ import org.openmrs.module.epts.etl.utilities.db.conn.DBConnectionInfo;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
 
 public class MergingRecord {
-	
+
 	private static CommonUtilities utilities = CommonUtilities.getInstance();
-	
+
 	private EtlDatabaseObject record;
-	
+
 	private TableConfiguration config;
-	
+
 	private EtlStageRecordVO stageInfo;
-	
+
 	private List<ParentInfo> parentsWithDefaultValues;
-	
+
 	private DBConnectionInfo srcApp;
-	
+
 	private DBConnectionInfo destApp;
-	
-	public MergingRecord(EtlStageRecordVO stageInfo, TableConfiguration config, DBConnectionInfo srcApp, DBConnectionInfo destApp) {
+
+	public MergingRecord(EtlStageRecordVO stageInfo, TableConfiguration config, DBConnectionInfo srcApp,
+			DBConnectionInfo destApp) {
 		this.srcApp = srcApp;
 		this.destApp = destApp;
 		this.stageInfo = stageInfo;
 		this.config = config;
 		this.parentsWithDefaultValues = new ArrayList<ParentInfo>();
 	}
-	
+
 	public void merge(Connection conn) throws DBException {
-		this.record = DatabaseObjectDAO.getByOid(config, Oid.fastCreate("", stageInfo.getRecordOriginId()), conn);
-		this.record.setRelatedSyncInfo(stageInfo);
-		
-		consolidateAndSaveData(conn);
+		this.record = DatabaseObjectDAO.getByOid(this.config, Oid.fastCreate("", this.stageInfo.getRecordOriginId()),
+				conn);
+		this.record.setRelatedSyncInfo(this.stageInfo);
+
+		this.consolidateAndSaveData(conn);
 	}
-	
+
 	private void consolidateAndSaveData(Connection conn) throws DBException {
-		if (!config.isFullLoaded())
-			config.fullLoad();
-		
+
+		if (!this.config.isFullLoaded()) {
+			this.config.fullLoad();
+		}
+
 		MergingRecord.loadDestParentInfo(this, conn);
-		
-		record.save(config, conn);
-		
+
+		this.record.save(this.config, conn);
+
 		if (!this.parentsWithDefaultValues.isEmpty()) {
-			reloadParentsWithDefaultValues(conn);
+			this.reloadParentsWithDefaultValues(conn);
 		}
 	}
-	
+
 	private void reloadParentsWithDefaultValues(Connection conn) throws ParentNotYetMigratedException, DBException {
+
 		for (ParentInfo parentInfo : this.parentsWithDefaultValues) {
-			
+
 			ParentTable refInfo = parentInfo.getRefInfo();
-			
+
 			EtlStageRecordVO parentStageInfo = parentInfo.getParentStageInfo();
-			
+
 			MergingRecord parentData = new MergingRecord(parentStageInfo, refInfo, this.srcApp, this.destApp);
+			EtlDatabaseObject parent;
+
 			parentData.record = DatabaseObjectDAO.getByOid(refInfo, parentStageInfo.getRecordOriginIdAsOid(), conn);
 			parentData.merge(conn);
-			
-			EtlDatabaseObject parent = DatabaseObjectDAO.getByUniqueKeys(parentData.record, conn);
-			
-			record.changeParentValue(refInfo, parent);
+
+			parent = DatabaseObjectDAO.getByUniqueKeys(parentData.record, conn);
+
+			this.record.changeParentValue(refInfo, parent);
 		}
 	}
-	
+
 	private static void loadDestParentInfo(MergingRecord mergingRecord, Connection conn)
-	        throws ParentNotYetMigratedException, DBException {
+			throws ParentNotYetMigratedException, DBException {
 		TableConfiguration config = mergingRecord.config;
-		
-		if (!utilities.listHasElement(config.getParents()))
+		EtlDatabaseObject record;
+		EtlStageRecordVO stageInfo;
+
+		if (!utilities.listHasElement(config.getParents())) {
 			return;
-		
-		EtlDatabaseObject record = mergingRecord.record;
-		EtlStageRecordVO stageInfo = record.getRelatedSyncInfo();
-		
+		}
+
+		record = mergingRecord.record;
+		stageInfo = record.getRelatedSyncInfo();
+
 		for (ParentTable refInfo : config.getParentRefInfo()) {
-			if (refInfo.isMetadata())
+			Object parentIdInOrigin;
+
+			if (refInfo.isMetadata()) {
 				continue;
-			
-			Object parentIdInOrigin = record.getParentValue(refInfo.getChildFieldName());
-			
+			}
+
+			parentIdInOrigin = record.getParentValue(refInfo.getChildFieldName());
+
 			if (parentIdInOrigin != null) {
-				EtlDatabaseObject parent = record.retrieveParentInDestination(Integer.parseInt(parentIdInOrigin.toString()),
-				    stageInfo.getRecordOriginLocationCode(), refInfo, true, conn);
-				
+				EtlDatabaseObject parent = record.retrieveParentInDestination(
+						Integer.parseInt(parentIdInOrigin.toString()), stageInfo.getRecordOriginLocationCode(), refInfo,
+						true, conn);
+
 				if (parent == null) {
 					EtlStageRecordVO parentStageInfo = SyncImportInfoDAO.getByOriginIdAndLocation(refInfo,
-					    Integer.parseInt(parentIdInOrigin.toString()), stageInfo.getRecordOriginLocationCode(), conn);
-					
+							Integer.parseInt(parentIdInOrigin.toString()), stageInfo.getRecordOriginLocationCode(),
+							conn);
+
 					if (parentStageInfo != null) {
 						mergingRecord.parentsWithDefaultValues.add(new ParentInfo(refInfo, parentStageInfo));
-					} else
-						throw new MissingParentException("Missing parent " + refInfo + " with value [" + parentIdInOrigin
-						        + "] from [" + stageInfo.getRecordOriginLocationCode() + "]", null);
-					
+					} else {
+						throw new MissingParentException("Missing parent " + refInfo + " with value ["
+								+ parentIdInOrigin + "] from [" + stageInfo.getRecordOriginLocationCode() + "]", null);
+					}
+
 					parent = DatabaseObjectDAO.getDefaultRecord(refInfo, conn);
 				}
-				
+
 				record.changeParentValue(refInfo, parent);
 			}
 		}
 	}
-	
+
 }

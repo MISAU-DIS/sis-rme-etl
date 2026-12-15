@@ -27,16 +27,18 @@ class DatabaseEntityPOJOGeneratorClassPathTest {
 
 	@Test
 	void shouldNormalizeDirectoryAndIgnoreIndividualClassFiles() throws Exception {
-		Path classesDirectory = Files.createDirectories(temporaryDirectory.resolve("target/classes"));
+		Path classesDirectory = Files.createDirectories(this.temporaryDirectory.resolve("target/classes"));
 		Path packageDirectory = Files.createDirectories(classesDirectory.resolve("example/model"));
 		Path classFile = Files.createFile(packageDirectory.resolve("Person.class"));
-		Path archive = Files.createFile(Files.createDirectories(classesDirectory.resolve("lib")).resolve("support.jar"));
+		Path archive = Files
+				.createFile(Files.createDirectories(classesDirectory.resolve("lib")).resolve("support.jar"));
 		Path configuredPath = packageDirectory.resolve("../..");
 		List<File> classPath = new ArrayList<>();
+		File normalizedClassesDirectory;
 
 		DatabaseEntityPOJOGenerator.addAllToClassPath(classPath, configuredPath.toFile());
 
-		File normalizedClassesDirectory = classesDirectory.toAbsolutePath().normalize().toFile();
+		normalizedClassesDirectory = classesDirectory.toAbsolutePath().normalize().toFile();
 		assertEquals(normalizedClassesDirectory, classPath.get(0));
 		assertTrue(classPath.contains(archive.toAbsolutePath().normalize().toFile()));
 		assertFalse(classPath.contains(classFile.toAbsolutePath().normalize().toFile()));
@@ -44,20 +46,26 @@ class DatabaseEntityPOJOGeneratorClassPathTest {
 
 	@Test
 	void shouldPreserveRuntimeDependenciesWhenConfiguringCompilerClassPath() throws Exception {
-		Path outputDirectory = Files.createDirectories(temporaryDirectory.resolve("compiled"));
-		Path sourceFile = temporaryDirectory.resolve("CompileProbe.java");
-		Files.write(sourceFile, ("import com.fasterxml.jackson.annotation.JsonIgnore;\n"
-				+ "public class CompileProbe { @JsonIgnore public String value; }\n")
+		Path outputDirectory = Files.createDirectories(this.temporaryDirectory.resolve("compiled"));
+		Path sourceFile = this.temporaryDirectory.resolve("CompileProbe.java");
+		JavaCompiler compiler;
+
+		Files.write(sourceFile,
+				("import com.fasterxml.jackson.annotation.JsonIgnore;\n"
+						+ "public class CompileProbe { @JsonIgnore public String value; }\n")
 						.getBytes(StandardCharsets.UTF_8));
-		JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
+		compiler = ToolProvider.getSystemJavaCompiler();
 
 		try (StandardJavaFileManager fileManager = compiler.getStandardFileManager(null, null, null)) {
-			fileManager.setLocation(StandardLocation.CLASS_OUTPUT, Collections.singletonList(outputDirectory.toFile()));
-			fileManager.setLocation(StandardLocation.CLASS_PATH, DatabaseEntityPOJOGenerator.resolveCompilationClassPath(
-					fileManager, outputDirectory.toFile(), Collections.<File>emptyList()));
+			Boolean compiled;
 
-			Boolean compiled = compiler.getTask(null, fileManager, null, null, null,
-					fileManager.getJavaFileObjects(sourceFile.toFile())).call();
+			fileManager.setLocation(StandardLocation.CLASS_OUTPUT, Collections.singletonList(outputDirectory.toFile()));
+			fileManager.setLocation(StandardLocation.CLASS_PATH, DatabaseEntityPOJOGenerator
+					.resolveCompilationClassPath(fileManager, outputDirectory.toFile(), Collections.<File>emptyList()));
+
+			compiled = compiler
+					.getTask(null, fileManager, null, null, null, fileManager.getJavaFileObjects(sourceFile.toFile()))
+					.call();
 
 			assertTrue(Boolean.TRUE.equals(compiled));
 		}

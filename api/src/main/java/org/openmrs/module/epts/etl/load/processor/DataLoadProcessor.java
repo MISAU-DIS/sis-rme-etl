@@ -20,93 +20,98 @@ import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
 import org.openmrs.module.epts.etl.utilities.io.FileUtilities;
 
 public class DataLoadProcessor extends org.openmrs.module.epts.etl.processor.JdbcTaskProcessor<EtlDatabaseObject> {
-	
-	public DataLoadProcessor(Engine<EtlDatabaseObject> monitor, IntervalExtremeRecord limits, boolean runningInConcurrency) {
+
+	boolean printed;
+
+	public DataLoadProcessor(Engine<EtlDatabaseObject> monitor, IntervalExtremeRecord limits,
+			boolean runningInConcurrency) {
 		super(monitor, limits, runningInConcurrency);
 	}
-	
-	@Override
-	public void transformAndLoad(List<EtlDatabaseObject> records, Connection srcConn, Connection dstConn)
-	        throws DBException {
-		List<EtlStageRecordVO> migrationRecordAsSyncInfo = utilities.parseList(records, EtlStageRecordVO.class);
-		
-		logInfo("WRITING  '" + records.size() + "' " + getMainSrcTableName() + " TO STAGING TABLE");
-		
-		SyncImportInfoDAO.insertAll(migrationRecordAsSyncInfo, getJdbcPrimaryDataSource(), srcConn);
-		
-		logInfo("'" + records.size() + "' " + getMainSrcTableName() + " WROTE TO STAGING TABLE");
-		
-		logDebug(
-		    "MOVING SOURCE JSON [" + this.getSearchParams().getCurrJSONSourceFile().getAbsolutePath() + "] TO BACKUP AREA.");
-		
-		moveSoureJSONFileToBackup();
-		
-		logDebug(
-		    "SOURCE JSON [" + this.getSearchParams().getCurrJSONSourceFile().getAbsolutePath() + "] MOVED TO BACKUP AREA.");
-		
-		getTaskResultInfo().addSuccessfulRecords(records);
-		
-	}
-	
-	private void moveSoureJSONFileToBackup() {
-		try {
-			
-			String pathToBkpFile = "";
-			
-			pathToBkpFile += getSyncBkpDirectory().getAbsolutePath();
-			pathToBkpFile += FileUtilities.getPathSeparator();
-			pathToBkpFile += FileUtilities
-			        .generateFileNameFromRealPath(this.getSearchParams().getCurrJSONSourceFile().getAbsolutePath());
-			
-			FileUtilities.renameTo(this.getSearchParams().getCurrJSONSourceFile().getAbsolutePath(), pathToBkpFile);
-			
-			//NOW, MOVE MINIMAL FILE
-			
-			String[] parts = this.getSearchParams().getCurrJSONSourceFile().getAbsolutePath().split(".json");
-			String minimalFile = parts[0] + "_minimal.json";
-			
-			String pathToBkpMinimalFile = "";
-			pathToBkpMinimalFile += getSyncBkpDirectory().getAbsolutePath();
-			pathToBkpMinimalFile += FileUtilities.getPathSeparator();
-			pathToBkpMinimalFile += FileUtilities.generateFileNameFromRealPath(minimalFile);
-			
-			FileUtilities.renameTo(minimalFile, pathToBkpMinimalFile);
-		}
-		catch (IOException e) {
-			e.printStackTrace();
-			
-			throw new RuntimeException(e);
-		}
-	}
-	
-	boolean printed;
-	
+
 	@Override
 	public LoadSyncDataSearchParams getSearchParams() {
 		return (LoadSyncDataSearchParams) super.getSearchParams();
 	}
-	
-	private File getSyncBkpDirectory() throws IOException {
-		String baseDirectory = getRelatedOperationController().getSyncBkpDirectory(getJdbcPrimaryDataSource()).getAbsolutePath();
-		
-		return new File(baseDirectory);
-	}
-	
+
 	@Override
 	public DataLoadController getRelatedOperationController() {
 		return (DataLoadController) super.getRelatedOperationController();
 	}
-	
+
 	@Override
-	public TaskProcessor<EtlDatabaseObject> initReloadRecordsWithDefaultParentsTaskProcessor(IntervalExtremeRecord limits) {
+	public void transformAndLoad(List<EtlDatabaseObject> records, Connection srcConn, Connection dstConn)
+			throws DBException {
+		List<EtlStageRecordVO> migrationRecordAsSyncInfo = utilities.parseList(records, EtlStageRecordVO.class);
+
+		super.logInfo("WRITING  '" + records.size() + "' " + super.getMainSrcTableName() + " TO STAGING TABLE");
+
+		SyncImportInfoDAO.insertAll(migrationRecordAsSyncInfo, super.getJdbcPrimaryDataSource(), srcConn);
+
+		super.logInfo("'" + records.size() + "' " + super.getMainSrcTableName() + " WROTE TO STAGING TABLE");
+
+		super.logDebug("MOVING SOURCE JSON [" + this.getSearchParams().getCurrJSONSourceFile().getAbsolutePath()
+				+ "] TO BACKUP AREA.");
+
+		this.moveSoureJSONFileToBackup();
+
+		super.logDebug("SOURCE JSON [" + this.getSearchParams().getCurrJSONSourceFile().getAbsolutePath()
+				+ "] MOVED TO BACKUP AREA.");
+
+		super.getTaskResultInfo().addSuccessfulRecords(records);
+
+	}
+
+	private void moveSoureJSONFileToBackup() {
+
+		try {
+
+			String pathToBkpFile = "";
+			String[] parts;
+			String minimalFile;
+			String pathToBkpMinimalFile = "";
+
+			pathToBkpFile += this.getSyncBkpDirectory().getAbsolutePath();
+			pathToBkpFile += FileUtilities.getPathSeparator();
+			pathToBkpFile += FileUtilities
+					.generateFileNameFromRealPath(this.getSearchParams().getCurrJSONSourceFile().getAbsolutePath());
+
+			FileUtilities.renameTo(this.getSearchParams().getCurrJSONSourceFile().getAbsolutePath(), pathToBkpFile);
+
+			// NOW, MOVE MINIMAL FILE
+
+			parts = this.getSearchParams().getCurrJSONSourceFile().getAbsolutePath().split(".json");
+			minimalFile = parts[0] + "_minimal.json";
+
+			pathToBkpMinimalFile += this.getSyncBkpDirectory().getAbsolutePath();
+			pathToBkpMinimalFile += FileUtilities.getPathSeparator();
+			pathToBkpMinimalFile += FileUtilities.generateFileNameFromRealPath(minimalFile);
+
+			FileUtilities.renameTo(minimalFile, pathToBkpMinimalFile);
+		} catch (IOException e) {
+			e.printStackTrace();
+
+			throw new RuntimeException(e);
+		}
+	}
+
+	private File getSyncBkpDirectory() throws IOException {
+		String baseDirectory = this.getRelatedOperationController()
+				.getSyncBkpDirectory(super.getJdbcPrimaryDataSource()).getAbsolutePath();
+
+		return new File(baseDirectory);
+	}
+
+	@Override
+	public TaskProcessor<EtlDatabaseObject> initReloadRecordsWithDefaultParentsTaskProcessor(
+			IntervalExtremeRecord limits) {
 		throw new ForbiddenOperationException("Forbiden Method");
 	}
-	
+
 	@Override
 	public void transform(EtlItemConfiguration etlItemConf, List<EtlDatabaseObject> etlObjects,
-	        EtlDatabaseObject parentMigratedRec, LoadingType loadingType, Connection srcConn, Connection dstConn)
-	        throws DBException {
-		
+			EtlDatabaseObject parentMigratedRec, LoadingType loadingType, Connection srcConn, Connection dstConn)
+			throws DBException {
+
 		throw new ForbiddenOperationException("Unsupported method!");
 	}
 }

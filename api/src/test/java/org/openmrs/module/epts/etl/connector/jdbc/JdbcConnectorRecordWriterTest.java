@@ -31,8 +31,8 @@ class JdbcConnectorRecordWriterTest {
 
 	@Test
 	void shouldBeAssociatedWithExactlyOneResource() {
-		OpenConnection connection = connectionMarker();
-		JdbcTableResource resource = resource(EtlSide.DST, "patient");
+		OpenConnection connection = this.connectionMarker();
+		JdbcTableResource resource = this.resource(EtlSide.DST, "patient");
 		ConnectorRecordWriter<GenericDatabaseObject> writer = new JdbcConnectorRecordWriter<>(resource,
 				new JdbcTableDestinationConfiguration("patient"), connection);
 
@@ -42,26 +42,30 @@ class JdbcConnectorRecordWriterTest {
 
 	@Test
 	void shouldRejectSourceResourceForDestinationWriter() {
-		assertThrows(IllegalArgumentException.class, () -> ConnectorRecordWriterFactory.create(
-				resource(EtlSide.SRC, "patient"), connectionMarker()));
+		assertThrows(IllegalArgumentException.class, () -> ConnectorRecordWriterFactory
+				.create(this.resource(EtlSide.SRC, "patient"), this.connectionMarker()));
 	}
 
 	@Test
 	void shouldResolveWriterByResourceAndDestinationConfiguration() {
-		OpenConnection connection = connectionMarker();
+		OpenConnection connection = this.connectionMarker();
 		EtlDestinationConfiguration destination = new EtlDestinationConfiguration();
 		JdbcTableDestinationConfiguration table = new JdbcTableDestinationConfiguration("patient");
+		JdbcTableResource resource;
+		ConnectorRecordWriter<GenericDatabaseObject> writer;
+		Map<ConnectorResource, ConnectorRecordWriter<? extends org.openmrs.module.epts.etl.model.EtlDatabaseObject>> writers;
+		Map<EtlDestinationConfiguration, ConnectorResource> resources;
+		ConnectorRecordWritersAggregator aggregate;
+
 		destination.setTableDataDestination(table);
-		JdbcTableResource resource = new JdbcTableResource(table, EtlSide.DST,
-				new DBConnectionInfo());
-		ConnectorRecordWriter<GenericDatabaseObject> writer = new JdbcConnectorRecordWriter<>(resource, table,
-				connection);
-		Map<ConnectorResource, ConnectorRecordWriter<? extends org.openmrs.module.epts.etl.model.EtlDatabaseObject>> writers = new IdentityHashMap<>();
+		resource = new JdbcTableResource(table, EtlSide.DST, new DBConnectionInfo());
+		writer = new JdbcConnectorRecordWriter<>(resource, table, connection);
+		writers = new IdentityHashMap<>();
 		writers.put(resource, writer);
-		Map<EtlDestinationConfiguration, ConnectorResource> resources = new IdentityHashMap<>();
+		resources = new IdentityHashMap<>();
 		resources.put(destination, resource);
 
-		ConnectorRecordWritersAggregator aggregate = new ConnectorRecordWritersAggregator(writers, resources);
+		aggregate = new ConnectorRecordWritersAggregator(writers, resources);
 
 		assertSame(writer, aggregate.get(resource));
 		assertSame(writer, aggregate.get(destination));
@@ -72,14 +76,16 @@ class JdbcConnectorRecordWriterTest {
 	void shouldWriteWithConfiguredJdbcResourceWithoutUnwrappingTheTableFromIt() {
 		JdbcTableDestinationConfiguration table = new JdbcTableDestinationConfiguration("patient");
 		ConnectorResourceConfiguration configured = new ConnectorResourceConfiguration();
-		configured.setName("patient");
-		ConnectorResource resource = ConnectorConfigurationResolver.resolveResource(configured, null,
-				EtlSide.DST, new JdbcConnectorEndpoint(new DBConnectionInfo()));
-		ConnectorRecordWriter<GenericDatabaseObject> writer = ConnectorRecordWriterFactory.create(resource, table,
-				connectionMarker());
+		ConnectorResource resource;
 
-		assertDoesNotThrow(() -> writer
-				.write(new ConnectorWriteRequest<>(ConnectorWriteMode.INSERT, Collections.emptyList())));
+		configured.setName("patient");
+		resource = ConnectorConfigurationResolver.resolveResource(configured, null, EtlSide.DST,
+				new JdbcConnectorEndpoint(new DBConnectionInfo()));
+		ConnectorRecordWriter<GenericDatabaseObject> writer = ConnectorRecordWriterFactory.create(resource, table,
+				this.connectionMarker());
+
+		assertDoesNotThrow(
+				() -> writer.write(new ConnectorWriteRequest<>(ConnectorWriteMode.INSERT, Collections.emptyList())));
 	}
 
 	private JdbcTableResource resource(EtlSide direction, String name) {

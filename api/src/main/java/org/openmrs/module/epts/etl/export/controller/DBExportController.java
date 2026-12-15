@@ -48,7 +48,8 @@ public class DBExportController extends OperationController<EtlDatabaseObject> {
 			ThreadRecordIntervalsManager<EtlDatabaseObject> intervalsMgt, Engine<EtlDatabaseObject> engine) {
 
 		AbstractEtlSearchParams<EtlDatabaseObject> searchParams = new ExportSearchParams(engine, intervalsMgt);
-		searchParams.setQtdRecordPerSelected(getQtyRecordsPerProcessing());
+
+		searchParams.setQtdRecordPerSelected(super.getQtyRecordsPerProcessing());
 		searchParams.setSyncStartDate(this.getProgressInfo().getStartTime());
 
 		return searchParams;
@@ -57,20 +58,22 @@ public class DBExportController extends OperationController<EtlDatabaseObject> {
 	@Override
 	public long getMinRecordId(Engine<? extends EtlDatabaseObject> engine) {
 
+		OpenConnection conn = null;
+
 		if (!engine.getJdbcPrimaryDataSource().getPrimaryKey().isSimpleNumericKey()) {
 			throw new ForbiddenOperationException("Not supported composite primary key");
 		}
 
-		OpenConnection conn = null;
-
 		try {
-			conn = openSrcConnection(this);
+			EtlDatabaseObject obj;
 
-			EtlDatabaseObject obj = DatabaseObjectDAO
-					.getFirstConsistentRecordInOrigin(engine.getJdbcPrimaryDataSource(), conn);
+			conn = super.openSrcConnection(this);
 
-			if (obj != null)
+			obj = DatabaseObjectDAO.getFirstConsistentRecordInOrigin(engine.getJdbcPrimaryDataSource(), conn);
+
+			if (obj != null) {
 				return obj.getObjectId().getSimpleValueAsInt();
+			}
 
 			return 0;
 		} catch (DBException e) {
@@ -78,27 +81,29 @@ public class DBExportController extends OperationController<EtlDatabaseObject> {
 
 			throw new RuntimeException(e);
 		} finally {
-			finalizeConnection(conn);
+			this.finalizeConnection(conn);
 		}
 	}
 
 	@Override
 	public long getMaxRecordId(Engine<? extends EtlDatabaseObject> engine) {
 
+		OpenConnection conn = null;
+
 		if (!engine.getJdbcPrimaryDataSource().getPrimaryKey().isSimpleNumericKey()) {
 			throw new ForbiddenOperationException("Not supported composite primary key");
 		}
 
-		OpenConnection conn = null;
-
 		try {
-			conn = openSrcConnection(this);
+			EtlDatabaseObject obj;
 
-			EtlDatabaseObject obj = DatabaseObjectDAO.getLastConsistentRecordOnOrigin(engine.getJdbcPrimaryDataSource(),
-					conn);
+			conn = super.openSrcConnection(this);
 
-			if (obj != null)
+			obj = DatabaseObjectDAO.getLastConsistentRecordOnOrigin(engine.getJdbcPrimaryDataSource(), conn);
+
+			if (obj != null) {
 				return obj.getObjectId().getSimpleValueAsInt();
+			}
 
 			return 0;
 		} catch (DBException e) {
@@ -106,13 +111,14 @@ public class DBExportController extends OperationController<EtlDatabaseObject> {
 
 			throw new RuntimeException(e);
 		} finally {
-			finalizeConnection(conn);
+			this.finalizeConnection(conn);
 		}
 	}
 
 	public synchronized File generateJSONTempFile(SyncJSONInfo jsonInfo, AbstractTableConfiguration tableInfo,
 			Integer startRecord, Integer lastRecord) throws IOException {
 		String fileName = "";
+		File file;
 
 		fileName += tableInfo.getRelatedEtlConf().getEtlRootDirectory();
 		fileName += FileUtilities.getPathSeparator();
@@ -125,22 +131,22 @@ public class DBExportController extends OperationController<EtlDatabaseObject> {
 		fileName += FileUtilities.getPathSeparator();
 		fileName += tableInfo.getTableName();
 
-		fileName += "_" + utilities().garantirXCaracterOnNumber(startRecord, 10);
-		fileName += "_" + utilities().garantirXCaracterOnNumber(lastRecord, 10);
+		fileName += "_" + super.utilities().garantirXCaracterOnNumber(startRecord, 10);
+		fileName += "_" + super.utilities().garantirXCaracterOnNumber(lastRecord, 10);
 
 		if (new File(fileName).exists()) {
-			logInfo("The file '" + fileName + "' is already exists!!! Removing it...");
+			super.logInfo("The file '" + fileName + "' is already exists!!! Removing it...");
 			new File(fileName).delete();
 		}
 
 		if (new File(fileName + ".json").exists()) {
-			logInfo("The file '" + fileName + ".json' is already exists!!! Removing it...");
+			super.logInfo("The file '" + fileName + ".json' is already exists!!! Removing it...");
 			new File(fileName + ".json").delete();
 		}
 
 		FileUtilities.tryToCreateDirectoryStructureForFile(fileName);
 
-		File file = new File(fileName);
+		file = new File(fileName);
 		file.createNewFile();
 
 		return file;

@@ -31,7 +31,7 @@ public class DetectGapesController extends EtlController {
 	public DetectGapesController(ProcessController processController, EtlOperationConfig operationConfig) {
 		super(processController, operationConfig, null);
 
-		tryToCreateTableGape();
+		this.tryToCreateTableGape();
 	}
 
 	@Override
@@ -50,25 +50,27 @@ public class DetectGapesController extends EtlController {
 		OpenConnection conn = null;
 
 		try {
-			conn = openSrcConnection(this);
+			String syncStageSchema;
 
-			String syncStageSchema = operationConfig.getRelatedEtlConf().getSyncStageSchema();
+			conn = super.openSrcConnection(this);
+
+			syncStageSchema = super.operationConfig.getRelatedEtlConf().getSyncStageSchema();
 
 			if (!DBUtilities.isTableExists(syncStageSchema, "sync_table_gape", conn)) {
-				createGapesTable(conn);
+				this.createGapesTable(conn);
 			}
 
 			conn.markAsSuccessifullyTerminated();
 		} catch (DBException e) {
 			throw new RuntimeException(e);
 		} finally {
-			finalizeConnection(conn, this);
+			this.finalizeConnection(conn, this);
 		}
 
 	}
 
 	private void createGapesTable(Connection conn) throws DBException {
-		String tableName = operationConfig.getRelatedEtlConf().getSyncStageSchema() + ".sync_table_gape";
+		String tableName = super.operationConfig.getRelatedEtlConf().getSyncStageSchema() + ".sync_table_gape";
 		String sql = "";
 		String notNullConstraint = "NOT NULL";
 		String endLineMarker = ",\n";
@@ -87,6 +89,7 @@ public class DetectGapesController extends EtlController {
 
 		try {
 			Statement st = conn.createStatement();
+
 			st.addBatch(sql);
 			st.executeBatch();
 
@@ -107,8 +110,9 @@ public class DetectGapesController extends EtlController {
 	public AbstractEtlSearchParams<EtlDatabaseObject> initMainSearchParams(
 			ThreadRecordIntervalsManager<EtlDatabaseObject> intervalsMgt, Engine<EtlDatabaseObject> engine) {
 		AbstractEtlSearchParams<EtlDatabaseObject> searchParams = new DetectGapesSearchParams(engine, intervalsMgt);
-		searchParams.setQtdRecordPerSelected(getQtyRecordsPerProcessing());
-		searchParams.setSyncStartDate(getEtlConfiguration().getStartDate());
+
+		searchParams.setQtdRecordPerSelected(super.getQtyRecordsPerProcessing());
+		searchParams.setSyncStartDate(super.getEtlConfiguration().getStartDate());
 
 		return searchParams;
 

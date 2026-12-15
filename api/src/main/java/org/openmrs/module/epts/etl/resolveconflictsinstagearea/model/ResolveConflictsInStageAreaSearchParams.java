@@ -26,15 +26,27 @@ public class ResolveConflictsInStageAreaSearchParams extends SyncImportInfoSearc
 	}
 
 	@Override
+	public Class<EtlStageRecordVO> getRecordClass() {
+		return EtlStageRecordVO.class;
+	}
+
+	@Override
+	protected VOLoaderHelper getLoaderHealper() {
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+	@Override
 	public SearchClauses<EtlStageRecordVO> generateSearchClauses(IntervalExtremeRecord recordLimits,
 			EtlStageRecordVO parentObject, List<EtlStageRecordVO> auxDataSourceObjects, Connection srcConn,
 			Connection dstConn) throws DBException {
 
 		SearchClauses<EtlStageRecordVO> searchClauses = new SearchClauses<EtlStageRecordVO>(this);
+		AbstractTableConfiguration tableInfo;
 
 		searchClauses.addColumnToSelect("distinct (src_.record_uuid) record_uuid");
 
-		AbstractTableConfiguration tableInfo = this.getJdbcPrimaryDataSource();
+		tableInfo = this.getJdbcPrimaryDataSource();
 
 		searchClauses.addToClauseFrom(tableInfo.generateFullSrcStageTableName() + " src_ ");
 
@@ -66,14 +78,10 @@ public class ResolveConflictsInStageAreaSearchParams extends SyncImportInfoSearc
 	}
 
 	@Override
-	public Class<EtlStageRecordVO> getRecordClass() {
-		return EtlStageRecordVO.class;
-	}
-
-	@Override
 	public int countAllRecords(OperationController<EtlStageRecordVO> controller, Connection conn) throws DBException {
 		ResolveConflictsInStageAreaSearchParams auxSearchParams = new ResolveConflictsInStageAreaSearchParams(
 				this.getRelatedEngine(), this.getThreadRecordIntervalsManager());
+
 		auxSearchParams.selectAllRecords = true;
 
 		return SearchParamsDAO.countAll(auxSearchParams, null, conn);
@@ -83,20 +91,15 @@ public class ResolveConflictsInStageAreaSearchParams extends SyncImportInfoSearc
 	public synchronized int countNotProcessedRecords(OperationController<EtlStageRecordVO> controller, Connection conn)
 			throws DBException {
 		ThreadRecordIntervalsManager<EtlStageRecordVO> bkpLimits = this.getThreadRecordIntervalsManager();
+		int count;
 
 		this.removeLimits();
 
-		int count = SearchParamsDAO.countAll(this, null, conn);
+		count = SearchParamsDAO.countAll(this, null, conn);
 
 		this.setThreadRecordIntervalsManager(bkpLimits);
 
 		return count;
-	}
-
-	@Override
-	protected VOLoaderHelper getLoaderHealper() {
-		// TODO Auto-generated method stub
-		return null;
 	}
 
 	@Override

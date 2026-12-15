@@ -88,37 +88,21 @@ public class PreparedQuery extends AbstractEtlDataConfiguration {
 		this.setAvaliableDataSources(avaliableDataSources);
 		this.tryToLoadSQLFunctionInfo();
 
-		setQuery(ensureDynamicElementsLoadedAsParameteres(this.getQuery()));
-		setQuery(autoDefineDataSourceParameters(this.getQuery()));
+		this.setQuery(this.ensureDynamicElementsLoadedAsParameteres(this.getQuery()));
+		this.setQuery(this.autoDefineDataSourceParameters(this.getQuery()));
 
-		this.queryParams = extractParamOnQuery(this.getQuery());
+		this.queryParams = this.extractParamOnQuery(this.getQuery());
 
 		this.trace("Query Parameters Loaded!");
-	}
-
-	public boolean hasAvaliableDataSources() {
-		return utilities.listHasElement(avaliableDataSources);
-	}
-
-	public List<EtlDataSource> getAvaliableDataSources() {
-		return avaliableDataSources;
-	}
-
-	public void setAvaliableDataSources(List<EtlDataSource> avaliableDataSources) {
-		this.avaliableDataSources = avaliableDataSources;
-	}
-
-	public boolean isEnsuredDynamicElementsLoaded() {
-		return ensuredDynamicElementsLoaded;
-	}
-
-	public boolean isOriginal() {
-		return original;
 	}
 
 	PreparedQuery(EtlAdditionalDataSource queryDs, EtlConfiguration config, boolean ignoreMissingParameters,
 			DbmsType dbmsType) {
 		this(queryDs, null, config, ignoreMissingParameters, dbmsType);
+	}
+
+	public String getQuery() {
+		return this.query;
 	}
 
 	public void setQuery(String query) {
@@ -132,15 +116,15 @@ public class PreparedQuery extends AbstractEtlDataConfiguration {
 
 		this.setSubqueries(SQLUtilities.findSubqueries(this.getQuery()));
 
-		if (hasSubQueries()) {
+		if (this.hasSubQueries()) {
 			this.trace("Found Subqueries \n" + this.getSubqueries());
 		} else {
 			this.trace("No subquery found");
 		}
 
-		setMainQuery(this.getQuery());
+		this.setMainQuery(this.getQuery());
 
-		if (hasSubQueries()) {
+		if (this.hasSubQueries()) {
 			this.trace("Masking found Subqueries");
 
 			for (String sQuery : this.getSubqueries()) {
@@ -150,76 +134,129 @@ public class PreparedQuery extends AbstractEtlDataConfiguration {
 		}
 	}
 
-	public EtlDataSource getDataSource() {
-		return dataSource;
+	public List<EtlDataSource> getAvaliableDataSources() {
+		return this.avaliableDataSources;
 	}
 
-	public void setDataSource(EtlDataSource dataSource) {
-		this.dataSource = dataSource;
-	}
-
-	private void setMainQuery(String mainQuery) {
-		this.mainQuery = mainQuery;
-	}
-
-	private String getMainQuery() {
-		return mainQuery;
-	}
-
-	private boolean hasSubQueries() {
-		return utilities.listHasElement(this.getSubqueries());
-	}
-
-	private List<String> getSubqueries() {
-		return subqueries;
-	}
-
-	private void setSubqueries(List<String> subqueries) {
-		this.subqueries = subqueries;
-	}
-
-	private List<QueryParameter> getQueryParams() {
-		return queryParams;
+	public void setAvaliableDataSources(List<EtlDataSource> avaliableDataSources) {
+		this.avaliableDataSources = avaliableDataSources;
 	}
 
 	private EtlConfiguration getEtlConfig() {
-		return etlConfig;
+		return this.etlConfig;
 	}
 
 	public void setEtlConfig(EtlConfiguration etlConfig) {
 		this.etlConfig = etlConfig;
 	}
 
-	public String getQuery() {
-		return query;
+	private List<QueryParameter> getQueryParams() {
+		return this.queryParams;
+	}
+
+	private String getMainQuery() {
+		return this.mainQuery;
+	}
+
+	private void setMainQuery(String mainQuery) {
+		this.mainQuery = mainQuery;
+	}
+
+	private List<String> getSubqueries() {
+		return this.subqueries;
+	}
+
+	private void setSubqueries(List<String> subqueries) {
+		this.subqueries = subqueries;
+	}
+
+	public SqlFunctionInfo getCountFunctionInfo() {
+		return this.countFunctionInfo;
+	}
+
+	private void setCountFunctionInfo(SqlFunctionInfo countFunctionInfo) {
+		this.countFunctionInfo = countFunctionInfo;
+	}
+
+	public EtlDataSource getDataSource() {
+		return this.dataSource;
+	}
+
+	public void setDataSource(EtlDataSource dataSource) {
+		this.dataSource = dataSource;
 	}
 
 	public String getOriginalQuery() {
-		return originalQuery;
+		return this.originalQuery;
 	}
 
 	public void setOriginalQuery(String originalQuery) {
 		this.originalQuery = originalQuery;
 	}
 
+	public boolean isSqlFunctionLoaded() {
+		return this.sqlFunctionLoaded;
+	}
+
+	public void setSqlFunctionLoaded(boolean sqlFunctionLoaded) {
+		this.sqlFunctionLoaded = sqlFunctionLoaded;
+	}
+
+	public boolean isOriginal() {
+		return this.original;
+	}
+
+	public boolean isEnsuredDynamicElementsLoaded() {
+		return this.ensuredDynamicElementsLoaded;
+	}
+
+	@Override
+	public List<String> getDynamicElements() {
+		return this.getDataSource().getDynamicElements();
+	}
+
+	public boolean isCountQuery() {
+		return this.getCountFunctionInfo() != null;
+	}
+
+	@Override
+	public EtlConfiguration getRelatedEtlConf() {
+		return this.getDataSource().getRelatedEtlConf();
+	}
+
+	@Override
+	public EtlDataConfiguration getParentConf() {
+		return this.getDataSource();
+	}
+
+	public boolean hasAvaliableDataSources() {
+		return utilities.listHasElement(this.avaliableDataSources);
+	}
+
+	private boolean hasSubQueries() {
+		return utilities.listHasElement(this.getSubqueries());
+	}
+
 	public PreparedQueryInfo generatePreparedQuery(EtlConfiguration relatedEtlConfiguration, EtlProcessor processor,
 			EtlDatabaseObject srcObject, EtlDatabaseObject dstObject, List<EtlDatabaseObject> avaliableSrcObjects,
 			Connection conn) throws FieldAvaliableInMultipleDataSources, DBException {
 
-		if (relatedEtlConfiguration == null)
+		if (relatedEtlConfiguration == null) {
 			throw new ForbiddenOperationException(
-					"Empty relatedEtlConfiguration was provided for PreparedQuery(" + query + ")");
+					"Empty relatedEtlConfiguration was provided for PreparedQuery(" + this.query + ")");
+		}
 
-		return generatePreparedQuery(relatedEtlConfiguration, processor, srcObject, dstObject, avaliableSrcObjects,
+		return this.generatePreparedQuery(relatedEtlConfiguration, processor, srcObject, dstObject, avaliableSrcObjects,
 				this.query, conn);
 	}
 
 	public PreparedQueryInfo generatePreparedQuery(EtlConfiguration relatedEtlConfiguration, String query,
 			Connection conn) throws FieldAvaliableInMultipleDataSources, DBException {
 
-		if (relatedEtlConfiguration == null)
+		if (relatedEtlConfiguration == null) {
 			throw new ForbiddenOperationException(
 					"Empty relatedEtlConfiguration was provided for PreparedQuery(" + query + ")");
+		}
 
 		return this.generatePreparedQuery(relatedEtlConfiguration, null, null, null, null, conn);
 	}
@@ -228,19 +265,23 @@ public class PreparedQuery extends AbstractEtlDataConfiguration {
 			EtlDatabaseObject srcObject, EtlDatabaseObject dstObject, List<EtlDatabaseObject> avaliableSrcObjects,
 			String query, Connection conn) throws FieldAvaliableInMultipleDataSources, DBException {
 
-		if (relatedEtlConfiguration == null)
+		List<FieldTransformingInfo> params;
+		String pQuery;
+
+		if (relatedEtlConfiguration == null) {
 			throw new ForbiddenOperationException(
 					"Empty relatedEtlConfiguration was provided for PreparedQuery(" + query + ")");
+		}
 
-		List<FieldTransformingInfo> params = new ArrayList<>();
+		params = new ArrayList<>();
 
-		String pQuery = query;
+		pQuery = query;
 
-		if (hasQueryParams()) {
-			Map<String, FieldTransformingInfo> paramValues = resolveQueryParameterValues(processor, srcObject,
+		if (this.hasQueryParams()) {
+			Map<String, FieldTransformingInfo> paramValues = this.resolveQueryParameterValues(processor, srcObject,
 					dstObject, avaliableSrcObjects, conn);
 
-			pQuery = applyQueryParameterValues(pQuery, paramValues, params);
+			pQuery = this.applyQueryParameterValues(pQuery, paramValues, params);
 		}
 
 		return new PreparedQueryInfo(pQuery, query, relatedEtlConfiguration, params);
@@ -263,14 +304,16 @@ public class PreparedQuery extends AbstractEtlDataConfiguration {
 	private String applyQueryParameterValues(String query, Map<String, FieldTransformingInfo> paramValues,
 			List<FieldTransformingInfo> params) {
 
-		Map<String, QueryParameter> paramsByToken = buildQueryParameterTokenMap();
+		Map<String, QueryParameter> paramsByToken = this.buildQueryParameterTokenMap();
+		Matcher matcher;
+		StringBuffer preparedQuery;
 
 		if (paramsByToken.isEmpty()) {
 			return query;
 		}
 
-		Matcher matcher = createAnyParameterPattern(paramsByToken.keySet()).matcher(query);
-		StringBuffer preparedQuery = new StringBuffer();
+		matcher = this.createAnyParameterPattern(paramsByToken.keySet()).matcher(query);
+		preparedQuery = new StringBuffer();
 
 		while (matcher.find()) {
 			QueryParameter param = paramsByToken.get(matcher.group());
@@ -282,7 +325,7 @@ public class PreparedQuery extends AbstractEtlDataConfiguration {
 
 				params.add(paramTransformInfo);
 
-				replacement = buildQuestionMarkReplacement(
+				replacement = this.buildQuestionMarkReplacement(
 						SQLUtilities.determineQtyElementsWithinTheParamValue(paramTransformInfo.getTransformedValue()));
 
 			} else if (param.getContextType().dbResource()) {
@@ -307,62 +350,30 @@ public class PreparedQuery extends AbstractEtlDataConfiguration {
 		return preparedQuery.toString();
 	}
 
-	public static PreparedQuery prepare(EtlDataSource queryDs, List<EtlDataSource> avaliableDataSource,
-			EtlConfiguration configuration, DbmsType dbmsType) {
-
-		return new PreparedQuery(queryDs, avaliableDataSource, configuration, false, dbmsType);
-	}
-
-	public static PreparedQuery prepare(EtlDataSource queryDs, EtlConfiguration etlConfig,
-			List<EtlDataSource> avaliableDataSource, boolean ignoreMissingParameters, DbmsType dbmsType)
-			throws ForbiddenOperationException {
-
-		return new PreparedQuery(queryDs, avaliableDataSource, etlConfig, ignoreMissingParameters, dbmsType);
-	}
-
 	@Override
 	public boolean hasDynamicElements() {
 		return this.getDataSource().hasDynamicElements();
 	}
 
-	@Override
-	public List<String> getDynamicElements() {
-		return this.getDataSource().getDynamicElements();
-	}
-
-	private void setCountFunctionInfo(SqlFunctionInfo countFunctionInfo) {
-		this.countFunctionInfo = countFunctionInfo;
-	}
-
-	public SqlFunctionInfo getCountFunctionInfo() {
-		return countFunctionInfo;
-	}
-
-	public boolean isSqlFunctionLoaded() {
-		return sqlFunctionLoaded;
-	}
-
-	public void setSqlFunctionLoaded(boolean sqlFunctionLoaded) {
-		this.sqlFunctionLoaded = sqlFunctionLoaded;
-	}
-
 	private void tryToLoadSQLFunctionInfo() {
 
-		if (!isSqlFunctionLoaded()) {
+		if (!this.isSqlFunctionLoaded()) {
 
-			List<SqlFunctionInfo> avaliableFunction = SQLUtilities.extractSqlFunctionsInSelect(getMainQuery());
+			List<SqlFunctionInfo> avaliableFunction = SQLUtilities.extractSqlFunctionsInSelect(this.getMainQuery());
 
 			if (utilities.listHasExactlyOneElement(this.getDataSource().getFields())
 					&& utilities.listHasExactlyOneElement(avaliableFunction)) {
 
 				if (avaliableFunction.get(0).isCountFunction()) {
-					SQLUtilities.extractSqlFunctionsInSelect(getMainQuery());
+					String mainTableName;
+
+					SQLUtilities.extractSqlFunctionsInSelect(this.getMainQuery());
 
 					utilities.throwForbiddenMethodException();
 
 					this.setCountFunctionInfo(avaliableFunction.get(0));
 
-					String mainTableName = SQLUtilities.extractFirstTableFromSelectQuery(this.getMainQuery());
+					mainTableName = SQLUtilities.extractFirstTableFromSelectQuery(this.getMainQuery());
 
 					if (mainTableName.startsWith("@")) {
 						// mainTableName =
@@ -385,10 +396,13 @@ public class PreparedQuery extends AbstractEtlDataConfiguration {
 	}
 
 	Object getParamValueFromEtlConfig(String param) throws ForbiddenOperationException {
-		if (this.getEtlConfig() == null)
-			throw new ForbiddenOperationException("The configuration object is not defined");
+		Object paramValue;
 
-		Object paramValue = this.getEtlConfig().getParamValue(param);
+		if (this.getEtlConfig() == null) {
+			throw new ForbiddenOperationException("The configuration object is not defined");
+		}
+
+		paramValue = this.getEtlConfig().getParamValue(param);
 
 		if (paramValue == null) {
 			throw new MissingParameterException(param);
@@ -406,21 +420,24 @@ public class PreparedQuery extends AbstractEtlDataConfiguration {
 	 */
 	private List<QueryParameter> extractParamOnQuery(String sqlQuery) {
 
+		List<QueryParameter> parameters;
+		List<String> avaliableSubQueries;
+
 		this.trace("Extracting query parameters:\n-----------------\n" + sqlQuery + "\n---------------------");
 
-		List<QueryParameter> parameters = new ArrayList<>();
+		parameters = new ArrayList<>();
 
-		List<String> avaliableSubQueries = SQLUtilities.tryToSplitQueryByUnions(sqlQuery);
+		avaliableSubQueries = SQLUtilities.tryToSplitQueryByUnions(sqlQuery);
 
 		for (String subQuery : avaliableSubQueries) {
-			List<QueryParameter> parametersInSubQuery = extractQueryParametersInSubQuery(subQuery);
+			List<QueryParameter> parametersInSubQuery = this.extractQueryParametersInSubQuery(subQuery);
 
 			if (utilities.listHasElement(parametersInSubQuery)) {
 				parameters.addAll(parametersInSubQuery);
 			}
 		}
 
-		return removeDuplicatedQueryParameters(parameters);
+		return this.removeDuplicatedQueryParameters(parameters);
 	}
 
 	private List<QueryParameter> removeDuplicatedQueryParameters(List<QueryParameter> parameters) {
@@ -432,7 +449,7 @@ public class PreparedQuery extends AbstractEtlDataConfiguration {
 
 		for (QueryParameter parameter : parameters) {
 
-			if (!containsQueryParameter(uniqueParameters, parameter.getName())) {
+			if (!this.containsQueryParameter(uniqueParameters, parameter.getName())) {
 				uniqueParameters.add(parameter);
 			}
 		}
@@ -470,7 +487,7 @@ public class PreparedQuery extends AbstractEtlDataConfiguration {
 
 		for (QueryParameter param : this.getQueryParams()) {
 
-			for (String token : buildParameterTokens(param.getName())) {
+			for (String token : this.buildParameterTokens(param.getName())) {
 				paramsByToken.put(token, param);
 			}
 		}
@@ -492,10 +509,11 @@ public class PreparedQuery extends AbstractEtlDataConfiguration {
 
 	private Pattern createAnyParameterPattern(Set<String> tokens) {
 		List<String> orderedTokens = new ArrayList<>(tokens);
+		StringBuilder regex;
 
 		java.util.Collections.sort(orderedTokens, (a, b) -> Integer.compare(b.length(), a.length()));
 
-		StringBuilder regex = new StringBuilder();
+		regex = new StringBuilder();
 
 		for (String token : orderedTokens) {
 
@@ -511,7 +529,7 @@ public class PreparedQuery extends AbstractEtlDataConfiguration {
 
 	private String ensureDynamicElementsLoadedAsParameteres(String query) {
 
-		if (hasDynamicElements()) {
+		if (this.hasDynamicElements()) {
 
 			for (String element : this.getDataSource().getDynamicElements()) {
 				query = query.replaceAll(element, "@(" + element + ")");
@@ -523,6 +541,11 @@ public class PreparedQuery extends AbstractEtlDataConfiguration {
 
 	private String autoDefineDataSourceParameters(String query) {
 
+		Map<String, Set<String>> dataSourceFields;
+		Pattern pattern;
+		Matcher matcher;
+		StringBuffer sb;
+
 		if (query == null || query.isBlank()) {
 			return query;
 		}
@@ -531,13 +554,13 @@ public class PreparedQuery extends AbstractEtlDataConfiguration {
 			return query;
 		}
 
-		Map<String, Set<String>> dataSourceFields = buildDataSourceFieldsMap();
+		dataSourceFields = this.buildDataSourceFieldsMap();
 
-		Pattern pattern = Pattern.compile("\\b([a-zA-Z_][a-zA-Z0-9_]*)\\.([a-zA-Z_][a-zA-Z0-9_]*)\\b");
+		pattern = Pattern.compile("\\b([a-zA-Z_][a-zA-Z0-9_]*)\\.([a-zA-Z_][a-zA-Z0-9_]*)\\b");
 
-		Matcher matcher = pattern.matcher(query);
+		matcher = pattern.matcher(query);
 
-		StringBuffer sb = new StringBuffer();
+		sb = new StringBuffer();
 
 		while (matcher.find()) {
 
@@ -545,7 +568,7 @@ public class PreparedQuery extends AbstractEtlDataConfiguration {
 			String fieldName = matcher.group(2);
 			String fullToken = matcher.group(0);
 
-			if (hasDynamicElements() && this.isDynamicToken(fullToken)) {
+			if (this.hasDynamicElements() && this.isDynamicToken(fullToken)) {
 
 			} else {
 				Set<String> fields = dataSourceFields.get(dataSourceName);
@@ -565,7 +588,7 @@ public class PreparedQuery extends AbstractEtlDataConfiguration {
 
 	private boolean isDynamicToken(String fullToken) {
 
-		if (hasDynamicElements()) {
+		if (this.hasDynamicElements()) {
 			return this.getDynamicElements().contains(fullToken);
 		}
 
@@ -578,11 +601,13 @@ public class PreparedQuery extends AbstractEtlDataConfiguration {
 
 		for (EtlDataSource ds : this.getAvaliableDataSources()) {
 
+			Set<String> fieldNames;
+
 			if (ds == null || ds.getAlias() == null || ds.getFields() == null) {
 				continue;
 			}
 
-			Set<String> fieldNames = new HashSet<>();
+			fieldNames = new HashSet<>();
 
 			for (Field field : ds.getFields()) {
 
@@ -611,20 +636,21 @@ public class PreparedQuery extends AbstractEtlDataConfiguration {
 		while (matcher.find()) {
 
 			int paramStart = matcher.start();
+			String paramName;
+			int paramEnd;
+			QueryParameter params;
+			String containgSubquery;
 
 			if (paramStart < minAllowedParamStart) {
 				continue;
 			}
-
-			String paramName;
-			int paramEnd;
 
 			// 🔥 CASO 1: parâmetro composto @(....)
 			if (matcher.group().contains("(")) {
 
 				int openParenIndex = subQuery.indexOf("(", matcher.start());
 
-				String fullParam = extractCompositeParameter(subQuery, openParenIndex);
+				String fullParam = this.extractCompositeParameter(subQuery, openParenIndex);
 
 				paramName = fullParam; // mantém expressão inteira
 				paramEnd = openParenIndex + fullParam.length();
@@ -641,24 +667,28 @@ public class PreparedQuery extends AbstractEtlDataConfiguration {
 				this.trace("Found parameter: " + paramName);
 			}
 
-			QueryParameter params = new QueryParameter(this, paramName);
+			params = new QueryParameter(this, paramName);
 
 			this.trace("Trying to extract subquery from starting position " + paramStart
 					+ "\nOn Query\n--------------\n" + subQuery);
 
-			String containgSubquery = tryToExtractParameterContaingSubQuery(subQuery, paramStart, this.dbmsType);
+			containgSubquery = tryToExtractParameterContaingSubQuery(subQuery, paramStart, this.dbmsType);
 
 			if (utilities.stringHasValue(containgSubquery)) {
 
+				int paramStartInSubQuery;
+				int subQueryStart;
+				List<QueryParameter> subqueryParams;
+
 				this.trace("Found subquery within the parameter " + params.getName());
 
-				int paramStartInSubQuery = determineFirstParameterPositionInQuery(containgSubquery);
+				paramStartInSubQuery = this.determineFirstParameterPositionInQuery(containgSubquery);
 
-				int subQueryStart = paramStart - paramStartInSubQuery;
+				subQueryStart = paramStart - paramStartInSubQuery;
 
 				minAllowedParamStart = subQueryStart + containgSubquery.length();
 
-				List<QueryParameter> subqueryParams = extractParamOnQuery(containgSubquery);
+				subqueryParams = this.extractParamOnQuery(containgSubquery);
 
 				if (utilities.listHasElement(subqueryParams)) {
 					parameters.addAll(subqueryParams);
@@ -689,10 +719,11 @@ public class PreparedQuery extends AbstractEtlDataConfiguration {
 		for (; i < query.length(); i++) {
 			char c = query.charAt(i);
 
-			if (c == '(')
+			if (c == '(') {
 				open++;
-			else if (c == ')')
+			} else if (c == ')') {
 				open--;
+			}
 
 			if (open == 0) {
 				return query.substring(startIndex, i + 1);
@@ -712,6 +743,82 @@ public class PreparedQuery extends AbstractEtlDataConfiguration {
 		}
 
 		throw new ForbiddenOperationException("The query does not contain parameters");
+	}
+
+	public IntervalExtremeRecord detemineLimits(Engine<? extends EtlDatabaseObject> engine, Connection conn)
+			throws DBException {
+
+		if (!this.isCountQuery()) {
+			throw new ForbiddenOperationException("The query does not use count function!");
+		}
+
+		return this.getCountFunctionInfo().detemineLimits(engine, conn);
+	}
+
+	@SuppressWarnings("unchecked")
+	public List<EtlDatabaseObject> query(EtlConfiguration relatedEtlConfiguration, EtlProcessor processor,
+			EtlDatabaseObject srcObject, EtlDatabaseObject dstObject, List<EtlDatabaseObject> srcObjects,
+			Connection conn) throws DBException {
+
+		PreparedQueryInfo pq;
+		Object[] params;
+
+		if (this.isCountQuery()) {
+			IntervalExtremeRecord limits = this.detemineLimits(processor.getEngine(), conn);
+
+			PreparedCountQuerySearchParams searchParams = new PreparedCountQuerySearchParams(this, limits);
+
+			long count = searchParams.countAllRecords(limits.getMinRecordId(), limits.getMaxRecordId(), conn);
+
+			EtlDatabaseObject obj = this.getDataSource().newInstance();
+
+			obj.setRelatedConfiguration(this.getDataSource());
+
+			obj.setFieldValue(this.getCountFunctionInfo().getAliasName(), count);
+
+			return utilities.parseToList(obj);
+		}
+
+		pq = this.generatePreparedQuery(relatedEtlConfiguration, processor, srcObject, dstObject, srcObjects,
+				this.getQuery(), conn);
+
+		params = pq.extractParametersValueToArray();
+
+		if (this.getDataSource().getEtlRecordClass() == null) {
+
+			if (conn instanceof OpenConnection) {
+				this.getDataSource().generateEtlRecordClass(this.dataSource.requireEtlSide());
+			}
+		}
+
+		if (this.getDataSource().getEtlRecordClass() == null) {
+			throw new EtlConfException("No syncRecordClass was defined for PreparedQuery [" + this + "]");
+		}
+
+		return (List<EtlDatabaseObject>) DatabaseObjectDAO.search(this.getDataSource().getLoadHealper(),
+				this.getDataSource().getEtlRecordClass(), pq.getPreparedQuery(), params, conn);
+	}
+
+	@Override
+	public String toString() {
+		return this.mainQuery;
+	}
+
+	@Override
+	public void tryToReplacePlaceholders(EtlDatabaseObject schemaInfoSrc) {
+	}
+
+	public static PreparedQuery prepare(EtlDataSource queryDs, List<EtlDataSource> avaliableDataSource,
+			EtlConfiguration configuration, DbmsType dbmsType) {
+
+		return new PreparedQuery(queryDs, avaliableDataSource, configuration, false, dbmsType);
+	}
+
+	public static PreparedQuery prepare(EtlDataSource queryDs, EtlConfiguration etlConfig,
+			List<EtlDataSource> avaliableDataSource, boolean ignoreMissingParameters, DbmsType dbmsType)
+			throws ForbiddenOperationException {
+
+		return new PreparedQuery(queryDs, avaliableDataSource, etlConfig, ignoreMissingParameters, dbmsType);
 	}
 
 	private static String tryToExtractParameterContaingSubQuery(String sqlQuery, int paramStart, DbmsType dbmsType) {
@@ -782,14 +889,17 @@ public class PreparedQuery extends AbstractEtlDataConfiguration {
 
 	public static String replaceSqlParametersWithQuestionMarks(String sqlQuery) {
 
+		StringBuilder result;
+		int i = 0;
+		int length;
+
 		if (sqlQuery == null || sqlQuery.isBlank()) {
 			return sqlQuery;
 		}
 
-		StringBuilder result = new StringBuilder();
+		result = new StringBuilder();
 
-		int i = 0;
-		int length = sqlQuery.length();
+		length = sqlQuery.length();
 
 		while (i < length) {
 
@@ -815,10 +925,11 @@ public class PreparedQuery extends AbstractEtlDataConfiguration {
 					do {
 						char ch = sqlQuery.charAt(i);
 
-						if (ch == '(')
+						if (ch == '(') {
 							open++;
-						else if (ch == ')')
+						} else if (ch == ')') {
 							open--;
+						}
 
 						i++;
 
@@ -847,79 +958,6 @@ public class PreparedQuery extends AbstractEtlDataConfiguration {
 		return result.toString();
 	}
 
-	public boolean isCountQuery() {
-		return this.getCountFunctionInfo() != null;
-	}
-
-	public IntervalExtremeRecord detemineLimits(Engine<? extends EtlDatabaseObject> engine, Connection conn)
-			throws DBException {
-
-		if (!this.isCountQuery()) {
-			throw new ForbiddenOperationException("The query does not use count function!");
-		}
-
-		return this.getCountFunctionInfo().detemineLimits(engine, conn);
-	}
-
-	@SuppressWarnings("unchecked")
-	public List<EtlDatabaseObject> query(EtlConfiguration relatedEtlConfiguration, EtlProcessor processor,
-			EtlDatabaseObject srcObject, EtlDatabaseObject dstObject, List<EtlDatabaseObject> srcObjects,
-			Connection conn) throws DBException {
-
-		if (this.isCountQuery()) {
-			IntervalExtremeRecord limits = this.detemineLimits(processor.getEngine(), conn);
-
-			PreparedCountQuerySearchParams searchParams = new PreparedCountQuerySearchParams(this, limits);
-
-			long count = searchParams.countAllRecords(limits.getMinRecordId(), limits.getMaxRecordId(), conn);
-
-			EtlDatabaseObject obj = this.getDataSource().newInstance();
-			obj.setRelatedConfiguration(this.getDataSource());
-
-			obj.setFieldValue(this.getCountFunctionInfo().getAliasName(), count);
-
-			return utilities.parseToList(obj);
-		}
-
-		PreparedQueryInfo pq = this.generatePreparedQuery(relatedEtlConfiguration, processor, srcObject, dstObject,
-				srcObjects, this.getQuery(), conn);
-
-		Object[] params = pq.extractParametersValueToArray();
-
-		if (this.getDataSource().getEtlRecordClass() == null) {
-
-			if (conn instanceof OpenConnection) {
-				this.getDataSource().generateEtlRecordClass(this.dataSource.requireEtlSide());
-			}
-		}
-
-		if (this.getDataSource().getEtlRecordClass() == null) {
-			throw new EtlConfException("No syncRecordClass was defined for PreparedQuery [" + this + "]");
-		}
-
-		return (List<EtlDatabaseObject>) DatabaseObjectDAO.search(this.getDataSource().getLoadHealper(),
-				this.getDataSource().getEtlRecordClass(), pq.getPreparedQuery(), params, conn);
-	}
-
-	@Override
-	public String toString() {
-		return this.mainQuery;
-	}
-
-	@Override
-	public EtlConfiguration getRelatedEtlConf() {
-		return this.getDataSource().getRelatedEtlConf();
-	}
-
-	@Override
-	public EtlDataConfiguration getParentConf() {
-		return this.getDataSource();
-	}
-
-	@Override
-	public void tryToReplacePlaceholders(EtlDatabaseObject schemaInfoSrc) {
-	}
-
 }
 
 class MaintableAliasGenerator implements TableAliasesGenerator {
@@ -940,7 +978,7 @@ class MaintableAliasGenerator implements TableAliasesGenerator {
 		if (alias != null) {
 			tabConfig.setTableAlias(alias);
 		} else {
-			tabConfig.setTableAlias(mainTableName);
+			tabConfig.setTableAlias(this.mainTableName);
 		}
 	}
 }

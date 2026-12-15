@@ -17,36 +17,44 @@ public interface BaseConfiguration {
 
 	List<Extension> getExtension();
 
-	EtlConfiguration getRelatedEtlConf();
-
 	public void setExtension(List<Extension> extension);
 
+	EtlConfiguration getRelatedEtlConf();
+
 	default Extension findExtension(String coding) throws ForbiddenOperationException {
-		if (!utilities.listHasElement(this.getExtension()))
+
+		if (!utilities.listHasElement(this.getExtension())) {
 			throw new ForbiddenOperationException("Not defined extension '" + coding + "");
+		}
 
 		for (Extension item : this.getExtension()) {
-			if (item.getCoding().equals(coding))
+
+			if (item.getCoding().equals(coding)) {
 				return item;
+			}
 		}
 
 		throw new ForbiddenOperationException("Not defined extension '" + coding + "");
 	}
 
 	default void finalizeConnection(OpenConnection conn, BaseConfiguration finalizer) {
+
 		if (conn != null) {
 			conn.finalizeConnection(finalizer);
 		}
 	}
 
 	default void finalizeConnection(OpenConnection conn) {
+
 		if (conn != null) {
 			conn.finalizeConnection(this);
 		}
 	}
 
 	default void commitConn(Connection conn) throws DBException {
+
 		if (conn != null) {
+
 			try {
 				conn.commit();
 			} catch (SQLException e) {
@@ -56,15 +64,18 @@ public interface BaseConfiguration {
 	}
 
 	default void stepIntoBreakpoint(EtlConfiguration etlConf, boolean b) {
+
 		if (b) {
-			bPoint(etlConf);
+			this.bPoint(etlConf);
 		}
 	}
 
 	default void bPoint(EtlConfiguration etlConf) {
-		if (etlConf != null)
+
+		if (etlConf != null) {
 			etlConf.debug("Steped into the breakpoint");
-		else
+		} else {
 			System.err.println("Steped into the breakpoint");
+		}
 	}
 }

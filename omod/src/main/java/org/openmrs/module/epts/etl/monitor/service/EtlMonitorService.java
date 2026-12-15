@@ -25,12 +25,22 @@ public class EtlMonitorService {
 		this.processService = processService;
 	}
 
+	private ProcessStarter getStarter() {
+		return this.processService.getProcessStarter();
+	}
+
 	public MonitorInfoDTO retrieveMonitor() {
 		MonitorInfoDTO monitor = new MonitorInfoDTO();
+		ProcessStarter starter;
+		List<ProcessController> processes;
+		int runningProcess = 0;
+		int stoppedProcess = 0;
+		int finishedProcess = 0;
+		int processCount;
 
 		if (this.processService.getProcessStarter() == null) {
 
-			if (processService.isEnabled()) {
+			if (this.processService.isEnabled()) {
 				monitor.setStatus("NOT_INITIALIZED");
 				monitor.setMessage("ETL is not initialized.");
 			} else {
@@ -41,30 +51,28 @@ public class EtlMonitorService {
 			return monitor;
 		}
 
-		ProcessStarter starter = this.getStarter();
-		List<ProcessController> processes = starter.getCurrentControllers();
-
-		int runningProcess = 0;
-		int stoppedProcess = 0;
-		int finishedProcess = 0;
+		starter = this.getStarter();
+		processes = starter.getCurrentControllers();
 
 		for (ProcessController p : processes) {
+			List<OperationController<? extends EtlDatabaseObject>> runningOperations;
+
 			runningProcess += p.isRunning() ? 1 : 0;
 			stoppedProcess += p.isStopped() ? 1 : 0;
 			finishedProcess += p.isFinished() ? 1 : 0;
 
-			List<OperationController<? extends EtlDatabaseObject>> runningOperations = p.getOperationsControllers();
+			runningOperations = p.getOperationsControllers();
 
 			if (runningOperations == null) {
 				continue;
 			}
 
 			for (OperationController<? extends EtlDatabaseObject> operation : runningOperations) {
-				monitor.getOperations().add(createOperationInfo(p, operation));
+				monitor.getOperations().add(this.createOperationInfo(p, operation));
 			}
 		}
 
-		int processCount = processes.size();
+		processCount = processes.size();
 
 		if (processCount == 0) {
 
@@ -103,14 +111,17 @@ public class EtlMonitorService {
 		return monitor;
 	}
 
-	private ProcessStarter getStarter() {
-		return this.processService.getProcessStarter();
-	}
-
 	private OperationMonitorInfoDTO createOperationInfo(ProcessController process,
 			OperationController<? extends EtlDatabaseObject> operation) {
 
 		OperationMonitorInfoDTO info = new OperationMonitorInfoDTO();
+		Engine<?> engine;
+		TableOperationProgressInfo item;
+		EtlProgressMeter meter;
+		Exception lastException;
+		String message;
+		long total;
+		long processed;
 
 		info.setProcessId(process.getControllerId());
 		info.setOperationIdentifier(operation.getOperationIdentifier());
@@ -121,7 +132,7 @@ public class EtlMonitorService {
 		info.setProcessed(0L);
 		info.setTotal(0L);
 
-		Engine<?> engine = operation.getCurrentActivititieMonitor();
+		engine = operation.getCurrentActivititieMonitor();
 
 		if (engine == null) {
 			return info;
@@ -129,24 +140,27 @@ public class EtlMonitorService {
 
 		info.setEngineId(engine.getEngineId());
 
-		TableOperationProgressInfo item = engine.getTableOperationProgressInfo();
+		item = engine.getTableOperationProgressInfo();
 
 		if (item == null || item.getProgressMeter() == null) {
 			return info;
 		}
 
-		EtlProgressMeter meter = item.getProgressMeter();
+		meter = item.getProgressMeter();
 
 		info.setStatus(meter.getStatus() != null ? meter.getStatus().name() : info.getStatus());
 
-		Exception lastException = meter.getLastException();
+		lastException = meter.getLastException();
+
 		if (lastException != null) {
 			String errorMessage = lastException.getMessage();
-			info.setErrorMessage(errorMessage == null || errorMessage.isBlank()
-					? lastException.getClass().getSimpleName() : errorMessage);
+
+			info.setErrorMessage(
+					errorMessage == null || errorMessage.isBlank() ? lastException.getClass().getSimpleName()
+							: errorMessage);
 		}
 
-		String message = meter.getStatusMsg();
+		message = meter.getStatusMsg();
 
 		if (message == null || message.trim().isEmpty()) {
 			message = meter.getStatus() != null ? meter.getStatus().getDsc() : "";
@@ -158,14 +172,14 @@ public class EtlMonitorService {
 
 		info.setMessage(message);
 
-		long total = meter.getTotal();
-		long processed = meter.getProcessed();
+		total = meter.getTotal();
+		processed = meter.getProcessed();
 
 		info.setTotal(total);
 		info.setProcessed(processed);
 
 		if (total > 0) {
-			info.setProgress(roundProgress(((double) processed / (double) total) * 100.0));
+			info.setProgress(this.roundProgress(((double) processed / (double) total) * 100.0));
 		}
 
 		return info;

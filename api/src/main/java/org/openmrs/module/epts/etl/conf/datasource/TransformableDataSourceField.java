@@ -44,76 +44,29 @@ public class TransformableDataSourceField extends DataSourceField implements Tra
 		this.relationshipResolutionStrategy = RelationshipResolutionStrategy.RESOLVE;
 	}
 
-	public static TransformableDataSourceField fastCreate(String name, Object value) {
-		TransformableDataSourceField ds = new TransformableDataSourceField();
-
-		ds.setValue(value);
-		ds.setName(name);
-
-		return ds;
-	}
-
 	@Override
-	public String getCondition() {
-		return this.applyCondition;
+	public String getTransformer() {
+		return this.transformer;
 	}
 
-	public String getApplyCondition() {
-		return applyCondition;
+	public void setTransformer(String transformer) {
+		this.transformer = transformer;
 	}
 
-	public void setApplyCondition(String applyCondition) {
-		this.applyCondition = applyCondition;
+	public EtlFieldTransformer getTransformerInstance() {
+		return this.transformerInstance;
 	}
 
-	@Override
-	public EtlTransformTarget getTransformationTargetObject() {
-		return this.getParent();
+	public void setTransformerInstance(EtlFieldTransformer transformerInstance) {
+		this.transformerInstance = transformerInstance;
 	}
 
-	public RelationshipResolutionStrategy getRelationshipResolutionStrategy() {
-		return relationshipResolutionStrategy;
+	public Boolean isDataTypeLoaded() {
+		return this.dataTypeLoaded != null && this.dataTypeLoaded;
 	}
 
-	public void setRelationshipResolutionStrategy(RelationshipResolutionStrategy relationshipResolutionStrategy) {
-		this.relationshipResolutionStrategy = relationshipResolutionStrategy;
-	}
-
-	@Override
-	public TransformableDataSource getParent() {
-		return (TransformableDataSource) super.getParent();
-	}
-
-	@Override
-	public void setParent(EtlDataSource parent) {
-		if (parent != null && !(parent instanceof TransformableDataSource))
-			throw new EtlConfException("The parent of an ObjectDataSourceField must be a ObjectDataSource");
-
-		super.setParent(parent);
-	}
-
-	@Override
-	public Object getOverrideTriggerValue() {
-		return this.overrideTriggerValue;
-	}
-
-	@Override
-	public void setOverrideTriggerValue(Object overrideTriggerValue) {
-		this.overrideTriggerValue = overrideTriggerValue;
-	}
-
-	public void setNullValueBehavior(ActionOnEtlIssue nullValueBehavior) {
-		this.nullValueBehavior = nullValueBehavior;
-	}
-
-	@Override
-	public ActionOnEtlIssue nullValueBehavior() {
-		return this.nullValueBehavior;
-	}
-
-	@Override
-	public String getDataSourceName() {
-		return this.getParent().getName();
+	public void setDataTypeLoaded(Boolean dataTypeLoaded) {
+		this.dataTypeLoaded = dataTypeLoaded;
 	}
 
 	@Override
@@ -126,36 +79,105 @@ public class TransformableDataSourceField extends DataSourceField implements Tra
 	}
 
 	@Override
-	public String getTransformer() {
-		return transformer;
+	public Object getOverrideTriggerValue() {
+		return this.overrideTriggerValue;
 	}
 
-	public void setTransformer(String transformer) {
-		this.transformer = transformer;
+	@Override
+	public void setOverrideTriggerValue(Object overrideTriggerValue) {
+		this.overrideTriggerValue = overrideTriggerValue;
 	}
 
-	public EtlFieldTransformer getTransformerInstance() {
-		return transformerInstance;
+	@Override
+	public String getSrcField() {
+		return this.srcField;
 	}
 
-	public void setTransformerInstance(EtlFieldTransformer transformerInstance) {
-		this.transformerInstance = transformerInstance;
-	}
-
-	public Boolean isDataTypeLoaded() {
-		return dataTypeLoaded != null && dataTypeLoaded;
-	}
-
-	public void setDataTypeLoaded(Boolean dataTypeLoaded) {
-		this.dataTypeLoaded = dataTypeLoaded;
+	public void setSrcField(String srcField) {
+		this.srcField = srcField;
 	}
 
 	public FieldsMapping getAuxFieldMapping() {
-		return auxFieldMapping;
+		return this.auxFieldMapping;
 	}
 
 	public void setAuxFieldMapping(FieldsMapping auxFieldMapping) {
 		this.auxFieldMapping = auxFieldMapping;
+	}
+
+	public RelationshipResolutionStrategy getRelationshipResolutionStrategy() {
+		return this.relationshipResolutionStrategy;
+	}
+
+	public void setRelationshipResolutionStrategy(RelationshipResolutionStrategy relationshipResolutionStrategy) {
+		this.relationshipResolutionStrategy = relationshipResolutionStrategy;
+	}
+
+	public void setNullValueBehavior(ActionOnEtlIssue nullValueBehavior) {
+		this.nullValueBehavior = nullValueBehavior;
+	}
+
+	public String getApplyCondition() {
+		return this.applyCondition;
+	}
+
+	public void setApplyCondition(String applyCondition) {
+		this.applyCondition = applyCondition;
+	}
+
+	@Override
+	public String getCondition() {
+		return this.applyCondition;
+	}
+
+	@Override
+	public EtlTransformTarget getTransformationTargetObject() {
+		return this.getParent();
+	}
+
+	@Override
+	public TransformableDataSource getParent() {
+		return (TransformableDataSource) super.getParent();
+	}
+
+	@Override
+	public String getDataSourceName() {
+		return this.getParent().getName();
+	}
+
+	@Override
+	public Object getValueToTransform() {
+		return this.getValue();
+	}
+
+	@Override
+	public String getDstField() {
+		return this.getName();
+	}
+
+	@Override
+	public TransformableDataSource getDataSource() {
+		return this.getParent();
+	}
+
+	@Override
+	public EtlConfiguration getRelatedEtlConf() {
+		return this.getParent().getRelatedEtlConf();
+	}
+
+	@Override
+	public void setParent(EtlDataSource parent) {
+
+		if (parent != null && !(parent instanceof TransformableDataSource)) {
+			throw new EtlConfException("The parent of an ObjectDataSourceField must be a ObjectDataSource");
+		}
+
+		super.setParent(parent);
+	}
+
+	@Override
+	public ActionOnEtlIssue nullValueBehavior() {
+		return this.nullValueBehavior;
 	}
 
 	public Boolean hasAuxFieldMapping() {
@@ -168,6 +190,7 @@ public class TransformableDataSourceField extends DataSourceField implements Tra
 
 		if (f instanceof TransformableDataSourceField) {
 			TransformableDataSourceField fDs = (TransformableDataSourceField) f;
+
 			this.setTransformer(fDs.getTransformer());
 			this.setTransformerInstance(fDs.getTransformerInstance());
 			this.setExtension(fDs.getExtension());
@@ -180,35 +203,37 @@ public class TransformableDataSourceField extends DataSourceField implements Tra
 	}
 
 	@Override
-	public Object getValueToTransform() {
-		return this.getValue();
-	}
-
-	@Override
 	public Boolean hasSrcField() {
 		return Boolean.FALSE;
 	}
 
 	@Override
-	public String getDstField() {
-		return this.getName();
+	public RelationshipResolutionStrategy relationshipResolutionStrategy() {
+		return this.relationshipResolutionStrategy;
 	}
 
 	@Override
-	public String getSrcField() {
-		return this.srcField;
+	public void init(EtlTransformTarget target) {
 	}
 
-	public void setSrcField(String srcField) {
-		this.srcField = srcField;
+	public static TransformableDataSourceField fastCreate(String name, Object value) {
+		TransformableDataSourceField ds = new TransformableDataSourceField();
+
+		ds.setValue(value);
+		ds.setName(name);
+
+		return ds;
 	}
 
 	public static List<TransformableDataSourceField> cloneAll_(List<TransformableDataSourceField> toCloneFrom,
 			TransformableDataSource toCloneTo) {
-		if (toCloneFrom == null)
-			return null;
+		List<TransformableDataSourceField> clonedItems;
 
-		List<TransformableDataSourceField> clonedItems = new ArrayList<>(toCloneFrom.size());
+		if (toCloneFrom == null) {
+			return null;
+		}
+
+		clonedItems = new ArrayList<>(toCloneFrom.size());
 
 		for (TransformableDataSourceField dsF : toCloneFrom) {
 			TransformableDataSourceField clonedItem = new TransformableDataSourceField();
@@ -220,24 +245,5 @@ public class TransformableDataSourceField extends DataSourceField implements Tra
 		}
 
 		return clonedItems;
-	}
-
-	@Override
-	public RelationshipResolutionStrategy relationshipResolutionStrategy() {
-		return this.relationshipResolutionStrategy;
-	}
-
-	@Override
-	public TransformableDataSource getDataSource() {
-		return this.getParent();
-	}
-
-	@Override
-	public void init(EtlTransformTarget target) {
-	}
-
-	@Override
-	public EtlConfiguration getRelatedEtlConf() {
-		return this.getParent().getRelatedEtlConf();
 	}
 }

@@ -14,9 +14,8 @@ class EtlItemSourceCompatibilityTest {
 
 	@Test
 	void shouldExposeJdbcPrimaryOnlyThroughSourceConfiguration() throws Exception {
-		EtlItemConfiguration item = read("{" +
-				"\"source\":{\"connector\":\"source-db\"," +
-				"\"tableDataSource\":{\"tableName\":\"patient\"}}}");
+		EtlItemConfiguration item = this.read(
+				"{" + "\"source\":{\"connector\":\"source-db\"," + "\"tableDataSource\":{\"tableName\":\"patient\"}}}");
 
 		item.prepareSourceConfiguration();
 
@@ -27,10 +26,9 @@ class EtlItemSourceCompatibilityTest {
 
 	@Test
 	void shouldKeepNonJdbcPrimaryConnectorNeutral() throws Exception {
-		EtlItemConfiguration item = read("{" +
-				"\"source\":{\"connector\":\"patient-api\"," +
-				"\"resource\":{\"name\":\"patients.json\"}," +
-				"\"jsonDataSource\":{\"name\":\"patients\",\"fields\":[{\"name\":\"uuid\"}]}}}");
+		EtlItemConfiguration item = this
+				.read("{" + "\"source\":{\"connector\":\"patient-api\"," + "\"resource\":{\"name\":\"patients.json\"},"
+						+ "\"jsonDataSource\":{\"name\":\"patients\",\"fields\":[{\"name\":\"uuid\"}]}}}");
 
 		item.prepareSourceConfiguration();
 
@@ -40,14 +38,13 @@ class EtlItemSourceCompatibilityTest {
 
 	@Test
 	void shouldRejectRemovedSrcConfProperty() {
-		Exception error = assertThrows(Exception.class,
-				() -> read("{\"srcConf\":{\"tableName\":\"patient\"}}"));
+		Exception error = assertThrows(Exception.class, () -> this.read("{\"srcConf\":{\"tableName\":\"patient\"}}"));
 
 		assertTrue(error.getMessage().contains("srcConf"));
 	}
 
 	private EtlItemConfiguration read(String json) throws Exception {
-		return new ObjectMapperProvider().getContext(EtlItemConfiguration.class)
-				.readValue(json, EtlItemConfiguration.class);
+		return new ObjectMapperProvider().getContext(EtlItemConfiguration.class).readValue(json,
+				EtlItemConfiguration.class);
 	}
 }

@@ -36,6 +36,18 @@ public class DatabaseIntegrityConsolidationController extends OperationControlle
 	}
 
 	@Override
+	public boolean isDisabled() {
+		// TODO Auto-generated method stub
+		return false;
+	}
+
+	@Override
+	public EtlConfiguration getRelatedEtlConf() {
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+	@Override
 	public TaskProcessor<EtlDatabaseObject> initRelatedTaskProcessor(Engine<EtlDatabaseObject> monitor,
 			IntervalExtremeRecord limits, boolean runningInConcurrency) {
 		return new DatabaseIntegrityConsolidationProcessor(monitor, limits, runningInConcurrency);
@@ -46,7 +58,7 @@ public class DatabaseIntegrityConsolidationController extends OperationControlle
 		OpenConnection conn = null;
 
 		try {
-			conn = openSrcConnection(this);
+			conn = this.openSrcConnection(this);
 
 			return DatabaseObjectDAO.getFirstRecord(engine.getJdbcPrimaryDataSource(), conn);
 		} catch (DBException e) {
@@ -54,7 +66,7 @@ public class DatabaseIntegrityConsolidationController extends OperationControlle
 
 			throw new RuntimeException(e);
 		} finally {
-			finalizeConnection(conn, this);
+			this.finalizeConnection(conn, this);
 		}
 	}
 
@@ -63,7 +75,7 @@ public class DatabaseIntegrityConsolidationController extends OperationControlle
 		OpenConnection conn = null;
 
 		try {
-			conn = openSrcConnection(this);
+			conn = this.openSrcConnection(this);
 
 			return DatabaseObjectDAO.getLastRecord(engine.getJdbcPrimaryDataSource(), conn);
 		} catch (DBException e) {
@@ -71,7 +83,7 @@ public class DatabaseIntegrityConsolidationController extends OperationControlle
 
 			throw new RuntimeException(e);
 		} finally {
-			finalizeConnection(conn, this);
+			this.finalizeConnection(conn, this);
 		}
 	}
 
@@ -81,7 +93,7 @@ public class DatabaseIntegrityConsolidationController extends OperationControlle
 	}
 
 	public OpenConnection openSrcConnection(BaseConfiguration opendFrom) throws DBException {
-		OpenConnection conn = openDefaultConn(opendFrom);
+		OpenConnection conn = super.openDefaultConn(opendFrom);
 
 		try {
 			DBUtilities.disableForegnKeyChecks(conn);
@@ -105,22 +117,11 @@ public class DatabaseIntegrityConsolidationController extends OperationControlle
 
 		AbstractEtlSearchParams<EtlDatabaseObject> searchParams = new DatabaseIntegrityConsolidationSearchParams(engine,
 				intervalsMgt);
-		searchParams.setQtdRecordPerSelected(getQtyRecordsPerProcessing());
+
+		searchParams.setQtdRecordPerSelected(super.getQtyRecordsPerProcessing());
 		searchParams.setSyncStartDate(this.getProgressInfo().getStartTime());
 
 		return searchParams;
-	}
-
-	@Override
-	public boolean isDisabled() {
-		// TODO Auto-generated method stub
-		return false;
-	}
-
-	@Override
-	public EtlConfiguration getRelatedEtlConf() {
-		// TODO Auto-generated method stub
-		return null;
 	}
 
 	@Override

@@ -38,6 +38,12 @@ public class DBQuickExportController extends OperationController<EtlDatabaseObje
 	}
 
 	@Override
+	public boolean isDisabled() {
+		// TODO Auto-generated method stub
+		return false;
+	}
+
+	@Override
 	public TaskProcessor<EtlDatabaseObject> initRelatedTaskProcessor(Engine<EtlDatabaseObject> monitor,
 			IntervalExtremeRecord limits, boolean runningInConcurrency) {
 		return new DBQuickExportProcessor(monitor, limits, runningInConcurrency);
@@ -48,7 +54,7 @@ public class DBQuickExportController extends OperationController<EtlDatabaseObje
 		OpenConnection conn = null;
 
 		try {
-			conn = openSrcConnection(this);
+			conn = super.openSrcConnection(this);
 
 			return DatabaseObjectDAO.getFirstRecord(engine.getJdbcPrimaryDataSource(), conn);
 		} catch (DBException e) {
@@ -56,7 +62,7 @@ public class DBQuickExportController extends OperationController<EtlDatabaseObje
 
 			throw new RuntimeException(e);
 		} finally {
-			finalizeConnection(conn);
+			this.finalizeConnection(conn);
 		}
 	}
 
@@ -65,7 +71,7 @@ public class DBQuickExportController extends OperationController<EtlDatabaseObje
 		OpenConnection conn = null;
 
 		try {
-			conn = openSrcConnection(this);
+			conn = super.openSrcConnection(this);
 
 			return DatabaseObjectDAO.getLastRecord(engine.getJdbcPrimaryDataSource(), conn);
 		} catch (DBException e) {
@@ -73,7 +79,7 @@ public class DBQuickExportController extends OperationController<EtlDatabaseObje
 
 			throw new RuntimeException(e);
 		} finally {
-			finalizeConnection(conn);
+			this.finalizeConnection(conn);
 		}
 	}
 
@@ -86,8 +92,9 @@ public class DBQuickExportController extends OperationController<EtlDatabaseObje
 	public AbstractEtlSearchParams<EtlDatabaseObject> initMainSearchParams(
 			ThreadRecordIntervalsManager<EtlDatabaseObject> intervalsMgt, Engine<EtlDatabaseObject> engine) {
 		AbstractEtlSearchParams<EtlDatabaseObject> searchParams = new DBQuickExportSearchParams(engine, intervalsMgt);
-		searchParams.setQtdRecordPerSelected(getQtyRecordsPerProcessing());
-		searchParams.setSyncStartDate(getEtlConfiguration().getStartDate());
+
+		searchParams.setQtdRecordPerSelected(super.getQtyRecordsPerProcessing());
+		searchParams.setSyncStartDate(super.getEtlConfiguration().getStartDate());
 
 		return searchParams;
 	}
@@ -95,9 +102,10 @@ public class DBQuickExportController extends OperationController<EtlDatabaseObje
 	public File generateJSONTempFile(SyncJSONInfo jsonInfo, AbstractTableConfiguration tableInfo, Integer startRecord,
 			Integer lastRecord) throws IOException {
 
-		synchronized (stringLock) {
+		synchronized (this.stringLock) {
 
 			String fileName = "";
+			File file;
 
 			fileName += tableInfo.getParentConf().getRelatedEtlConf().getEtlRootDirectory();
 			fileName += FileUtilities.getPathSeparator();
@@ -113,22 +121,22 @@ public class DBQuickExportController extends OperationController<EtlDatabaseObje
 			fileName += FileUtilities.getPathSeparator();
 			fileName += "_" + tableInfo.getRelatedEtlConf().getOriginAppLocationCode().toLowerCase() + "_";
 			fileName += tableInfo.getTableName();
-			fileName += "_" + utilities().garantirXCaracterOnNumber(startRecord, 10);
-			fileName += "_" + utilities().garantirXCaracterOnNumber(lastRecord, 10);
+			fileName += "_" + super.utilities().garantirXCaracterOnNumber(startRecord, 10);
+			fileName += "_" + super.utilities().garantirXCaracterOnNumber(lastRecord, 10);
 
 			if (new File(fileName).exists()) {
-				logInfo("The file '" + fileName + "' is already exists!!! Removing it...");
+				super.logInfo("The file '" + fileName + "' is already exists!!! Removing it...");
 				new File(fileName).delete();
 			}
 
 			if (new File(fileName + ".json").exists()) {
-				logInfo("The file '" + fileName + ".json' is already exists!!! Removing it...");
+				super.logInfo("The file '" + fileName + ".json' is already exists!!! Removing it...");
 				new File(fileName + ".json").delete();
 			}
 
 			FileUtilities.tryToCreateDirectoryStructureForFile(fileName);
 
-			File file = new File(fileName);
+			file = new File(fileName);
 			file.createNewFile();
 
 			return file;
@@ -143,12 +151,6 @@ public class DBQuickExportController extends OperationController<EtlDatabaseObje
 	@Override
 	public void afterEtl(List<EtlDatabaseObject> objs, ConnectorRecordReadersAggregator readers,
 			ConnectorRecordWritersAggregator writers) throws DBException {
-	}
-
-	@Override
-	public boolean isDisabled() {
-		// TODO Auto-generated method stub
-		return false;
 	}
 
 }

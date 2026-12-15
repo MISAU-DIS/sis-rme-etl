@@ -3,11 +3,20 @@ package org.openmrs.module.epts.etl.conf.interfaces;
 import java.util.regex.Pattern;
 
 public enum SqlFunctionType {
-
-	COUNT, MAX, MIN, timestampdiff, UNKOWN;
+	// @formatter:off
+	COUNT,
+	MAX,
+	MIN,
+	timestampdiff,
+	UNKOWN;
+	// @formatter:on
 
 	public boolean isCount() {
 		return this.equals(COUNT);
+	}
+
+	public boolean isUnknown() {
+		return this == UNKOWN;
 	}
 
 	public static SqlFunctionType determine(String token) {
@@ -39,9 +48,5 @@ public enum SqlFunctionType {
 		String regex = "(?i)(?<![a-zA-Z0-9_])" + Pattern.quote(functionName) + "\\s*\\(";
 
 		return Pattern.compile(regex).matcher(token).find();
-	}
-
-	public boolean isUnknown() {
-		return this == UNKOWN;
 	}
 }

@@ -55,25 +55,111 @@ public abstract class AbstractEtlFieldTransformer extends AbstractEtlDataConfigu
 		this.relatedEtlTransformTarget = relatedEtlTargedConf;
 		this.field = field;
 
-		if (relatedEtlTargedConf == null)
+		if (relatedEtlTargedConf == null) {
 			throw new EtlConfException("The target conf withing " + this + " is null");
+		}
 
-		if (relatedEtlTargedConf.getRelatedEtlConf() == null)
+		if (relatedEtlTargedConf.getRelatedEtlConf() == null) {
 			throw new EtlConfException("The RelatedEtlConf conf withing the target of " + this + " is null");
+		}
 
 		try {
-			loadParameters();
+			this.loadParameters();
 		} catch (DBException e) {
 			throw new EtlConfException(e);
 		}
 	}
 
+	public List<Object> getParameters() {
+		return this.parameters;
+	}
+
+	public EtlTransformTarget getRelatedEtlTransformTarget() {
+		return this.relatedEtlTransformTarget;
+	}
+
+	@Override
+	public Connection getOverrideConnection() {
+		return this.overrideConnection;
+	}
+
+	@Override
+	public void setOverrideConnection(Connection overrideConnection) {
+		this.overrideConnection = overrideConnection;
+	}
+
+	public FieldsMapping getInput() {
+		return this.input;
+	}
+
+	public void setInput(FieldsMapping input) {
+		this.input = input;
+	}
+
+	public String getInputExpression() {
+		return this.inputExpression;
+	}
+
+	public void setInputExpression(String inputExpression) {
+		this.inputExpression = inputExpression;
+	}
+
+	public ActionOnEtlIssue getOnNullTransformedValue() {
+		return this.onNullTransformedValue;
+	}
+
+	public void setOnNullTransformedValue(ActionOnEtlIssue onNullTransformedValue) {
+		this.onNullTransformedValue = onNullTransformedValue;
+	}
+
 	public List<String> getSkipRelationshipResolutionForFields() {
-		return skipRelationshipResolutionForFields;
+		return this.skipRelationshipResolutionForFields;
 	}
 
 	public void setSkipRelationshipResolutionForFields(List<String> skipRelationshipResolutionForFields) {
 		this.skipRelationshipResolutionForFields = skipRelationshipResolutionForFields;
+	}
+
+	public String getTransformerDsc() {
+		return this.field.getTransformer();
+	}
+
+	@Override
+	public EtlConfiguration getRelatedEtlConf() {
+		return this.relatedEtlTransformTarget != null ? this.relatedEtlTransformTarget.getRelatedEtlConf() : null;
+	}
+
+	@Override
+	public EtlDataConfiguration getParentConf() {
+		return this.relatedEtlTransformTarget;
+	}
+
+	@Override
+	public List<DefaultEtlValidator> getValidators() {
+		return null;
+	}
+
+	@Override
+	public ActionOnEtlIssue getGeneralBehaviourOnEtlException() {
+		return this.getRelatedEtlTransformTarget().getRelatedEtlConf().getDefaultInconsistencyBehavior();
+	}
+
+	@Override
+	public EtlTemplateInfo getTemplate() {
+		return null;
+	}
+
+	@Override
+	public void setTemplate(EtlTemplateInfo template) {
+	}
+
+	@Override
+	public List<Extension> getExtension() {
+		return null;
+	}
+
+	@Override
+	public void setExtension(List<Extension> extension) {
 	}
 
 	protected void loadParameters()
@@ -83,24 +169,26 @@ public abstract class AbstractEtlFieldTransformer extends AbstractEtlDataConfigu
 
 			for (Object fieldData : this.parameters) {
 				String[] mapping = fieldData.toString().split(":", 2);
+				String paramName;
+				String paramValue;
 
 				if (mapping.length != 2) {
 					continue;
 				}
 
-				String paramName = mapping[0];
-				String paramValue = mapping[1];
+				paramName = mapping[0];
+				paramValue = mapping[1];
 
 				if (!utilities.stringHasValue(paramValue)) {
 					throw new EtlExceptionImpl("The paramValue for parameter " + paramName
-							+ " has no value on transformer:  " + getTransformerDsc());
+							+ " has no value on transformer:  " + this.getTransformerDsc());
 				}
 
 				if (paramName.equals("input")) {
 
 					if (isTransformerExpression(paramValue)) {
 						this.input = FieldsMapping.fastCreateWithTransformer(this.getRelatedEtlTransformTarget(),
-								field.getDstField(), paramValue);
+								this.field.getDstField(), paramValue);
 					} else {
 						this.input = FieldsMapping.fastCreate(this.getRelatedEtlTransformTarget(), paramValue,
 								paramValue);
@@ -121,69 +209,15 @@ public abstract class AbstractEtlFieldTransformer extends AbstractEtlDataConfigu
 	}
 
 	public void traceTransformationInitialization(TransformableField field) {
-		logTrace("Starting transformation of field {} within {}", field.toString(), this.toString());
+		this.logTrace("Starting transformation of field {} within {}", field.toString(), this.toString());
 	}
 
 	public void traceTransformationFinalization(TransformableField field) {
-		logTrace("Finished transformation of field {} within {}", field.toString(), this.toString());
-	}
-
-	public ActionOnEtlIssue getOnNullTransformedValue() {
-		return onNullTransformedValue;
-	}
-
-	public void setOnNullTransformedValue(ActionOnEtlIssue onNullTransformedValue) {
-		this.onNullTransformedValue = onNullTransformedValue;
-	}
-
-	public List<Object> getParameters() {
-		return parameters;
-	}
-
-	public static String buildCacheKey(EtlTransformTarget dstConf, TransformableField field, List<Object> parameters) {
-		String params = parameters != null && !parameters.isEmpty()
-				? ("|" + parameters.stream().map(Object::toString).collect(Collectors.joining("|")))
-				: null;
-
-		return (dstConf != null ? dstConf.toString() : "No EtlTransformTarget") + "|" + field.toString() + params;
+		this.logTrace("Finished transformation of field {} within {}", field.toString(), this.toString());
 	}
 
 	public boolean hasInput() {
 		return this.input != null;
-	}
-
-	public String getInputExpression() {
-		return inputExpression;
-	}
-
-	public void setInputExpression(String inputExpression) {
-		this.inputExpression = inputExpression;
-	}
-
-	public FieldsMapping getInput() {
-		return input;
-	}
-
-	public void setInput(FieldsMapping input) {
-		this.input = input;
-	}
-
-	public EtlTransformTarget getRelatedEtlTransformTarget() {
-		return relatedEtlTransformTarget;
-	}
-
-	public String getTransformerDsc() {
-		return field.getTransformer();
-	}
-
-	@Override
-	public Connection getOverrideConnection() {
-		return overrideConnection;
-	}
-
-	@Override
-	public void setOverrideConnection(Connection overrideConnection) {
-		this.overrideConnection = overrideConnection;
 	}
 
 	protected void logTrace(String msg) {
@@ -197,15 +231,6 @@ public abstract class AbstractEtlFieldTransformer extends AbstractEtlDataConfigu
 	@Override
 	public String toString() {
 		return this.getTransformerDsc();
-	}
-
-	public static boolean isTransformerExpression(String value) {
-
-		if (value == null || value.isBlank()) {
-			return false;
-		}
-
-		return TRANSFORMER_EXPRESSION_PATTERN.matcher(value.trim()).matches();
 	}
 
 	protected Object[] resolveDstValues(EtlDatabaseObject srcObject, List<FieldTransformingInfo> params,
@@ -225,6 +250,8 @@ public abstract class AbstractEtlFieldTransformer extends AbstractEtlDataConfigu
 			ParentTable refInfo = dstConf.findParentRefInfoByField(srcField.getDstField());
 
 			String actuallyName = srcField.getDstField();
+			EtlDatabaseObject parentInSrc;
+			EtlDatabaseObject parentInDst = null;
 
 			if (refInfo == null) {
 				refInfo = dstConf.findParentRefInfoByField(srcField.getSrcField());
@@ -253,10 +280,7 @@ public abstract class AbstractEtlFieldTransformer extends AbstractEtlDataConfigu
 
 			primarySource.fullLoad(srcConn);
 
-			EtlDatabaseObject parentInSrc = auxObject.retrieveParentInSrcUsingDstParentInfo(refInfo, primarySource,
-					srcConn);
-			EtlDatabaseObject parentInDst = null;
-
+			parentInSrc = auxObject.retrieveParentInSrcUsingDstParentInfo(refInfo, primarySource, srcConn);
 			refInfo.fullLoad(dstConn);
 
 			if (parentInSrc != null) {
@@ -288,45 +312,7 @@ public abstract class AbstractEtlFieldTransformer extends AbstractEtlDataConfigu
 	}
 
 	@Override
-	public EtlConfiguration getRelatedEtlConf() {
-		return this.relatedEtlTransformTarget != null ? this.relatedEtlTransformTarget.getRelatedEtlConf() : null;
-	}
-
-	@Override
-	public EtlDataConfiguration getParentConf() {
-		return this.relatedEtlTransformTarget;
-	}
-
-	@Override
-	public List<DefaultEtlValidator> getValidators() {
-		return null;
-	}
-
-	@Override
 	public void tryToReplacePlaceholders(EtlDatabaseObject schemaInfoSrc) {
-	}
-
-	@Override
-	public ActionOnEtlIssue getGeneralBehaviourOnEtlException() {
-		return this.getRelatedEtlTransformTarget().getRelatedEtlConf().getDefaultInconsistencyBehavior();
-	}
-
-	@Override
-	public EtlTemplateInfo getTemplate() {
-		return null;
-	}
-
-	@Override
-	public void setTemplate(EtlTemplateInfo template) {
-	}
-
-	@Override
-	public List<Extension> getExtension() {
-		return null;
-	}
-
-	@Override
-	public void setExtension(List<Extension> extension) {
 	}
 
 	protected FieldTransformingInfo handleValueNotFound(EtlDatabaseObject srcObject,
@@ -340,15 +326,16 @@ public abstract class AbstractEtlFieldTransformer extends AbstractEtlDataConfigu
 				: "'" + field.getDstField() + "'";
 
 		String srcField = field.getDataSourceName() != null ? field.getDataSourceName() + "." : "";
+		String srcMessage = "the available source objects or previous destination records";
+		String msg;
 
 		srcField += field.hasSrcField() ? field.getSrcField().split("@")[0] : "";
 
-		String srcMessage = "the available source objects or previous destination records";
-
-		if (!srcField.isEmpty())
+		if (!srcField.isEmpty()) {
 			srcMessage = srcField;
+		}
 
-		String msg = "The field " + fieldName + " could not be resolved from " + srcMessage
+		msg = "The field " + fieldName + " could not be resolved from " + srcMessage
 				+ ". The transformation would produce a null value, but this field is not configured to accept null values. "
 				+ "Configure an explicit mapping, allow null values, or ensure that a previous destination record is available as a data source.";
 
@@ -365,6 +352,23 @@ public abstract class AbstractEtlFieldTransformer extends AbstractEtlDataConfigu
 		}
 
 		throw new EmptyTransformedValueException(msg, srcObject, ActionOnEtlIssue.LOG);
+	}
+
+	public static String buildCacheKey(EtlTransformTarget dstConf, TransformableField field, List<Object> parameters) {
+		String params = parameters != null && !parameters.isEmpty()
+				? ("|" + parameters.stream().map(Object::toString).collect(Collectors.joining("|")))
+				: null;
+
+		return (dstConf != null ? dstConf.toString() : "No EtlTransformTarget") + "|" + field.toString() + params;
+	}
+
+	public static boolean isTransformerExpression(String value) {
+
+		if (value == null || value.isBlank()) {
+			return false;
+		}
+
+		return TRANSFORMER_EXPRESSION_PATTERN.matcher(value.trim()).matches();
 	}
 
 }

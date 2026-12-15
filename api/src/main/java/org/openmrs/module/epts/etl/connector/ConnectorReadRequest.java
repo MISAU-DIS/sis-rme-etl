@@ -22,18 +22,18 @@ public final class ConnectorReadRequest<T extends EtlDatabaseObject> {
 	}
 
 	public IntervalExtremeRecord getInterval() {
-		return interval;
+		return this.interval;
 	}
 
 	public T getParentObject() {
-		return parentObject;
+		return this.parentObject;
 	}
 
 	public List<T> getAuxiliarySourceObjects() {
-		return auxiliarySourceObjects;
+		return this.auxiliarySourceObjects;
 	}
 
 	public boolean isParallel() {
-		return parallel;
+		return this.parallel;
 	}
 }

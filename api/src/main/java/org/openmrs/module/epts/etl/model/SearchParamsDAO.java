@@ -31,25 +31,31 @@ public class SearchParamsDAO extends BaseDAO {
 		SearchClauses<T> searchClauses = parametros.generateSearchClauses(interval, null, null, conn, null);
 
 		int bkpQtyRecsPerSelect = searchClauses.getSearchParameters().getQtdRecordPerSelected();
+		JdbcTablePrimaryDataSourceConfiguration tabConf;
+		String bkpColumnsToSelect;
+		EtlQueryOrderingInfo bkpOrderBy;
+		String selectClause;
+		String sql;
+		Object[] parameters;
+		SimpleValue simpleValue;
+
 		searchClauses.getSearchParameters().setQtdRecordPerSelected(0);
 
-		JdbcTablePrimaryDataSourceConfiguration tabConf = parametros.getJdbcPrimaryDataSource();
+		tabConf = parametros.getJdbcPrimaryDataSource();
 
-		String bkpColumnsToSelect = searchClauses.getColumnsToSelect();
-		EtlQueryOrderingInfo bkpOrderBy = parametros.getQueryOrderingInfo();
+		bkpColumnsToSelect = searchClauses.getColumnsToSelect();
+		bkpOrderBy = parametros.getQueryOrderingInfo();
 
 		parametros.setQueryOrderingInfo(null);
 
-		String selectClause = sqlFunctionType.toString() + "(" + tabConf.getTableAlias() + "."
+		selectClause = sqlFunctionType.toString() + "(" + tabConf.getTableAlias() + "."
 				+ tabConf.getPrimaryKey().retrieveSimpleKeyColumnName() + ") as value";
 
 		searchClauses.setColumnsToSelect(selectClause);
 
-		String sql = searchClauses.generateSQL(conn);
+		sql = searchClauses.generateSQL(conn);
 
-		Object[] parameters = searchClauses.getParameters();
-
-		SimpleValue simpleValue;
+		parameters = searchClauses.getParameters();
 
 		try {
 			simpleValue = find(SimpleValue.class, sql, parameters, conn);

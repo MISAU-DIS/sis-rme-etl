@@ -116,6 +116,7 @@ public class FieldsMapping extends Field implements TransformableField, Conditio
 		this();
 
 		boolean tryToLoadDataSourceAndTransformer = false;
+		String srcValueOrField;
 
 		this.setOriginalSrcFieldDefinition(srcFieldFullName);
 		this.setTransformer(providedTransformer);
@@ -123,15 +124,15 @@ public class FieldsMapping extends Field implements TransformableField, Conditio
 		this.setDstField(dstField);
 		this.setDataSourceName(providedDataSourceName);
 
-		if (!hasDstField() && hasSrcField()) {
+		if (!this.hasDstField() && this.hasSrcField()) {
 			String[] srcFieldParts = srcFieldFullName.toString().split("\\.");
 
 			this.setDstField(srcFieldParts[srcFieldParts.length - 1]);
 		}
 
-		init(target);
+		this.init(target);
 
-		String srcValueOrField = this.hasSrcField() ? this.getSrcField()
+		srcValueOrField = this.hasSrcField() ? this.getSrcField()
 				: this.hasSrcValue() ? this.getSrcValue().toString() : "";
 
 		if (providedTransformer != null || providedDataSourceName != null || (target != null && target.hasDataSource())
@@ -140,6 +141,7 @@ public class FieldsMapping extends Field implements TransformableField, Conditio
 		}
 
 		if (tryToLoadDataSourceAndTransformer) {
+
 			try {
 				this.tryToLoadDataSourceAndTransformer();
 			} catch (FieldsMappingException | MissingFieldException e) {
@@ -148,10 +150,255 @@ public class FieldsMapping extends Field implements TransformableField, Conditio
 					throw e;
 				}
 			} catch (Exception e) {
+
 				if (!ignoreDataSourceIssues) {
 					throw e;
 				}
 			}
+		}
+	}
+
+	public Object getSrcValue() {
+		return this.srcValue;
+	}
+
+	public void setSrcValue(Object srcValue) {
+		this.srcValue = srcValue;
+	}
+
+	public Object getDstValue() {
+		return this.dstValue;
+	}
+
+	public void setDstValue(Object dstValue) {
+		this.dstValue = dstValue;
+	}
+
+	public String getSrcField() {
+		return this.srcField;
+	}
+
+	public void setSrcField(String srcField) {
+		/*
+		 * if (utilities.containsSpace(srcField) && !isTransformerExpression(srcField))
+		 * { throw new ForbiddenOperationException("Space found on field " + srcField);
+		 * }
+		 */
+
+		this.srcField = srcField;
+	}
+
+	public String getDataSourceName() {
+		return this.dataSourceName;
+	}
+
+	public void setDataSourceName(String dataSourceName) {
+		this.dataSourceName = dataSourceName;
+
+		if (this.getPossibleSrc().size() == 0) {
+			this.getPossibleSrc().add(dataSourceName);
+		} else if (this.getPossibleSrc().size() == 1) {
+			this.getPossibleSrc().set(0, dataSourceName);
+		}
+	}
+
+	public String getDstField() {
+		return this.dstField;
+	}
+
+	public void setDstField(String destField) {
+
+		if (utilities.containsSpace(destField)) {
+			throw new ForbiddenOperationException("Space found on field " + destField);
+		}
+		this.dstField = destField;
+	}
+
+	public Boolean isMapToNullValue() {
+		return this.mapToNullValue != null && this.mapToNullValue;
+	}
+
+	public void setMapToNullValue(Boolean b) {
+		this.mapToNullValue = b;
+	}
+
+	public String getTransformer() {
+		return this.transformer;
+	}
+
+	public void setTransformer(String transformer) {
+		this.transformer = transformer;
+	}
+
+	public EtlFieldTransformer getTransformerInstance() {
+
+		if (!super.isInitialized()) {
+			throw new ForbiddenOperationException("The FieldsMapping is not Initialized: " + this);
+		}
+
+		return this.transformerInstance;
+	}
+
+	public void setTransformerInstance(EtlFieldTransformer transformerInstance) {
+		this.transformerInstance = transformerInstance;
+	}
+
+	public Boolean isDataTypeLoaded() {
+		return this.dataTypeLoaded != null && this.dataTypeLoaded;
+	}
+
+	public void setDataTypeLoaded(Boolean dataTypeLoaded) {
+		this.dataTypeLoaded = dataTypeLoaded;
+	}
+
+	public List<String> getPossibleSrc() {
+		return this.possibleSrc;
+	}
+
+	public void setPossibleSrc(List<String> possibleSrc) {
+		this.possibleSrc = possibleSrc;
+	}
+
+	@Override
+	public Object getDefaultValue() {
+		return this.defaultValue;
+	}
+
+	public void setDefaultValue(Object defaultValue) {
+		this.defaultValue = defaultValue;
+	}
+
+	@Override
+	public Object getOverrideTriggerValue() {
+		return this.overrideTriggerValue;
+	}
+
+	@Override
+	public void setOverrideTriggerValue(Object overrideTriggerValue) {
+		this.overrideTriggerValue = overrideTriggerValue;
+	}
+
+	public String getOriginalSrcFieldDefinition() {
+		return this.originalSrcFieldDefinition;
+	}
+
+	public void setOriginalSrcFieldDefinition(String originalSrcFieldDefinition) {
+		this.originalSrcFieldDefinition = originalSrcFieldDefinition;
+	}
+
+	public RelationshipResolutionStrategy getRelationshipResolutionStrategy() {
+		return this.relationshipResolutionStrategy;
+	}
+
+	public void setRelationshipResolutionStrategy(RelationshipResolutionStrategy relationshipResolutionStrategy) {
+		this.relationshipResolutionStrategy = relationshipResolutionStrategy;
+	}
+
+	public ActionOnEtlIssue getNullValueBehavior() {
+		return this.nullValueBehavior;
+	}
+
+	public void setNullValueBehavior(ActionOnEtlIssue nullValueBehavior) {
+		this.nullValueBehavior = nullValueBehavior;
+	}
+
+	@Override
+	public EtlDataSource getDataSource() {
+		return this.dataSource;
+	}
+
+	public void setDataSource(EtlDataSource dataSource) {
+		this.dataSource = dataSource;
+	}
+
+	public Boolean getManuallyConfigured() {
+		return this.manuallyConfigured;
+	}
+
+	public Boolean isManuallyConfigured() {
+		return isTrue(this.getManuallyConfigured());
+	}
+
+	public void setManuallyConfigured(Boolean manuallyConfigured) {
+		this.manuallyConfigured = manuallyConfigured;
+	}
+
+	public Boolean getSrcValueSwitchedToSrcField() {
+		return this.srcValueSwitchedToSrcField;
+	}
+
+	public void setSrcValueSwitchedToSrcField(Boolean srcValueSwitchedToSrcField) {
+		this.srcValueSwitchedToSrcField = srcValueSwitchedToSrcField;
+	}
+
+	public String getApplyCondition() {
+		return this.applyCondition;
+	}
+
+	public void setApplyCondition(String applyCondition) {
+		this.applyCondition = applyCondition;
+	}
+
+	public ActionOnEtlIssue getIncompleteMappingBehavior() {
+		return this.incompleteMappingBehavior != null ? this.incompleteMappingBehavior
+				: (this.getTransformationTargetObject() != null
+						? this.getTransformationTargetObject().getIncompleteMappingBehavior()
+						: null);
+	}
+
+	public void setIncompleteMappingBehavior(ActionOnEtlIssue incompleteMappingBehavior) {
+		this.incompleteMappingBehavior = incompleteMappingBehavior;
+	}
+
+	@Override
+	public EtlConfiguration getRelatedEtlConf() {
+		return this.getTransformationTargetObject() != null ? this.getTransformationTargetObject().getRelatedEtlConf()
+				: null;
+	}
+
+	@Override
+	public String getCondition() {
+		return this.getApplyCondition();
+	}
+
+	@Override
+	public EtlTransformTarget getTransformationTargetObject() {
+		return this.transformTargetObject;
+	}
+
+	public void setTransformationTargetObject(EtlTransformTarget targetObject) {
+		this.transformTargetObject = targetObject;
+	}
+
+	public String getSrcFieldAsClassField() {
+		return AttDefinedElements.convertTableAttNameToClassAttName(this.srcField);
+	}
+
+	public String getDstFieldAsClassField() {
+		return AttDefinedElements.convertTableAttNameToClassAttName(this.dstField);
+	}
+
+	@Override
+	public Object getValueToTransform() {
+		return this.getSrcValue();
+	}
+
+	@Override
+	public String getName() {
+		return this.hasSrcField() ? this.getSrcField() : this.getDstField();
+	}
+
+	public Boolean isSetToNullValue() {
+		return this.hasSrcValue() && this.srcValue.toString().toLowerCase().equals("null");
+	}
+
+	public String getFullSrcField() {
+
+		if (this.filedPathernIncludeDataSource()) {
+			return this.srcField;
+		} else {
+			return this.getDataSourceName() != null ? this.getDataSourceName() + "." + this.getSrcField()
+					: this.getSrcField();
 		}
 	}
 
@@ -175,6 +422,7 @@ public class FieldsMapping extends Field implements TransformableField, Conditio
 				}
 			}
 		} else {
+
 			try {
 				target.tryToLoadDataSourceToFieldMapping(this);
 			} catch (FieldNotAvaliableInAnyDataSource e) {
@@ -195,76 +443,9 @@ public class FieldsMapping extends Field implements TransformableField, Conditio
 		this.tryToLoadTransformer(target);
 	}
 
-	public ActionOnEtlIssue getIncompleteMappingBehavior() {
-		return incompleteMappingBehavior != null ? this.incompleteMappingBehavior
-				: (this.getTransformationTargetObject() != null
-						? this.getTransformationTargetObject().getIncompleteMappingBehavior()
-						: null);
-	}
-
-	public void setIncompleteMappingBehavior(ActionOnEtlIssue incompleteMappingBehavior) {
-		this.incompleteMappingBehavior = incompleteMappingBehavior;
-	}
-
-	@Override
-	public EtlConfiguration getRelatedEtlConf() {
-		return this.getTransformationTargetObject() != null ? this.getTransformationTargetObject().getRelatedEtlConf()
-				: null;
-	}
-
-	public String getApplyCondition() {
-		return applyCondition;
-	}
-
-	public void setApplyCondition(String applyCondition) {
-		this.applyCondition = applyCondition;
-	}
-
-	@Override
-	public String getCondition() {
-		return getApplyCondition();
-	}
-
-	public Boolean getManuallyConfigured() {
-		return manuallyConfigured;
-	}
-
-	public void setManuallyConfigured(Boolean manuallyConfigured) {
-		this.manuallyConfigured = manuallyConfigured;
-	}
-
-	public Boolean isManuallyConfigured() {
-		return isTrue(getManuallyConfigured());
-	}
-
-	public ActionOnEtlIssue getNullValueBehavior() {
-		return nullValueBehavior;
-	}
-
-	public void setNullValueBehavior(ActionOnEtlIssue nullValueBehavior) {
-		this.nullValueBehavior = nullValueBehavior;
-	}
-
-	@Override
-	public EtlTransformTarget getTransformationTargetObject() {
-		return transformTargetObject;
-	}
-
-	public void setTransformationTargetObject(EtlTransformTarget targetObject) {
-		this.transformTargetObject = targetObject;
-	}
-
 	@Override
 	public ActionOnEtlIssue nullValueBehavior() {
 		return this.nullValueBehavior;
-	}
-
-	public RelationshipResolutionStrategy getRelationshipResolutionStrategy() {
-		return relationshipResolutionStrategy;
-	}
-
-	public void setRelationshipResolutionStrategy(RelationshipResolutionStrategy relationshipResolutionStrategy) {
-		this.relationshipResolutionStrategy = relationshipResolutionStrategy;
 	}
 
 	@Override
@@ -272,47 +453,282 @@ public class FieldsMapping extends Field implements TransformableField, Conditio
 		return this.relationshipResolutionStrategy;
 	}
 
-	public String getOriginalSrcFieldDefinition() {
-		return originalSrcFieldDefinition;
-	}
+	public void fullLoad(EtlTransformTarget target, Connection conn)
+			throws FieldAvaliableInMultipleDataSources, DBException {
 
-	public void setOriginalSrcFieldDefinition(String originalSrcFieldDefinition) {
-		this.originalSrcFieldDefinition = originalSrcFieldDefinition;
-	}
+		this.copyFrom(fastCreate(target, this.srcField, this.dstField, conn));
 
-	@Override
-	public Object getOverrideTriggerValue() {
-		return this.overrideTriggerValue;
 	}
 
 	@Override
-	public void setOverrideTriggerValue(Object overrideTriggerValue) {
-		this.overrideTriggerValue = overrideTriggerValue;
+	public boolean equals(Object obj) {
+		FieldsMapping fm;
+
+		if (!(obj instanceof FieldsMapping)) {
+			return false;
+		}
+
+		fm = (FieldsMapping) obj;
+
+		return this.dstField.equals(fm.dstField);
 	}
 
 	@Override
-	public Object getDefaultValue() {
-		return this.defaultValue;
+	public String toString() {
+		String str = this.srcField != null ? ("srcField: " + this.srcField) : "";
+
+		String separator = !str.isEmpty() && this.srcValue != null ? ", " : "";
+
+		str += separator + (this.srcValue != null ? ("srcValue: " + this.srcValue) : "");
+
+		separator = !str.isEmpty() && this.dstField != null ? ", " : "";
+
+		str += separator + (this.dstField != null ? ("dstField: " + this.dstField) : "");
+
+		separator = !str.isEmpty() && this.dataSourceName != null ? ", " : "";
+
+		str += separator + (this.dataSourceName != null ? ("dataSourceName: " + this.dataSourceName) : "");
+
+		return "[" + str + "]";
 	}
 
-	public void setDefaultValue(Object defaultValue) {
-		this.defaultValue = defaultValue;
+	/**
+	 * Parse this mapping to {@link Field}. The parsed field represent the
+	 * {@link #dstField}
+	 * 
+	 * @param srcField the related src field
+	 * @return the parsed field
+	 */
+	public Field parseToField(Field srcField) {
+		Field f = (Field) srcField.cloneMe();
+
+		f.setName(this.getDstField());
+		f.setDataType(srcField.getDataType());
+
+		return f;
 	}
 
-	public List<String> getPossibleSrc() {
-		return possibleSrc;
+	public Boolean hasSrcField() {
+		return utilities.stringHasValue(this.getSrcField());
 	}
 
-	public void setPossibleSrc(List<String> possibleSrc) {
-		this.possibleSrc = possibleSrc;
+	public Boolean hasSrcValue() {
+		return this.getSrcValue() != null;
 	}
 
-	public Boolean isDataTypeLoaded() {
-		return dataTypeLoaded != null && dataTypeLoaded;
+	public Boolean hasDstField() {
+		return utilities.stringHasValue(this.getDstField());
 	}
 
-	public void setDataTypeLoaded(Boolean dataTypeLoaded) {
-		this.dataTypeLoaded = dataTypeLoaded;
+	public Boolean hasDstValue() {
+		return this.getDstValue() != null;
+	}
+
+	private Field findSrcFieldInDataSource(List<EtlDataSource> dataSource) {
+		return this.findContainingDataSource(dataSource).getField(this.getSrcField());
+	}
+
+	private EtlDataSource findContainingDataSource(List<EtlDataSource> dataSource) {
+
+		for (EtlDataSource ds : dataSource) {
+
+			if (ds.getName().equals(this.getDataSourceName()) || ds.getAlias().equals(this.getDataSourceName())) {
+
+				if (ds.getField(this.getSrcField()) == null) {
+					throw new ForbiddenOperationException("No field '" + this.getSrcField() + "' found on datasource "
+							+ this.getDataSourceName() + "!");
+				}
+
+				return ds;
+			}
+		}
+
+		throw new ForbiddenOperationException(
+				"The field '" + this.getSrcField() + "' was not found in any datasource ");
+
+	}
+
+	public Boolean srcValueSwitchedToSrcField() {
+		return isTrue(this.srcValueSwitchedToSrcField);
+	}
+
+	@Override
+	public void init(EtlTransformTarget target) throws IncompleteFieldsMappingException, EtlConfException {
+		boolean srcFieldIsTransformer;
+		boolean srcValueIsTransformer;
+
+		this.setTransformationTargetObject(target);
+
+		if (this.hasIncompleteMappingBehavior()) {
+			this.getIncompleteMappingBehavior().validateOnIncompleteMapping("incompleteMappingBehavior");
+		}
+
+		if (!this.hasSrcField() && this.hasSrcValue()) {
+			// Try to switch from srcValue to srcField.
+			// We force switch if there is no srcField but srcValue follow the pattern
+			// srcField
+
+			if (SQLUtilities.isValidQueryColumnDefinition(this.getSrcValue().toString())) {
+				String[] srcFieldParts = this.getSrcValue().toString().split("\\.");
+
+				if (srcFieldParts.length == 2) {
+					this.tryToReloadSrcFieldAndDataSourceName(this.getSrcValue().toString());
+					this.setSrcValue(null);
+					this.setSrcValueSwitchedToSrcField(true);
+				}
+			}
+		} else if (this.hasSrcField() && !this.hasSrcValue()) {
+
+			if (SQLUtilities.isValidQueryColumnDefinition(this.getSrcField()) || this.getSrcField().startsWith("@")
+					|| utilities.isNumeric(this.getSrcField())) {
+
+				String[] srcFieldParts = this.getSrcField().toString().split("\\.");
+
+				this.tryToReloadSrcFieldAndDataSourceName(this.getSrcField());
+
+				if (srcFieldParts.length == 1) {
+
+					if (this.getSrcField().startsWith("@") || utilities.isNumeric(this.getSrcField())) {
+						this.setSrcValue(this.getSrcField());
+						this.setSrcField(null);
+					} else if (this.getSrcField().equals("null")) {
+						this.setMapToNullValue(true);
+						this.setSrcField(null);
+					}
+				}
+			}
+		}
+
+		srcFieldIsTransformer = this.hasSrcField()
+				&& AbstractEtlFieldTransformer.isTransformerExpression(this.getSrcField());
+
+		srcValueIsTransformer = this.hasSrcValue() && this.getSrcValue() != null
+				&& AbstractEtlFieldTransformer.isTransformerExpression(this.getSrcValue().toString());
+
+		if (srcFieldIsTransformer && srcValueIsTransformer) {
+			throw new EtlConfException("Only one of srcField or srcValue can define a transformer expression.");
+		} else if (srcFieldIsTransformer) {
+			this.initTransformerFromField(this.getSrcField());
+			this.setSrcField(null);
+		} else if (srcValueIsTransformer) {
+			this.initTransformerFromField(this.getSrcValue().toString());
+
+			this.setSrcValue(null);
+		}
+
+		if (!this.hasDstField()) {
+			throw new IncompleteFieldsMappingException(target);
+		}
+
+		this.markAsInitialized();
+	}
+
+	public boolean hasIncompleteMappingBehavior() {
+		return this.getIncompleteMappingBehavior() != null || this.getTransformationTargetObject() != null
+				&& this.getTransformationTargetObject().hasIncompleteMappingBehavior();
+	}
+
+	private void tryToReloadSrcFieldAndDataSourceName(String fullSrcFieldName) throws EtlExceptionImpl {
+		String[] srcFieldParts = fullSrcFieldName.split("\\.");
+
+		if (srcFieldParts.length == 2) {
+
+			if (!this.hasDataSourceName()) {
+				this.setDataSourceName(srcFieldParts[0]);
+			} else {
+				String onFieldDataSourceName = srcFieldParts[0];
+
+				if (!onFieldDataSourceName.equals(this.getDataSourceName())) {
+					throw new EtlExceptionImpl("Mismatch datasource definition for " + this.srcField
+							+ ". On Field datasource definition '" + onFieldDataSourceName
+							+ "' difer to defined datasource attribute'" + this.getDataSourceName() + "'");
+				}
+			}
+		}
+
+		this.setSrcField(srcFieldParts[srcFieldParts.length - 1]);
+	}
+
+	public void initTransformerFromField(String transformer) {
+
+		if (this.hasTransformer()) {
+			throw new FieldsMappingException("The dstField: " + this.getDstField()
+					+ " is already using a transformer. You cannot use a dynamic transformer from srcField or srcValue!");
+		}
+
+		this.setTransformer(transformer);
+	}
+
+	public void tryToLoadDataSourceInfoFromSrcField(EtlTransformTarget dstConf) {
+
+		if (!super.isInitialized()) {
+			this.init(dstConf);
+		}
+
+		if (this.hasSrcField()) {
+			String[] srcFieldParts = this.getSrcField().split("\\.");
+
+			if (srcFieldParts.length > 2) {
+				throw new ForbiddenOperationException("Malformed srcField " + this.getSrcField());
+			} else if (srcFieldParts.length == 2) {
+
+				if (!this.hasDataSourceName()) {
+					this.setDataSourceName(srcFieldParts[0]);
+				}
+
+				this.setSrcField(srcFieldParts[1]);
+			}
+		}
+
+	}
+
+	public Boolean hasDataSourceName() {
+		return utilities.stringHasValue(this.getDataSourceName());
+	}
+
+	@Override
+	public void copyFrom(Field toCotoCOpyFrompyFrom) {
+		super.copyFrom(toCotoCOpyFrompyFrom);
+
+		if (toCotoCOpyFrompyFrom instanceof FieldsMapping) {
+			FieldsMapping toCopyFormAsFieldsMapping = (FieldsMapping) toCotoCOpyFrompyFrom;
+
+			this.srcValue = toCopyFormAsFieldsMapping.srcValue;
+			this.dstValue = toCopyFormAsFieldsMapping.dstValue;
+			this.srcField = toCopyFormAsFieldsMapping.srcField;
+			this.dataSourceName = toCopyFormAsFieldsMapping.dataSourceName;
+			this.dstField = toCopyFormAsFieldsMapping.dstField;
+			this.mapToNullValue = toCopyFormAsFieldsMapping.mapToNullValue;
+			this.transformer = toCopyFormAsFieldsMapping.transformer;
+			this.transformerInstance = toCopyFormAsFieldsMapping.transformerInstance;
+			this.extension = toCopyFormAsFieldsMapping.extension;
+			this.dataTypeLoaded = toCopyFormAsFieldsMapping.dataTypeLoaded;
+			this.possibleSrc = toCopyFormAsFieldsMapping.possibleSrc;
+			this.defaultValue = toCopyFormAsFieldsMapping.defaultValue;
+			this.overrideTriggerValue = toCopyFormAsFieldsMapping.overrideTriggerValue;
+			this.nullValueBehavior = toCopyFormAsFieldsMapping.nullValueBehavior;
+			this.relationshipResolutionStrategy = toCopyFormAsFieldsMapping.relationshipResolutionStrategy;
+		}
+	}
+
+	@Override
+	public void tryToReplacePlaceholders(EtlDatabaseObject schemaInfoSrc) {
+		super.tryToReplacePlaceholders(schemaInfoSrc);
+
+		this.setSrcValue(utilities.tryToReplacePlaceholders(this.getSrcValue(), schemaInfoSrc));
+		this.setDstValue(utilities.tryToReplacePlaceholders(this.getDstValue(), schemaInfoSrc));
+		this.setSrcField(utilities.tryToReplacePlaceholders(this.getSrcField(), schemaInfoSrc));
+		this.setDataSourceName(utilities.tryToReplacePlaceholders(this.getDataSourceName(), schemaInfoSrc));
+		this.setDstField(utilities.tryToReplacePlaceholders(this.getDstField(), schemaInfoSrc));
+		super.setDataType(utilities.tryToReplacePlaceholders(super.getDataType(), schemaInfoSrc));
+	}
+
+	public boolean overridable() {
+		return !this.isManuallyConfigured();
+	}
+
+	private boolean filedPathernIncludeDataSource() {
+		return this.getSrcField().split("\\.").length > 1;
 	}
 
 	public static FieldsMapping createSimpleFieldsMapping(EtlTransformTarget target, String fieldName, Object value,
@@ -404,6 +820,7 @@ public class FieldsMapping extends Field implements TransformableField, Conditio
 		if (dsF instanceof TransformableDataSourceField) {
 
 			if (((TransformableDataSourceField) dsF).hasTransformer()) {
+
 				if (dsF.getParent() instanceof EtlTransformTarget) {
 
 					EtlTransformTarget target = (EtlTransformTarget) dsF.getParent();
@@ -434,10 +851,11 @@ public class FieldsMapping extends Field implements TransformableField, Conditio
 			Object paramValue = dsF.getParent().getRelatedEtlConf().getParamValue(fn);
 
 			if (f != null) {
-				if (paramValue == null) {
-					f.setSrcField(fn);
 
+				if (paramValue == null) {
 					EtlDataSource ds;
+
+					f.setSrcField(fn);
 
 					if (dsF.getParent() instanceof TransformableDataSource) {
 						ds = dsF.getParent().getPrimaryDataSource();
@@ -457,149 +875,6 @@ public class FieldsMapping extends Field implements TransformableField, Conditio
 
 		return f;
 
-	}
-
-	public void fullLoad(EtlTransformTarget target, Connection conn)
-			throws FieldAvaliableInMultipleDataSources, DBException {
-
-		this.copyFrom(fastCreate(target, this.srcField, this.dstField, conn));
-
-	}
-
-	public EtlFieldTransformer getTransformerInstance() {
-		if (!isInitialized()) {
-			throw new ForbiddenOperationException("The FieldsMapping is not Initialized: " + this);
-		}
-
-		return this.transformerInstance;
-	}
-
-	public void setTransformerInstance(EtlFieldTransformer transformerInstance) {
-		this.transformerInstance = transformerInstance;
-	}
-
-	public String getTransformer() {
-		return transformer;
-	}
-
-	public void setTransformer(String transformer) {
-		this.transformer = transformer;
-	}
-
-	public Object getSrcValue() {
-		return srcValue;
-	}
-
-	public void setSrcValue(Object srcValue) {
-		this.srcValue = srcValue;
-	}
-
-	public Object getDstValue() {
-		return dstValue;
-	}
-
-	public void setDstValue(Object dstValue) {
-		this.dstValue = dstValue;
-	}
-
-	public String getDstField() {
-		return dstField;
-	}
-
-	public void setDstField(String destField) {
-		if (utilities.containsSpace(destField)) {
-			throw new ForbiddenOperationException("Space found on field " + destField);
-		}
-		this.dstField = destField;
-	}
-
-	public String getSrcFieldAsClassField() {
-		return AttDefinedElements.convertTableAttNameToClassAttName(this.srcField);
-	}
-
-	public String getDstFieldAsClassField() {
-		return AttDefinedElements.convertTableAttNameToClassAttName(this.dstField);
-	}
-
-	public String getSrcField() {
-		return srcField;
-	}
-
-	public void setSrcField(String srcField) {
-		/*
-		 * if (utilities.containsSpace(srcField) && !isTransformerExpression(srcField))
-		 * { throw new ForbiddenOperationException("Space found on field " + srcField);
-		 * }
-		 */
-
-		this.srcField = srcField;
-	}
-
-	public String getDataSourceName() {
-		return dataSourceName;
-	}
-
-	public void setDataSourceName(String dataSourceName) {
-		this.dataSourceName = dataSourceName;
-
-		if (this.getPossibleSrc().size() == 0) {
-			this.getPossibleSrc().add(dataSourceName);
-		} else if (this.getPossibleSrc().size() == 1) {
-			this.getPossibleSrc().set(0, dataSourceName);
-		}
-	}
-
-	@Override
-	public boolean equals(Object obj) {
-		if (!(obj instanceof FieldsMapping))
-			return false;
-
-		FieldsMapping fm = (FieldsMapping) obj;
-
-		return this.dstField.equals(fm.dstField);
-	}
-
-	@Override
-	public String toString() {
-		String str = srcField != null ? ("srcField: " + srcField) : "";
-
-		String separator = !str.isEmpty() && srcValue != null ? ", " : "";
-
-		str += separator + (srcValue != null ? ("srcValue: " + srcValue) : "");
-
-		separator = !str.isEmpty() && dstField != null ? ", " : "";
-
-		str += separator + (dstField != null ? ("dstField: " + dstField) : "");
-
-		separator = !str.isEmpty() && dataSourceName != null ? ", " : "";
-
-		str += separator + (dataSourceName != null ? ("dataSourceName: " + dataSourceName) : "");
-
-		return "[" + str + "]";
-	}
-
-	public void setMapToNullValue(Boolean b) {
-		mapToNullValue = b;
-	}
-
-	public Boolean isMapToNullValue() {
-		return mapToNullValue != null && mapToNullValue;
-	}
-
-	/**
-	 * Parse this mapping to {@link Field}. The parsed field represent the
-	 * {@link #dstField}
-	 * 
-	 * @param srcField the related src field
-	 * @return the parsed field
-	 */
-	public Field parseToField(Field srcField) {
-		Field f = (Field) srcField.cloneMe();
-
-		f.setName(this.getDstField());
-		f.setDataType(srcField.getDataType());
-
-		return f;
 	}
 
 	public static List<Field> parseAllToField(List<FieldsMapping> toParse, EtlTransformTarget target,
@@ -636,53 +911,15 @@ public class FieldsMapping extends Field implements TransformableField, Conditio
 		return parsed;
 	}
 
-	public Boolean hasSrcField() {
-		return utilities.stringHasValue(this.getSrcField());
-	}
-
-	public Boolean hasSrcValue() {
-		return this.getSrcValue() != null;
-	}
-
-	public Boolean hasDstField() {
-		return utilities.stringHasValue(this.getDstField());
-	}
-
-	public Boolean hasDstValue() {
-		return this.getDstValue() != null;
-	}
-
-	private Field findSrcFieldInDataSource(List<EtlDataSource> dataSource) {
-		return findContainingDataSource(dataSource).getField(this.getSrcField());
-	}
-
-	private EtlDataSource findContainingDataSource(List<EtlDataSource> dataSource) {
-
-		for (EtlDataSource ds : dataSource) {
-
-			if (ds.getName().equals(this.getDataSourceName()) || ds.getAlias().equals(this.getDataSourceName())) {
-
-				if (ds.getField(this.getSrcField()) == null) {
-					throw new ForbiddenOperationException("No field '" + this.getSrcField() + "' found on datasource "
-							+ this.getDataSourceName() + "!");
-				}
-
-				return ds;
-			}
-		}
-
-		throw new ForbiddenOperationException(
-				"The field '" + this.getSrcField() + "' was not found in any datasource ");
-
-	}
-
 	public static FieldsMapping converteFromEtlField(EtlField field, EtlTransformTarget target, Connection conn) {
+
+		FieldsMapping fm;
 
 		if (field.getSrcDataSource() == null) {
 			throw new ForbiddenOperationException("The EtlField " + field.getName() + " has no datasource!");
 		}
 
-		FieldsMapping fm = new FieldsMapping();
+		fm = new FieldsMapping();
 
 		fm.setSrcField(field.getSrcField().getName());
 		fm.setDataSourceName(field.getSrcDataSource().getName());
@@ -692,159 +929,15 @@ public class FieldsMapping extends Field implements TransformableField, Conditio
 		return fm;
 	}
 
-	public Boolean getSrcValueSwitchedToSrcField() {
-		return srcValueSwitchedToSrcField;
-	}
-
-	public Boolean srcValueSwitchedToSrcField() {
-		return isTrue(srcValueSwitchedToSrcField);
-	}
-
-	public void setSrcValueSwitchedToSrcField(Boolean srcValueSwitchedToSrcField) {
-		this.srcValueSwitchedToSrcField = srcValueSwitchedToSrcField;
-	}
-
-	@Override
-	public void init(EtlTransformTarget target) throws IncompleteFieldsMappingException, EtlConfException {
-		this.setTransformationTargetObject(target);
-
-		if (hasIncompleteMappingBehavior()) {
-			getIncompleteMappingBehavior().validateOnIncompleteMapping("incompleteMappingBehavior");
-		}
-
-		if (!this.hasSrcField() && this.hasSrcValue()) {
-			// Try to switch from srcValue to srcField.
-			// We force switch if there is no srcField but srcValue follow the pattern
-			// srcField
-
-			if (SQLUtilities.isValidQueryColumnDefinition(this.getSrcValue().toString())) {
-				String[] srcFieldParts = this.getSrcValue().toString().split("\\.");
-
-				if (srcFieldParts.length == 2) {
-					this.tryToReloadSrcFieldAndDataSourceName(this.getSrcValue().toString());
-					this.setSrcValue(null);
-					this.setSrcValueSwitchedToSrcField(true);
-				}
-			}
-		} else if (this.hasSrcField() && !this.hasSrcValue()) {
-			if (SQLUtilities.isValidQueryColumnDefinition(this.getSrcField()) || this.getSrcField().startsWith("@")
-					|| utilities.isNumeric(this.getSrcField())) {
-
-				String[] srcFieldParts = this.getSrcField().toString().split("\\.");
-
-				this.tryToReloadSrcFieldAndDataSourceName(this.getSrcField());
-
-				if (srcFieldParts.length == 1) {
-					if (this.getSrcField().startsWith("@") || utilities.isNumeric(this.getSrcField())) {
-						this.setSrcValue(this.getSrcField());
-						this.setSrcField(null);
-					} else if (this.getSrcField().equals("null")) {
-						this.setMapToNullValue(true);
-						this.setSrcField(null);
-					}
-				}
-			}
-		}
-
-		boolean srcFieldIsTransformer = hasSrcField()
-				&& AbstractEtlFieldTransformer.isTransformerExpression(this.getSrcField());
-
-		boolean srcValueIsTransformer = hasSrcValue() && this.getSrcValue() != null
-				&& AbstractEtlFieldTransformer.isTransformerExpression(this.getSrcValue().toString());
-
-		if (srcFieldIsTransformer && srcValueIsTransformer) {
-			throw new EtlConfException("Only one of srcField or srcValue can define a transformer expression.");
-		} else if (srcFieldIsTransformer) {
-			initTransformerFromField(this.getSrcField());
-			this.setSrcField(null);
-		} else if (srcValueIsTransformer) {
-			initTransformerFromField(this.getSrcValue().toString());
-
-			this.setSrcValue(null);
-		}
-
-		if (!hasDstField()) {
-			throw new IncompleteFieldsMappingException(target);
-		}
-
-		this.markAsInitialized();
-	}
-
-	public boolean hasIncompleteMappingBehavior() {
-		return getIncompleteMappingBehavior() != null || getTransformationTargetObject() != null
-				&& getTransformationTargetObject().hasIncompleteMappingBehavior();
-	}
-
-	private void tryToReloadSrcFieldAndDataSourceName(String fullSrcFieldName) throws EtlExceptionImpl {
-		String[] srcFieldParts = fullSrcFieldName.split("\\.");
-
-		if (srcFieldParts.length == 2) {
-			if (!this.hasDataSourceName()) {
-				this.setDataSourceName(srcFieldParts[0]);
-			} else {
-				String onFieldDataSourceName = srcFieldParts[0];
-
-				if (!onFieldDataSourceName.equals(this.getDataSourceName())) {
-					throw new EtlExceptionImpl("Mismatch datasource definition for " + srcField
-							+ ". On Field datasource definition '" + onFieldDataSourceName
-							+ "' difer to defined datasource attribute'" + this.getDataSourceName() + "'");
-				}
-			}
-		}
-
-		this.setSrcField(srcFieldParts[srcFieldParts.length - 1]);
-	}
-
-	public void initTransformerFromField(String transformer) {
-		if (hasTransformer()) {
-			throw new FieldsMappingException("The dstField: " + this.getDstField()
-					+ " is already using a transformer. You cannot use a dynamic transformer from srcField or srcValue!");
-		}
-
-		this.setTransformer(transformer);
-	}
-
-	public void tryToLoadDataSourceInfoFromSrcField(EtlTransformTarget dstConf) {
-		if (!isInitialized()) {
-			this.init(dstConf);
-		}
-
-		if (this.hasSrcField()) {
-			String[] srcFieldParts = this.getSrcField().split("\\.");
-
-			if (srcFieldParts.length > 2) {
-				throw new ForbiddenOperationException("Malformed srcField " + this.getSrcField());
-			} else if (srcFieldParts.length == 2) {
-				if (!this.hasDataSourceName()) {
-					this.setDataSourceName(srcFieldParts[0]);
-				}
-
-				this.setSrcField(srcFieldParts[1]);
-			}
-		}
-
-	}
-
-	public Boolean hasDataSourceName() {
-		return utilities.stringHasValue(this.getDataSourceName());
-	}
-
-	@Override
-	public Object getValueToTransform() {
-		return this.getSrcValue();
-	}
-
-	@Override
-	public String getName() {
-		return hasSrcField() ? this.getSrcField() : this.getDstField();
-	}
-
 	public static List<FieldsMapping> cloneAll(List<FieldsMapping> toClone, Connection conn)
 			throws InvalidDataSourceOnFieldDefifitionException, FieldAvaliableInMultipleDataSources, DBException {
-		if (toClone == null)
-			return null;
+		List<FieldsMapping> cloned;
 
-		List<FieldsMapping> cloned = new ArrayList<>(toClone.size());
+		if (toClone == null) {
+			return null;
+		}
+
+		cloned = new ArrayList<>(toClone.size());
 
 		for (FieldsMapping f : toClone) {
 			FieldsMapping clonedF = new FieldsMapping(f.getTransformationTargetObject(), f.getSrcField(),
@@ -857,73 +950,6 @@ public class FieldsMapping extends Field implements TransformableField, Conditio
 		}
 
 		return cloned;
-	}
-
-	@Override
-	public void copyFrom(Field toCotoCOpyFrompyFrom) {
-		super.copyFrom(toCotoCOpyFrompyFrom);
-
-		if (toCotoCOpyFrompyFrom instanceof FieldsMapping) {
-			FieldsMapping toCopyFormAsFieldsMapping = (FieldsMapping) toCotoCOpyFrompyFrom;
-
-			this.srcValue = toCopyFormAsFieldsMapping.srcValue;
-			this.dstValue = toCopyFormAsFieldsMapping.dstValue;
-			this.srcField = toCopyFormAsFieldsMapping.srcField;
-			this.dataSourceName = toCopyFormAsFieldsMapping.dataSourceName;
-			this.dstField = toCopyFormAsFieldsMapping.dstField;
-			this.mapToNullValue = toCopyFormAsFieldsMapping.mapToNullValue;
-			this.transformer = toCopyFormAsFieldsMapping.transformer;
-			this.transformerInstance = toCopyFormAsFieldsMapping.transformerInstance;
-			this.extension = toCopyFormAsFieldsMapping.extension;
-			this.dataTypeLoaded = toCopyFormAsFieldsMapping.dataTypeLoaded;
-			this.possibleSrc = toCopyFormAsFieldsMapping.possibleSrc;
-			this.defaultValue = toCopyFormAsFieldsMapping.defaultValue;
-			this.overrideTriggerValue = toCopyFormAsFieldsMapping.overrideTriggerValue;
-			this.nullValueBehavior = toCopyFormAsFieldsMapping.nullValueBehavior;
-			this.relationshipResolutionStrategy = toCopyFormAsFieldsMapping.relationshipResolutionStrategy;
-		}
-	}
-
-	@Override
-	public void tryToReplacePlaceholders(EtlDatabaseObject schemaInfoSrc) {
-		super.tryToReplacePlaceholders(schemaInfoSrc);
-
-		setSrcValue(utilities.tryToReplacePlaceholders(getSrcValue(), schemaInfoSrc));
-		setDstValue(utilities.tryToReplacePlaceholders(getDstValue(), schemaInfoSrc));
-		setSrcField(utilities.tryToReplacePlaceholders(getSrcField(), schemaInfoSrc));
-		setDataSourceName(utilities.tryToReplacePlaceholders(getDataSourceName(), schemaInfoSrc));
-		setDstField(utilities.tryToReplacePlaceholders(getDstField(), schemaInfoSrc));
-		setDataType(utilities.tryToReplacePlaceholders(getDataType(), schemaInfoSrc));
-	}
-
-	@Override
-	public EtlDataSource getDataSource() {
-		return this.dataSource;
-	}
-
-	public void setDataSource(EtlDataSource dataSource) {
-		this.dataSource = dataSource;
-	}
-
-	public Boolean isSetToNullValue() {
-		return hasSrcValue() && srcValue.toString().toLowerCase().equals("null");
-	}
-
-	public boolean overridable() {
-		return !isManuallyConfigured();
-	}
-
-	public String getFullSrcField() {
-		if (filedPathernIncludeDataSource()) {
-			return this.srcField;
-		} else {
-			return this.getDataSourceName() != null ? this.getDataSourceName() + "." + this.getSrcField()
-					: this.getSrcField();
-		}
-	}
-
-	private boolean filedPathernIncludeDataSource() {
-		return this.getSrcField().split("\\.").length > 1;
 	}
 
 	public static FieldsMapping fastCreate(String token, EtlConfParamsAsDataSource paramsAsDataSource, Connection conn)

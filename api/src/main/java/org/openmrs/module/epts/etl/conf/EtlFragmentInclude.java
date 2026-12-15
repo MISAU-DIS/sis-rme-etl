@@ -27,16 +27,8 @@ public class EtlFragmentInclude extends AbstractEtlDataConfiguration {
 
 	private EtlDataConfiguration parent;
 
-	public EtlDataConfiguration getParent() {
-		return parent;
-	}
-
-	public void setParent(EtlDataConfiguration parent) {
-		this.parent = parent;
-	}
-
 	public String getTarget() {
-		return target;
+		return this.target;
 	}
 
 	public void setTarget(String target) {
@@ -44,16 +36,29 @@ public class EtlFragmentInclude extends AbstractEtlDataConfiguration {
 	}
 
 	public String getSrcPath() {
-		return srcPath;
+		return this.srcPath;
 	}
 
 	public void setSrcPath(String srcPath) {
 		this.srcPath = srcPath;
 	}
 
+	public EtlDataConfiguration getParent() {
+		return this.parent;
+	}
+
+	public void setParent(EtlDataConfiguration parent) {
+		this.parent = parent;
+	}
+
 	@Override
 	public EtlDataConfiguration getParentConf() {
 		return this.parent;
+	}
+
+	@Override
+	public EtlConfiguration getRelatedEtlConf() {
+		return this.parent.getRelatedEtlConf();
 	}
 
 	@Override
@@ -63,6 +68,8 @@ public class EtlFragmentInclude extends AbstractEtlDataConfiguration {
 
 	public void include(EtlDataConfiguration dc) {
 
+		Field targetField;
+
 		if (dc == null) {
 			throw new EtlConfException("Target EtlDataConfiguration cannot be null.");
 		}
@@ -71,41 +78,46 @@ public class EtlFragmentInclude extends AbstractEtlDataConfiguration {
 			this.parent = dc;
 		}
 
-		if (target == null || target.isBlank()) {
+		if (this.target == null || this.target.isBlank()) {
 			throw new EtlConfException("Include target cannot be null or empty.");
 		}
 
-		if (srcPath == null || srcPath.isBlank()) {
+		if (this.srcPath == null || this.srcPath.isBlank()) {
 			throw new EtlConfException("Include srcPath cannot be null or empty.");
 		}
 
-		Field targetField = findField(dc.getClass(), target);
+		targetField = this.findField(dc.getClass(), this.target);
 
 		if (targetField == null) {
-			throw new EtlConfException("Field '" + target + "' not found in class " + dc.getClass().getName());
+			throw new EtlConfException("Field '" + this.target + "' not found in class " + dc.getClass().getName());
 		}
 
 		targetField.setAccessible(true);
 
 		try {
-			for (String sourcePath : parseSourcePaths()) {
+
+			for (String sourcePath : this.parseSourcePaths()) {
+
 				if (List.class.isAssignableFrom(targetField.getType())) {
-					includeList(dc, targetField, sourcePath);
+					this.includeList(dc, targetField, sourcePath);
 				} else {
-					includeSingle(dc, targetField, sourcePath);
+					this.includeSingle(dc, targetField, sourcePath);
 				}
 			}
 		} catch (Exception e) {
-			throw new EtlConfException("Error applying include for target '" + target + "' from '" + srcPath + "'", e);
+			throw new EtlConfException(
+					"Error applying include for target '" + this.target + "' from '" + this.srcPath + "'", e);
 		}
 	}
 
 	private List<String> parseSourcePaths() {
 		List<String> sourcePaths = new ArrayList<>();
-		for (String path : srcPath.split(",", -1)) {
+
+		for (String path : this.srcPath.split(",", -1)) {
 			String normalizedPath = path.trim();
+
 			if (normalizedPath.isEmpty()) {
-				throw new EtlConfException("Include srcPath contains an empty path: " + srcPath);
+				throw new EtlConfException("Include srcPath contains an empty path: " + this.srcPath);
 			}
 			sourcePaths.add(normalizedPath);
 		}
@@ -114,12 +126,12 @@ public class EtlFragmentInclude extends AbstractEtlDataConfiguration {
 
 	private void includeSingle(EtlDataConfiguration dc, Field targetField, String sourcePath) throws Exception {
 
-		File file = resolveSingleFile(sourcePath);
+		File file = this.resolveSingleFile(sourcePath);
 
 		ObjectMapper mapper = new ObjectMapperProvider().getContext(targetField.getType());
 
 		Object value = mapper.readValue(
-				EtlDataConfiguration.resolvePlaceholders(file, null, retrieveAllAvailableTemplateParameters()),
+				EtlDataConfiguration.resolvePlaceholders(file, null, this.retrieveAllAvailableTemplateParameters()),
 				targetField.getType());
 
 		targetField.set(dc, value);
@@ -128,9 +140,9 @@ public class EtlFragmentInclude extends AbstractEtlDataConfiguration {
 	@SuppressWarnings({ "rawtypes", "unchecked" })
 	private void includeList(EtlDataConfiguration dc, Field targetField, String sourcePath) throws Exception {
 
-		Class<?> itemType = resolveListItemType(targetField);
+		Class<?> itemType = this.resolveListItemType(targetField);
 
-		List<File> files = resolveFiles(dc.getRelatedEtlConf().getEtlConfDir(), sourcePath);
+		List<File> files = this.resolveFiles(dc.getRelatedEtlConf().getEtlConfDir(), sourcePath);
 
 		ObjectMapper mapper = new ObjectMapperProvider().getContext(itemType);
 
@@ -149,7 +161,7 @@ public class EtlFragmentInclude extends AbstractEtlDataConfiguration {
 
 		for (File file : files) {
 			Object item = mapper.readValue(
-					EtlDataConfiguration.resolvePlaceholders(file, null, retrieveAllAvailableTemplateParameters()),
+					EtlDataConfiguration.resolvePlaceholders(file, null, this.retrieveAllAvailableTemplateParameters()),
 					itemType);
 
 			targetList.add(item);
@@ -159,12 +171,13 @@ public class EtlFragmentInclude extends AbstractEtlDataConfiguration {
 	private Class<?> resolveListItemType(Field field) {
 
 		Type genericType = field.getGenericType();
+		Type itemType;
 
 		if (!(genericType instanceof ParameterizedType)) {
 			throw new EtlExceptionImpl("Cannot determine List item type for field '" + field.getName() + "'.");
 		}
 
-		Type itemType = ((ParameterizedType) genericType).getActualTypeArguments()[0];
+		itemType = ((ParameterizedType) genericType).getActualTypeArguments()[0];
 
 		if (itemType instanceof Class<?>) {
 			return (Class<?>) itemType;
@@ -190,6 +203,10 @@ public class EtlFragmentInclude extends AbstractEtlDataConfiguration {
 
 	private List<File> resolveFiles(String confRootDir, String path) throws IOException {
 
+		Path rootPath;
+		Path resolvedPath;
+		File file;
+
 		if (confRootDir == null || confRootDir.isBlank()) {
 			throw new EtlConfException("The confRootDir was not specified!");
 		}
@@ -198,7 +215,7 @@ public class EtlFragmentInclude extends AbstractEtlDataConfiguration {
 			throw new EtlConfException("The include path was not specified!");
 		}
 
-		Path rootPath = Paths.get(confRootDir).normalize();
+		rootPath = Paths.get(confRootDir).normalize();
 
 		if (path.contains("*")) {
 
@@ -206,6 +223,7 @@ public class EtlFragmentInclude extends AbstractEtlDataConfiguration {
 
 			String parentPart;
 			String pattern;
+			Path parentDir;
 
 			if (lastSeparator >= 0) {
 				parentPart = path.substring(0, lastSeparator);
@@ -215,7 +233,7 @@ public class EtlFragmentInclude extends AbstractEtlDataConfiguration {
 				pattern = path;
 			}
 
-			Path parentDir = parentPart.isEmpty() ? rootPath : rootPath.resolve(parentPart).normalize();
+			parentDir = parentPart.isEmpty() ? rootPath : rootPath.resolve(parentPart).normalize();
 
 			if (!parentDir.startsWith(rootPath)) {
 				throw new EtlConfException("Invalid include path outside configuration root: " + path);
@@ -230,6 +248,7 @@ public class EtlFragmentInclude extends AbstractEtlDataConfiguration {
 				List<File> files = new ArrayList<>();
 
 				for (Path item : stream) {
+
 					if (Files.isRegularFile(item)) {
 						files.add(item.toFile());
 					}
@@ -241,22 +260,23 @@ public class EtlFragmentInclude extends AbstractEtlDataConfiguration {
 			}
 		}
 
-		Path resolvedPath = rootPath.resolve(path).normalize();
+		resolvedPath = rootPath.resolve(path).normalize();
 
 		if (!resolvedPath.startsWith(rootPath)) {
 			throw new EtlConfException("Invalid include path outside configuration root: " + path);
 		}
 
-		File file = resolvedPath.toFile();
+		file = resolvedPath.toFile();
 
 		if (file.exists() && file.isDirectory()) {
 			File[] files = file.listFiles((dir, name) -> name.toLowerCase().endsWith(".json"));
+			List<File> result;
 
 			if (files == null) {
 				return new ArrayList<>();
 			}
 
-			List<File> result = new ArrayList<>(Arrays.asList(files));
+			result = new ArrayList<>(Arrays.asList(files));
 			result.sort(Comparator.comparing(File::getName));
 
 			return result;
@@ -264,6 +284,7 @@ public class EtlFragmentInclude extends AbstractEtlDataConfiguration {
 
 		if (file.exists() && file.isFile()) {
 			List<File> result = new ArrayList<>();
+
 			result.add(file);
 			return result;
 		}
@@ -276,6 +297,7 @@ public class EtlFragmentInclude extends AbstractEtlDataConfiguration {
 		Class<?> current = clazz;
 
 		while (current != null && current != Object.class) {
+
 			try {
 				return current.getDeclaredField(fieldName);
 			} catch (NoSuchFieldException ignored) {
@@ -287,6 +309,7 @@ public class EtlFragmentInclude extends AbstractEtlDataConfiguration {
 	}
 
 	private void addParameters(Map<String, Object> allParameters, EtlConfiguration etlConfiguration) {
+
 		if (etlConfiguration != null && etlConfiguration.getParams() != null
 				&& !etlConfiguration.getParams().isEmpty()) {
 			allParameters.putAll(etlConfiguration.getParams());
@@ -297,29 +320,24 @@ public class EtlFragmentInclude extends AbstractEtlDataConfiguration {
 	public Map<String, Object> retrieveAllAvailableTemplateParameters() {
 		Map<String, Object> allParameters = new HashMap<>();
 
-		if (parent != null) {
-			Map<String, Object> parentParameters = parent.retrieveAllAvailableTemplateParameters();
+		if (this.parent != null) {
+			Map<String, Object> parentParameters = this.parent.retrieveAllAvailableTemplateParameters();
 
 			if (parentParameters != null) {
 				allParameters.putAll(parentParameters);
 			}
 
-			if (parent.getRelatedEtlConf() != null) {
-				addParameters(allParameters, parent.getRelatedEtlConf());
+			if (this.parent.getRelatedEtlConf() != null) {
+				this.addParameters(allParameters, this.parent.getRelatedEtlConf());
 			} else {
-				addParameters(allParameters, this.getRelatedEtlConf());
+				this.addParameters(allParameters, this.getRelatedEtlConf());
 
 			}
 		} else {
-			addParameters(allParameters, this.getRelatedEtlConf());
+			this.addParameters(allParameters, this.getRelatedEtlConf());
 		}
 
 		return allParameters;
-	}
-
-	@Override
-	public EtlConfiguration getRelatedEtlConf() {
-		return this.parent.getRelatedEtlConf();
 	}
 
 }

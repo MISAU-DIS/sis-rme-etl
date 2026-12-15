@@ -16,6 +16,8 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 
 public class EtlProgressMeter implements TimeCountDownInitializer {
 
+	// private boolean _default;
+
 	private CommonUtilities utilities = CommonUtilities.getInstance();
 
 	public final Object LOCK = new Object();
@@ -59,8 +61,6 @@ public class EtlProgressMeter implements TimeCountDownInitializer {
 	 */
 	private boolean statusError;
 
-	// private boolean _default;
-
 	private TimeCountDown updateControl;
 
 	/**
@@ -102,7 +102,7 @@ public class EtlProgressMeter implements TimeCountDownInitializer {
 		this.maxRecordId = maxRecordId;
 		this.lastAnalyzedRecordId = lastAnalyzedRecordId;
 
-		refresh(statusMsg, total, processed, lastAnalyzedRecordId);
+		this.refresh(statusMsg, total, processed, lastAnalyzedRecordId);
 
 		this.id = "meter_default_id" + this.hashCode();
 
@@ -112,55 +112,86 @@ public class EtlProgressMeter implements TimeCountDownInitializer {
 		this.updated = false;
 	}
 
-	public void setLastException(Exception lastException) {
-		this.lastException = lastException;
-	}
-
-	@JsonIgnore
-	public Exception getLastException() {
-		return lastException;
-	}
-
 	private EtlProgressMeter(String id) {
 		this();
 
 		this.id = id;
 	}
 
-	public TimeController getProcessingTimer() {
-		return processingTimer;
+	/**
+	 * @return o valor do atributo {@link #id}
+	 */
+	public String getId() {
+		return this.id;
 	}
 
-	public TimeController getPauseTimer() {
-		return pauseTimer;
+	/**
+	 * Modifica o valor do atributo {@link #id} para o valor fornecido pelo
+	 * parâmetro <code>id</code>
+	 * 
+	 * @param id novo valor para o atributo {@link #id}
+	 */
+	public void setId(String id) {
+		this.id = id;
 	}
 
-	public TimeController getTotalTimer() {
-		return totalTimer;
+	/**
+	 * @return o valor do atributo {@link #designation}
+	 */
+	public String getDesignation() {
+		return this.designation;
+	}
+
+	/**
+	 * Modifica o valor do atributo {@link #designation} para o valor fornecido pelo
+	 * parâmetro <code>designation</code>
+	 * 
+	 * @param designation novo valor para o atributo {@link #designation}
+	 */
+	public void setDesignation(String designation) {
+		this.designation = designation;
+	}
+
+	/**
+	 * @return the total
+	 */
+	public int getTotal() {
+		return (int) this.total;
+	}
+
+	public long getMinRecordId() {
+		return this.minRecordId;
+	}
+
+	public void setMinRecordId(long minRecordId) {
+		this.minRecordId = minRecordId;
+	}
+
+	public long getMaxRecordId() {
+		return this.maxRecordId;
+	}
+
+	public void setMaxRecordId(long maxRecordId) {
+		this.maxRecordId = maxRecordId;
 	}
 
 	public long getLastAnalyzedRecordId() {
-		return lastAnalyzedRecordId;
+		return this.lastAnalyzedRecordId;
 	}
 
 	public void setLastAnalyzedRecordId(long lastAnalyzedRecordId) {
 		this.lastAnalyzedRecordId = lastAnalyzedRecordId;
 	}
 
-	public static EtlProgressMeter defaultProgressMeter(String id) {
-		return new EtlProgressMeter(id);
-	}
-
-	public Date getFinishTime() {
-		return finishTime;
-	}
-
-	public void setFinishTime(Date finishTime) {
-		this.finishTime = finishTime;
-	}
-
 	public EtlOperationStatus getStatus() {
-		return status;
+		return this.status;
+	}
+
+	/**
+	 * @return Quantidade de registos processados
+	 */
+	public int getProcessed() {
+		return (int) this.processed;
 	}
 
 	public void setProcessed(int processed) {
@@ -168,70 +199,32 @@ public class EtlProgressMeter implements TimeCountDownInitializer {
 	}
 
 	/**
-	 * Refresca a informacao do estado actual da migracao, recalcunlando a
-	 * percentagem de progresso
-	 * 
-	 * @param statusMsg            Mensagem do corrente estado da migracao
-	 * @param total                de registos em migracao
-	 * @param processed            Registos processados
-	 * @param timer                Temporizador da migracao
-	 * @param lastAnalyzedRecordId the last Analyzed recordId
+	 * @return the statusMsg
 	 */
-	public synchronized void refresh(String statusMsg, int total, int processed, long lastAnalyzedRecordId) {
-		this.total = total;
-		this.processed = processed;
-		this.lastAnalyzedRecordId = lastAnalyzedRecordId;
-
-		this.statusMsg = statusMsg;
-
-		if (refreshInterval > 0 && this.updateControl == null) {
-			this.updateControl = TimeCountDown.wait(this, 60 * this.refreshInterval, "");
-			this.updated = true;
-		} else if (this.updateControl != null) {
-			this.updated = true;
-
-			this.updateControl.restart();
-		}
+	public String getStatusMsg() {
+		return this.statusMsg;
 	}
 
-	@JsonIgnore
-	public String getHumanReadbleProcessingTime() {
-		return getProcessingTimer() != null ? getProcessingTimer().toString() : "00:00:00";
+	/**
+	 * @return the statusError
+	 */
+	public boolean isStatusError() {
+		return this.statusError;
 	}
 
-	@JsonIgnore
-	public String getHumanReadblePauseTime() {
-		return getPauseTimer() != null ? getPauseTimer().toString() : "00:00:00";
-	}
-
-	@JsonIgnore
-	public String getHumanReadbleTotalTime() {
-		return getTotalTimer() != null ? getTotalTimer().toString() : "00:00:00";
-	}
-
-	@JsonIgnore
-	public String getHumanReadbleEstimatedRemainingTime() {
-
-		if (this.getProcessed() == 0) {
-			return "CALCULATING...";
-		} else {
-
-			double eta = (getTotal() * getProcessingTimer().getElapsedSeconds()) / this.getProcessed();
-
-			TimeController tc = new TimeController(eta);
-
-			return tc.toString();
-		}
-	}
-
-	public void changeRefreshInterval(int refreshInterval) {
-		this.refreshInterval = refreshInterval;
-
-		if (refreshInterval > 0) {
-		} else {
-			this.updateControl = null;
-			this.updated = false;
-		}
+	/**
+	 * Indica se este meter esta actualizado ou nao.
+	 * <p>
+	 * Cada meter pode definir um intervalo dentro do qual o mesmo pode ser
+	 * actualizado Qualquer tentativa de "actualizacao" de um meter que esteja
+	 * "actualizado" podera ser ignorado evitando dessa forma consumo de recursos
+	 * desnecessario
+	 * 
+	 * @return true se este meter se encontrar actualizado ou false no caso
+	 *         contrario
+	 */
+	public boolean isUpdated() {
+		return this.updated;
 	}
 
 	/**
@@ -241,51 +234,74 @@ public class EtlProgressMeter implements TimeCountDownInitializer {
 		return this.startTime;
 	}
 
+	private void setStartTime(Date startTime) {
+		this.startTime = startTime;
+	}
+
+	public Date getFinishTime() {
+		return this.finishTime;
+	}
+
+	public void setFinishTime(Date finishTime) {
+		this.finishTime = finishTime;
+	}
+
+	public TimeController getProcessingTimer() {
+		return this.processingTimer;
+	}
+
+	public TimeController getPauseTimer() {
+		return this.pauseTimer;
+	}
+
+	public TimeController getTotalTimer() {
+		return this.totalTimer;
+	}
+
+	@JsonIgnore
+	public Exception getLastException() {
+		return this.lastException;
+	}
+
+	public void setLastException(Exception lastException) {
+		this.lastException = lastException;
+	}
+
+	@JsonIgnore
+	public String getHumanReadbleProcessingTime() {
+		return this.getProcessingTimer() != null ? this.getProcessingTimer().toString() : "00:00:00";
+	}
+
+	@JsonIgnore
+	public String getHumanReadblePauseTime() {
+		return this.getPauseTimer() != null ? this.getPauseTimer().toString() : "00:00:00";
+	}
+
+	@JsonIgnore
+	public String getHumanReadbleTotalTime() {
+		return this.getTotalTimer() != null ? this.getTotalTimer().toString() : "00:00:00";
+	}
+
+	@JsonIgnore
+	public String getHumanReadbleEstimatedRemainingTime() {
+
+		if (this.getProcessed() == 0) {
+			return "CALCULATING...";
+		} else {
+
+			double eta = (this.getTotal() * this.getProcessingTimer().getElapsedSeconds()) / this.getProcessed();
+
+			TimeController tc = new TimeController(eta);
+
+			return tc.toString();
+		}
+	}
+
 	/**
 	 * @return a hora de inicio da migracao formatada
 	 */
 	public String getFormatedStartTime() {
-		return getStartTime() != null ? DateAndTimeUtilities.formatToDDMMYYYY_HHMISS(getStartTime()) : null;
-	}
-
-	/**
-	 * @param exception de erro na migracao
-	 */
-	public void reportError(Exception exception) {
-		this.statusMsg = exception.getLocalizedMessage();
-		statusError = true;
-	}
-
-	/**
-	 * @return the statusError
-	 */
-	public boolean isStatusError() {
-		return statusError;
-	}
-
-	/**
-	 * @return the statusMsg
-	 */
-	public String getStatusMsg() {
-		return statusMsg;
-	}
-
-	/**
-	 * @return the total
-	 */
-	public int getTotal() {
-		return (int) total;
-	}
-
-	public void resetTotal() {
-		this.total = 0;
-	}
-
-	/**
-	 * @return Quantidade de registos processados
-	 */
-	public int getProcessed() {
-		return (int) processed;
+		return this.getStartTime() != null ? DateAndTimeUtilities.formatToDDMMYYYY_HHMISS(this.getStartTime()) : null;
 	}
 
 	public int getRemain() {
@@ -301,40 +317,7 @@ public class EtlProgressMeter implements TimeCountDownInitializer {
 	}
 
 	public int getRemainToAnalyze() {
-		return getTotalToAnalyze() - getTotalAnalyzed();
-	}
-
-	public double getProgressOfAnalyzedRecords() {
-		double progress = 0;
-
-		if (this.getTotalAnalyzed() > 0) {
-
-			double processedAsDouble = this.getTotalAnalyzed();
-			double totalAsDouble = this.getTotalToAnalyze();
-
-			progress = Double
-					.parseDouble(utilities.getNumberInXPrecision((processedAsDouble / totalAsDouble) * 100, 2));
-		}
-
-		return progress;
-	}
-
-	/**
-	 * @return a percentagem de progresso da migracao
-	 */
-	public double getProgress() {
-		double progress = 0;
-
-		if (this.total > 0) {
-
-			double processedAsDouble = this.processed;
-			double totalAsDouble = this.total;
-
-			progress = Double
-					.parseDouble(utilities.getNumberInXPrecision((processedAsDouble / totalAsDouble) * 100, 2));
-		}
-
-		return progress;
+		return this.getTotalToAnalyze() - this.getTotalAnalyzed();
 	}
 
 	public boolean isRunning() {
@@ -357,6 +340,98 @@ public class EtlProgressMeter implements TimeCountDownInitializer {
 		return this.status.finished();
 	}
 
+	public String getDetailedProgress() {
+		return this.identQty(this.utilities.generateCommaSeparetedNumber(this.processed)) + "("
+				+ this.identPercentage("" + this.formatPercentage(this.getProgress())) + "%)";
+	}
+
+	public String getDetailedProgressOfAnalyzedRecords() {
+		return this.identQty(this.utilities.generateCommaSeparetedNumber(this.getTotalAnalyzed())) + "("
+				+ this.identPercentage("" + this.formatPercentage(this.getProgressOfAnalyzedRecords())) + "%)";
+	}
+
+	/**
+	 * Refresca a informacao do estado actual da migracao, recalcunlando a
+	 * percentagem de progresso
+	 * 
+	 * @param statusMsg            Mensagem do corrente estado da migracao
+	 * @param total                de registos em migracao
+	 * @param processed            Registos processados
+	 * @param timer                Temporizador da migracao
+	 * @param lastAnalyzedRecordId the last Analyzed recordId
+	 */
+	public synchronized void refresh(String statusMsg, int total, int processed, long lastAnalyzedRecordId) {
+		this.total = total;
+		this.processed = processed;
+		this.lastAnalyzedRecordId = lastAnalyzedRecordId;
+
+		this.statusMsg = statusMsg;
+
+		if (this.refreshInterval > 0 && this.updateControl == null) {
+			this.updateControl = TimeCountDown.wait(this, 60 * this.refreshInterval, "");
+			this.updated = true;
+		} else if (this.updateControl != null) {
+			this.updated = true;
+
+			this.updateControl.restart();
+		}
+	}
+
+	public void changeRefreshInterval(int refreshInterval) {
+		this.refreshInterval = refreshInterval;
+
+		if (refreshInterval > 0) {
+		} else {
+			this.updateControl = null;
+			this.updated = false;
+		}
+	}
+
+	/**
+	 * @param exception de erro na migracao
+	 */
+	public void reportError(Exception exception) {
+		this.statusMsg = exception.getLocalizedMessage();
+		this.statusError = true;
+	}
+
+	public void resetTotal() {
+		this.total = 0;
+	}
+
+	public double getProgressOfAnalyzedRecords() {
+		double progress = 0;
+
+		if (this.getTotalAnalyzed() > 0) {
+
+			double processedAsDouble = this.getTotalAnalyzed();
+			double totalAsDouble = this.getTotalToAnalyze();
+
+			progress = Double
+					.parseDouble(this.utilities.getNumberInXPrecision((processedAsDouble / totalAsDouble) * 100, 2));
+		}
+
+		return progress;
+	}
+
+	/**
+	 * @return a percentagem de progresso da migracao
+	 */
+	public double getProgress() {
+		double progress = 0;
+
+		if (this.total > 0) {
+
+			double processedAsDouble = this.processed;
+			double totalAsDouble = this.total;
+
+			progress = Double
+					.parseDouble(this.utilities.getNumberInXPrecision((processedAsDouble / totalAsDouble) * 100, 2));
+		}
+
+		return progress;
+	}
+
 	public void changeStatusToSleeping() {
 		this.status = EtlOperationStatus.SLEEPING;
 		this.statusMsg = EtlOperationStatus.SLEEPING.getDsc();
@@ -367,7 +442,7 @@ public class EtlProgressMeter implements TimeCountDownInitializer {
 		this.status = EtlOperationStatus.RUNNING;
 		this.statusMsg = EtlOperationStatus.RUNNING.getDsc();
 
-		tryToInitializeTimeControllers();
+		this.tryToInitializeTimeControllers();
 
 		this.getProcessingTimer().start();
 		this.getTotalTimer().start();
@@ -383,7 +458,7 @@ public class EtlProgressMeter implements TimeCountDownInitializer {
 		this.status = EtlOperationStatus.STOPPED;
 		this.statusMsg = EtlOperationStatus.STOPPED.getDsc();
 
-		tryToInitializeTimeControllers();
+		this.tryToInitializeTimeControllers();
 
 		this.getProcessingTimer().stop();
 		this.getTotalTimer().stop();
@@ -396,19 +471,15 @@ public class EtlProgressMeter implements TimeCountDownInitializer {
 
 		this.finishTime = DateAndTimeUtilities.getCurrentDate();
 
-		tryToInitializeTimeControllers();
+		this.tryToInitializeTimeControllers();
 
 		this.getTotalTimer().stop();
 		this.getProcessingTimer().stop();
 	}
 
-	private void setStartTime(Date startTime) {
-		this.startTime = startTime;
-	}
-
 	private void tryToInitializeTimeControllers() {
 
-		synchronized (LOCK) {
+		synchronized (this.LOCK) {
 
 			if (this.totalTimer == null) {
 				this.totalTimer = new TimeController();
@@ -438,80 +509,40 @@ public class EtlProgressMeter implements TimeCountDownInitializer {
 		}
 	}
 
-	/**
-	 * @return o valor do atributo {@link #id}
-	 */
-	public String getId() {
-		return id;
-	}
-
-	/**
-	 * Modifica o valor do atributo {@link #id} para o valor fornecido pelo
-	 * parâmetro <code>id</code>
-	 * 
-	 * @param id novo valor para o atributo {@link #id}
-	 */
-	public void setId(String id) {
-		this.id = id;
-	}
-
 	@Override
 	public boolean equals(Object obj) {
 
+		EtlProgressMeter otherMeter;
+
 		if (obj instanceof String) {
-			return utilities.isStringIn(this.id, obj.toString());
+			return this.utilities.isStringIn(this.id, obj.toString());
 		}
 
-		if (!(obj instanceof EtlProgressMeter))
+		if (!(obj instanceof EtlProgressMeter)) {
 			return false;
+		}
 
-		EtlProgressMeter otherMeter = (EtlProgressMeter) obj;
+		otherMeter = (EtlProgressMeter) obj;
 
-		if (utilities.isStringIn(this.id, otherMeter.id))
+		if (this.utilities.isStringIn(this.id, otherMeter.id)) {
 			return true;
+		}
 
 		return false;
 	}
 
 	public String getDetailedRemaining() {
-		int remaining = total - processed;
+		int remaining = this.total - this.processed;
 
-		return identQty(utilities.generateCommaSeparetedNumber(remaining)) + "("
-				+ identPercentage("" + formatPercentage((100 - this.getProgress()))) + "%)";
-	}
-
-	public String getDetailedProgress() {
-		return identQty(utilities.generateCommaSeparetedNumber(this.processed)) + "("
-				+ identPercentage("" + formatPercentage(this.getProgress())) + "%)";
+		return this.identQty(this.utilities.generateCommaSeparetedNumber(remaining)) + "("
+				+ this.identPercentage("" + this.formatPercentage((100 - this.getProgress()))) + "%)";
 	}
 
 	public String getDetailedRemainingToAnalize() {
 		int remaining = this.getRemainToAnalyze();
 
-		return identQty(utilities.generateCommaSeparetedNumber(remaining)) + "("
-				+ identPercentage("" + formatPercentage((100 - this.getProgressOfAnalyzedRecords()))) + "%)";
-	}
-
-	public String getDetailedProgressOfAnalyzedRecords() {
-		return identQty(utilities.generateCommaSeparetedNumber(this.getTotalAnalyzed())) + "("
-				+ identPercentage("" + formatPercentage(this.getProgressOfAnalyzedRecords())) + "%)";
-	}
-
-	/**
-	 * @return o valor do atributo {@link #designation}
-	 */
-	public String getDesignation() {
-		return designation;
-	}
-
-	/**
-	 * Modifica o valor do atributo {@link #designation} para o valor fornecido pelo
-	 * parâmetro <code>designation</code>
-	 * 
-	 * @param designation novo valor para o atributo {@link #designation}
-	 */
-	public void setDesignation(String designation) {
-		this.designation = designation;
+		return this.identQty(this.utilities.generateCommaSeparetedNumber(remaining)) + "("
+				+ this.identPercentage("" + this.formatPercentage((100 - this.getProgressOfAnalyzedRecords()))) + "%)";
 	}
 
 	@Override
@@ -524,30 +555,66 @@ public class EtlProgressMeter implements TimeCountDownInitializer {
 		return pathern;
 	}
 
-	/**
-	 * Indica se este meter esta actualizado ou nao.
-	 * <p>
-	 * Cada meter pode definir um intervalo dentro do qual o mesmo pode ser
-	 * actualizado Qualquer tentativa de "actualizacao" de um meter que esteja
-	 * "actualizado" podera ser ignorado evitando dessa forma consumo de recursos
-	 * desnecessario
-	 * 
-	 * @return true se este meter se encontrar actualizado ou false no caso
-	 *         contrario
-	 */
-	public boolean isUpdated() {
-		return this.updated;
-	}
-
 	@Override
 	public void onFinish() {
 		this.updated = false;
+	}
+
+	String identQty(String qty) {
+		return this.utilities.ident(qty, 12);
+	}
+
+	String identPercentage(String percentage) {
+		return this.utilities.ident(percentage, 6);
+	}
+
+	String formatPercentage(double percentage) {
+		return this.utilities.getNumberInXPrecision(percentage, 2);
+	}
+
+	public void changeStatus(EtlOperationStatus status) {
+
+		switch (status) {
+		case RUNNING:
+			this.changeStatusToRunning();
+			break;
+
+		case STOPPED:
+			this.changeStatusToStopped();
+			break;
+
+		case FINISHED:
+			this.changeStatusToFinished();
+			break;
+
+		case SLEEPING:
+			this.changeStatusToSleeping();
+			break;
+
+		case STOPPED_DUE_ERROR:
+			this.changeStatusToStopped();
+			break;
+
+		case STOPPING:
+			this.changeStatusToStopped();
+			break;
+
+		default:
+			throw new EtlExceptionImpl("Unsupported status " + status);
+		}
+
+	}
+
+	public static EtlProgressMeter defaultProgressMeter(String id) {
+		return new EtlProgressMeter(id);
 	}
 
 	public static EtlProgressMeter fullInit(EtlOperationStatus status, Date startTime, Date lastStopTime,
 			double processingTime, double pauseTime, long minRecordId, long maxRecordId, int total, int processed) {
 
 		EtlProgressMeter progressMeter = new EtlProgressMeter();
+		double currentPauseTime;
+		double totalTime;
 
 		progressMeter.status = status;
 		progressMeter.startTime = startTime;
@@ -556,7 +623,7 @@ public class EtlProgressMeter implements TimeCountDownInitializer {
 		progressMeter.total = total;
 		progressMeter.processed = processed;
 
-		double currentPauseTime = pauseTime;
+		currentPauseTime = pauseTime;
 
 		if (lastStopTime != null && shouldAccumulatePauseTime(status)) {
 			double elapsedPauseTime = DateAndTimeUtilities.dateDiff(DateAndTimeUtilities.getCurrentDate(), lastStopTime,
@@ -567,7 +634,7 @@ public class EtlProgressMeter implements TimeCountDownInitializer {
 			}
 		}
 
-		double totalTime = processingTime + currentPauseTime;
+		totalTime = processingTime + currentPauseTime;
 
 		progressMeter.totalTimer = new TimeController(totalTime);
 		progressMeter.processingTimer = new TimeController(processingTime);
@@ -582,66 +649,5 @@ public class EtlProgressMeter implements TimeCountDownInitializer {
 
 	private static boolean shouldAccumulatePauseTime(EtlOperationStatus status) {
 		return status != null && !status.finished();
-	}
-
-	public long getMinRecordId() {
-		return minRecordId;
-	}
-
-	public void setMinRecordId(long minRecordId) {
-		this.minRecordId = minRecordId;
-	}
-
-	public long getMaxRecordId() {
-		return maxRecordId;
-	}
-
-	public void setMaxRecordId(long maxRecordId) {
-		this.maxRecordId = maxRecordId;
-	}
-
-	String identQty(String qty) {
-		return utilities.ident(qty, 12);
-	}
-
-	String identPercentage(String percentage) {
-		return utilities.ident(percentage, 6);
-	}
-
-	String formatPercentage(double percentage) {
-		return utilities.getNumberInXPrecision(percentage, 2);
-	}
-
-	public void changeStatus(EtlOperationStatus status) {
-
-		switch (status) {
-		case RUNNING:
-			changeStatusToRunning();
-			break;
-
-		case STOPPED:
-			changeStatusToStopped();
-			break;
-
-		case FINISHED:
-			changeStatusToFinished();
-			break;
-
-		case SLEEPING:
-			changeStatusToSleeping();
-			break;
-
-		case STOPPED_DUE_ERROR:
-			changeStatusToStopped();
-			break;
-
-		case STOPPING:
-			changeStatusToStopped();
-			break;
-
-		default:
-			throw new EtlExceptionImpl("Unsupported status " + status);
-		}
-
 	}
 }

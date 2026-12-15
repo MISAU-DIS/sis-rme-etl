@@ -29,16 +29,24 @@ public class DatabaseModelGenerationSearchParams extends AbstractEtlSearchParams
 	}
 
 	@Override
+	protected VOLoaderHelper getLoaderHealper() {
+		return null;
+	}
+
+	@Override
 	public List<DatabaseModelGenerationRecord> search(IntervalExtremeRecord intervalExtremeRecord,
 			DatabaseModelGenerationRecord parentObject, List<DatabaseModelGenerationRecord> auxDataSourceObjects,
 			Connection srcConn, Connection dstCOnn) throws DBException {
 
-		if (processor.isDatabaseModelGenerated())
+		List<DatabaseModelGenerationRecord> records;
+
+		if (this.processor.isDatabaseModelGenerated()) {
 			return null;
+		}
 
-		List<DatabaseModelGenerationRecord> records = new ArrayList<>();
+		records = new ArrayList<>();
 
-		records.add(new DatabaseModelGenerationRecord(getPrimaryDataSource()));
+		records.add(new DatabaseModelGenerationRecord(super.getPrimaryDataSource()));
 
 		return records;
 	}
@@ -61,12 +69,7 @@ public class DatabaseModelGenerationSearchParams extends AbstractEtlSearchParams
 	public synchronized int countNotProcessedRecords(OperationController<DatabaseModelGenerationRecord> controller,
 			Connection conn) throws DBException {
 
-		return processor != null && processor.isDatabaseModelGenerated() ? 0 : 1;
-	}
-
-	@Override
-	protected VOLoaderHelper getLoaderHealper() {
-		return null;
+		return this.processor != null && this.processor.isDatabaseModelGenerated() ? 0 : 1;
 	}
 
 	@Override

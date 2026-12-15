@@ -5,34 +5,34 @@ import java.util.ArrayList;
 
 public class MonitorInfoDTO {
 
-    private String status;
-    private String message;
-    private List<OperationMonitorInfoDTO> operations = new ArrayList<>();
+	private String status;
+	private String message;
+	private List<OperationMonitorInfoDTO> operations = new ArrayList<>();
 
-    public MonitorInfoDTO() {
-    }
+	public MonitorInfoDTO() {
+	}
 
-    public String getStatus() {
-        return status;
-    }
+	public String getStatus() {
+		return this.status;
+	}
 
-    public void setStatus(String status) {
-        this.status = status;
-    }
+	public void setStatus(String status) {
+		this.status = status;
+	}
 
-    public String getMessage() {
-        return message;
-    }
+	public String getMessage() {
+		return this.message;
+	}
 
-    public void setMessage(String message) {
-        this.message = message;
-    }
+	public void setMessage(String message) {
+		this.message = message;
+	}
 
-    public List<OperationMonitorInfoDTO> getOperations() {
-        return operations;
-    }
+	public List<OperationMonitorInfoDTO> getOperations() {
+		return this.operations;
+	}
 
-    public void setOperations(List<OperationMonitorInfoDTO> operations) {
-        this.operations = operations;
-    }
+	public void setOperations(List<OperationMonitorInfoDTO> operations) {
+		this.operations = operations;
+	}
 }

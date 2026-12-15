@@ -59,10 +59,12 @@ public abstract class BaseDAO {
 			Connection conn) throws DBException {
 
 		List<T> result;
+
 		result = search(loaderHelper, voClass, sql, params, conn);
 
-		if (utilities.listHasElement(result))
+		if (utilities.listHasElement(result)) {
 			return result.get(0);
+		}
 
 		return null;
 	}
@@ -106,6 +108,8 @@ public abstract class BaseDAO {
 	public static <T extends VO> T find(VOLoaderHelper loaderHelper, Class<T> voClass, String condition,
 			Connection conn) throws DBException {
 		T obj;
+		String sql = "";
+		List<T> result;
 
 		try {
 			obj = voClass.newInstance();
@@ -119,17 +123,15 @@ public abstract class BaseDAO {
 			throw new RuntimeException(e);
 		}
 
-		String sql = "";
-
 		sql += " select * ";
 		sql += " from " + obj.generateTableName();
 		sql += " where " + condition;
 
-		List<T> result;
 		result = search(loaderHelper, voClass, sql, null, conn);
 
-		if (utilities.listHasElement(result))
+		if (utilities.listHasElement(result)) {
 			return result.get(0);
+		}
 
 		return null;
 	}
@@ -165,12 +167,14 @@ public abstract class BaseDAO {
 
 		try {
 
+			Constructor<T> factory;
+
 			if (voClass == null) {
 				throw new EtlConfException(
 						"No voClass was provided to execute the searching..." + generateMinimalQueryInfo(sql, params));
 			}
 
-			Constructor<T> factory = voClass.getConstructor();
+			factory = voClass.getConstructor();
 
 			st = conn.prepareStatement(sql);
 
@@ -241,8 +245,10 @@ public abstract class BaseDAO {
 	 * @return if(in == 0) retunr null; else Integer(in);
 	 */
 	public static Integer intOrNull(int in) {
-		if (in == 0)
+
+		if (in == 0) {
 			return null;
+		}
 		return Integer.valueOf(in);
 	}
 
@@ -265,8 +271,9 @@ public abstract class BaseDAO {
 
 			if (dbOp == null) {
 				throw e;
-			} else
+			} else {
 				return dbOp.getGeneratedIds();
+			}
 		}
 	}
 
@@ -297,6 +304,9 @@ public abstract class BaseDAO {
 
 		try {
 
+			List<Long> generatedKeys;
+			ResultSet rs;
+
 			st = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS);
 
 			LOG.trace("Executing query: \n" + utilities.garantirXCaracteres(sql, 500));
@@ -311,9 +321,9 @@ public abstract class BaseDAO {
 
 			LOG.trace("Done execution of query");
 
-			List<Long> generatedKeys = new ArrayList<>();
+			generatedKeys = new ArrayList<>();
 
-			ResultSet rs = st.getGeneratedKeys();
+			rs = st.getGeneratedKeys();
 
 			LOG.trace("Retrieving the generated IDs");
 
@@ -348,8 +358,10 @@ public abstract class BaseDAO {
 
 	public static void loadParamsToStatment(PreparedStatement st, Object[] params, Connection conn)
 			throws SQLException, IOException {
-		if (params == null)
+
+		if (params == null) {
 			return;
+		}
 
 		for (int i = 0; i < params.length; i++) {
 
@@ -362,8 +374,9 @@ public abstract class BaseDAO {
 				st.setTimestamp(i + 1, new Timestamp(((Date) params[i]).getTime()));
 			} else if (params[i] instanceof Character) {
 				st.setString(i + 1, params[i].toString());
-			} else
+			} else {
 				st.setObject(i + 1, params[i]);
+			}
 		}
 	}
 
@@ -383,11 +396,13 @@ public abstract class BaseDAO {
 
 		if (e.isDeadLock()) {
 			DBOperation dbOp = new DBOperation(sql, params, conn, 25, e);
+
 			dbOp.retryDueTemporaryDBError("DEADLOCK");
 
 			return dbOp;
 		} else if (e.isLockWaitTimeExceded()) {
 			DBOperation dbOp = new DBOperation(sql, params, conn, 25, e);
+
 			dbOp.retryDueTemporaryDBError("LOCK WAIT TIME EXCEED");
 
 			return dbOp;
@@ -398,20 +413,26 @@ public abstract class BaseDAO {
 
 	public static String generateMinimalQueryInfo(String sql, Object[] params) {
 
+		String normalized;
+		String operation = "UNKNOWN";
+		String table = "?";
+		Matcher insertMatcher;
+		Matcher updateMatcher;
+		Matcher deleteMatcher;
+		StringBuilder info;
+		String shortenedSql;
+
 		if (sql == null) {
 			return "<null query>";
 		}
 
-		String normalized = sql.replaceAll("\\s+", " ").trim();
+		normalized = sql.replaceAll("\\s+", " ").trim();
 
-		String operation = "UNKNOWN";
-		String table = "?";
+		insertMatcher = Pattern.compile("(?i)^insert\\s+into\\s+([a-zA-Z0-9_\\.]+)").matcher(normalized);
 
-		Matcher insertMatcher = Pattern.compile("(?i)^insert\\s+into\\s+([a-zA-Z0-9_\\.]+)").matcher(normalized);
+		updateMatcher = Pattern.compile("(?i)^update\\s+([a-zA-Z0-9_\\.]+)").matcher(normalized);
 
-		Matcher updateMatcher = Pattern.compile("(?i)^update\\s+([a-zA-Z0-9_\\.]+)").matcher(normalized);
-
-		Matcher deleteMatcher = Pattern.compile("(?i)^delete\\s+from\\s+([a-zA-Z0-9_\\.]+)").matcher(normalized);
+		deleteMatcher = Pattern.compile("(?i)^delete\\s+from\\s+([a-zA-Z0-9_\\.]+)").matcher(normalized);
 
 		if (insertMatcher.find()) {
 			operation = "INSERT INTO";
@@ -424,11 +445,11 @@ public abstract class BaseDAO {
 			table = deleteMatcher.group(1);
 		}
 
-		StringBuilder info = new StringBuilder();
+		info = new StringBuilder();
 
 		info.append(operation).append(" ").append(table);
 
-		String shortenedSql = normalized;
+		shortenedSql = normalized;
 
 		if (shortenedSql.length() > 200) {
 			shortenedSql = shortenedSql.substring(0, 200) + "...";
@@ -438,17 +459,21 @@ public abstract class BaseDAO {
 
 		if (params != null && params.length > 0) {
 
+			int maxParams;
+
 			info.append(" | params=[");
 
-			int maxParams = Math.min(params.length, 5);
+			maxParams = Math.min(params.length, 5);
 
 			for (int i = 0; i < maxParams; i++) {
+
+				Object p;
 
 				if (i > 0) {
 					info.append(",");
 				}
 
-				Object p = params[i];
+				p = params[i];
 
 				if (p == null) {
 					info.append("null");
@@ -476,10 +501,14 @@ public abstract class BaseDAO {
 	public static void commitConnection(Connection conn) {
 
 		try {
-			if (conn == null)
+
+			if (conn == null) {
 				return;
-			if (conn.isClosed())
+			}
+
+			if (conn.isClosed()) {
 				return;
+			}
 
 			conn.commit();
 		} catch (SQLException e) {
@@ -491,10 +520,13 @@ public abstract class BaseDAO {
 
 		try {
 
-			if (conn == null)
+			if (conn == null) {
 				return;
-			if (conn.isClosed())
+			}
+
+			if (conn.isClosed()) {
 				return;
+			}
 
 			conn.commit();
 			conn.close();
@@ -507,10 +539,13 @@ public abstract class BaseDAO {
 
 		try {
 
-			if (conn == null)
+			if (conn == null) {
 				return;
-			if (conn.isClosed())
+			}
+
+			if (conn.isClosed()) {
 				return;
+			}
 
 			conn.rollback();
 			conn.close();
@@ -522,10 +557,14 @@ public abstract class BaseDAO {
 	public static void closeConnection(Connection conn) {
 
 		try {
-			if (conn == null)
+
+			if (conn == null) {
 				return;
-			if (conn.isClosed())
+			}
+
+			if (conn.isClosed()) {
 				return;
+			}
 
 			conn.close();
 		} catch (SQLException e) {
@@ -536,8 +575,10 @@ public abstract class BaseDAO {
 	public static void commit(Connection conn) {
 
 		try {
-			if (conn != null)
+
+			if (conn != null) {
 				conn.commit();
+			}
 		} catch (SQLException e) {
 			e.printStackTrace();
 		}
@@ -550,13 +591,16 @@ public abstract class BaseDAO {
 	public static void rollback(Connection conn, Savepoint savepoint) {
 
 		try {
-			if (conn.isClosed())
-				return;
 
-			if (savepoint != null)
+			if (conn.isClosed()) {
+				return;
+			}
+
+			if (savepoint != null) {
 				conn.rollback(savepoint);
-			else
+			} else {
 				conn.rollback();
+			}
 
 		} catch (SQLException e) {
 			e.printStackTrace();
@@ -594,8 +638,9 @@ public abstract class BaseDAO {
 							((FileItem) params[i]).getInputStream().available());
 				} else if (params[i] instanceof Date) {
 					call.setTimestamp(i + startFrom, new Timestamp(((Date) params[i]).getTime()));
-				} else
+				} else {
 					call.setObject(i + startFrom, params[i]);
+				}
 			}
 		}
 	}
@@ -621,6 +666,7 @@ public abstract class BaseDAO {
 			throws SQLException, IOException {
 		CallableStatement call = conn
 				.prepareCall("{? = call " + generateCallStatementString(functionName, params) + "}");
+		Object result;
 
 		call.registerOutParameter(1, Types.DOUBLE);
 
@@ -628,7 +674,7 @@ public abstract class BaseDAO {
 
 		call.execute();
 
-		Object result = call.getObject(1);
+		result = call.getObject(1);
 
 		call.close();
 
@@ -639,6 +685,7 @@ public abstract class BaseDAO {
 			throws SQLException, IOException {
 		CallableStatement call = conn
 				.prepareCall("{? = call " + generateCallStatementString(functionName, params) + "}");
+		Object result;
 
 		call.registerOutParameter(1, Types.VARCHAR);
 
@@ -646,7 +693,7 @@ public abstract class BaseDAO {
 
 		call.execute();
 
-		Object result = call.getObject(1);
+		result = call.getObject(1);
 
 		call.close();
 
@@ -667,10 +714,12 @@ public abstract class BaseDAO {
 	public static Object executeBDProcedureWithReturnValue(Connection conn, String procedureName, Object... params)
 			throws SQLException, IOException {
 		Double valor = null;
+		CallableStatement call;
+		Object result;
 
 		params = utilities.addToParams(params.length, params, valor);
 
-		CallableStatement call = conn.prepareCall("{call " + generateCallStatementString(procedureName, params) + "}");
+		call = conn.prepareCall("{call " + generateCallStatementString(procedureName, params) + "}");
 
 		setParamsOnCallableStatement(call, 1, params);
 
@@ -678,7 +727,7 @@ public abstract class BaseDAO {
 
 		call.execute();
 
-		Object result = call.getObject(params.length);
+		result = call.getObject(params.length);
 
 		call.close();
 

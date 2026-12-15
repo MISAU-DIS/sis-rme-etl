@@ -22,24 +22,24 @@ public abstract class AbstractBaseConfiguration implements BaseConfiguration {
 	public AbstractBaseConfiguration() {
 	}
 
-	public List<Extension> getExtension() {
-		return extension;
-	}
-
-	public void setExtension(List<Extension> extension) {
-		this.extension = extension;
-	}
-
 	public Object getComments() {
-		return comments;
+		return this.comments;
 	}
 
 	public void setComments(Object comments) {
 		this.comments = comments;
 	}
 
+	public List<Extension> getExtension() {
+		return this.extension;
+	}
+
+	public void setExtension(List<Extension> extension) {
+		this.extension = extension;
+	}
+
 	public List<DefaultEtlValidator> getValidators() {
-		return validators;
+		return this.validators;
 	}
 
 	public void setValidators(List<DefaultEtlValidator> validators) {
@@ -48,47 +48,6 @@ public abstract class AbstractBaseConfiguration implements BaseConfiguration {
 
 	public boolean hasValidator() {
 		return utilities.listHasElement(this.validators);
-	}
-
-	public static Boolean isTrue(Boolean b) {
-		return b != null && b;
-	}
-
-	public static Boolean isFalse(Boolean b) {
-		return !isTrue(b);
-	}
-
-	public static Boolean false_() {
-		return Boolean.FALSE;
-	}
-
-	public static Boolean true_() {
-		return Boolean.TRUE;
-	}
-
-	public static boolean isTransformerExpression(EtlConfiguration etlConfiguration, String value)
-			throws FieldAvaliableInMultipleDataSources, DBException {
-		String transformer = value.contains("(") ? value.split("\\(")[0] : "";
-
-		transformer = transformer.trim().strip();
-
-		if (!utilities.stringHasValue(transformer))
-			return false;
-
-		FastEtlTransformingTarget target = FastEtlTransformingTarget.fastCreate(etlConfiguration, null, null);
-
-		FieldsMapping map = FieldsMapping.fastCreate(target, "tmp");
-
-		map.setTransformer(transformer);
-
-		FieldTransformerType type = null;
-
-		try {
-			type = FieldTransformerType.resolveType(map);
-		} catch (Exception e) {
-		}
-
-		return type != null;
 	}
 
 	public void debug(String msg) {
@@ -133,6 +92,49 @@ public abstract class AbstractBaseConfiguration implements BaseConfiguration {
 
 	public void err(String msg, Object... arguments) {
 		LOG.err(msg, arguments);
+	}
+
+	public static Boolean isTrue(Boolean b) {
+		return b != null && b;
+	}
+
+	public static Boolean isFalse(Boolean b) {
+		return !isTrue(b);
+	}
+
+	public static Boolean false_() {
+		return Boolean.FALSE;
+	}
+
+	public static Boolean true_() {
+		return Boolean.TRUE;
+	}
+
+	public static boolean isTransformerExpression(EtlConfiguration etlConfiguration, String value)
+			throws FieldAvaliableInMultipleDataSources, DBException {
+		String transformer = value.contains("(") ? value.split("\\(")[0] : "";
+		FastEtlTransformingTarget target;
+		FieldsMapping map;
+		FieldTransformerType type = null;
+
+		transformer = transformer.trim().strip();
+
+		if (!utilities.stringHasValue(transformer)) {
+			return false;
+		}
+
+		target = FastEtlTransformingTarget.fastCreate(etlConfiguration, null, null);
+
+		map = FieldsMapping.fastCreate(target, "tmp");
+
+		map.setTransformer(transformer);
+
+		try {
+			type = FieldTransformerType.resolveType(map);
+		} catch (Exception e) {
+		}
+
+		return type != null;
 	}
 
 }

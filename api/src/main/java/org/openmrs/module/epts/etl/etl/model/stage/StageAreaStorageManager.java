@@ -28,11 +28,13 @@ public final class StageAreaStorageManager {
 
 	public static EtlConfigurationTableConf resolveKeyTable(EtlObjectConfiguration configuration,
 			EtlStageTableType type, Connection stageConnection) throws DBException {
+
 		if (type.isSrc()) {
 			return resolvePhysicalTable(configuration,
 					generateStageTableName(configuration, type) + TableConfiguration.STAGE_TABLE_SRC_UNIQUE_KEYS_SUFIX,
 					stageConnection);
 		}
+
 		if (type.isDst()) {
 			return resolvePhysicalTable(configuration,
 					generateStageTableName(configuration, type) + TableConfiguration.STAGE_TABLE_DST_UNIQUE_KEYS,
@@ -44,6 +46,7 @@ public final class StageAreaStorageManager {
 
 	public static String resolveObjectName(EtlObjectConfiguration configuration) {
 		TableConfiguration table = configuration.retrieveRelatedTableConf();
+
 		return table != null ? table.getTableName() : configuration.getObjectName();
 	}
 
@@ -56,6 +59,7 @@ public final class StageAreaStorageManager {
 
 		if (configuration.getRelatedEtlConf().mustCreateArquiveTables()) {
 			TableConfiguration table = configuration.retrieveRelatedTableConf();
+
 			if (table != null) {
 				table.createRelatedProcessedRecordStageAreaTable(stageConnection);
 			} else {
@@ -70,9 +74,11 @@ public final class StageAreaStorageManager {
 		if (type.isSrc()) {
 			return objectName + TableConfiguration.STAGE_TABLE_SRC_SUFIX;
 		}
+
 		if (type.isDst()) {
 			return objectName + TableConfiguration.STAGE_TABLE_DST_SUFIX;
 		}
+
 		if (type.isProcessedRecord()) {
 			return objectName + TableConfiguration.STAGE_TABLE_PROCESSED_SUFIX;
 		}
@@ -99,6 +105,7 @@ public final class StageAreaStorageManager {
 	private static EtlConfigurationTableConf createStageDescriptor(EtlObjectConfiguration configuration) {
 		EtlConfigurationTableConf descriptor = new EtlConfigurationTableConf(resolveObjectName(configuration),
 				configuration.getRelatedEtlConf());
+
 		descriptor.setParentConf(configuration.getParentConf());
 		descriptor.setFields(copyFields(configuration.getFields()));
 		return descriptor;
@@ -109,9 +116,11 @@ public final class StageAreaStorageManager {
 		EtlConfigurationTableConf processed = new EtlConfigurationTableConf(
 				generateStageTableName(configuration, EtlStageTableType.PROCESSED_RECORD),
 				configuration.getRelatedEtlConf());
+		List<Field> fields;
+
 		processed.setParentConf(configuration.getParentConf());
 
-		List<Field> fields = copyFields(configuration.getFields());
+		fields = copyFields(configuration.getFields());
 		addFieldIfMissing(fields, Field.fastCreateWithType("processing_status", "varchar"));
 		addFieldIfMissing(fields, Field.fastCreateWithType("processing_date", "datetime"));
 		addFieldIfMissing(fields, Field.fastCreateWithType("processing_error", "text"));
@@ -120,6 +129,7 @@ public final class StageAreaStorageManager {
 
 		if (configuration.getPrimaryKey() instanceof PrimaryKey) {
 			PrimaryKey primaryKey = new PrimaryKey();
+
 			primaryKey.copy(configuration.getPrimaryKey());
 			processed.setPrimaryKeyInfoLoaded(true);
 			processed.setPrimaryKey(primaryKey);
@@ -132,9 +142,12 @@ public final class StageAreaStorageManager {
 		List<Field> copies = new ArrayList<>();
 
 		if (fields != null) {
+
 			for (Field field : fields) {
+
 				if (field != null) {
 					Field copy = new Field();
+
 					copy.copyFrom(field);
 					copies.add(copy);
 				}
@@ -145,7 +158,9 @@ public final class StageAreaStorageManager {
 	}
 
 	private static void addFieldIfMissing(List<Field> fields, Field field) {
+
 		for (Field existing : fields) {
+
 			if (existing.getName().equalsIgnoreCase(field.getName())) {
 				return;
 			}

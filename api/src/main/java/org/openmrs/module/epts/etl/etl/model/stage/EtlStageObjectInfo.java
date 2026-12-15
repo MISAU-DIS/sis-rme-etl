@@ -22,21 +22,14 @@ public class EtlStageObjectInfo {
 
 		if (srcObj.hasDestinationRecords()) {
 			this.setDstStageInfoObject(
-					EtlStageAreaObject.generateDst(srcStageInfoObject, srcObj.getDestinationObjects(), srcConn));
+					EtlStageAreaObject.generateDst(this.srcStageInfoObject, srcObj.getDestinationObjects(), srcConn));
 		}
 
 		srcObj.setEtlStageObjectInfo(this);
 	}
 
-	public static EtlStageObjectInfo generate(EtlDatabaseObject rec, Connection srcConn) throws DBException {
-
-		EtlStageObjectInfo recInfo = new EtlStageObjectInfo(rec, srcConn);
-
-		return recInfo;
-	}
-
 	public EtlStageAreaObject getSrcStageInfoObject() {
-		return srcStageInfoObject;
+		return this.srcStageInfoObject;
 	}
 
 	private void setSrcStageInfoObject(EtlStageAreaObject srcStageInfoObject) {
@@ -44,12 +37,16 @@ public class EtlStageObjectInfo {
 	}
 
 	public List<EtlStageAreaObject> getDstStageInfoObject() {
-		return dstStageInfoObject;
+		return this.dstStageInfoObject;
+	}
+
+	private void setDstStageInfoObject(List<EtlStageAreaObject> dstStageInfoObject) {
+		this.dstStageInfoObject = dstStageInfoObject;
 	}
 
 	public List<EtlStageAreaObject> getNewDstStageInfoObject() {
 
-		if (hasDstStageInfoObject()) {
+		if (this.hasDstStageInfoObject()) {
 			List<EtlStageAreaObject> allNew = new ArrayList<>();
 
 			for (EtlStageAreaObject o : this.getDstStageInfoObject()) {
@@ -65,7 +62,7 @@ public class EtlStageObjectInfo {
 
 	public List<EtlStageAreaObject> getOldDstStageInfoObject() {
 
-		if (hasDstStageInfoObject()) {
+		if (this.hasDstStageInfoObject()) {
 			List<EtlStageAreaObject> old = new ArrayList<>();
 
 			for (EtlStageAreaObject o : this.getDstStageInfoObject()) {
@@ -79,15 +76,11 @@ public class EtlStageObjectInfo {
 		return null;
 	}
 
-	private void setDstStageInfoObject(List<EtlStageAreaObject> dstStageInfoObject) {
-		this.dstStageInfoObject = dstStageInfoObject;
-	}
-
 	private void loadDstStageObjectIdToDstKeyInfoObject() {
 
-		if (hasDstStageInfoObject()) {
+		if (this.hasDstStageInfoObject()) {
 
-			for (EtlStageAreaObject obj : getDstStageInfoObject()) {
+			for (EtlStageAreaObject obj : this.getDstStageInfoObject()) {
 
 				if (obj.getRelatedEtlObject().getEtlInfo().isInSuccessStatus()) {
 					obj.loadIdToChilds();
@@ -100,38 +93,9 @@ public class EtlStageObjectInfo {
 		return utilities.listHasElement(this.getDstStageInfoObject());
 	}
 
-	public static void loadSrcStageObjectIdToDstStageObjectId(List<EtlStageObjectInfo> stageObjectInfo) {
-		if (utilities.listHasNoElement(stageObjectInfo))
-			return;
-
-		for (EtlStageObjectInfo st : stageObjectInfo) {
-			st.loadSrcIdToDstStageObject();
-		}
-	}
-
-	public static void loadSrcStageIdToSrcKeyInfo(List<EtlStageObjectInfo> stageInfo) {
-
-		if (utilities.listHasNoElement(stageInfo))
-			return;
-
-		for (EtlStageObjectInfo sti : stageInfo) {
-			sti.loadSrcStageObjectIdToSrcKeyInfoObject();
-		}
-	}
-
-	public static void loadDstStageObjectIdToDstKeyInfoObject(List<EtlStageObjectInfo> stageObjectInfo) {
-		if (utilities.listHasNoElement(stageObjectInfo))
-			return;
-
-		for (EtlStageObjectInfo st : stageObjectInfo) {
-			st.loadDstStageObjectIdToDstKeyInfoObject();
-		}
-
-	}
-
 	private void loadSrcIdToDstStageObject() {
 
-		if (hasDstStageInfoObject()) {
+		if (this.hasDstStageInfoObject()) {
 			List<EtlStageAreaObject> newDstStageInfo = new ArrayList<>();
 
 			for (EtlStageAreaObject obj : this.getDstStageInfoObject()) {
@@ -147,11 +111,14 @@ public class EtlStageObjectInfo {
 	}
 
 	private void loadSrcStageObjectIdToSrcKeyInfoObject() {
-		if (utilities.listHasNoElement(this.getSrcStageInfoObject().getKeyInfo()))
+		List<EtlDatabaseObject> newSrcStageInfo;
+
+		if (utilities.listHasNoElement(this.getSrcStageInfoObject().getKeyInfo())) {
 			return;
+		}
 
 		// The src info
-		List<EtlDatabaseObject> newSrcStageInfo = new ArrayList<>();
+		newSrcStageInfo = new ArrayList<>();
 
 		for (EtlDatabaseObject obj : this.getSrcStageInfoObject().getKeyInfo()) {
 
@@ -165,11 +132,55 @@ public class EtlStageObjectInfo {
 		this.getSrcStageInfoObject().setKeyInfo(newSrcStageInfo);
 	}
 
-	private static List<EtlStageAreaObject> collectSrcObjects(List<EtlStageObjectInfo> stageInfo, Boolean existing) {
-		if (utilities.listHasNoElement(stageInfo))
-			return new ArrayList<>();
+	public static EtlStageObjectInfo generate(EtlDatabaseObject rec, Connection srcConn) throws DBException {
 
-		List<EtlStageAreaObject> collected = new ArrayList<>();
+		EtlStageObjectInfo recInfo = new EtlStageObjectInfo(rec, srcConn);
+
+		return recInfo;
+	}
+
+	public static void loadSrcStageObjectIdToDstStageObjectId(List<EtlStageObjectInfo> stageObjectInfo) {
+
+		if (utilities.listHasNoElement(stageObjectInfo)) {
+			return;
+		}
+
+		for (EtlStageObjectInfo st : stageObjectInfo) {
+			st.loadSrcIdToDstStageObject();
+		}
+	}
+
+	public static void loadSrcStageIdToSrcKeyInfo(List<EtlStageObjectInfo> stageInfo) {
+
+		if (utilities.listHasNoElement(stageInfo)) {
+			return;
+		}
+
+		for (EtlStageObjectInfo sti : stageInfo) {
+			sti.loadSrcStageObjectIdToSrcKeyInfoObject();
+		}
+	}
+
+	public static void loadDstStageObjectIdToDstKeyInfoObject(List<EtlStageObjectInfo> stageObjectInfo) {
+
+		if (utilities.listHasNoElement(stageObjectInfo)) {
+			return;
+		}
+
+		for (EtlStageObjectInfo st : stageObjectInfo) {
+			st.loadDstStageObjectIdToDstKeyInfoObject();
+		}
+
+	}
+
+	private static List<EtlStageAreaObject> collectSrcObjects(List<EtlStageObjectInfo> stageInfo, Boolean existing) {
+		List<EtlStageAreaObject> collected;
+
+		if (utilities.listHasNoElement(stageInfo)) {
+			return new ArrayList<>();
+		}
+
+		collected = new ArrayList<>();
 
 		for (EtlStageObjectInfo sti : stageInfo) {
 			EtlStageAreaObject obj = sti.getSrcStageInfoObject();
@@ -203,10 +214,13 @@ public class EtlStageObjectInfo {
 	}
 
 	private static List<EtlStageAreaObject> collectDstObjects(List<EtlStageObjectInfo> stageInfo, Boolean existing) {
-		if (utilities.listHasNoElement(stageInfo))
-			return null;
+		List<EtlStageAreaObject> collected;
 
-		List<EtlStageAreaObject> collected = new ArrayList<>();
+		if (utilities.listHasNoElement(stageInfo)) {
+			return null;
+		}
+
+		collected = new ArrayList<>();
 
 		for (EtlStageObjectInfo sti : stageInfo) {
 
@@ -245,10 +259,13 @@ public class EtlStageObjectInfo {
 	}
 
 	public static List<EtlDatabaseObject> collectDstKeyInfo(List<EtlStageObjectInfo> stageInfo) {
-		if (utilities.listHasNoElement(stageInfo))
-			return null;
+		List<EtlDatabaseObject> collected;
 
-		List<EtlDatabaseObject> collected = new ArrayList<>(stageInfo.size());
+		if (utilities.listHasNoElement(stageInfo)) {
+			return null;
+		}
+
+		collected = new ArrayList<>(stageInfo.size());
 
 		for (EtlStageObjectInfo sti : stageInfo) {
 			collected.addAll(EtlStageAreaObject.collectAllKeyInfo(sti.getDstStageInfoObject()));
@@ -258,10 +275,13 @@ public class EtlStageObjectInfo {
 	}
 
 	public static List<EtlDatabaseObject> collectSrcKeyInfoForNotExistingObjects(List<EtlStageObjectInfo> stageInfo) {
-		if (utilities.listHasNoElement(stageInfo))
-			return null;
+		List<EtlDatabaseObject> collected;
 
-		List<EtlDatabaseObject> collected = new ArrayList<>(stageInfo.size());
+		if (utilities.listHasNoElement(stageInfo)) {
+			return null;
+		}
+
+		collected = new ArrayList<>(stageInfo.size());
 
 		collected.addAll(EtlStageAreaObject.collectAllKeyInfo(collectNotExistingSrcObjects(stageInfo)));
 

@@ -24,14 +24,14 @@ class JdbcBaselineLegacyTestsBridgeTest {
 
 	@Test
 	void shouldPreserveTheSelectedJdbcExecutionBaseline() {
-		Result result = JUnitCore.runClasses(CheckpointCommitOrderingTest.class,
-				EngineProcessingStrategiesTest.class, EngineStopLifecycleTest.class,
-				ParallelSearchCompletionTest.class, EnginePersistenceCoordinatorTest.class,
-				StageAreaPersistenceRequestTest.class, EtlOperationResultHeaderTest.class,
-				ConnectionKeepAliveLifecycleTest.class);
+		Result result = JUnitCore.runClasses(CheckpointCommitOrderingTest.class, EngineProcessingStrategiesTest.class,
+				EngineStopLifecycleTest.class, ParallelSearchCompletionTest.class,
+				EnginePersistenceCoordinatorTest.class, StageAreaPersistenceRequestTest.class,
+				EtlOperationResultHeaderTest.class, ConnectionKeepAliveLifecycleTest.class);
 
 		String failures = result.getFailures().stream().map(Object::toString)
 				.collect(Collectors.joining(System.lineSeparator()));
+
 		assertTrue(result.wasSuccessful(), failures);
 	}
 }

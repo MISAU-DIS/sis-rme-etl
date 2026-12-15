@@ -49,16 +49,20 @@ public class EtlStageAreaObject extends GenericDatabaseObject {
 	private EtlStageAreaObject(EtlStageAreaObject srcStageInfoObject, EtlDatabaseObject obj, EtlStageTableType type,
 			Connection srcConn) throws DBException {
 
+		EtlObjectConfiguration objectConfiguration;
+		EtlConfigurationTableConf keyInfoTabConf = null;
+		boolean loadKey;
+
 		this.type = type;
 		this.relatedEtlObject = obj;
 
-		EtlObjectConfiguration objectConfiguration = obj.getRelatedConfiguration();
-
-		EtlConfigurationTableConf keyInfoTabConf = null;
+		objectConfiguration = obj.getRelatedConfiguration();
 
 		if (type.isSrc()) {
 			EtlConfigurationTableConf srcStageTable = StageAreaStorageManager.resolveStageTable(objectConfiguration,
 					type, srcConn);
+			EtlStageAreaObject existing;
+
 			this.setRelatedConfiguration(srcStageTable);
 
 			this.setFieldValue("record_origin_location_code", objectConfiguration.getOriginAppLocationCode());
@@ -67,14 +71,14 @@ public class EtlStageAreaObject extends GenericDatabaseObject {
 			this.status = EtlLoadStatus.NOT_LOADED;
 
 			if (obj.hasDestinationRecords()) {
-				status = obj.getLoadStatus();
+				this.status = obj.getLoadStatus();
 			}
 
-			this.setFieldValue("migration_status", status.toInt());
+			this.setFieldValue("migration_status", this.status.toInt());
 
 			keyInfoTabConf = StageAreaStorageManager.resolveKeyTable(objectConfiguration, type, srcConn);
 
-			EtlStageAreaObject existing = EtlStageAreaObjectDAO.getByKey(srcStageTable,
+			existing = EtlStageAreaObjectDAO.getByKey(srcStageTable,
 					this.getFieldValue("compacted_object_uk").toString(),
 					this.getFieldValue("record_origin_location_code").toString(), srcConn);
 
@@ -82,35 +86,40 @@ public class EtlStageAreaObject extends GenericDatabaseObject {
 				this.setFieldValue("id", existing.getFieldValue("id"));
 				this.loadObjectIdData();
 
-				setAlreadyExistOnDB(true);
-				setKeyInfoAlreadyExistsOnDb(true);
+				this.setAlreadyExistOnDB(true);
+				this.setKeyInfoAlreadyExistsOnDb(true);
 
 			} else {
-				setAlreadyExistOnDB(false);
-				setKeyInfoAlreadyExistsOnDb(false);
+				this.setAlreadyExistOnDB(false);
+				this.setKeyInfoAlreadyExistsOnDb(false);
 			}
 
 		} else if (type.isDst()) {
-			if (!obj.isInEtlProcess())
+			EtlConfigurationTableConf dstStageTable;
+			EtlObjectConfiguration sourceConfiguration;
+			EtlConfigurationTableConf srcStageTable;
+			String operation_id;
+			EtlStageAreaObject existing = null;
+
+			if (!obj.isInEtlProcess()) {
 				throw new EtlExceptionImpl("The destination object " + obj + ". Is not in etl process");
+			}
 
-			if (srcStageInfoObject == null)
+			if (srcStageInfoObject == null) {
 				throw new EtlExceptionImpl("The related srcStageInfoObject cannot be null");
+			}
 
-			EtlConfigurationTableConf dstStageTable = StageAreaStorageManager.resolveStageTable(objectConfiguration,
-					type, srcConn);
+			dstStageTable = StageAreaStorageManager.resolveStageTable(objectConfiguration, type, srcConn);
 
 			this.setRelatedConfiguration(dstStageTable);
 
-			EtlObjectConfiguration sourceConfiguration = this.getRelatedEtlObject().getEtlInfo().getPrimaryDataSource();
-			EtlConfigurationTableConf srcStageTable = StageAreaStorageManager.resolveStageTable(sourceConfiguration,
-					EtlStageTableType.SRC, srcConn);
+			sourceConfiguration = this.getRelatedEtlObject().getEtlInfo().getPrimaryDataSource();
+			srcStageTable = StageAreaStorageManager.resolveStageTable(sourceConfiguration, EtlStageTableType.SRC,
+					srcConn);
 
 			keyInfoTabConf = StageAreaStorageManager.resolveKeyTable(objectConfiguration, type, srcConn);
 
-			String operation_id = obj.getEtlInfo().getRelatedItemConf().getConfigCode();
-
-			EtlStageAreaObject existing = null;
+			operation_id = obj.getEtlInfo().getRelatedItemConf().getConfigCode();
 
 			if (srcStageInfoObject.hasValuedObjectId()) {
 				String condition = "etl_confing_id = ? and src_stage_table_name = ? and stage_record_id = ? and dst_table_name = ? ";
@@ -127,30 +136,27 @@ public class EtlStageAreaObject extends GenericDatabaseObject {
 
 					existing.loadObjectIdData();
 
-					setAlreadyExistOnDB(true);
+					this.setAlreadyExistOnDB(true);
 				} else {
-					setAlreadyExistOnDB(false);
+					this.setAlreadyExistOnDB(false);
 				}
 			} else {
-				setAlreadyExistOnDB(false);
+				this.setAlreadyExistOnDB(false);
 			}
 
 			this.status = obj.getEtlInfo().hasExceptionOnEtl() ? EtlLoadStatus.NOT_LOADED_DUE_ERRORS
 					: EtlLoadStatus.FULL_LOADED;
 
-			this.setFieldValue("last_sync_try_err",
-					!status.isFullLoaded()
-							? utilities.garantirXCaracteres(
-									obj.getEtlInfo().getExceptionOnEtl().getSuperLocalizedMessage(), 500)
-							: null);
+			this.setFieldValue("last_sync_try_err", !this.status.isFullLoaded() ? utilities
+					.garantirXCaracteres(obj.getEtlInfo().getExceptionOnEtl().getSuperLocalizedMessage(), 500) : null);
 
 			this.setFieldValue("etl_confing_id", operation_id);
 			this.setFieldValue("src_stage_table_name", srcStageTable.getTableName());
-			this.setFieldValue("migration_status", status.toInt());
+			this.setFieldValue("migration_status", this.status.toInt());
 			this.setFieldValue("last_sync_date", DateAndTimeUtilities.getCurrentSystemDate(srcConn));
 			this.setFieldValue("dst_table_name", StageAreaStorageManager.resolveObjectName(objectConfiguration));
 
-			if (status.isFullLoaded()) {
+			if (this.status.isFullLoaded()) {
 				this.setFieldValue("dst_compacted_object_uk", UniqueKeyInfo.compactAll(this.getAllKeys()));
 				this.setFieldValue("conflict_resolution_type",
 						this.getRelatedEtlObject().getEtlInfo().getConflictResolutionType().toString());
@@ -159,19 +165,23 @@ public class EtlStageAreaObject extends GenericDatabaseObject {
 			}
 
 		} else if (type.isProcessedRecord()) {
+			EtlConfigurationTableConf processedRecordStageTable;
+			EtlException etlDefaultException;
+			EtlStageAreaObject existing;
+			int retry = -1;
+
 			this.alreadyExistOnDB = false;
 
-			EtlConfigurationTableConf processedRecordStageTable = StageAreaStorageManager
-					.resolveStageTable(objectConfiguration, type, srcConn);
+			processedRecordStageTable = StageAreaStorageManager.resolveStageTable(objectConfiguration, type, srcConn);
 
 			this.setRelatedConfiguration(processedRecordStageTable);
 
-			EtlException etlDefaultException = obj.getEtlDefaultEtlException();
+			etlDefaultException = obj.getEtlDefaultEtlException();
 
 			this.status = EtlLoadStatus.NOT_LOADED;
 
 			if (obj.hasDestinationRecordsRecursively()) {
-				status = obj.getLoadStatus();
+				this.status = obj.getLoadStatus();
 			}
 
 			for (Field f : obj.getFields()) {
@@ -182,9 +192,7 @@ public class EtlStageAreaObject extends GenericDatabaseObject {
 				}
 			}
 
-			EtlStageAreaObject existing = EtlStageAreaObjectDAO.getByUniqueKeys(this, srcConn);
-
-			int retry = -1;
+			existing = EtlStageAreaObjectDAO.getByUniqueKeys(this, srcConn);
 
 			if (existing != null) {
 				retry = (int) existing.getField("retry_count").getValue();
@@ -194,25 +202,23 @@ public class EtlStageAreaObject extends GenericDatabaseObject {
 			this.setFieldValue("processing_status", this.status.name());
 			this.setFieldValue("processing_date", DateAndTimeUtilities.getCurrentSystemDate(srcConn));
 			this.setFieldValue("processing_error",
-					etlDefaultException != null
-							? utilities.garantirXCaracteres(
-									EtlExceptionImpl.messageWithoutRecordDetails(etlDefaultException.getException()),
-									65534)
+					etlDefaultException != null ? utilities.garantirXCaracteres(
+							EtlExceptionImpl.messageWithoutRecordDetails(etlDefaultException.getException()), 65534)
 							: null);
 
 		} else {
 			throw new EtlExceptionImpl("Unsupported stage type (" + type + ")");
 		}
 
-		if (alreadyExistOnDB()) {
+		if (this.alreadyExistOnDB()) {
 			String condition = "stage_record_id = ?";
 			Object[] params = { this.getObjectId().asSimpleValue() };
 
 			this.keyInfo = EtlStageAreaObjectDAO.getAll(keyInfoTabConf, condition, params, srcConn);
 		}
 
-		boolean loadKey = utilities.listHasNoElement(this.keyInfo)
-				&& (this.isSrc() || (isDst() && isLoadedSuccessifuly()));
+		loadKey = utilities.listHasNoElement(this.keyInfo)
+				&& (this.isSrc() || (this.isDst() && this.isLoadedSuccessifuly()));
 
 		if (loadKey) {
 			this.generateUniqueKeyInfoRecord(keyInfoTabConf);
@@ -223,8 +229,28 @@ public class EtlStageAreaObject extends GenericDatabaseObject {
 		}
 	}
 
+	public List<EtlDatabaseObject> getKeyInfo() {
+		return this.keyInfo;
+	}
+
+	public void setKeyInfo(List<EtlDatabaseObject> keyInfo) {
+		this.keyInfo = keyInfo;
+	}
+
+	public EtlDatabaseObject getRelatedEtlObject() {
+		return this.relatedEtlObject;
+	}
+
+	public void setAlreadyExistOnDB(Boolean alreadyExistOnDB) {
+		this.alreadyExistOnDB = alreadyExistOnDB;
+	}
+
+	public void setKeyInfoAlreadyExistsOnDb(Boolean keyInfoExistsOnDb) {
+		this.keyInfoAlreadyExistsOnDb = keyInfoExistsOnDb;
+	}
+
 	public EtlStageTableType getType() {
-		return type;
+		return this.type;
 	}
 
 	public boolean isLoadedSuccessifuly() {
@@ -239,20 +265,132 @@ public class EtlStageAreaObject extends GenericDatabaseObject {
 		return this.type.isDst();
 	}
 
-	public Boolean keyInfoAlreadyExistsOnDb() {
-		return keyInfoAlreadyExistsOnDb;
+	@Override
+	public EtlConfigurationTableConf getRelatedConfiguration() {
+		return (EtlConfigurationTableConf) super.getRelatedConfiguration();
 	}
 
-	public void setKeyInfoAlreadyExistsOnDb(Boolean keyInfoExistsOnDb) {
-		this.keyInfoAlreadyExistsOnDb = keyInfoExistsOnDb;
+	public EtlConfigurationTableConf getStageTableConfiguration() {
+		return this.getRelatedConfiguration();
+	}
+
+	/** @deprecated use {@link #getStageTableConfiguration()} instead. */
+	@Deprecated
+	public EtlConfigurationTableConf getRelatedEtlTableConf() {
+		return this.getStageTableConfiguration();
+	}
+
+	public EtlObjectConfiguration getRelatedEtlObjectConfiguration() {
+		return this.getRelatedEtlObject().getRelatedConfiguration();
+	}
+
+	public Boolean keyInfoAlreadyExistsOnDb() {
+		return this.keyInfoAlreadyExistsOnDb;
 	}
 
 	public boolean alreadyExistOnDB() {
 		return this.alreadyExistOnDB;
 	}
 
-	public void setAlreadyExistOnDB(Boolean alreadyExistOnDB) {
-		this.alreadyExistOnDB = alreadyExistOnDB;
+	private void addKeyInfo(EtlDatabaseObject uniqueKeyInfoRecord) {
+
+		if (this.getKeyInfo() == null) {
+			this.setKeyInfo(new ArrayList<>());
+		}
+
+		this.getKeyInfo().add(uniqueKeyInfoRecord);
+	}
+
+	private List<UniqueKeyInfo> getAllKeys() {
+		EtlDatabaseObject etlObject = this.relatedEtlObject;
+
+		List<UniqueKeyInfo> allKeys = new ArrayList<>();
+
+		EtlObjectConfiguration objectConfiguration = etlObject.getRelatedConfiguration();
+
+		etlObject.loadObjectIdData(objectConfiguration);
+
+		if (objectConfiguration.hasPK()) {
+			// We want to preserve the UK name
+			UniqueKeyInfo uk = new UniqueKeyInfo();
+
+			uk.copy(etlObject.getObjectId());
+			uk.setKeyName(objectConfiguration.getPrimaryKey().getKeyName());
+
+			allKeys.add(uk);
+		}
+
+		etlObject.loadUniqueKeyValues();
+
+		if (etlObject.hasUniqueKeys()) {
+			// We want to preserve the key name
+			allKeys.addAll(
+					UniqueKeyInfo.cloneAllWithKeyNameAndLoadValues(objectConfiguration.getUniqueKeys(), etlObject));
+		}
+
+		return allKeys;
+	}
+
+	private void generateUniqueKeyInfoRecord(EtlConfigurationTableConf tabConf) throws DBException {
+		List<UniqueKeyInfo> allKeys = new ArrayList<>();
+
+		EtlObjectConfiguration objectConfiguration = this.getRelatedEtlObjectConfiguration();
+		UniqueKeyInfo pk = objectConfiguration.getPrimaryKey();
+
+		if (pk != null) {
+			UniqueKeyInfo stagePk = new UniqueKeyInfo();
+
+			stagePk.copy(pk);
+			stagePk.setKeyName("pk");
+
+			allKeys.add(stagePk);
+		}
+
+		if (this.getRelatedEtlObject().hasUniqueKeys()) {
+			allKeys.addAll(objectConfiguration.getUniqueKeys());
+		}
+
+		for (UniqueKeyInfo uKey : UniqueKeyInfo.cloneAllWithKeyNameAndLoadValues(allKeys, this.getRelatedEtlObject())) {
+
+			for (Key key : uKey.getFields()) {
+
+				if (key.hasValue()) {
+					EtlStageAreaObject obj = new EtlStageAreaObject(this, this.relatedEtlObject, this.type, tabConf,
+							null, null);
+
+					obj.setFieldValue("key_name", uKey.getKeyName());
+					obj.setFieldValue("column_name", key.getName());
+					obj.setFieldValue("key_value", key.getValue());
+
+					this.addKeyInfo(obj);
+				}
+			}
+
+		}
+	}
+
+	public void loadIdToChilds() {
+
+		if (this.getKeyInfo() == null) {
+			return;
+		}
+
+		for (EtlDatabaseObject obj : this.getKeyInfo()) {
+			obj.setFieldValue("stage_record_id", this.getFieldValue("id"));
+		}
+	}
+
+	private boolean hasParentKey() {
+
+		if (!this.getRelatedConfiguration().isSrcStageTable()) {
+			return super.getFieldValue("stage_record_id") != null;
+		} else {
+			return true;
+		}
+	}
+
+	public boolean hasNoError() {
+		return this.isLoadedSuccessifuly() || this.status.isNotLoaded();
 	}
 
 	private static EtlStageAreaObject generate(EtlStageAreaObject srcStageInfoObject,
@@ -316,120 +454,6 @@ public class EtlStageAreaObject extends GenericDatabaseObject {
 		return recs;
 	}
 
-	@Override
-	public EtlConfigurationTableConf getRelatedConfiguration() {
-		return (EtlConfigurationTableConf) super.getRelatedConfiguration();
-	}
-
-	public List<EtlDatabaseObject> getKeyInfo() {
-		return keyInfo;
-	}
-
-	public void setKeyInfo(List<EtlDatabaseObject> keyInfo) {
-		this.keyInfo = keyInfo;
-	}
-
-	private void addKeyInfo(EtlDatabaseObject uniqueKeyInfoRecord) {
-
-		if (getKeyInfo() == null) {
-			setKeyInfo(new ArrayList<>());
-		}
-
-		getKeyInfo().add(uniqueKeyInfoRecord);
-	}
-
-	private List<UniqueKeyInfo> getAllKeys() {
-		EtlDatabaseObject etlObject = this.relatedEtlObject;
-
-		List<UniqueKeyInfo> allKeys = new ArrayList<>();
-
-		EtlObjectConfiguration objectConfiguration = etlObject.getRelatedConfiguration();
-
-		etlObject.loadObjectIdData(objectConfiguration);
-
-		if (objectConfiguration.hasPK()) {
-			// We want to preserve the UK name
-			UniqueKeyInfo uk = new UniqueKeyInfo();
-			uk.copy(etlObject.getObjectId());
-			uk.setKeyName(objectConfiguration.getPrimaryKey().getKeyName());
-
-			allKeys.add(uk);
-		}
-
-		etlObject.loadUniqueKeyValues();
-
-		if (etlObject.hasUniqueKeys()) {
-			// We want to preserve the key name
-			allKeys.addAll(
-					UniqueKeyInfo.cloneAllWithKeyNameAndLoadValues(objectConfiguration.getUniqueKeys(), etlObject));
-		}
-
-		return allKeys;
-	}
-
-	public EtlDatabaseObject getRelatedEtlObject() {
-		return this.relatedEtlObject;
-	}
-
-	public EtlConfigurationTableConf getStageTableConfiguration() {
-		return getRelatedConfiguration();
-	}
-
-	/** @deprecated use {@link #getStageTableConfiguration()} instead. */
-	@Deprecated
-	public EtlConfigurationTableConf getRelatedEtlTableConf() {
-		return getStageTableConfiguration();
-	}
-
-	public EtlObjectConfiguration getRelatedEtlObjectConfiguration() {
-		return this.getRelatedEtlObject().getRelatedConfiguration();
-	}
-
-	private void generateUniqueKeyInfoRecord(EtlConfigurationTableConf tabConf) throws DBException {
-		List<UniqueKeyInfo> allKeys = new ArrayList<>();
-
-		EtlObjectConfiguration objectConfiguration = getRelatedEtlObjectConfiguration();
-		UniqueKeyInfo pk = objectConfiguration.getPrimaryKey();
-
-		if (pk != null) {
-			UniqueKeyInfo stagePk = new UniqueKeyInfo();
-			stagePk.copy(pk);
-			stagePk.setKeyName("pk");
-
-			allKeys.add(stagePk);
-		}
-
-		if (this.getRelatedEtlObject().hasUniqueKeys()) {
-			allKeys.addAll(objectConfiguration.getUniqueKeys());
-		}
-
-		for (UniqueKeyInfo uKey : UniqueKeyInfo.cloneAllWithKeyNameAndLoadValues(allKeys, this.getRelatedEtlObject())) {
-
-			for (Key key : uKey.getFields()) {
-
-				if (key.hasValue()) {
-					EtlStageAreaObject obj = new EtlStageAreaObject(this, relatedEtlObject, type, tabConf, null, null);
-
-					obj.setFieldValue("key_name", uKey.getKeyName());
-					obj.setFieldValue("column_name", key.getName());
-					obj.setFieldValue("key_value", key.getValue());
-
-					this.addKeyInfo(obj);
-				}
-			}
-
-		}
-	}
-
-	public void loadIdToChilds() {
-		if (this.getKeyInfo() == null)
-			return;
-
-		for (EtlDatabaseObject obj : this.getKeyInfo()) {
-			obj.setFieldValue("stage_record_id", this.getFieldValue("id"));
-		}
-	}
-
 	public static List<EtlDatabaseObject> collectAllKeyInfo(List<EtlStageAreaObject> stageInfo) {
 
 		if (utilities.listHasElement(stageInfo)) {
@@ -444,16 +468,8 @@ public class EtlStageAreaObject extends GenericDatabaseObject {
 			}
 
 			return collected;
-		} else
-			return new ArrayList<>();
-	}
-
-	private boolean hasParentKey() {
-
-		if (!this.getRelatedConfiguration().isSrcStageTable()) {
-			return getFieldValue("stage_record_id") != null;
 		} else {
-			return true;
+			return new ArrayList<>();
 		}
 	}
 
@@ -462,9 +478,5 @@ public class EtlStageAreaObject extends GenericDatabaseObject {
 		for (EtlStageAreaObject stageObject : stageAreaObjects) {
 			stageObject.loadIdToChilds();
 		}
-	}
-
-	public boolean hasNoError() {
-		return isLoadedSuccessifuly() || this.status.isNotLoaded();
 	}
 }

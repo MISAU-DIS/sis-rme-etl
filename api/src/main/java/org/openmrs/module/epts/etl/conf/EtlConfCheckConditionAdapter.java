@@ -22,10 +22,11 @@ public class EtlConfCheckConditionAdapter implements ConditionExpressionAdapter 
 	@Override
 	public AtomicCondition toAtomicCondition(String expression, String externalOperator, Set<String> externalValues) {
 
-		EtlConfCheckExpression parsed = parseExpression(expression);
+		EtlConfCheckExpression parsed = this.parseExpression(expression);
 
-		String confName = normalize(parsed.getConfName());
+		String confName = this.normalize(parsed.getConfName());
 		EtlConfCheckType operation = parsed.getOperation();
+		String expressionKey;
 
 		if (operation == EtlConfCheckType.EXISTS) {
 			return AtomicCondition.expression("ETL_CONF_CHECK:EXISTS:" + confName, "=", Collections.singleton("true"),
@@ -37,7 +38,7 @@ public class EtlConfCheckConditionAdapter implements ConditionExpressionAdapter 
 					expression);
 		}
 
-		String expressionKey = buildCanonicalKey(parsed);
+		expressionKey = this.buildCanonicalKey(parsed);
 
 		// Exemplo:
 		// ETL_CONF_CHECK(...COUNT_FIELDS) >= 10
@@ -56,10 +57,10 @@ public class EtlConfCheckConditionAdapter implements ConditionExpressionAdapter 
 		StringBuilder key = new StringBuilder();
 
 		key.append("ETL_CONF_CHECK:").append(expression.getOperation()).append(":")
-				.append(normalize(expression.getConfName()));
+				.append(this.normalize(expression.getConfName()));
 
 		if (expression.getField() != null) {
-			key.append(":").append(normalize(expression.getField()));
+			key.append(":").append(this.normalize(expression.getField()));
 		}
 
 		return key.toString();
@@ -68,16 +69,18 @@ public class EtlConfCheckConditionAdapter implements ConditionExpressionAdapter 
 	private EtlConfCheckExpression parseExpression(String expression) {
 
 		Matcher matcher = PATTERN.matcher(expression.trim());
+		Map<String, String> parameters;
+		EtlConfCheckExpression result;
 
 		if (!matcher.matches()) {
 			throw new IllegalArgumentException("Invalid ETL_CONF_CHECK expression: " + expression);
 		}
 
-		Map<String, String> parameters = parseExpressionParameters(matcher.group(1));
+		parameters = this.parseExpressionParameters(matcher.group(1));
 
-		EtlConfCheckExpression result = new EtlConfCheckExpression();
+		result = new EtlConfCheckExpression();
 
-		result.setConfName(firstNonNull(parameters.get("conf_name"), parameters.get("confName")));
+		result.setConfName(this.firstNonNull(parameters.get("conf_name"), parameters.get("confName")));
 
 		result.setOperation(EtlConfCheckType.valueOf(parameters.get("operation").trim().toUpperCase()));
 
@@ -98,14 +101,16 @@ public class EtlConfCheckConditionAdapter implements ConditionExpressionAdapter 
 				throw new IllegalArgumentException("Invalid expression parameter: " + parameter);
 			}
 
-			result.put(pair[0].trim(), normalize(pair[1]));
+			result.put(pair[0].trim(), this.normalize(pair[1]));
 		}
 
 		return result;
 	}
 
 	private String firstNonNull(String... values) {
+
 		for (String value : values) {
+
 			if (value != null) {
 				return value;
 			}

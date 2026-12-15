@@ -11,7 +11,8 @@ import org.junit.jupiter.api.io.TempDir;
 class DumpScriptConditionTest {
 	@Test
 	void shouldRecognizeOnlyRegularScriptFiles(@TempDir Path directory) throws Exception {
-		EtlConfiguration conf = configuration(directory);
+		EtlConfiguration conf = this.configuration(directory);
+
 		Files.createDirectory(directory.resolve("startup"));
 		Files.write(directory.resolve("filter.sql"), "voided = 0".getBytes(StandardCharsets.UTF_8));
 		assertFalse(conf.checkIfIsValidDumpScript(null));
@@ -29,7 +30,9 @@ class DumpScriptConditionTest {
 	void shouldLeaveOptionalEmptyConditionsUnchangedWithoutReadingDirectoryOrUsingJdbc(@TempDir Path directory)
 			throws Exception {
 		GenericTableConfiguration table = new GenericTableConfiguration("encounter");
-		table.setParentConf(configuration(directory));
+
+		table.setParentConf(this.configuration(directory));
+
 		for (String condition : new String[] { "", " \t " }) {
 			table.setExtraConditionForExtract(condition);
 			table.tryToLoadDumpScriptContentToFieldAndValidate("extraConditionForExtract", null, null);
@@ -39,7 +42,10 @@ class DumpScriptConditionTest {
 
 	private EtlConfiguration configuration(Path directory) {
 		return new EtlConfiguration() {
-			@Override public File getSqlScriptsDirectory() { return directory.toFile(); }
+			@Override
+			public File getSqlScriptsDirectory() {
+				return directory.toFile();
+			}
 		};
 	}
 }

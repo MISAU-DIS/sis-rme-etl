@@ -44,24 +44,8 @@ public class EtlTemplateConfiguration {
 
 	private EtlConfiguration relatedEtlConf;
 
-	public EtlConfiguration getRelatedEtlConf() {
-		return relatedEtlConf;
-	}
-
-	public void setRelatedEtlConf(EtlConfiguration relatedEtlConf) {
-		this.relatedEtlConf = relatedEtlConf;
-	}
-
-	public EtlTemplateInfo getExtendsTemplate() {
-		return extendsTemplate;
-	}
-
-	public void setExtendsTemplate(EtlTemplateInfo extendsTemplate) {
-		this.extendsTemplate = extendsTemplate;
-	}
-
 	public String getName() {
-		return name;
+		return this.name;
 	}
 
 	public void setName(String name) {
@@ -69,7 +53,7 @@ public class EtlTemplateConfiguration {
 	}
 
 	public Set<String> getParameters() {
-		return parameters;
+		return this.parameters;
 	}
 
 	public void setParameters(Set<String> parameters) {
@@ -77,11 +61,27 @@ public class EtlTemplateConfiguration {
 	}
 
 	public JsonNode getTemplate() {
-		return template;
+		return this.template;
 	}
 
 	public void setTemplate(JsonNode template) {
 		this.template = template;
+	}
+
+	public EtlTemplateInfo getExtendsTemplate() {
+		return this.extendsTemplate;
+	}
+
+	public void setExtendsTemplate(EtlTemplateInfo extendsTemplate) {
+		this.extendsTemplate = extendsTemplate;
+	}
+
+	public EtlConfiguration getRelatedEtlConf() {
+		return this.relatedEtlConf;
+	}
+
+	public void setRelatedEtlConf(EtlConfiguration relatedEtlConf) {
+		this.relatedEtlConf = relatedEtlConf;
 	}
 
 	public Boolean isExtension() {
@@ -95,8 +95,12 @@ public class EtlTemplateConfiguration {
 		Map<String, Object> inputParams = templateInfo.getParameters();
 
 		try {
-			validateAllowedParanms(templateInfo);
-			validateMissingParanms(templateInfo);
+			EtlDataConfiguration parentFromTemplate = null;
+			EtlTemplateInfo extendsTemplateInfo = null;
+			T etlDataConf;
+
+			this.validateAllowedParanms(templateInfo);
+			this.validateMissingParanms(templateInfo);
 
 			if (this.template == null && this.extendsTemplate == null) {
 				throw new EtlExceptionImpl("Missing template content on " + this.getTemplate());
@@ -104,9 +108,6 @@ public class EtlTemplateConfiguration {
 
 			json = EtlDataConfiguration.resolvePlaceholders(this.template != null ? this.template.toString() : "{}",
 					null, inputParams, true);
-
-			EtlDataConfiguration parentFromTemplate = null;
-			EtlTemplateInfo extendsTemplateInfo = null;
 
 			if (this.isExtension()) {
 				EtlTemplateConfiguration baseTemplate = EtlTemplateConfiguration.findTemplate(this.getRelatedEtlConf(),
@@ -119,13 +120,14 @@ public class EtlTemplateConfiguration {
 
 				templateInfo.setParentTemplate(extendsTemplateInfo);
 
-				baseTemplate.setRelatedEtlConf(getRelatedEtlConf());
+				baseTemplate.setRelatedEtlConf(this.getRelatedEtlConf());
 
 				parentFromTemplate = baseTemplate.parseToEtlDataConfiguration(clazz, extendsTemplateInfo);
 			}
 
-			T etlDataConf = new ObjectMapperProvider().getContext(clazz).readValue(json, clazz);
-			bindParameterContext(etlDataConf, inputParams, java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>()));
+			etlDataConf = new ObjectMapperProvider().getContext(clazz).readValue(json, clazz);
+			this.bindParameterContext(etlDataConf, inputParams,
+					java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>()));
 
 			if (parentFromTemplate != null) {
 				etlDataConf.copyFromTemplate(parentFromTemplate, this.getName(), extendsTemplateInfo);
@@ -140,28 +142,37 @@ public class EtlTemplateConfiguration {
 	}
 
 	private void bindParameterContext(Object node, Map<String, Object> parameters, Set<Object> visited) {
+
 		if (node == null || !visited.add(node)) {
 			return;
 		}
+
 		if (node instanceof Iterable<?>) {
+
 			for (Object child : (Iterable<?>) node) {
-				bindParameterContext(child, parameters, visited);
+				this.bindParameterContext(child, parameters, visited);
 			}
 			return;
 		}
+
 		if (!(node instanceof AbstractEtlDataConfiguration) || node instanceof EtlTemplateInfo) {
 			return;
 		}
 		((AbstractEtlDataConfiguration) node).setEffectiveTemplateParameters(parameters);
+
 		for (Class<?> type = node.getClass(); type != null && type != Object.class; type = type.getSuperclass()) {
+
 			for (java.lang.reflect.Field field : type.getDeclaredFields()) {
+
 				if (java.lang.reflect.Modifier.isStatic(field.getModifiers())
-						|| java.lang.reflect.Modifier.isTransient(field.getModifiers()) || field.getName().equals("template")) {
+						|| java.lang.reflect.Modifier.isTransient(field.getModifiers())
+						|| field.getName().equals("template")) {
 					continue;
 				}
+
 				try {
 					field.setAccessible(true);
-					bindParameterContext(field.get(node), parameters, visited);
+					this.bindParameterContext(field.get(node), parameters, visited);
 				} catch (IllegalAccessException exception) {
 					throw new EtlExceptionImpl("Cannot bind template parameter context", exception);
 				}
@@ -184,12 +195,13 @@ public class EtlTemplateConfiguration {
 		Map<String, Object> inputParams = templateInfo.getParameters();
 
 		Set<String> allowedParams = this.getParameters();
+		List<String> missingParams;
 
 		if (allowedParams == null) {
 			allowedParams = new HashSet<>();
 		}
 
-		List<String> missingParams = allowedParams.stream().filter(p -> !inputParams.containsKey(p))
+		missingParams = allowedParams.stream().filter(p -> !inputParams.containsKey(p))
 				.collect(java.util.stream.Collectors.toList());
 
 		if (!missingParams.isEmpty()) {
@@ -204,6 +216,7 @@ public class EtlTemplateConfiguration {
 
 	void validateAllowedParanms(EtlTemplateInfo templateInfo) {
 		Map<String, Object> inputParams = templateInfo.getParameters();
+		List<String> unknownParams;
 
 		if (inputParams == null) {
 			return;
@@ -212,7 +225,7 @@ public class EtlTemplateConfiguration {
 		Set<String> allowedSet = this.getParameters() != null ? new HashSet<>(this.getParameters())
 				: Collections.emptySet();
 
-		List<String> unknownParams = inputParams.keySet().stream().filter(key -> !allowedSet.contains(key))
+		unknownParams = inputParams.keySet().stream().filter(key -> !allowedSet.contains(key))
 				.collect(java.util.stream.Collectors.toList());
 
 		if (!unknownParams.isEmpty()) {
@@ -225,9 +238,19 @@ public class EtlTemplateConfiguration {
 		}
 	}
 
+	@Override
+	public String toString() {
+		return this.name + "("
+				+ (this.getParameters() != null && !this.getParameters().isEmpty() ? this.getParameters().toString()
+						: "")
+				+ ")";
+	}
+
 	public static EtlTemplateConfiguration findTemplate(EtlConfiguration relatedEtlConf, String templateName) {
 
 		String templatesFileLocation = relatedEtlConf.getTemplatesDir();
+		String cacheKey;
+		List<EtlTemplateConfiguration> templates;
 
 		if (templatesFileLocation == null || templatesFileLocation.isBlank()) {
 			throw new EtlExceptionImpl("Templates file path is not defined.");
@@ -237,9 +260,9 @@ public class EtlTemplateConfiguration {
 			throw new EtlExceptionImpl("Missing template name in one or more template invocation.");
 		}
 
-		String cacheKey = relatedEtlConf.getEtlConfDir() + "|" + templatesFileLocation;
+		cacheKey = relatedEtlConf.getEtlConfDir() + "|" + templatesFileLocation;
 
-		List<EtlTemplateConfiguration> templates = CACHE.computeIfAbsent(cacheKey, path -> {
+		templates = CACHE.computeIfAbsent(cacheKey, path -> {
 
 			try {
 				ObjectMapper mapper = new ObjectMapperProvider().getContext(EtlTemplateConfiguration.class);
@@ -293,14 +316,20 @@ public class EtlTemplateConfiguration {
 
 	private static List<File> resolveFiles(String confRootDir, String path) throws IOException {
 
+		boolean hasWildcard;
+		String parentPart;
+		String pattern = null;
+		Path inputPath;
+		Path rootPath = null;
+		Path resolvedPath;
+
 		if (path == null || path.isBlank()) {
 			throw new EtlExceptionImpl("The templates path was not specified!");
 		}
 
-		boolean hasWildcard = path.contains("*") || path.contains("?");
+		hasWildcard = path.contains("*") || path.contains("?");
 
-		String parentPart = path;
-		String pattern = null;
+		parentPart = path;
 
 		if (hasWildcard) {
 
@@ -314,10 +343,7 @@ public class EtlTemplateConfiguration {
 		/*
 		 * Resolve the directory or file without wildcard characters.
 		 */
-		Path inputPath = Paths.get(parentPart.isEmpty() ? "." : parentPart).normalize();
-
-		Path rootPath = null;
-		Path resolvedPath;
+		inputPath = Paths.get(parentPart.isEmpty() ? "." : parentPart).normalize();
 
 		/*
 		 * Use an absolute path or an existing relative path directly. Otherwise,
@@ -345,11 +371,13 @@ public class EtlTemplateConfiguration {
 		 */
 		if (hasWildcard) {
 
+			List<File> files;
+
 			if (!Files.isDirectory(resolvedPath)) {
 				throw new EtlExceptionImpl("Templates directory not found: " + resolvedPath);
 			}
 
-			List<File> files = new ArrayList<>();
+			files = new ArrayList<>();
 
 			try (DirectoryStream<Path> stream = Files.newDirectoryStream(resolvedPath, pattern)) {
 
@@ -373,12 +401,13 @@ public class EtlTemplateConfiguration {
 
 			File[] files = resolvedPath.toFile()
 					.listFiles((dir, name) -> name.toLowerCase(Locale.ROOT).endsWith(".json"));
+			List<File> result;
 
 			if (files == null) {
 				return new ArrayList<>();
 			}
 
-			List<File> result = new ArrayList<>(Arrays.asList(files));
+			result = new ArrayList<>(Arrays.asList(files));
 
 			result.sort(Comparator.comparing(File::getName));
 
@@ -400,13 +429,5 @@ public class EtlTemplateConfiguration {
 		if (!resolvedPath.startsWith(rootPath)) {
 			throw new EtlExceptionImpl("Invalid templates path outside configuration root: " + path);
 		}
-	}
-
-	@Override
-	public String toString() {
-		return name + "("
-				+ (this.getParameters() != null && !this.getParameters().isEmpty() ? this.getParameters().toString()
-						: "")
-				+ ")";
 	}
 }

@@ -25,28 +25,29 @@ public class DatabasePreparationProcessor
 
 	private boolean done;
 
-	/** JDBC datasource representing the current item on the ETL database. */
-	public JdbcTablePrimaryDataSourceConfiguration getEtlDatabaseDataSource() {
-		return getEtlItemConfiguration().getEtlDatabaseDataSource();
-	}
-
 	public DatabasePreparationProcessor(Engine<DatabasePreparationRecord> monitr, IntervalExtremeRecord limits,
 			boolean runningInConcurrency) {
 
 		super(monitr, limits, runningInConcurrency);
 	}
 
+	/** JDBC datasource representing the current item on the ETL database. */
+	public JdbcTablePrimaryDataSourceConfiguration getEtlDatabaseDataSource() {
+		return super.getEtlItemConfiguration().getEtlDatabaseDataSource();
+	}
+
 	@Override
 	public void transformAndLoad(List<DatabasePreparationRecord> records, Connection srcConn, Connection dstConn)
 			throws DBException {
 
-		getEtlItemConfiguration().ensureEtlStageTableExists(new EtlCounter(), getRelatedEtlOperationConfig(), srcConn);
+		super.getEtlItemConfiguration().ensureEtlStageTableExists(new EtlCounter(),
+				super.getRelatedEtlOperationConfig(), srcConn);
 
 		this.done = true;
 	}
 
 	public boolean done() {
-		return done;
+		return this.done;
 	}
 
 	@Override

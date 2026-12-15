@@ -25,23 +25,33 @@ public final class EclipseJavaSourceFormatter {
 	}
 
 	public static String format(String source, File profileFile) throws IOException {
-		if (profileFile == null)
+		Map<String, String> options;
+		CodeFormatter formatter;
+		TextEdit edit;
+		Document document;
+
+		if (profileFile == null) {
 			return source;
+		}
+
 		if (!profileFile.isFile()) {
 			throw new IOException("Eclipse Java formatter configuration file does not exist: " + profileFile);
 		}
 
-		Map<String, String> options = loadOptions(profileFile);
+		options = loadOptions(profileFile);
 		options.put("org.eclipse.jdt.core.compiler.source", "11");
 		options.put("org.eclipse.jdt.core.compiler.compliance", "11");
 		options.put("org.eclipse.jdt.core.compiler.codegen.targetPlatform", "11");
 
-		CodeFormatter formatter = new DefaultCodeFormatter(options);
-		TextEdit edit = formatter.format(CodeFormatter.K_COMPILATION_UNIT, source, 0, source.length(), 0, null);
-		if (edit == null)
-			throw new IOException("Eclipse JDT could not format the generated Java source");
+		formatter = new DefaultCodeFormatter(options);
+		edit = formatter.format(CodeFormatter.K_COMPILATION_UNIT, source, 0, source.length(), 0, null);
 
-		Document document = new Document(source);
+		if (edit == null) {
+			throw new IOException("Eclipse JDT could not format the generated Java source");
+		}
+
+		document = new Document(source);
+
 		try {
 			edit.apply(document);
 			return document.get();
@@ -51,22 +61,29 @@ public final class EclipseJavaSourceFormatter {
 	}
 
 	private static Map<String, String> loadOptions(File profileFile) throws IOException {
+
 		try {
 			DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+			NodeList settings;
+			Map<String, String> options;
+
 			factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
 			factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
 			factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
 			factory.setXIncludeAware(false);
 			factory.setExpandEntityReferences(false);
 
-			NodeList settings = factory.newDocumentBuilder().parse(profileFile).getElementsByTagName("setting");
+			settings = factory.newDocumentBuilder().parse(profileFile).getElementsByTagName("setting");
+
 			if (settings.getLength() == 0) {
 				throw new IOException("No Eclipse formatter settings were found in " + profileFile);
 			}
 
-			Map<String, String> options = new HashMap<>();
+			options = new HashMap<>();
+
 			for (int index = 0; index < settings.getLength(); index++) {
 				Element setting = (Element) settings.item(index);
+
 				options.put(setting.getAttribute("id"), setting.getAttribute("value"));
 			}
 			return options;

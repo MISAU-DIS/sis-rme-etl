@@ -54,22 +54,27 @@ public class DateAndTimeUtilities {
 	 * @return
 	 */
 	public static int convertStringMonthToInt(String month, String language) {
-		month = month.toUpperCase();
 		int pos = -1;
+
+		month = month.toUpperCase();
 
 		if (language.equalsIgnoreCase(LANGUAGE_PT)) {
 			String[] months = { "JANEIRO", "FEVEREIRO", "MARCO", "ABRIL", "MAIO", "JUNHO", "JULHO", "AGOSTO",
 					"SETEMBRO", "OUTUBRO", "NOVEMBRO", "DEZEMBRO" };
+
 			pos = FuncoesGenericas.getPosOnArray(months, month);
 		} else if (language.equals(LANGUAGE_EN)) {
 			String[] months = { "JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST", "SEPTEMBER",
 					"OCTOBER", "NOVEMBER", "DECEMBER" };
-			pos = FuncoesGenericas.getPosOnArray(months, month);
-		} else
-			throw new ForbiddenOperationException("Languague not supported");
 
-		if (pos < 0)
+			pos = FuncoesGenericas.getPosOnArray(months, month);
+		} else {
+			throw new ForbiddenOperationException("Languague not supported");
+		}
+
+		if (pos < 0) {
 			throw new ForbiddenOperationException("Mes invalido [" + month + "]");
+		}
 
 		return pos + 1;
 	}
@@ -80,10 +85,11 @@ public class DateAndTimeUtilities {
 	 * @return
 	 */
 	public static String convertMonthToDesignation(int month, String language) {
-		if (month < 1 || month > 12)
-			throw new ForbiddenOperationException("Mes invalido [" + month + "]");
-
 		String[] months = null;
+
+		if (month < 1 || month > 12) {
+			throw new ForbiddenOperationException("Mes invalido [" + month + "]");
+		}
 
 		if (language.equalsIgnoreCase(LANGUAGE_PT)) {
 			String[] months_pt = { "JANEIRO", "FEVEREIRO", "MARCO", "ABRIL", "MAIO", "JUNHO", "JULHO", "AGOSTO",
@@ -95,8 +101,9 @@ public class DateAndTimeUtilities {
 					"SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER" };
 
 			months = months_en;
-		} else
+		} else {
 			throw new ForbiddenOperationException("Languague not supported");
+		}
 
 		return months[month - 1];
 	}
@@ -118,6 +125,7 @@ public class DateAndTimeUtilities {
 		 */
 		if (Integer.parseInt(dia) > 31) {
 			String anoAux = ano;
+
 			ano = dia;
 			dia = anoAux;
 		}
@@ -152,6 +160,7 @@ public class DateAndTimeUtilities {
 		 */
 		if (Integer.parseInt(dia) > 31) {
 			String anoAux = ano;
+
 			ano = dia;
 			dia = anoAux;
 		}
@@ -171,12 +180,14 @@ public class DateAndTimeUtilities {
 		String dia = "", mes = "", ano = "";
 
 		partes = date.split("/");
+
 		if (partes.length > 1) {
 			dia = partes[0];
 			mes = partes[1];
 			ano = partes[2];
 		} else {
 			partes = date.split("-");
+
 			if (partes.length > 1) {
 				dia = partes[0];
 				mes = partes[1];
@@ -192,6 +203,7 @@ public class DateAndTimeUtilities {
 		 */
 		if (Integer.parseInt(dia) > 31) {
 			String anoAux = ano;
+
 			ano = dia;
 			dia = anoAux;
 		}
@@ -222,10 +234,13 @@ public class DateAndTimeUtilities {
 
 		long d1 = parseDateToLong(data1), d2 = parseDateToLong(data2);
 
-		if (d1 == d2)
+		if (d1 == d2) {
 			return 0;
-		if (d1 > d2)
+		}
+
+		if (d1 > d2) {
 			return 1;
+		}
 
 		return -1;
 
@@ -249,10 +264,13 @@ public class DateAndTimeUtilities {
 
 		long d1 = parseDateToLong(data1), d2 = parseDateToLong(data2);
 
-		if (d1 == d2)
+		if (d1 == d2) {
 			return 0;
-		if (d1 > d2)
+		}
+
+		if (d1 > d2) {
 			return 1;
+		}
 
 		return -1;
 
@@ -274,20 +292,22 @@ public class DateAndTimeUtilities {
 	 */
 
 	public static String formatToDDMMYYYY(String date) throws IllegalArgumentException {
-		if (date == null)
-			return null;
-
 		String[] partes = null;
-
 		String dia = "", mes = "", ano = "";
 
+		if (date == null) {
+			return null;
+		}
+
 		partes = date.split("/");
+
 		if (partes.length > 1) {
 			dia = partes[0];
 			mes = partes[1];
 			ano = partes[2];
 		} else {
 			partes = date.split("-");
+
 			if (partes.length > 1) {
 				dia = partes[0];
 				mes = partes[1];
@@ -303,6 +323,7 @@ public class DateAndTimeUtilities {
 		 */
 		if (Integer.parseInt(dia) > 31) {
 			String anoAux = ano;
+
 			ano = dia;
 			dia = anoAux;
 		}
@@ -332,20 +353,22 @@ public class DateAndTimeUtilities {
 	 */
 
 	public static String formatToYYYYMMDD(String date) throws IllegalArgumentException {
-		if (date == null)
-			return null;
-
 		String[] partes = null;
-
 		String dia = "", mes = "", ano = "";
 
+		if (date == null) {
+			return null;
+		}
+
 		partes = date.split("/");
+
 		if (partes.length > 1) {
 			dia = partes[0];
 			mes = partes[1];
 			ano = partes[2];
 		} else {
 			partes = date.split("-");
+
 			if (partes.length > 1) {
 				dia = partes[0];
 				mes = partes[1];
@@ -361,6 +384,7 @@ public class DateAndTimeUtilities {
 		 */
 		if (Integer.parseInt(dia) > 31) {
 			String anoAux = ano;
+
 			ano = dia;
 			dia = anoAux;
 		}
@@ -389,13 +413,16 @@ public class DateAndTimeUtilities {
 	 */
 
 	public static String formatToDDMMYYYY(Date date) {
-		if (date == null)
+
+		if (date == null) {
 			return null;
+		}
 
 		return formatToDDMMYYYY(date, "-");
 	}
 
 	public static String formatToDDMMYYYY(Date date, String separator) {
+
 		if (date == null) {
 			return "";
 		}
@@ -404,6 +431,7 @@ public class DateAndTimeUtilities {
 	}
 
 	public static String formatToDDMM(Date date) {
+
 		if (date == null) {
 			return "";
 		}
@@ -411,6 +439,7 @@ public class DateAndTimeUtilities {
 	}
 
 	public static String formatToMMYYYY(Date date) {
+
 		if (date == null) {
 			return "";
 		}
@@ -418,6 +447,7 @@ public class DateAndTimeUtilities {
 	}
 
 	public static String formatToMMYYYY(Date date, String separator) {
+
 		if (date == null) {
 			return "";
 		}
@@ -425,6 +455,7 @@ public class DateAndTimeUtilities {
 	}
 
 	public static String formatToDDMM(Date date, String separator) {
+
 		if (date == null) {
 			return "";
 		}
@@ -474,14 +505,17 @@ public class DateAndTimeUtilities {
 
 	public static String formatAsPartOfFileName(Date date) {
 
+		String strDate;
+		String strTime;
+
 		// DD-Mon-YY HH:MI:SS
 		if (date == null) {
 			return "";
 		}
 
-		String strDate = getYear(date) + "_" + FuncoesGenericas.garantirXCaracterOnNumber(getMonth(date), 2) + "_"
+		strDate = getYear(date) + "_" + FuncoesGenericas.garantirXCaracterOnNumber(getMonth(date), 2) + "_"
 				+ FuncoesGenericas.garantirXCaracterOnNumber(getDayOfMonth(date), 2);
-		String strTime = FuncoesGenericas.garantirXCaracterOnNumber(getHours(date), 2) + "_"
+		strTime = FuncoesGenericas.garantirXCaracterOnNumber(getHours(date), 2) + "_"
 				+ FuncoesGenericas.garantirXCaracterOnNumber(getMinutes(date), 2) + "_"
 				+ FuncoesGenericas.garantirXCaracterOnNumber(getSeconds(date), 2);
 
@@ -515,6 +549,7 @@ public class DateAndTimeUtilities {
 	 */
 
 	public static String formatToTime(Date date) {
+
 		if (date == null) {
 			return "";
 		}
@@ -529,6 +564,7 @@ public class DateAndTimeUtilities {
 	 */
 
 	public static String formatToHHMISS(Date date) {
+
 		if (date == null) {
 			return "";
 		}
@@ -545,8 +581,10 @@ public class DateAndTimeUtilities {
 	 */
 
 	public static String formatToYYYYMMDD(Date date) {
-		if (date == null)
+
+		if (date == null) {
 			return null;
+		}
 
 		return getYear(date) + "-" + FuncoesGenericas.garantirXCaracterOnNumber(getMonth(date), 2) + "-"
 				+ FuncoesGenericas.garantirXCaracterOnNumber(getDayOfMonth(date), 2);
@@ -563,38 +601,50 @@ public class DateAndTimeUtilities {
 	 */
 	public static String getLongMonth(Date date, String lang) {
 
-		if (!lang.equalsIgnoreCase(LANGUAGE_PT) && lang.equalsIgnoreCase(LANGUAGE_EN))
+		if (!lang.equalsIgnoreCase(LANGUAGE_PT) && lang.equalsIgnoreCase(LANGUAGE_EN)) {
 			throw new RuntimeException("Language '" + lang + "' not supported");
+		}
 
 		switch (getMonth(date)) {
 		case 1:
 			return (lang.equalsIgnoreCase(LANGUAGE_PT) ? "Janeiro"
 					: (lang.equalsIgnoreCase(LANGUAGE_EN) ? "January" : ""));
+
 		case 2:
 			return (lang.equalsIgnoreCase(LANGUAGE_PT) ? "Fevereiro"
 					: (lang.equalsIgnoreCase(LANGUAGE_EN) ? "February" : ""));
+
 		case 3:
 			return (lang.equalsIgnoreCase(LANGUAGE_PT) ? "Março" : (lang.equalsIgnoreCase(LANGUAGE_EN) ? "March" : ""));
+
 		case 4:
 			return (lang.equalsIgnoreCase(LANGUAGE_PT) ? "Abril" : (lang.equalsIgnoreCase(LANGUAGE_EN) ? "April" : ""));
+
 		case 5:
 			return (lang.equalsIgnoreCase(LANGUAGE_PT) ? "Maio" : (lang.equalsIgnoreCase(LANGUAGE_EN) ? "May" : ""));
+
 		case 6:
 			return (lang.equalsIgnoreCase(LANGUAGE_PT) ? "Junho" : (lang.equalsIgnoreCase(LANGUAGE_EN) ? "June" : ""));
+
 		case 7:
 			return (lang.equalsIgnoreCase(LANGUAGE_PT) ? "Julho" : (lang.equalsIgnoreCase(LANGUAGE_EN) ? "July" : ""));
+
 		case 8:
 			return (lang.equalsIgnoreCase(LANGUAGE_PT) ? "Agosto"
 					: (lang.equalsIgnoreCase(LANGUAGE_EN) ? "August" : ""));
+
 		case 9:
 			return (lang.equalsIgnoreCase(LANGUAGE_PT) ? "Setembro"
 					: (lang.equalsIgnoreCase(LANGUAGE_EN) ? "September" : ""));
+
 		case 10:
 			return (lang.equalsIgnoreCase(LANGUAGE_PT) ? "Outubro"
 					: (lang.equalsIgnoreCase(LANGUAGE_EN) ? "October" : ""));
+
 		case 11:
 			return (lang.equalsIgnoreCase(LANGUAGE_PT) ? "Novembro"
 					: (lang.equalsIgnoreCase(LANGUAGE_EN) ? "November" : ""));
+
 		case 12:
 			return (lang.equalsIgnoreCase(LANGUAGE_PT) ? "Dezembro"
 					: (lang.equalsIgnoreCase(LANGUAGE_EN) ? "December" : ""));
@@ -609,6 +659,7 @@ public class DateAndTimeUtilities {
 
 	public static int getDayOfMonth(Date date) {
 		Calendar d = Calendar.getInstance();
+
 		d.setTime(date);
 
 		return d.get(Calendar.DAY_OF_MONTH);
@@ -616,6 +667,7 @@ public class DateAndTimeUtilities {
 
 	public static int getDayOfWeek(Date date) {
 		Calendar d = Calendar.getInstance();
+
 		d.setTime(date);
 
 		return d.get(Calendar.DAY_OF_WEEK);
@@ -623,6 +675,7 @@ public class DateAndTimeUtilities {
 
 	public static int getMonth(Date date) {
 		Calendar d = Calendar.getInstance();
+
 		d.setTime(date);
 
 		return d.get(Calendar.MONTH) + 1;
@@ -630,6 +683,7 @@ public class DateAndTimeUtilities {
 
 	public static int getYear(Date date) {
 		Calendar d = Calendar.getInstance();
+
 		d.setTime(date);
 
 		return d.get(Calendar.YEAR);
@@ -637,6 +691,7 @@ public class DateAndTimeUtilities {
 
 	public static int getHours(Date date) {
 		Calendar d = Calendar.getInstance();
+
 		d.setTime(date);
 
 		return d.get(Calendar.HOUR_OF_DAY);
@@ -644,6 +699,7 @@ public class DateAndTimeUtilities {
 
 	public static int getMinutes(Date date) {
 		Calendar d = Calendar.getInstance();
+
 		d.setTime(date);
 
 		return d.get(Calendar.MINUTE);
@@ -651,6 +707,7 @@ public class DateAndTimeUtilities {
 
 	public static int getSeconds(Date date) {
 		Calendar d = Calendar.getInstance();
+
 		d.setTime(date);
 
 		return d.get(Calendar.SECOND);
@@ -663,8 +720,10 @@ public class DateAndTimeUtilities {
 	 * @return
 	 */
 	public static String parseDateToString(Date date) {
-		if (date == null)
+
+		if (date == null) {
 			return null;
+		}
 
 		return getYear(date) + "-" + FuncoesGenericas.garantirXCaracterOnNumber(getMonth(date), 2) + "-"
 				+ FuncoesGenericas.garantirXCaracterOnNumber(getDayOfMonth(date), 2);
@@ -749,6 +808,7 @@ public class DateAndTimeUtilities {
 	 *                   MM para mês
 	 */
 	public static Date createDate(String stringDate, String dateFormat) {
+
 		try {
 			SimpleDateFormat sDate = new SimpleDateFormat(dateFormat);
 			Date date = sDate.parse(stringDate);
@@ -774,27 +834,31 @@ public class DateAndTimeUtilities {
 
 	public static String determineDateFormat(String stringDate) {
 
+		// 🔹 1. Separar data e hora
+		String datePart;
+		String timePart = null;
+		// 🔹 2. Detectar separador
+		char separator = '-';
+		String[] dateElements;
+		int firstElement;
+		String dateFormat;
+
 		if (stringDate == null || stringDate.isBlank()) {
 			throw new ForbiddenOperationException("Data invalida");
 		}
 
 		stringDate = stringDate.trim();
 
-		// 🔹 1. Separar data e hora
-		String datePart;
-		String timePart = null;
-
 		if (stringDate.contains(" ")) {
 			String[] parts = stringDate.split("\\s+", 2);
+
 			datePart = parts[0];
 			timePart = parts[1];
 		} else {
 			datePart = stringDate;
 		}
 
-		// 🔹 2. Detectar separador
-		char separator = '-';
-		String[] dateElements = datePart.split("-");
+		dateElements = datePart.split("-");
 
 		if (dateElements.length != 3) {
 			dateElements = datePart.split("/");
@@ -806,9 +870,7 @@ public class DateAndTimeUtilities {
 		}
 
 		// 🔹 3. Detectar formato da data
-		int firstElement = Integer.parseInt(dateElements[0]);
-
-		String dateFormat;
+		firstElement = Integer.parseInt(dateElements[0]);
 
 		if (firstElement > 31) {
 			dateFormat = "yyyy" + separator + "MM" + separator + "dd";
@@ -895,8 +957,9 @@ public class DateAndTimeUtilities {
 		calendar.set(Calendar.MINUTE, Integer.parseInt(timeElements[1]));
 		calendar.set(Calendar.HOUR_OF_DAY, Integer.parseInt(timeElements[0]));
 
-		if (timeElements.length > 2)
+		if (timeElements.length > 2) {
 			calendar.set(Calendar.SECOND, Integer.parseInt(timeElements[2]));
+		}
 
 		return calendar.getTime();
 	}
@@ -915,18 +978,27 @@ public class DateAndTimeUtilities {
 	 *         java.util.Date
 	 */
 	public static Date createDate(long longDate) throws RuntimeException {
-		if (("" + longDate).length() != 12)
+		String data;
+		int year;
+		int month;
+		int date;
+		int hourOfDay;
+		int minute;
+		Calendar calendar;
+
+		if (("" + longDate).length() != 12) {
 			throw new RuntimeException("Parametro inválido");
+		}
 
-		String data = "" + longDate;
+		data = "" + longDate;
 
-		int year = Integer.parseInt(data.substring(0, 4));
-		int month = Integer.parseInt(data.substring(4, 6)) - 1;
-		int date = Integer.parseInt(data.substring(6, 8));
-		int hourOfDay = Integer.parseInt(data.substring(8, 10));
-		int minute = Integer.parseInt(data.substring(10, 12));
+		year = Integer.parseInt(data.substring(0, 4));
+		month = Integer.parseInt(data.substring(4, 6)) - 1;
+		date = Integer.parseInt(data.substring(6, 8));
+		hourOfDay = Integer.parseInt(data.substring(8, 10));
+		minute = Integer.parseInt(data.substring(10, 12));
 
-		Calendar calendar = Calendar.getInstance();
+		calendar = Calendar.getInstance();
 
 		calendar.set(year, month, date, hourOfDay, minute);
 
@@ -1003,12 +1075,16 @@ public class DateAndTimeUtilities {
 	 *         ou se for igual a uma destas datas;
 	 */
 	public static boolean isBetween(Date dataObservacao, Date dataInicio, Date dataFim) {
-		if (dateDiff(dataFim, dataInicio) < 0)
+		double diffExtremoEsquerdo;
+		double diffExtremoDireito;
+
+		if (dateDiff(dataFim, dataInicio) < 0) {
 			return false;
+		}
 
-		double diffExtremoEsquerdo = dateDiff(dataObservacao, dataInicio);
+		diffExtremoEsquerdo = dateDiff(dataObservacao, dataInicio);
 
-		double diffExtremoDireito = dateDiff(dataObservacao, dataFim);
+		diffExtremoDireito = dateDiff(dataObservacao, dataFim);
 
 		return diffExtremoEsquerdo * diffExtremoDireito <= 0;
 	}
@@ -1038,39 +1114,52 @@ public class DateAndTimeUtilities {
 	public static double dateDiff(Date dataMaior, Date dataMenor, String dateFormat) {
 
 		double differenceMilliSeconds = dataMaior.getTime() - dataMenor.getTime();
+		double diferenceSeconds;
+		double diferenceMinutes;
+		double diferenceHours;
+		double diferenceDays;
+		double diferenceMonts;
+		double diferenceYears;
 
-		if (dateFormat.equals(DateAndTimeUtilities.MILLISECOND_FORMAT))
+		if (dateFormat.equals(DateAndTimeUtilities.MILLISECOND_FORMAT)) {
 			return differenceMilliSeconds;
+		}
 
-		double diferenceSeconds = differenceMilliSeconds / 1000;
+		diferenceSeconds = differenceMilliSeconds / 1000;
 
-		if (dateFormat.equals(DateAndTimeUtilities.SECOND_FORMAT))
+		if (dateFormat.equals(DateAndTimeUtilities.SECOND_FORMAT)) {
 			return diferenceSeconds;
+		}
 
-		double diferenceMinutes = diferenceSeconds / 60;
+		diferenceMinutes = diferenceSeconds / 60;
 
-		if (dateFormat.equals(DateAndTimeUtilities.MINUTE_FORMAT))
+		if (dateFormat.equals(DateAndTimeUtilities.MINUTE_FORMAT)) {
 			return diferenceMinutes;
+		}
 
-		double diferenceHours = diferenceMinutes / 60;
+		diferenceHours = diferenceMinutes / 60;
 
-		if (dateFormat.equals(DateAndTimeUtilities.HOUR_FORMAT))
+		if (dateFormat.equals(DateAndTimeUtilities.HOUR_FORMAT)) {
 			return diferenceHours;
+		}
 
-		double diferenceDays = diferenceHours / 24;
+		diferenceDays = diferenceHours / 24;
 
-		if (dateFormat.equals(DateAndTimeUtilities.DAY_FORMAT))
+		if (dateFormat.equals(DateAndTimeUtilities.DAY_FORMAT)) {
 			return diferenceDays;
+		}
 
-		double diferenceMonts = diferenceDays / 30;
+		diferenceMonts = diferenceDays / 30;
 
-		if (dateFormat.equals(DateAndTimeUtilities.MONTH_FORMAT))
+		if (dateFormat.equals(DateAndTimeUtilities.MONTH_FORMAT)) {
 			return diferenceMonts;
+		}
 
-		double diferenceYears = diferenceMonts / 12;
+		diferenceYears = diferenceMonts / 12;
 
-		if (dateFormat.equals(DateAndTimeUtilities.YEAR_FORMAT))
+		if (dateFormat.equals(DateAndTimeUtilities.YEAR_FORMAT)) {
 			return diferenceYears;
+		}
 
 		throw new ForbiddenOperationException("UNKOWN DATE FORMAT [" + dateFormat + "]");
 	}
@@ -1087,8 +1176,10 @@ public class DateAndTimeUtilities {
 		int qtdPaassedDays = 0;
 
 		for (int i = 0; i < dates.size(); i++) {
-			if (!existOnList(dates.get(i), excludedDates))
+
+			if (!existOnList(dates.get(i), excludedDates)) {
 				qtdPaassedDays++;
+			}
 		}
 
 		/*
@@ -1346,29 +1437,41 @@ public class DateAndTimeUtilities {
 	}
 
 	public static int getDiasDoMes(int mes, int ano) {
+
 		switch (mes) {
 		case 1:
 			return 31;
+
 		case 2:
 			return isBissextoAno(ano) ? 29 : 28;
+
 		case 3:
 			return 31;
+
 		case 4:
 			return 30;
+
 		case 5:
 			return 31;
+
 		case 6:
 			return 30;
+
 		case 7:
 			return 31;
+
 		case 8:
 			return 31;
+
 		case 9:
 			return 30;
+
 		case 10:
 			return 31;
+
 		case 11:
 			return 30;
+
 		case 12:
 			return 31;
 
@@ -1378,11 +1481,14 @@ public class DateAndTimeUtilities {
 	}
 
 	public static boolean isBissextoAno(int ano) {
-		if (ano % 400 == 0)
-			return true;
 
-		if (ano % 4 == 0 && ano % 100 != 0)
+		if (ano % 400 == 0) {
 			return true;
+		}
+
+		if (ano % 4 == 0 && ano % 100 != 0) {
+			return true;
+		}
 
 		return false;
 	}
@@ -1446,7 +1552,9 @@ public class DateAndTimeUtilities {
 	}
 
 	static public Date getCurrentSystemDate(Connection conn) {
+
 		try {
+
 			if (DBUtilities.determineDataBaseFromConnection(conn).equals(DBUtilities.MYSQL_DATABASE)) {
 				return tryToGetMySQLDate(conn);
 			}
@@ -1500,6 +1608,7 @@ public class DateAndTimeUtilities {
 		} catch (SQLException e) {
 
 		} finally {
+
 			try {
 				st.close();
 				logs.add("Closed st");
@@ -1548,6 +1657,7 @@ public class DateAndTimeUtilities {
 			// e.printStackTrace();
 
 		} finally {
+
 			try {
 				st.close();
 				logs.add("Closed st");
@@ -1596,6 +1706,7 @@ public class DateAndTimeUtilities {
 		} catch (Exception e) {
 
 		} finally {
+
 			try {
 				st.close();
 				logs.add("closed st");
@@ -1625,8 +1736,9 @@ public class DateAndTimeUtilities {
 	public static Date getNextBusinessDate(Date currDate, int qtdWorkDays) throws ForbiddenOperationException {
 		currDate = addDaysDate(currDate, 1);
 
-		if (isWeekend(currDate, qtdWorkDays))
+		if (isWeekend(currDate, qtdWorkDays)) {
 			return getNextBusinessDate(currDate, qtdWorkDays);
+		}
 
 		return currDate;
 	}
@@ -1639,6 +1751,7 @@ public class DateAndTimeUtilities {
 				"25-12" };
 
 		if (countryCode.equalsIgnoreCase("MZ")) {
+
 			for (int i = startYear; i <= lastYear; i++) {
 
 				for (String holiday : holidaysDates) {
@@ -1675,8 +1788,9 @@ public class DateAndTimeUtilities {
 			throws ForbiddenOperationException {
 		currDate = addDaysDate(currDate, 1);
 
-		if (isWeekend(currDate, qtdWorkDays) || existOnList(currDate, holidays))
+		if (isWeekend(currDate, qtdWorkDays) || existOnList(currDate, holidays)) {
 			return getNextBusinessDate(currDate, qtdWorkDays, holidays);
+		}
 
 		return currDate;
 	}
@@ -1689,8 +1803,10 @@ public class DateAndTimeUtilities {
 	 * @return
 	 */
 	public static Date getNextMonday(Date today) {
-		if (getDayOfWeek(today) == Calendar.MONDAY)
+
+		if (getDayOfWeek(today) == Calendar.MONDAY) {
 			return today;
+		}
 
 		return getNextMonday(addDaysDate(today, 1));
 	}
@@ -1701,6 +1817,7 @@ public class DateAndTimeUtilities {
 		List<Date> weekends = new ArrayList<Date>();
 
 		for (int i = 0; i < listDaysBetween.size(); i++) {
+
 			if (isWeekend(listDaysBetween.get(i), qtdWorkDays)) {
 				weekends.add(listDaysBetween.get(i));
 			}
@@ -1720,23 +1837,28 @@ public class DateAndTimeUtilities {
 	 */
 
 	public static Date getNextBusinessDate(Date currDate, List<Date> holidays) {
-		currDate = addDaysDate(currDate, 1);
-
 		int qtdWorkDays = 5;
 
-		if (isWeekend(currDate, qtdWorkDays) || existOnList(currDate, holidays))
+		currDate = addDaysDate(currDate, 1);
+
+		if (isWeekend(currDate, qtdWorkDays) || existOnList(currDate, holidays)) {
 			return getNextBusinessDate(currDate, holidays);
+		}
 
 		return currDate;
 	}
 
 	private static boolean existOnList(Date date, List<Date> dayList) {
-		if (!FuncoesGenericas.arrayHasElement(dayList))
+
+		if (!FuncoesGenericas.arrayHasElement(dayList)) {
 			return false;
+		}
 
 		for (Date d : dayList) {
-			if (compareTo(formatToDDMMYYYY(date), formatToDDMMYYYY(d)) == 0)
+
+			if (compareTo(formatToDDMMYYYY(date), formatToDDMMYYYY(d)) == 0) {
 				return true;
+			}
 		}
 
 		return false;
@@ -1752,12 +1874,13 @@ public class DateAndTimeUtilities {
 	 */
 
 	public static Date getNextBusinessDate(Date currDate) {
-		currDate = addDaysDate(currDate, 1);
-
 		int qtdWorkDays = 5;
 
-		if (isWeekend(currDate, qtdWorkDays))
+		currDate = addDaysDate(currDate, 1);
+
+		if (isWeekend(currDate, qtdWorkDays)) {
 			return getNextBusinessDate(currDate, qtdWorkDays);
+		}
 
 		return currDate;
 	}
@@ -1769,6 +1892,7 @@ public class DateAndTimeUtilities {
 					// UTEIS
 			return getDayOfWeek(date) == Calendar.SUNDAY || getDayOfWeek(date) == Calendar.SATURDAY;
 		}
+
 		case 6: {// Se a semana de trabalho tiver 6 dias entao DOMINGO NAO EH DIA UTIL
 			return getDayOfWeek(date) == Calendar.SUNDAY;
 		}
@@ -1786,9 +1910,11 @@ public class DateAndTimeUtilities {
 		List<Date> listOfDates = new ArrayList<Date>();
 
 		try {
+			String sql;
+
 			st = conn.createStatement();
 
-			String sql = " SELECT " + field + " FROM " + table + " WHERE 1 = 1 "
+			sql = " SELECT " + field + " FROM " + table + " WHERE 1 = 1 "
 					+ (FuncoesGenericas.stringHasValue(condition) ? " AND " + condition : "");
 
 			rs = st.executeQuery(sql);
@@ -1799,6 +1925,7 @@ public class DateAndTimeUtilities {
 		} catch (SQLException e) {
 
 		} finally {
+
 			try {
 				st.close();
 				rs.close();

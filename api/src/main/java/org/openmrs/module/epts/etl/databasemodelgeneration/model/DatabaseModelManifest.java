@@ -28,12 +28,17 @@ public final class DatabaseModelManifest {
 		this(CURRENT_FORMAT_VERSION, entries);
 	}
 
-	public int getFormatVersion() { return formatVersion; }
-	public List<Entry> getEntries() { return entries; }
+	public int getFormatVersion() {
+		return this.formatVersion;
+	}
+
+	public List<Entry> getEntries() {
+		return this.entries;
+	}
 
 	@Override
 	public String toString() {
-		return "DatabaseModelManifest{formatVersion=" + formatVersion + ", entries=" + entries + "}";
+		return "DatabaseModelManifest{formatVersion=" + this.formatVersion + ", entries=" + this.entries + "}";
 	}
 
 	public static final class Entry {
@@ -54,27 +59,44 @@ public final class DatabaseModelManifest {
 			this(metadataKey, generatedClassName, null);
 		}
 
-		public String getMetadataKey() { return metadataKey; }
-		public String getGeneratedClassName() { return generatedClassName; }
-		public String getMetadataFingerprint() { return metadataFingerprint; }
+		public String getMetadataKey() {
+			return this.metadataKey;
+		}
 
-		@Override
-		public boolean equals(Object object) {
-			if (this == object) return true;
-			if (!(object instanceof Entry)) return false;
-			Entry other = (Entry) object;
-			return Objects.equals(metadataKey, other.metadataKey)
-					&& Objects.equals(generatedClassName, other.generatedClassName)
-					&& Objects.equals(metadataFingerprint, other.metadataFingerprint);
+		public String getGeneratedClassName() {
+			return this.generatedClassName;
+		}
+
+		public String getMetadataFingerprint() {
+			return this.metadataFingerprint;
 		}
 
 		@Override
-		public int hashCode() { return Objects.hash(metadataKey, generatedClassName, metadataFingerprint); }
+		public boolean equals(Object object) {
+			Entry other;
+
+			if (this == object) {
+				return true;
+			}
+
+			if (!(object instanceof Entry)) {
+				return false;
+			}
+			other = (Entry) object;
+			return Objects.equals(this.metadataKey, other.metadataKey)
+					&& Objects.equals(this.generatedClassName, other.generatedClassName)
+					&& Objects.equals(this.metadataFingerprint, other.metadataFingerprint);
+		}
+
+		@Override
+		public int hashCode() {
+			return Objects.hash(this.metadataKey, this.generatedClassName, this.metadataFingerprint);
+		}
 
 		@Override
 		public String toString() {
-			return "Entry{metadataKey='" + metadataKey + "', generatedClassName='" + generatedClassName
-					+ "', metadataFingerprint='" + metadataFingerprint + "'}";
+			return "Entry{metadataKey='" + this.metadataKey + "', generatedClassName='" + this.generatedClassName
+					+ "', metadataFingerprint='" + this.metadataFingerprint + "'}";
 		}
 	}
 }

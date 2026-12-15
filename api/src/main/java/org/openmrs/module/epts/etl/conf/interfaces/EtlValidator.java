@@ -3,9 +3,7 @@ package org.openmrs.module.epts.etl.conf.interfaces;
 import java.sql.Connection;
 import java.util.List;
 
-import org.openmrs.module.epts.etl.conf.datasource.TransformableDataSourceField;
 import org.openmrs.module.epts.etl.conf.types.ActionOnEtlIssue;
-import org.openmrs.module.epts.etl.conf.types.EtlDBConnectionType;
 import org.openmrs.module.epts.etl.conf.types.ValidationPhase;
 import org.openmrs.module.epts.etl.etl.processor.EtlProcessor;
 import org.openmrs.module.epts.etl.exceptions.EtlExceptionImpl;
@@ -31,6 +29,16 @@ import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
  */
 public interface EtlValidator {
 
+	String getName();
+
+	ValidationPhase getPhase();
+
+	ActionOnEtlIssue getBehavior();
+
+	String getMessage();
+
+	boolean isDisabled();
+
 	/**
 	 * Executes the validation logic.
 	 *
@@ -40,21 +48,5 @@ public interface EtlValidator {
 			List<EtlDatabaseObject> additionalSrcObjects, Connection srcConn, Connection dstConn)
 			throws EtlExceptionImpl, DBException;
 
-	String getName();
-
-	ValidationPhase getPhase();
-
-	ActionOnEtlIssue getBehavior();
-
-	TransformableDataSourceField getValue();
-
-	String getMessage();
-
-	ValidationRule getRule();
-
-	EtlDBConnectionType getConnectionToUse();
-
 	void init(EtlDataConfiguration relatedEtlConfig, Connection conn) throws EtlExceptionImpl, DBException;
-
-	boolean isDisabled();
 }

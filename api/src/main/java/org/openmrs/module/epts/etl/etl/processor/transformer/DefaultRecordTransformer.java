@@ -30,15 +30,11 @@ import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
 
 public class DefaultRecordTransformer implements EtlRecordTransformer {
 
-	private static CommonUtilities utilities = CommonUtilities.getInstance();
-
 	private static final DefaultRecordTransformer INSTANCE = new DefaultRecordTransformer();
 
-	private DefaultRecordTransformer() {
-	}
+	private static CommonUtilities utilities = CommonUtilities.getInstance();
 
-	public static DefaultRecordTransformer getInstance() {
-		return INSTANCE;
+	private DefaultRecordTransformer() {
 	}
 
 	@Override
@@ -48,14 +44,15 @@ public class DefaultRecordTransformer implements EtlRecordTransformer {
 			throws DBException, EtlTransformationException {
 
 		EtlDatabaseObject transitionalTransformedObject = dstConf.createRecordInstance();
+		Set<EtlDatabaseObject> srcObjects;
 
 		transitionalTransformedObject.markAsNotCollactable();
 
 		transitionalTransformedObject
 				.setEtlInfo(EtlInfo.initEtlRecord(processor, srcObject, transitionalTransformedObject));
 
-		Set<EtlDatabaseObject> srcObjects = collectSourceObjects(processor, srcObject, null,
-				transitionalTransformedObject, migratedDstParent, dstConf, transformationType, reader, writer);
+		srcObjects = this.collectSourceObjects(processor, srcObject, null, transitionalTransformedObject,
+				migratedDstParent, dstConf, transformationType, reader, writer);
 
 		try {
 
@@ -66,7 +63,7 @@ public class DefaultRecordTransformer implements EtlRecordTransformer {
 			throw e;
 		}
 
-		return transform(processor, srcObject, srcObjects, dstConf, migratedDstParent, transformationType, reader,
+		return this.transform(processor, srcObject, srcObjects, dstConf, migratedDstParent, transformationType, reader,
 				writer);
 	}
 
@@ -75,7 +72,9 @@ public class DefaultRecordTransformer implements EtlRecordTransformer {
 			Set<EtlDatabaseObject> collectedSrcObjects, EtlDestinationConfiguration dstConf,
 			EtlDatabaseObject migratedDstParent, TransformationType transformationType, ConnectorRecordReader<?> reader,
 			ConnectorRecordWriter<?> writer) throws DBException, EtlTransformationException {
-		Connection dstConn = unwrapConnection(writer);
+		Connection dstConn = this.unwrapConnection(writer);
+		EtlDatabaseObject transformedRec;
+		Set<EtlDatabaseObject> transformationRecords;
 
 		if (dstConf.isDisabled()) {
 			throw new EtlExceptionImpl("Attempt to tranform to disabled dstConf");
@@ -87,23 +86,24 @@ public class DefaultRecordTransformer implements EtlRecordTransformer {
 
 		processor.logTrace("Transforming dstRecord " + srcObject);
 
-		EtlDatabaseObject transformedRec = dstConf.createRecordInstance();
+		transformedRec = dstConf.createRecordInstance();
 
 		transformedRec.setEtlInfo(EtlInfo.initEtlRecord(processor, srcObject, transformedRec));
 
-		Set<EtlDatabaseObject> transformationRecords = new LinkedHashSet<>();
+		transformationRecords = new LinkedHashSet<>();
 
 		if (utilities.setHasElement(collectedSrcObjects)) {
 			transformationRecords.addAll(collectedSrcObjects);
 		}
 
-		collectToSrcObjects(transformedRec, transformationRecords);
+		this.collectToSrcObjects(transformedRec, transformationRecords);
 
 		transformedRec.getEtlInfo().setTransformationSrcObject(transformationRecords);
 
-		applyFieldTransformations(processor, srcObject, transformedRec, transformationRecords, reader, writer, dstConn);
+		this.applyFieldTransformations(processor, srcObject, transformedRec, transformationRecords, reader, writer,
+				dstConn);
 
-		resolvePrimaryKeyAndParent(processor, srcObject, transformedRec, migratedDstParent, transformationRecords,
+		this.resolvePrimaryKeyAndParent(processor, srcObject, transformedRec, migratedDstParent, transformationRecords,
 				reader, writer, dstConn);
 
 		if (transformationType.onDemand()) {
@@ -121,13 +121,14 @@ public class DefaultRecordTransformer implements EtlRecordTransformer {
 			Connection dstConn) throws EtlTransformationException, DBException {
 
 		EtlDestinationConfiguration dstConf = (EtlDestinationConfiguration) transformedRec.getRelatedConfiguration();
+		Field pkField;
+		FieldsMapping pkMapping = null;
+		List<EtlDatabaseObject> availableSrcList;
 
 		transformedRec.loadObjectIdData(dstConf);
 		transformedRec.loadUniqueKeyValues();
 
-		Field pkField = resolvePrimaryKeyField(transformedRec);
-
-		FieldsMapping pkMapping = null;
+		pkField = this.resolvePrimaryKeyField(transformedRec);
 
 		try {
 			pkMapping = dstConf.getMappingUsingDstField(pkField.getName());
@@ -138,18 +139,20 @@ public class DefaultRecordTransformer implements EtlRecordTransformer {
 			pkMapping.tryToLoadTransformer(dstConf);
 		}
 
-		List<EtlDatabaseObject> availableSrcList = availableSrcObjs != null ? new ArrayList<>(availableSrcObjs)
-				: new ArrayList<>();
+		availableSrcList = availableSrcObjs != null ? new ArrayList<>(availableSrcObjs) : new ArrayList<>();
 
-		resolvePrimaryKey(processor, srcRecord, transformedRec, dstConf, pkField, pkMapping, migratedDstParent,
+		this.resolvePrimaryKey(processor, srcRecord, transformedRec, dstConf, pkField, pkMapping, migratedDstParent,
 				availableSrcList, reader, writer, dstConn);
 
 		if (migratedDstParent != null) {
-			resolveParentForeignKey(transformedRec, dstConf, migratedDstParent, dstConn);
+			this.resolveParentForeignKey(transformedRec, dstConf, migratedDstParent, dstConn);
 		}
 	}
 
 	private Field resolvePrimaryKeyField(EtlDatabaseObject transformedRec) throws EtlTransformationException {
+
+		String pkName;
+		Field pkField;
 
 		if (transformedRec.getObjectId() == null || transformedRec.getObjectId().asSimpleKey() == null) {
 			throw new EtlTransformationException(
@@ -157,9 +160,9 @@ public class DefaultRecordTransformer implements EtlRecordTransformer {
 					ActionOnEtlIssue.ABORT_PROCESS);
 		}
 
-		String pkName = transformedRec.getObjectId().asSimpleKey().getName();
+		pkName = transformedRec.getObjectId().asSimpleKey().getName();
 
-		Field pkField = transformedRec.getField(pkName);
+		pkField = transformedRec.getField(pkName);
 
 		if (pkField == null) {
 			throw new EtlTransformationException(
@@ -177,11 +180,11 @@ public class DefaultRecordTransformer implements EtlRecordTransformer {
 			throws EtlTransformationException, DBException {
 
 		if (!dstConf.useSharedPKKey()) {
-			return resolveNonSharedPrimaryKey(processor, srcRecord, transformedRec, dstConf, pkField, pkMapping,
+			return this.resolveNonSharedPrimaryKey(processor, srcRecord, transformedRec, dstConf, pkField, pkMapping,
 					availableSrcObjs, reader, writer, dstConn);
 		}
 
-		return resolveSharedPrimaryKey(processor, srcRecord, transformedRec, dstConf, pkField, pkMapping,
+		return this.resolveSharedPrimaryKey(processor, srcRecord, transformedRec, dstConf, pkField, pkMapping,
 				migratedDstParent, availableSrcObjs, reader, writer, dstConn);
 	}
 
@@ -224,17 +227,19 @@ public class DefaultRecordTransformer implements EtlRecordTransformer {
 			ConnectorRecordReader<?> reader, ConnectorRecordWriter<?> writer, Connection dstConn)
 			throws EtlTransformationException, DBException {
 
+		FieldTransformingInfo info;
+
 		if (migratedDstParent != null && pkMapping.useDefaultTransformer()) {
 			return false;
 		}
 
-		FieldTransformingInfo info;
+		if (this.sourceAndDestinationHaveSameObjectName(srcRecord, transformedRec)) {
 
-		if (sourceAndDestinationHaveSameObjectName(srcRecord, transformedRec)) {
+			Object srcPkValue;
 
 			srcRecord.loadObjectIdData();
 
-			Object srcPkValue = srcRecord.getObjectId().asSimpleKey().getValue();
+			srcPkValue = srcRecord.getObjectId().asSimpleKey().getValue();
 
 			pkField.setValue(srcPkValue);
 			transformedRec.setFieldValue(pkField.getName(), srcPkValue);
@@ -272,18 +277,22 @@ public class DefaultRecordTransformer implements EtlRecordTransformer {
 
 			for (ParentTable refInfo : dstConf.getParentRefInfo()) {
 
+				Field fkField;
+				FieldsMapping fkMapping = null;
+				Object currentValue;
+				Object parentPkValue;
+				FieldTransformingInfo info;
+
 				if (!refInfo.getTableName().equals(migratedDstParent.getRelatedConfiguration().getObjectName())) {
 					continue;
 				}
 
-				Field fkField = transformedRec.getField(refInfo);
+				fkField = transformedRec.getField(refInfo);
 
 				if (fkField == null) {
 					throw new EtlTransformationException("Foreign key field for parent '" + refInfo.getTableName()
 							+ "' not found on transformed record.", null, ActionOnEtlIssue.ABORT_PROCESS);
 				}
-
-				FieldsMapping fkMapping = null;
 
 				try {
 					fkMapping = dstConf.getMappingUsingDstField(fkField.getName());
@@ -305,15 +314,15 @@ public class DefaultRecordTransformer implements EtlRecordTransformer {
 					}
 				}
 
-				Object currentValue = transformedRec.getFieldValue(fkField.getName());
+				currentValue = transformedRec.getFieldValue(fkField.getName());
 
 				if (currentValue != null && !fkMapping.overridable()) {
 					return;
 				}
 
-				Object parentPkValue = migratedDstParent.getObjectId().asSimpleNumericValue();
+				parentPkValue = migratedDstParent.getObjectId().asSimpleNumericValue();
 
-				FieldTransformingInfo info = new FieldTransformingInfo(fkMapping, parentPkValue,
+				info = new FieldTransformingInfo(fkMapping, parentPkValue,
 						(EtlDataSource) migratedDstParent.getRelatedConfiguration());
 
 				fkField.setTransformingInfo(info);
@@ -332,12 +341,12 @@ public class DefaultRecordTransformer implements EtlRecordTransformer {
 
 		Set<EtlDatabaseObject> result = new LinkedHashSet<>();
 
-		collectToSrcObjects(srcObject, result);
-		collectToSrcObjects(srcObjectExpansion, result);
-		collectToSrcObjects(dstObject, result);
-		collectToSrcObjects(migratedDstParent, result);
-		collectToSrcObjectsFromExtraDataSources(processor, result, srcObject, dstObject, transformationType, reader,
-				writer);
+		this.collectToSrcObjects(srcObject, result);
+		this.collectToSrcObjects(srcObjectExpansion, result);
+		this.collectToSrcObjects(dstObject, result);
+		this.collectToSrcObjects(migratedDstParent, result);
+		this.collectToSrcObjectsFromExtraDataSources(processor, result, srcObject, dstObject, transformationType,
+				reader, writer);
 
 		return result;
 
@@ -408,13 +417,14 @@ public class DefaultRecordTransformer implements EtlRecordTransformer {
 
 					List<EtlDatabaseObject> avaliableObjects = srcObjects.stream()
 							.collect(java.util.stream.Collectors.toList());
+					EtlDatabaseObject relatedSrcObject;
 
 					if (!ds.shouldBeProcessed(srcObject, srcObjects, reader, writer)) {
 						continue;
 					}
 
-					EtlDatabaseObject relatedSrcObject = ds.loadRelatedSrcObject(processor, srcObject, dstObject,
-							avaliableObjects, reader);
+					relatedSrcObject = ds.loadRelatedSrcObject(processor, srcObject, dstObject, avaliableObjects,
+							reader);
 
 					if (relatedSrcObject == null) {
 
@@ -431,10 +441,14 @@ public class DefaultRecordTransformer implements EtlRecordTransformer {
 						}
 					}
 
-					collectToSrcObjects(relatedSrcObject, srcObjects);
+					this.collectToSrcObjects(relatedSrcObject, srcObjects);
 				}
 			}
 		}
+	}
+
+	public static DefaultRecordTransformer getInstance() {
+		return INSTANCE;
 	}
 
 }

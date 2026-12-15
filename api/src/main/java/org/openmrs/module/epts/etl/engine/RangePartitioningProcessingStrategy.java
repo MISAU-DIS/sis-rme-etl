@@ -21,6 +21,10 @@ public class RangePartitioningProcessingStrategy implements EngineProcessingStra
 	public <T extends EtlDatabaseObject> void process(Engine<T> engine, List<IntervalExtremeRecord> intervals)
 			throws Exception {
 
+		EtlThreadFactory<T> threadFactory;
+		ExecutorService executor;
+		List<CompletableFuture<Void>> tasks;
+
 		engine.logDebug("Initializing " + intervals.size() + " processors to performe task on a interval "
 				+ engine.getThreadRecordIntervalsManager().getCurrentLimits() + "!".toUpperCase());
 
@@ -28,10 +32,10 @@ public class RangePartitioningProcessingStrategy implements EngineProcessingStra
 
 		engine.resetCurrentTaskProcessor(intervals.size());
 
-		EtlThreadFactory<T> threadFactory = new EtlThreadFactory<>(engine);
-		ExecutorService executor = Executors.newFixedThreadPool(intervals.size(), threadFactory);
+		threadFactory = new EtlThreadFactory<>(engine);
+		executor = Executors.newFixedThreadPool(intervals.size(), threadFactory);
 
-		List<CompletableFuture<Void>> tasks = new ArrayList<>(intervals.size());
+		tasks = new ArrayList<>(intervals.size());
 
 		ConnectorRecordWritersAggregator sharedWriters = engine.getEtlItemConfiguration()
 				.createDestinationWriters(engine);
@@ -39,6 +43,8 @@ public class RangePartitioningProcessingStrategy implements EngineProcessingStra
 				.createSourceReaders(engine.getSearchParams(), engine, sharedWriters);
 
 		try {
+
+			List<EtlOperationResultHeader<T>> results;
 
 			for (int i = 0; i < intervals.size(); i++) {
 				TaskProcessor<T> processor = engine.initConcurrentTaskProcessor(intervals.get(i), i);
@@ -51,7 +57,7 @@ public class RangePartitioningProcessingStrategy implements EngineProcessingStra
 
 			CompletableFuture.allOf(tasks.toArray(new CompletableFuture[0])).get();
 
-			List<EtlOperationResultHeader<T>> results = collectResults(engine.getCurrentTaskProcessor());
+			results = this.collectResults(engine.getCurrentTaskProcessor());
 
 			if (EtlOperationResultHeader.hasAtLeastOneFatalError(results)) {
 				engine.stopOperationDueError(
@@ -59,7 +65,7 @@ public class RangePartitioningProcessingStrategy implements EngineProcessingStra
 				return;
 			}
 
-			persistPendingData(engine, sharedConnections, sharedReaders, sharedWriters);
+			this.persistPendingData(engine, sharedConnections, sharedReaders, sharedWriters);
 
 			if (!engine.getRelatedEtlConf().hasTestingItem() && sharedConnections) {
 				engine.markConnectionsAsSuccessfullyTerminated(sharedReaders, sharedWriters);

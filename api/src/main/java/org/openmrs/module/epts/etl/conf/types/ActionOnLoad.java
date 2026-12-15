@@ -1,7 +1,11 @@
 package org.openmrs.module.epts.etl.conf.types;
 
 public enum ActionOnLoad {
-	NONE, UPDATE, PATCH_UPDATE;
+	// @formatter:off
+	NONE,
+	UPDATE,
+	PATCH_UPDATE;
+	// @formatter:on
 
 	public boolean isPatchUpdate() {
 		return this == PATCH_UPDATE;

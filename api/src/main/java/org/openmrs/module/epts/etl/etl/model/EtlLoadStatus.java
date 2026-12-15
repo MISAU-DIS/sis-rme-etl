@@ -1,27 +1,19 @@
 package org.openmrs.module.epts.etl.etl.model;
 
 public enum EtlLoadStatus {
-
+	// @formatter:off
 	FULL_LOADED(4),
-
 	PARTIALY_LOADED(3),
-
 	NOT_LOADED(2),
-
 	PROCESSING(1),
-
 	NOT_PROCESSED(0),
-
 	NOT_LOADED_DUE_ERRORS(-1);
+	// @formatter:on
 
 	int status;
 
 	EtlLoadStatus(int status) {
 		this.status = status;
-	}
-
-	public int toInt() {
-		return this.status;
 	}
 
 	public boolean isFullLoaded() {
@@ -46,6 +38,10 @@ public enum EtlLoadStatus {
 
 	public boolean isProcessing() {
 		return this.equals(PROCESSING);
+	}
+
+	public int toInt() {
+		return this.status;
 	}
 
 }

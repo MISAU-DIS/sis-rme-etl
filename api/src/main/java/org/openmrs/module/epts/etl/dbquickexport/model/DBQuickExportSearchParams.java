@@ -6,10 +6,10 @@ import org.openmrs.module.epts.etl.etl.model.EtlDatabaseObjectSearchParams;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
 
 public class DBQuickExportSearchParams extends EtlDatabaseObjectSearchParams {
-	
+
 	public DBQuickExportSearchParams(Engine<EtlDatabaseObject> engine,
-	    ThreadRecordIntervalsManager<EtlDatabaseObject> limits) {
-		
+			ThreadRecordIntervalsManager<EtlDatabaseObject> limits) {
+
 		super(engine.getJdbcPrimaryDataSource(), limits);
 	}
 }

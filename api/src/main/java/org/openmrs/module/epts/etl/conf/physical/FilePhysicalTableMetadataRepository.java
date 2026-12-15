@@ -31,79 +31,116 @@ public final class FilePhysicalTableMetadataRepository implements WritablePhysic
 
 	@Override
 	public Optional<PhysicalTableMetadata> find(PhysicalTableKey key) throws IOException {
-		Path file = pathFor(key);
-		if (!Files.isRegularFile(file)) return Optional.empty();
-		PhysicalTableMetadata metadata = objectMapper.readValue(file.toFile(), PhysicalTableMetadata.class);
-		validate(metadata, key, file);
+		Path file = this.pathFor(key);
+		PhysicalTableMetadata metadata;
+
+		if (!Files.isRegularFile(file)) {
+			return Optional.empty();
+		}
+		metadata = this.objectMapper.readValue(file.toFile(), PhysicalTableMetadata.class);
+		this.validate(metadata, key, file);
 		return Optional.of(metadata);
 	}
 
 	/** Finds metadata without consulting JDBC for dialect or catalog. */
 	public Optional<PhysicalTableMetadata> find(String logicalDatabaseId, String schema, String tableName)
 			throws IOException {
-		Path databaseRoot = rootDirectory.resolve(safe(logicalDatabaseId)).normalize();
-		if (!databaseRoot.startsWith(rootDirectory) || !Files.isDirectory(databaseRoot)) return Optional.empty();
+		Path databaseRoot = this.rootDirectory.resolve(this.safe(logicalDatabaseId)).normalize();
+		PhysicalTableMetadata metadata;
+
+		if (!databaseRoot.startsWith(this.rootDirectory) || !Files.isDirectory(databaseRoot)) {
+			return Optional.empty();
+		}
 
 		List<Path> matches = new ArrayList<>();
-		String metadataFileName = safe(tableName) + ".json";
+		String metadataFileName = this.safe(tableName) + ".json";
+
 		try (Stream<Path> paths = Files.walk(databaseRoot, 5)) {
-			paths.filter(Files::isRegularFile)
-					.filter(path -> path.getFileName().toString().equals(metadataFileName))
-					.forEach(path -> collectIfMatchingSchema(path, schema, matches));
+			paths.filter(Files::isRegularFile).filter(path -> path.getFileName().toString().equals(metadataFileName))
+					.forEach(path -> this.collectIfMatchingSchema(path, schema, matches));
 		} catch (MetadataReadRuntimeException exception) {
 			throw (IOException) exception.getCause();
 		}
 
-		if (matches.isEmpty()) return Optional.empty();
-		if (matches.size() > 1) throw new IOException("Ambiguous schema metadata for " + logicalDatabaseId + ":"
-				+ schema + "." + tableName + " matches " + matches);
+		if (matches.isEmpty()) {
+			return Optional.empty();
+		}
 
-		PhysicalTableMetadata metadata = objectMapper.readValue(matches.get(0).toFile(), PhysicalTableMetadata.class);
-		validate(metadata, metadata.getKey(), matches.get(0));
+		if (matches.size() > 1) {
+			throw new IOException("Ambiguous schema metadata for " + logicalDatabaseId + ":" + schema + "." + tableName
+					+ " matches " + matches);
+		}
+
+		metadata = this.objectMapper.readValue(matches.get(0).toFile(), PhysicalTableMetadata.class);
+		this.validate(metadata, metadata.getKey(), matches.get(0));
 		return Optional.of(metadata);
 	}
 
-	/** Finds metadata by its stable model identity, independently of JDBC schema names. */
+	/**
+	 * Finds metadata by its stable model identity, independently of JDBC schema
+	 * names.
+	 */
 	public Optional<PhysicalTableMetadata> find(String dataModelId, String tableName) throws IOException {
-		Path databaseRoot = rootDirectory.resolve(safe(dataModelId)).normalize();
-		if (!databaseRoot.startsWith(rootDirectory) || !Files.isDirectory(databaseRoot)) return Optional.empty();
+		Path databaseRoot = this.rootDirectory.resolve(this.safe(dataModelId)).normalize();
+		List<Path> matches;
+		PhysicalTableMetadata metadata;
 
-		List<Path> matches = new ArrayList<>();
-		String metadataFileName = safe(tableName) + ".json";
-		try (Stream<Path> paths = Files.walk(databaseRoot, 5)) {
-			paths.filter(Files::isRegularFile)
-					.filter(path -> path.getFileName().toString().equals(metadataFileName)).forEach(matches::add);
+		if (!databaseRoot.startsWith(this.rootDirectory) || !Files.isDirectory(databaseRoot)) {
+			return Optional.empty();
 		}
-		if (matches.isEmpty()) return Optional.empty();
-		if (matches.size() > 1) throw new IOException(
-				"Ambiguous schema metadata for data model " + dataModelId + ":" + tableName + " matches " + matches);
 
-		PhysicalTableMetadata metadata = objectMapper.readValue(matches.get(0).toFile(), PhysicalTableMetadata.class);
-		validate(metadata, metadata.getKey(), matches.get(0));
+		matches = new ArrayList<>();
+		String metadataFileName = this.safe(tableName) + ".json";
+
+		try (Stream<Path> paths = Files.walk(databaseRoot, 5)) {
+			paths.filter(Files::isRegularFile).filter(path -> path.getFileName().toString().equals(metadataFileName))
+					.forEach(matches::add);
+		}
+
+		if (matches.isEmpty()) {
+			return Optional.empty();
+		}
+
+		if (matches.size() > 1) {
+			throw new IOException("Ambiguous schema metadata for data model " + dataModelId + ":" + tableName
+					+ " matches " + matches);
+		}
+
+		metadata = this.objectMapper.readValue(matches.get(0).toFile(), PhysicalTableMetadata.class);
+		this.validate(metadata, metadata.getKey(), matches.get(0));
 		return Optional.of(metadata);
 	}
 
 	private void collectIfMatchingSchema(Path path, String schema, List<Path> matches) {
+
 		try {
-			PhysicalTableMetadata metadata = objectMapper.readValue(path.toFile(), PhysicalTableMetadata.class);
-			if (metadata.getKey().getSchema().equals(schema)) matches.add(path);
+			PhysicalTableMetadata metadata = this.objectMapper.readValue(path.toFile(), PhysicalTableMetadata.class);
+
+			if (metadata.getKey().getSchema().equals(schema)) {
+				matches.add(path);
+			}
 		} catch (IOException exception) {
 			throw new MetadataReadRuntimeException(exception);
 		}
 	}
 
 	private void validate(PhysicalTableMetadata metadata, PhysicalTableKey key, Path file) throws IOException {
+
 		if (metadata.getFormatVersion() != PhysicalTableMetadata.CURRENT_FORMAT_VERSION) {
-			throw new IOException("Unsupported schema metadata format version " + metadata.getFormatVersion()
-					+ " in " + file);
+			throw new IOException(
+					"Unsupported schema metadata format version " + metadata.getFormatVersion() + " in " + file);
 		}
-		if (!key.equals(metadata.getKey())) throw new IOException("Schema metadata key mismatch in " + file);
+
+		if (!key.equals(metadata.getKey())) {
+			throw new IOException("Schema metadata key mismatch in " + file);
+		}
 	}
 
 	@Override
 	public void save(PhysicalTableMetadata metadata) throws IOException {
-		Path target = pathFor(metadata.getKey());
-		write(metadata, target);
+		Path target = this.pathFor(metadata.getKey());
+
+		this.write(metadata, target);
 	}
 
 	/**
@@ -113,17 +150,24 @@ public final class FilePhysicalTableMetadataRepository implements WritablePhysic
 	 *         was intentionally preserved
 	 */
 	public boolean save(PhysicalTableMetadata metadata, boolean overrideExisting) throws IOException {
-		Path target = pathFor(metadata.getKey());
-		if (!overrideExisting && Files.isRegularFile(target)) return false;
-		write(metadata, target);
+		Path target = this.pathFor(metadata.getKey());
+
+		if (!overrideExisting && Files.isRegularFile(target)) {
+			return false;
+		}
+		this.write(metadata, target);
 		return true;
 	}
 
 	private void write(PhysicalTableMetadata metadata, Path target) throws IOException {
+		Path temporary;
+
 		Files.createDirectories(target.getParent());
-		Path temporary = Files.createTempFile(target.getParent(), target.getFileName().toString(), ".tmp");
+		temporary = Files.createTempFile(target.getParent(), target.getFileName().toString(), ".tmp");
+
 		try {
-			objectMapper.writeValue(temporary.toFile(), metadata);
+			this.objectMapper.writeValue(temporary.toFile(), metadata);
+
 			try {
 				Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
 			} catch (java.nio.file.AtomicMoveNotSupportedException exception) {
@@ -135,28 +179,45 @@ public final class FilePhysicalTableMetadataRepository implements WritablePhysic
 	}
 
 	Path pathFor(PhysicalTableKey key) throws IOException {
+
 		if (key.getDatabaseDialect().isEmpty() && key.getCatalog().isEmpty() && key.getSchema().isEmpty()) {
-			Path path = rootDirectory.resolve(safe(key.getLogicalDatabaseId()))
-					.resolve(safe(key.getTableName()) + ".json").normalize();
-			if (!path.startsWith(rootDirectory)) throw new IOException("Invalid schema metadata path for " + key);
+			Path path = this.rootDirectory.resolve(this.safe(key.getLogicalDatabaseId()))
+					.resolve(this.safe(key.getTableName()) + ".json").normalize();
+
+			if (!path.startsWith(this.rootDirectory)) {
+				throw new IOException("Invalid schema metadata path for " + key);
+			}
 			return path;
 		}
-		Path path = rootDirectory.resolve(safe(key.getLogicalDatabaseId())).resolve(safe(key.getDatabaseDialect()))
-				.resolve(safe(key.getCatalog())).resolve(safe(key.getSchema()))
-				.resolve(safe(key.getTableName()) + ".json").normalize();
-		if (!path.startsWith(rootDirectory)) throw new IOException("Invalid schema metadata path for " + key);
+		Path path = this.rootDirectory.resolve(this.safe(key.getLogicalDatabaseId()))
+				.resolve(this.safe(key.getDatabaseDialect())).resolve(this.safe(key.getCatalog()))
+				.resolve(this.safe(key.getSchema())).resolve(this.safe(key.getTableName()) + ".json").normalize();
+
+		if (!path.startsWith(this.rootDirectory)) {
+			throw new IOException("Invalid schema metadata path for " + key);
+		}
 		return path;
 	}
 
 	private String safe(String value) throws IOException {
-		if (value == null || value.trim().isEmpty()) return "_default";
-		String normalized = value.trim();
-		if (!normalized.matches("[A-Za-z0-9_.-]+")) throw new IOException("Invalid metadata path element: " + value);
+		String normalized;
+
+		if (value == null || value.trim().isEmpty()) {
+			return "_default";
+		}
+		normalized = value.trim();
+
+		if (!normalized.matches("[A-Za-z0-9_.-]+")) {
+			throw new IOException("Invalid metadata path element: " + value);
+		}
 		return normalized;
 	}
 
 	private static final class MetadataReadRuntimeException extends RuntimeException {
 		private static final long serialVersionUID = 1L;
-		private MetadataReadRuntimeException(IOException cause) { super(cause); }
+
+		private MetadataReadRuntimeException(IOException cause) {
+			super(cause);
+		}
 	}
 }

@@ -22,6 +22,28 @@ public final class DatabaseModelGenerationContext {
 		this.connection = connection;
 	}
 
+	public Side getSide() {
+		return this.side;
+	}
+
+	public String getDataModelId() {
+		return this.dataModelId;
+	}
+
+	public String getPojoPackageName() {
+		return this.pojoPackageName;
+	}
+
+	public Connection getConnection() {
+		return this.connection;
+	}
+
+	@Override
+	public String toString() {
+		return "DatabaseModelGenerationContext [side=" + this.side + ", dataModelId=" + this.dataModelId
+				+ ", pojoPackageName=" + this.pojoPackageName + "]";
+	}
+
 	public static DatabaseModelGenerationContext source(DataModelConfiguration dataModel, Connection connection) {
 		return new DatabaseModelGenerationContext(Side.SRC, dataModel.getSrcDataModelId(),
 				dataModel.getSrcPojoPackageName(), connection);
@@ -37,29 +59,10 @@ public final class DatabaseModelGenerationContext {
 		return new DatabaseModelGenerationContext(side, dataModelId, pojoPackageName, connection);
 	}
 
-	public Side getSide() {
-		return side;
-	}
-
-	public String getDataModelId() {
-		return dataModelId;
-	}
-
-	public String getPojoPackageName() {
-		return pojoPackageName;
-	}
-
-	public Connection getConnection() {
-		return connection;
-	}
-
-	@Override
-	public String toString() {
-		return "DatabaseModelGenerationContext [side=" + side + ", dataModelId=" + dataModelId + ", pojoPackageName="
-				+ pojoPackageName + "]";
-	}
-
 	public enum Side {
-		SRC, DST
+		// @formatter:off
+		SRC,
+		DST
+		// @formatter:on
 	}
 }

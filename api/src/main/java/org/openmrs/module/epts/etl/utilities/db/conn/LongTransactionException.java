@@ -1,6 +1,6 @@
 package org.openmrs.module.epts.etl.utilities.db.conn;
 
-public class LongTransactionException extends RuntimeException{
+public class LongTransactionException extends RuntimeException {
 	/**
 	 * 
 	 */
@@ -9,5 +9,5 @@ public class LongTransactionException extends RuntimeException{
 	public LongTransactionException() {
 		super("The current transaction is taking more that excepted time");
 	}
-	
+
 }

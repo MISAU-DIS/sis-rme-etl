@@ -38,59 +38,81 @@ final class TableConfigurationSemanticSnapshot {
 		this.parents = relationshipFacts(table.getParentRefInfo());
 	}
 
+	@Override
+	public boolean equals(Object object) {
+		TableConfigurationSemanticSnapshot other;
+
+		if (this == object) {
+			return true;
+		}
+
+		if (!(object instanceof TableConfigurationSemanticSnapshot)) {
+			return false;
+		}
+		other = (TableConfigurationSemanticSnapshot) object;
+		return Objects.equals(this.schema, other.schema) && Objects.equals(this.tableName, other.tableName)
+				&& Objects.equals(this.columns, other.columns) && Objects.equals(this.primaryKey, other.primaryKey)
+				&& Objects.equals(this.uniqueKeys, other.uniqueKeys) && Objects.equals(this.parents, other.parents);
+	}
+
+	@Override
+	public int hashCode() {
+		return Objects.hash(this.schema, this.tableName, this.columns, this.primaryKey, this.uniqueKeys, this.parents);
+	}
+
+	@Override
+	public String toString() {
+		return "TableSnapshot{" + this.schema + "." + this.tableName + ", columns=" + this.columns + ", primaryKey="
+				+ this.primaryKey + ", uniqueKeys=" + this.uniqueKeys + ", parents=" + this.parents + "}";
+	}
+
 	static TableConfigurationSemanticSnapshot from(TableConfiguration table) {
 		return new TableConfigurationSemanticSnapshot(table);
 	}
 
 	private static List<ColumnFact> columnFacts(List<? extends Field> fields) {
-		if (fields == null) return Collections.emptyList();
+		List<ColumnFact> facts;
 
-		List<ColumnFact> facts = new ArrayList<>(fields.size());
-		for (Field field : fields) facts.add(new ColumnFact(field));
+		if (fields == null) {
+			return Collections.emptyList();
+		}
+
+		facts = new ArrayList<>(fields.size());
+		for (Field field : fields)
+			facts.add(new ColumnFact(field));
 		return Collections.unmodifiableList(facts);
 	}
 
 	private static List<KeyFact> keyFacts(List<UniqueKeyInfo> keys) {
-		if (keys == null) return Collections.emptyList();
+		List<KeyFact> facts;
 
-		List<KeyFact> facts = new ArrayList<>(keys.size());
-		for (UniqueKeyInfo key : keys) facts.add(new KeyFact(key));
+		if (keys == null) {
+			return Collections.emptyList();
+		}
+
+		facts = new ArrayList<>(keys.size());
+		for (UniqueKeyInfo key : keys)
+			facts.add(new KeyFact(key));
 		Collections.sort(facts);
 		return Collections.unmodifiableList(facts);
 	}
 
 	private static List<RelationshipFact> relationshipFacts(List<ParentTable> relationships) {
-		if (relationships == null) return Collections.emptyList();
+		List<RelationshipFact> facts;
 
-		List<RelationshipFact> facts = new ArrayList<>(relationships.size());
-		for (ParentTable relationship : relationships) facts.add(new RelationshipFact(relationship));
+		if (relationships == null) {
+			return Collections.emptyList();
+		}
+
+		facts = new ArrayList<>(relationships.size());
+		for (ParentTable relationship : relationships)
+			facts.add(new RelationshipFact(relationship));
 		Collections.sort(facts);
 		return Collections.unmodifiableList(facts);
 	}
 
 	private static String normalize(String value) {
 		return value == null ? "" : value.trim().toLowerCase();
-	}
-
-	@Override
-	public boolean equals(Object object) {
-		if (this == object) return true;
-		if (!(object instanceof TableConfigurationSemanticSnapshot)) return false;
-		TableConfigurationSemanticSnapshot other = (TableConfigurationSemanticSnapshot) object;
-		return Objects.equals(schema, other.schema) && Objects.equals(tableName, other.tableName)
-				&& Objects.equals(columns, other.columns) && Objects.equals(primaryKey, other.primaryKey)
-				&& Objects.equals(uniqueKeys, other.uniqueKeys) && Objects.equals(parents, other.parents);
-	}
-
-	@Override
-	public int hashCode() {
-		return Objects.hash(schema, tableName, columns, primaryKey, uniqueKeys, parents);
-	}
-
-	@Override
-	public String toString() {
-		return "TableSnapshot{" + schema + "." + tableName + ", columns=" + columns + ", primaryKey="
-				+ primaryKey + ", uniqueKeys=" + uniqueKeys + ", parents=" + parents + "}";
 	}
 
 	private static final class ColumnFact {
@@ -104,6 +126,7 @@ final class TableConfigurationSemanticSnapshot {
 
 		private ColumnFact(Field field) {
 			TypePrecision precision = field.getPrecision();
+
 			this.name = normalize(field.getName());
 			this.dataType = normalize(field.getDataType());
 			this.length = precision == null ? null : precision.getLength();
@@ -115,22 +138,31 @@ final class TableConfigurationSemanticSnapshot {
 
 		@Override
 		public boolean equals(Object object) {
-			if (this == object) return true;
-			if (!(object instanceof ColumnFact)) return false;
-			ColumnFact other = (ColumnFact) object;
-			return nullable == other.nullable && autoIncrement == other.autoIncrement && timestamp == other.timestamp
-					&& Objects.equals(name, other.name) && Objects.equals(dataType, other.dataType)
-					&& Objects.equals(length, other.length) && Objects.equals(scale, other.scale);
+			ColumnFact other;
+
+			if (this == object) {
+				return true;
+			}
+
+			if (!(object instanceof ColumnFact)) {
+				return false;
+			}
+			other = (ColumnFact) object;
+			return this.nullable == other.nullable && this.autoIncrement == other.autoIncrement
+					&& this.timestamp == other.timestamp && Objects.equals(this.name, other.name)
+					&& Objects.equals(this.dataType, other.dataType) && Objects.equals(this.length, other.length)
+					&& Objects.equals(this.scale, other.scale);
 		}
 
 		@Override
 		public int hashCode() {
-			return Objects.hash(name, dataType, length, scale, nullable, autoIncrement, timestamp);
+			return Objects.hash(this.name, this.dataType, this.length, this.scale, this.nullable, this.autoIncrement,
+					this.timestamp);
 		}
 
 		@Override
 		public String toString() {
-			return name + ":" + dataType + "(" + length + "," + scale + ")";
+			return this.name + ":" + this.dataType + "(" + this.length + "," + this.scale + ")";
 		}
 	}
 
@@ -142,35 +174,45 @@ final class TableConfigurationSemanticSnapshot {
 		private KeyFact(UniqueKeyInfo key) {
 			this.name = normalize(key.getKeyName());
 			this.columns = new ArrayList<>();
+
 			if (key.getFields() != null) {
-				for (Field field : key.getFields()) columns.add(normalize(field.getName()));
+				for (Field field : key.getFields())
+					this.columns.add(normalize(field.getName()));
 			}
 			this.manuallyConfigured = key.isManualConfigured();
 		}
 
 		@Override
 		public int compareTo(KeyFact other) {
-			int byName = name.compareTo(other.name);
-			return byName != 0 ? byName : columns.toString().compareTo(other.columns.toString());
+			int byName = this.name.compareTo(other.name);
+
+			return byName != 0 ? byName : this.columns.toString().compareTo(other.columns.toString());
 		}
 
 		@Override
 		public boolean equals(Object object) {
-			if (this == object) return true;
-			if (!(object instanceof KeyFact)) return false;
-			KeyFact other = (KeyFact) object;
-			return manuallyConfigured == other.manuallyConfigured && Objects.equals(name, other.name)
-					&& Objects.equals(columns, other.columns);
+			KeyFact other;
+
+			if (this == object) {
+				return true;
+			}
+
+			if (!(object instanceof KeyFact)) {
+				return false;
+			}
+			other = (KeyFact) object;
+			return this.manuallyConfigured == other.manuallyConfigured && Objects.equals(this.name, other.name)
+					&& Objects.equals(this.columns, other.columns);
 		}
 
 		@Override
 		public int hashCode() {
-			return Objects.hash(name, columns, manuallyConfigured);
+			return Objects.hash(this.name, this.columns, this.manuallyConfigured);
 		}
 
 		@Override
 		public String toString() {
-			return name + columns;
+			return this.name + this.columns;
 		}
 	}
 
@@ -183,38 +225,49 @@ final class TableConfigurationSemanticSnapshot {
 			this.tableName = normalize(parent.getTableName());
 			this.referenceCode = normalize(parent.getRefCode());
 			this.mappings = new ArrayList<>();
+
 			if (parent.getRefMapping() != null) {
+
 				for (RefMapping mapping : parent.getRefMapping()) {
-					mappings.add(normalize(mapping.getChildFieldName()) + "->"
-							+ normalize(mapping.getParentFieldName()));
+					this.mappings.add(
+							normalize(mapping.getChildFieldName()) + "->" + normalize(mapping.getParentFieldName()));
 				}
 			}
-			Collections.sort(mappings);
+			Collections.sort(this.mappings);
 		}
 
 		@Override
 		public int compareTo(RelationshipFact other) {
-			int byTable = tableName.compareTo(other.tableName);
-			return byTable != 0 ? byTable : referenceCode.compareTo(other.referenceCode);
+			int byTable = this.tableName.compareTo(other.tableName);
+
+			return byTable != 0 ? byTable : this.referenceCode.compareTo(other.referenceCode);
 		}
 
 		@Override
 		public boolean equals(Object object) {
-			if (this == object) return true;
-			if (!(object instanceof RelationshipFact)) return false;
-			RelationshipFact other = (RelationshipFact) object;
-			return Objects.equals(tableName, other.tableName) && Objects.equals(referenceCode, other.referenceCode)
-					&& Objects.equals(mappings, other.mappings);
+			RelationshipFact other;
+
+			if (this == object) {
+				return true;
+			}
+
+			if (!(object instanceof RelationshipFact)) {
+				return false;
+			}
+			other = (RelationshipFact) object;
+			return Objects.equals(this.tableName, other.tableName)
+					&& Objects.equals(this.referenceCode, other.referenceCode)
+					&& Objects.equals(this.mappings, other.mappings);
 		}
 
 		@Override
 		public int hashCode() {
-			return Objects.hash(tableName, referenceCode, mappings);
+			return Objects.hash(this.tableName, this.referenceCode, this.mappings);
 		}
 
 		@Override
 		public String toString() {
-			return referenceCode + ":" + tableName + mappings;
+			return this.referenceCode + ":" + this.tableName + this.mappings;
 		}
 	}
 }

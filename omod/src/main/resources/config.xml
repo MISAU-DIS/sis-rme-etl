@@ -82,7 +82,7 @@
 
 	<globalProperty>
 		<property>eptsetl.defaultExceptionBehavior</property>
-		<description>Default behavior when an exception occurs.</description>
+		<description>Behavior applied to exceptions that carry no behavior of their own.</description>
 		<defaultValue>ABORT_PROCESS</defaultValue>
 	</globalProperty>
 
@@ -168,6 +168,24 @@
 		<property>eptsetl.ignoreAllStartupScripts</property>
 		<description>EPTS ETL ignore startup scripts.</description>
 		<defaultValue>false</defaultValue>
+	</globalProperty>
+
+	<globalProperty>
+		<property>eptsetl.migrSrcStartupScripts</property>
+		<description>Startup scripts (separated by ;) executed on the migration source database.</description>
+		<defaultValue>migr/src/metadata_mapping.sql;migr/src/sesp_sisrme_drug.sql</defaultValue>
+	</globalProperty>
+
+	<globalProperty>
+		<property>eptsetl.migrDstStartupScripts</property>
+		<description>Startup scripts (separated by ;) executed on the migration destination database.</description>
+		<defaultValue>migr/dst/prepare_schema.sql;migr/dst/ensure_default_admin.sql</defaultValue>
+	</globalProperty>
+
+	<globalProperty>
+		<property>eptsetl.syncSrcStartupScripts</property>
+		<description>Startup scripts (separated by ;) executed on the sync source database.</description>
+		<defaultValue>sync/src/metadata_mapping.sql;sync/src/sync_data_structure.sql</defaultValue>
 	</globalProperty>
 
 	<globalProperty>
@@ -454,6 +472,12 @@
 		<property>eptsetl.resumeFinishedOnNewRecords</property>
 		<description>When true, an ETL item already finished is reopened on the next start if its source has records beyond the saved max record id, and only those new records are processed. Ignored when mustRestartInTheEnd is true.</description>
 		<defaultValue>false</defaultValue>
+	</globalProperty>
+
+	<globalProperty>
+		<property>eptsetl.extraDataSourcesCountMode</property>
+		<description>Defines whether the extra data sources (and the destinations applyCondition) are considered when the total of records of each ETL item is calculated: IGNORE (only the main extraction query is counted), SQL (required extra data sources translatable to SQL are added to the count query) or EVALUATE (each candidate record is evaluated as on the transformation). Set at the root of the ETL configuration; can be overridden per operation and per ETL item.</description>
+		<defaultValue>IGNORE</defaultValue>
 	</globalProperty>
 
 	<globalProperty>

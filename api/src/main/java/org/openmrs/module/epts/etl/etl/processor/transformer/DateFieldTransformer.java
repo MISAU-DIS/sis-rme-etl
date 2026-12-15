@@ -56,22 +56,25 @@ public class DateFieldTransformer extends AbstractEtlFieldTransformer {
 
 			for (String fieldData : this.rawParameterDefinitions) {
 				String[] mapping = fieldData.split(":", 2);
+				String paramName;
+				String paramValue;
 
 				if (mapping.length != 2) {
 					throw new EtlExceptionImpl(
-							"Wrong format for conditional parameters within the tranformer " + getTransformerDsc()
+							"Wrong format for conditional parameters within the tranformer " + super.getTransformerDsc()
 									+ "\n" + "Each object param must be specified as paramName:paramValue");
 				}
 
-				String paramName = mapping[0];
-				String paramValue = mapping[1];
+				paramName = mapping[0];
+				paramValue = mapping[1];
 
 				if (!utilities.stringHasValue(paramValue)) {
 					throw new EtlExceptionImpl("The paramValue for parameter " + paramName
-							+ " has no value on transformer:  " + getTransformerDsc());
+							+ " has no value on transformer:  " + super.getTransformerDsc());
 				}
 
 				if (paramName.equals("input")) {
+
 					if (isTransformerExpression(paramValue)) {
 						this.input = FieldsMapping.fastCreateWithTransformer(relatedEtlTargedConf, field.getDstField(),
 								paramValue);
@@ -81,46 +84,51 @@ public class DateFieldTransformer extends AbstractEtlFieldTransformer {
 				} else if (paramName.equals("operation")) {
 					this.operation = DateTransformOperation.valueOf(paramValue.toUpperCase());
 				} else if (paramName.equals("on_invalid")) {
+
 					try {
 						this.onInvalid = ActionOnEtlIssue.valueOf(paramValue);
 					} catch (Exception e) {
 						throw new EtlExceptionImpl("Unsupported value paramValue for parameter " + paramName
-								+ " on transformer:  " + getTransformerDsc());
+								+ " on transformer:  " + super.getTransformerDsc());
 					}
 
 				} else if (paramName.equals("output_format")) {
+
 					try {
 						this.outputFormat = DateAndTimeFormat.resolve(paramValue);
 					} catch (Exception e) {
 						throw new EtlExceptionImpl("Unsupported value paramValue for parameter " + paramName
-								+ " on transformer:  " + getTransformerDsc());
+								+ " on transformer:  " + super.getTransformerDsc());
 					}
 
 				} else if (paramName.equals("input_format")) {
+
 					try {
 						this.inputFormat = DateAndTimeFormat.resolve(paramValue);
 					} catch (Exception e) {
 						throw new EtlExceptionImpl("Unsupported value paramValue for parameter " + paramName
-								+ " on transformer:  " + getTransformerDsc());
+								+ " on transformer:  " + super.getTransformerDsc());
 					}
 
 				} else if (paramName.equals("amount")) {
+
 					try {
 						this.amount = Integer.parseInt(paramValue);
 					} catch (Exception e) {
 						throw new EtlExceptionImpl("Unsupported value paramValue for parameter " + paramName
-								+ " on transformer:  " + getTransformerDsc());
+								+ " on transformer:  " + super.getTransformerDsc());
 					}
 				} else if (paramName.equals("unit")) {
+
 					try {
 						this.unit = DateTimeUnit.valueOf(paramValue);
 					} catch (Exception e) {
 						throw new EtlExceptionImpl("Unsupported value paramValue for parameter " + paramName
-								+ " on transformer:  " + getTransformerDsc());
+								+ " on transformer:  " + super.getTransformerDsc());
 					}
 				} else {
 					throw new ForbiddenOperationException(
-							"Unsupported parameter " + paramName + " on transformer:  " + getTransformerDsc());
+							"Unsupported parameter " + paramName + " on transformer:  " + super.getTransformerDsc());
 				}
 			}
 		}
@@ -130,29 +138,6 @@ public class DateFieldTransformer extends AbstractEtlFieldTransformer {
 		}
 	}
 
-	public static DateFieldTransformer getInstance(List<Object> parameters, EtlTransformTarget relatedEtlTargedConf,
-			TransformableField field) {
-
-		String key = buildCacheKey(relatedEtlTargedConf, field, parameters);
-
-		DateFieldTransformer existing = INSTANCES.get(key);
-
-		if (existing != null) {
-			return existing;
-		}
-
-		DateFieldTransformer transformer;
-		try {
-			transformer = new DateFieldTransformer(parameters, relatedEtlTargedConf, field);
-		} catch (FieldAvaliableInMultipleDataSources | DBException e) {
-			throw new EtlConfException(e);
-		}
-
-		INSTANCES.putIfAbsent(key, transformer);
-
-		return INSTANCES.get(key);
-	}
-
 	@Override
 	public FieldTransformingInfo transform(EtlProcessor processor, EtlDatabaseObject srcObject,
 			EtlDatabaseObject transformedRecord, List<EtlDatabaseObject> additionalSrcObjects, TransformableField field,
@@ -160,11 +145,13 @@ public class DateFieldTransformer extends AbstractEtlFieldTransformer {
 			org.openmrs.module.epts.etl.connector.capability.ConnectorRecordWriter<?> writer)
 			throws DBException, EtlTransformationException {
 
-		traceTransformationInitialization(field);
+		super.traceTransformationInitialization(field);
 
 		try {
 			Object valueToTransform = null;
 			FieldTransformingInfo transformingInfo = null;
+			Object readyValueToTranform;
+			Object transformedValue;
 
 			if (this.hasInput()) {
 				transformingInfo = this.input.getTransformerInstance().transform(processor, srcObject,
@@ -184,12 +171,12 @@ public class DateFieldTransformer extends AbstractEtlFieldTransformer {
 				return null;
 			}
 
-			Object readyValueToTranform = EtlFieldTransformer.tryToReplaceParametersOnSrcValue(
+			readyValueToTranform = EtlFieldTransformer.tryToReplaceParametersOnSrcValue(
 					field.getTransformationTargetObject().getRelatedEtlConf(), additionalSrcObjects, valueToTransform);
-			Object transformedValue = evaluate(srcObject, readyValueToTranform);
+			transformedValue = this.evaluate(srcObject, readyValueToTranform);
 			return new FieldTransformingInfo(field, transformedValue, null);
 		} finally {
-			traceTransformationFinalization(field);
+			super.traceTransformationFinalization(field);
 		}
 	}
 
@@ -197,103 +184,108 @@ public class DateFieldTransformer extends AbstractEtlFieldTransformer {
 
 		try {
 
-			switch (operation) {
+			switch (this.operation) {
 
 			case NOW:
 				return utilities.getCurrentDate();
 
 			case PARSE:
-				return parseDate(readyValueToTransform.toString());
+				return this.parseDate(readyValueToTransform.toString());
 
 			case FORMAT:
-				return formatDate(readyValueToTransform);
+				return this.formatDate(readyValueToTransform);
 
 			case ADD:
-				return adjustDate(readyValueToTransform, amount);
+				return this.adjustDate(readyValueToTransform, this.amount);
 
 			case SUBTRACT:
-				return adjustDate(readyValueToTransform, -amount);
+				return this.adjustDate(readyValueToTransform, -this.amount);
 
 			case START_OF_DAY:
-				return getStartOfDay(readyValueToTransform);
+				return this.getStartOfDay(readyValueToTransform);
 
 			case END_OF_DAY:
-				return getEndOfDay(readyValueToTransform);
+				return this.getEndOfDay(readyValueToTransform);
 
 			default:
-				throw new ForbiddenOperationException("Unsupported operation: " + operation);
+				throw new ForbiddenOperationException("Unsupported operation: " + this.operation);
 
 			}
 
 		} catch (Exception e) {
 
-			if (onInvalid != null && onInvalid.setToNull()) {
+			if (this.onInvalid != null && this.onInvalid.setToNull()) {
 				return null;
 			}
 
 			throw new EtlTransformationException("Error Happened evaluating Date Operation", e, srcObject,
-					getGeneralBehaviourOnEtlException());
+					super.getGeneralBehaviourOnEtlException());
 		}
 	}
 
 	private Date parseDate(String value) throws ParseException {
 
-		if (inputFormat == null) {
+		SimpleDateFormat sdf;
+
+		if (this.inputFormat == null) {
+
 			try {
-				inputFormat = DateAndTimeFormat.resolve(DateAndTimeUtilities.determineDateFormat(value));
+				this.inputFormat = DateAndTimeFormat.resolve(DateAndTimeUtilities.determineDateFormat(value));
 			} catch (Exception e) {
 			}
 		}
 
-		if (inputFormat == null) {
+		if (this.inputFormat == null) {
 			throw new EtlExceptionImpl("Unable to determine the date input_format for value '" + value
 					+ "'. Please define the input_format manualy.");
 		}
 
-		SimpleDateFormat sdf = new SimpleDateFormat(inputFormat.getFormat());
+		sdf = new SimpleDateFormat(this.inputFormat.getFormat());
 
 		return sdf.parse(value);
 	}
 
 	private String formatDate(Object value) throws ParseException {
 
-		if (outputFormat == null) {
+		Date date;
+
+		if (this.outputFormat == null) {
 			throw new EtlExceptionImpl("output_format required");
 		}
-
-		Date date;
 
 		if (value instanceof Date) {
 			date = (Date) value;
 		} else {
 
-			if (inputFormat == null) {
+			if (this.inputFormat == null) {
 				throw new EtlExceptionImpl("input_format required");
 			}
 
-			date = parseDate(value.toString());
+			date = this.parseDate(value.toString());
 		}
 
-		return new SimpleDateFormat(outputFormat.getFormat()).format(date);
+		return new SimpleDateFormat(this.outputFormat.getFormat()).format(date);
 	}
 
 	private Date adjustDate(Object value, int amount) throws ParseException {
 
 		Date date;
+		Calendar cal;
+		int a;
 
 		if (value instanceof Date) {
 			date = (Date) value;
 		} else {
-			date = parseDate(value.toString());
+			date = this.parseDate(value.toString());
 		}
 
-		Calendar cal = Calendar.getInstance();
+		cal = Calendar.getInstance();
 
 		cal.setTime(date);
 
-		int a = (int) Math.round(amount);
+		a = (int) Math.round(amount);
 
-		switch (unit) {
+		switch (this.unit) {
 
 		case DAYS:
 			cal.add(Calendar.DAY_OF_MONTH, a);
@@ -330,7 +322,7 @@ public class DateFieldTransformer extends AbstractEtlFieldTransformer {
 
 		Calendar cal = Calendar.getInstance();
 
-		cal.setTime(value instanceof Date ? (Date) value : parseDate(value.toString()));
+		cal.setTime(value instanceof Date ? (Date) value : this.parseDate(value.toString()));
 
 		cal.set(Calendar.HOUR_OF_DAY, 0);
 
@@ -347,7 +339,7 @@ public class DateFieldTransformer extends AbstractEtlFieldTransformer {
 
 		Calendar cal = Calendar.getInstance();
 
-		cal.setTime(value instanceof Date ? (Date) value : parseDate(value.toString()));
+		cal.setTime(value instanceof Date ? (Date) value : this.parseDate(value.toString()));
 
 		cal.set(Calendar.HOUR_OF_DAY, 23);
 
@@ -358,5 +350,28 @@ public class DateFieldTransformer extends AbstractEtlFieldTransformer {
 		cal.set(Calendar.MILLISECOND, 999);
 
 		return cal.getTime();
+	}
+
+	public static DateFieldTransformer getInstance(List<Object> parameters, EtlTransformTarget relatedEtlTargedConf,
+			TransformableField field) {
+
+		String key = buildCacheKey(relatedEtlTargedConf, field, parameters);
+
+		DateFieldTransformer existing = INSTANCES.get(key);
+		DateFieldTransformer transformer;
+
+		if (existing != null) {
+			return existing;
+		}
+
+		try {
+			transformer = new DateFieldTransformer(parameters, relatedEtlTargedConf, field);
+		} catch (FieldAvaliableInMultipleDataSources | DBException e) {
+			throw new EtlConfException(e);
+		}
+
+		INSTANCES.putIfAbsent(key, transformer);
+
+		return INSTANCES.get(key);
 	}
 }

@@ -34,18 +34,23 @@ public class EtlController extends SiteOperationController<EtlDatabaseObject> {
 		super(processController, operationConfig, originLocationCode);
 	}
 
+	@Override
+	public boolean isDisabled() {
+		return false;
+	}
+
 	@SuppressWarnings({ "rawtypes", "unchecked" })
 	@Override
 	public TaskProcessor<EtlDatabaseObject> initRelatedTaskProcessor(Engine<EtlDatabaseObject> monitor,
 			IntervalExtremeRecord limits, boolean runningInConcurrency) {
 
-		if (getOperationConfig().getProcessorClazz() != null) {
+		if (super.getOperationConfig().getProcessorClazz() != null) {
 
 			Class[] parameterTypes = { Engine.class, IntervalExtremeRecord.class, Boolean.class };
 
 			try {
-				Constructor<TaskProcessor<? extends EtlDatabaseObject>> a = getOperationConfig().getProcessorClazz()
-						.getConstructor(parameterTypes);
+				Constructor<TaskProcessor<? extends EtlDatabaseObject>> a = super.getOperationConfig()
+						.getProcessorClazz().getConstructor(parameterTypes);
 
 				return (TaskProcessor<EtlDatabaseObject>) a.newInstance(monitor, limits, runningInConcurrency);
 			} catch (Exception e) {
@@ -59,15 +64,15 @@ public class EtlController extends SiteOperationController<EtlDatabaseObject> {
 	@Override
 	public long getMinRecordId(Engine<? extends EtlDatabaseObject> engine) {
 
+		OpenConnection conn = null;
+
 		if (engine.getEtlItemConfiguration().getResolvedSrcResource().getEndpoint().getType() == ConnectorType.FILE) {
 			return FileConnectorRecordReader.countRecords(engine.getEtlItemConfiguration().getResolvedSrcResource(),
 					engine.getPrimaryDataSource()) > 0 ? 1 : 0;
 		}
 
-		OpenConnection conn = null;
-
 		try {
-			conn = openSrcConnection(this);
+			conn = super.openSrcConnection(this);
 
 			return engine.getJdbcPrimaryDataSource().getMinRecordId(engine, conn);
 		} catch (DBException e) {
@@ -75,22 +80,22 @@ public class EtlController extends SiteOperationController<EtlDatabaseObject> {
 
 			throw new RuntimeException(e);
 		} finally {
-			finalizeConnection(conn, this);
+			this.finalizeConnection(conn, this);
 		}
 	}
 
 	@Override
 	public long getMaxRecordId(Engine<? extends EtlDatabaseObject> engine) {
 
+		OpenConnection conn = null;
+
 		if (engine.getEtlItemConfiguration().getResolvedSrcResource().getEndpoint().getType() == ConnectorType.FILE) {
 			return FileConnectorRecordReader.countRecords(engine.getEtlItemConfiguration().getResolvedSrcResource(),
 					engine.getPrimaryDataSource());
 		}
 
-		OpenConnection conn = null;
-
 		try {
-			conn = openSrcConnection(this);
+			conn = super.openSrcConnection(this);
 
 			return engine.getJdbcPrimaryDataSource().getMaxRecordId(engine, conn);
 		} catch (DBException e) {
@@ -98,7 +103,7 @@ public class EtlController extends SiteOperationController<EtlDatabaseObject> {
 
 			throw new RuntimeException(e);
 		} finally {
-			finalizeConnection(conn, this);
+			this.finalizeConnection(conn, this);
 		}
 	}
 
@@ -112,8 +117,9 @@ public class EtlController extends SiteOperationController<EtlDatabaseObject> {
 
 		AbstractEtlSearchParams<EtlDatabaseObject> searchParams = new EtlDatabaseObjectSearchParams(
 				engine.getPrimaryDataSource(), intervalsMgt);
-		searchParams.setQtdRecordPerSelected(getQtyRecordsPerProcessing());
-		searchParams.setSyncStartDate(getEtlConfiguration().getStartDate());
+
+		searchParams.setQtdRecordPerSelected(super.getQtyRecordsPerProcessing());
+		searchParams.setSyncStartDate(super.getEtlConfiguration().getStartDate());
 
 		return searchParams;
 	}
@@ -121,11 +127,6 @@ public class EtlController extends SiteOperationController<EtlDatabaseObject> {
 	@Override
 	public void afterEtl(List<EtlDatabaseObject> objs, ConnectorRecordReadersAggregator readers,
 			ConnectorRecordWritersAggregator writers) throws DBException {
-	}
-
-	@Override
-	public boolean isDisabled() {
-		return false;
 	}
 
 }

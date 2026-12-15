@@ -15,6 +15,9 @@ import org.openmrs.module.epts.etl.exceptions.InvalidAtomicConditionException;
 
 public class AtomicCondition {
 
+	private static final List<ConditionExpressionAdapter> EXPRESSION_ADAPTERS = Arrays
+			.asList(new EtlConfCheckConditionAdapter());
+
 	private final String field;
 
 	private final String operator;
@@ -22,10 +25,8 @@ public class AtomicCondition {
 	private final Set<String> values;
 
 	private final String originalCondition;
-	private final boolean expressionBased;
 
-	private static final List<ConditionExpressionAdapter> EXPRESSION_ADAPTERS = Arrays
-			.asList(new EtlConfCheckConditionAdapter());
+	private final boolean expressionBased;
 
 	private AtomicCondition(String field, String operator, Set<String> values, String originalCondition,
 			boolean expressionBased) {
@@ -38,82 +39,29 @@ public class AtomicCondition {
 		this.expressionBased = expressionBased;
 	}
 
-	public static AtomicCondition field(String field, String operator, Set<String> values, String originalCondition) {
-
-		return new AtomicCondition(field, operator, values, originalCondition, false);
-	}
-
-	public static AtomicCondition expression(String expressionKey, String operator, Set<String> values,
-			String originalCondition) {
-
-		return new AtomicCondition(expressionKey, operator, values, originalCondition, true);
+	public String getOriginalCondition() {
+		return this.originalCondition;
 	}
 
 	public boolean isExpressionBased() {
-		return expressionBased;
+		return this.expressionBased;
 	}
 
-	public String getOriginalCondition() {
-		return originalCondition;
+	private boolean isEquality() {
+		return "=".equals(this.operator) && this.values.size() == 1;
 	}
 
-	public static AtomicCondition parse(String condition) throws InvalidAtomicConditionException {
+	private boolean isPositiveSet() {
+		return "=".equals(this.operator) || "in".equals(this.operator);
+	}
 
-		if (condition == null || condition.trim().isEmpty()) {
-			return null;
-		}
+	private boolean isNegativeSet() {
+		return "!=".equals(this.operator) || "<>".equals(this.operator) || "not in".equals(this.operator);
+	}
 
-		String normalized = condition.trim();
-
-		/*
-		 * 1. Expressão isolada:
-		 *
-		 * ETL_CONF_CHECK(...)
-		 */
-		ConditionExpressionAdapter directAdapter = findExpressionAdapter(normalized);
-
-		if (directAdapter != null) {
-			return directAdapter.toAtomicCondition(normalized, null, Collections.emptySet());
-		}
-
-		/*
-		 * 2. NOT IN
-		 */
-		Matcher notInMatcher = Pattern.compile("(?i)^(.+?)\\s+not\\s+in\\s*\\((.+)\\)$").matcher(normalized);
-
-		if (notInMatcher.matches()) {
-			return createCondition(notInMatcher.group(1), "not in", parseValues(notInMatcher.group(2)), condition);
-		}
-
-		/*
-		 * 3. IN
-		 */
-		Matcher inMatcher = Pattern.compile("(?i)^(.+?)\\s+in\\s*\\((.+)\\)$").matcher(normalized);
-
-		if (inMatcher.matches()) {
-			return createCondition(inMatcher.group(1), "in", parseValues(inMatcher.group(2)), condition);
-		}
-
-		/*
-		 * A ordem é importante: operadores maiores primeiro.
-		 */
-		String[] operators = { ">=", "<=", "!=", "<>", "=", ">", "<" };
-
-		OperatorLocation operatorLocation = findTopLevelOperator(normalized, operators);
-
-		if (operatorLocation == null) {
-			return null;
-		}
-
-		String left = normalized.substring(0, operatorLocation.index).trim();
-
-		String right = normalized.substring(operatorLocation.index + operatorLocation.operator.length()).trim();
-
-		if (left.isEmpty() || right.isEmpty()) {
-			throw new InvalidAtomicConditionException();
-		}
-
-		return createCondition(left, operatorLocation.operator, Collections.singleton(normalize(right)), condition);
+	private boolean isRangeOperator() {
+		return ">".equals(this.operator) || ">=".equals(this.operator) || "<".equals(this.operator)
+				|| "<=".equals(this.operator);
 	}
 
 	private boolean rangesDoNotIntersect(AtomicCondition other) {
@@ -175,7 +123,7 @@ public class AtomicCondition {
 		}
 
 		if (this.isRangeOperator() && other.isRangeOperator()) {
-			return rangesDoNotIntersect(other);
+			return this.rangesDoNotIntersect(other);
 		}
 
 		if (this.isEquality() && other.isRangeOperator()) {
@@ -189,30 +137,31 @@ public class AtomicCondition {
 		return false;
 	}
 
-	private boolean isEquality() {
-		return "=".equals(operator) && values.size() == 1;
-	}
-
 	private BigDecimal singleNumericValue() {
-		return new BigDecimal(values.iterator().next());
+		return new BigDecimal(this.values.iterator().next());
 	}
 
 	private boolean acceptsNumericValue(BigDecimal value) {
 
-		BigDecimal boundary = singleNumericValue();
+		BigDecimal boundary = this.singleNumericValue();
 		int comparison = value.compareTo(boundary);
 
-		switch (operator) {
+		switch (this.operator) {
 		case ">":
 			return comparison > 0;
+
 		case ">=":
 			return comparison >= 0;
+
 		case "<":
 			return comparison < 0;
+
 		case "<=":
 			return comparison <= 0;
+
 		case "=":
 			return comparison == 0;
+
 		default:
 			return true;
 		}
@@ -222,26 +171,97 @@ public class AtomicCondition {
 	 * Backward compatible name.
 	 */
 	public boolean isMutuallyExclusiveWith(AtomicCondition other) {
-		return doesNotIntersectWith(other);
+		return this.doesNotIntersectWith(other);
 	}
 
-	private boolean isPositiveSet() {
-		return "=".equals(operator) || "in".equals(operator);
+	public static AtomicCondition field(String field, String operator, Set<String> values, String originalCondition) {
+
+		return new AtomicCondition(field, operator, values, originalCondition, false);
 	}
 
-	private boolean isNegativeSet() {
-		return "!=".equals(operator) || "<>".equals(operator) || "not in".equals(operator);
+	public static AtomicCondition expression(String expressionKey, String operator, Set<String> values,
+			String originalCondition) {
+
+		return new AtomicCondition(expressionKey, operator, values, originalCondition, true);
+	}
+
+	public static AtomicCondition parse(String condition) throws InvalidAtomicConditionException {
+
+		String normalized;
+		ConditionExpressionAdapter directAdapter;
+		Matcher notInMatcher;
+		Matcher inMatcher;
+		OperatorLocation operatorLocation;
+		String left;
+		String right;
+
+		if (condition == null || condition.trim().isEmpty()) {
+			return null;
+		}
+
+		normalized = condition.trim();
+
+		/*
+		 * 1. Expressão isolada:
+		 *
+		 * ETL_CONF_CHECK(...)
+		 */
+		directAdapter = findExpressionAdapter(normalized);
+
+		if (directAdapter != null) {
+			return directAdapter.toAtomicCondition(normalized, null, Collections.emptySet());
+		}
+
+		/*
+		 * 2. NOT IN
+		 */
+		notInMatcher = Pattern.compile("(?i)^(.+?)\\s+not\\s+in\\s*\\((.+)\\)$").matcher(normalized);
+
+		if (notInMatcher.matches()) {
+			return createCondition(notInMatcher.group(1), "not in", parseValues(notInMatcher.group(2)), condition);
+		}
+
+		/*
+		 * 3. IN
+		 */
+		inMatcher = Pattern.compile("(?i)^(.+?)\\s+in\\s*\\((.+)\\)$").matcher(normalized);
+
+		if (inMatcher.matches()) {
+			return createCondition(inMatcher.group(1), "in", parseValues(inMatcher.group(2)), condition);
+		}
+
+		/*
+		 * A ordem é importante: operadores maiores primeiro.
+		 */
+		String[] operators = { ">=", "<=", "!=", "<>", "=", ">", "<" };
+
+		operatorLocation = findTopLevelOperator(normalized, operators);
+
+		if (operatorLocation == null) {
+			return null;
+		}
+
+		left = normalized.substring(0, operatorLocation.index).trim();
+
+		right = normalized.substring(operatorLocation.index + operatorLocation.operator.length()).trim();
+
+		if (left.isEmpty() || right.isEmpty()) {
+			throw new InvalidAtomicConditionException();
+		}
+
+		return createCondition(left, operatorLocation.operator, Collections.singleton(normalize(right)), condition);
 	}
 
 	private static Set<String> parseValues(String valuesPart) {
 
 		Set<String> values = new LinkedHashSet<>();
+		String[] parts;
 
 		if (valuesPart == null || valuesPart.isBlank()) {
 			return values;
 		}
 
-		String[] parts = valuesPart.split(",");
+		parts = valuesPart.split(",");
 
 		for (String part : parts) {
 			values.add(normalize(part));
@@ -272,6 +292,7 @@ public class AtomicCondition {
 	private static ConditionExpressionAdapter findExpressionAdapter(String expression) {
 
 		for (ConditionExpressionAdapter adapter : EXPRESSION_ADAPTERS) {
+
 			if (adapter.supports(expression)) {
 				return adapter;
 			}
@@ -331,6 +352,7 @@ public class AtomicCondition {
 			}
 
 			for (String operator : operators) {
+
 				if (condition.startsWith(operator, i)) {
 					return new OperatorLocation(i, operator);
 				}
@@ -338,10 +360,6 @@ public class AtomicCondition {
 		}
 
 		return null;
-	}
-
-	private boolean isRangeOperator() {
-		return ">".equals(operator) || ">=".equals(operator) || "<".equals(operator) || "<=".equals(operator);
 	}
 
 	private static class OperatorLocation {
@@ -365,12 +383,13 @@ public class AtomicCondition {
 
 		private static NumericRange from(AtomicCondition condition) {
 
+			BigDecimal value;
+			NumericRange range;
+
 			if (condition == null || condition.values == null || condition.values.size() != 1) {
 
 				throw new IllegalArgumentException("A range condition must contain exactly one value.");
 			}
-
-			BigDecimal value;
 
 			try {
 				value = new BigDecimal(condition.values.iterator().next());
@@ -378,7 +397,7 @@ public class AtomicCondition {
 				throw new IllegalArgumentException("Range value is not numeric: " + condition.values, e);
 			}
 
-			NumericRange range = new NumericRange();
+			range = new NumericRange();
 
 			switch (condition.operator) {
 

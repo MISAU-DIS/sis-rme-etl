@@ -27,41 +27,43 @@ import org.openmrs.module.epts.etl.utilities.db.conn.OpenConnection;
 
 public interface EtlTransformTarget extends EtlObjectConfiguration, ConditionalEtlElement {
 
-	void loadDataSourceInfo(Connection conn) throws DBException;
-
 	Boolean isLoadedDataSourceInfo();
 
 	List<EtlDataSource> getAllPrefferredDataSource();
 
+	void setAllPrefferredDataSource(List<EtlDataSource> arrayList);
+
+	List<EtlDataSource> getAllNotPrefferredDataSource();
+
 	void setAllNotPrefferredDataSource(List<EtlDataSource> ds);
 
-	void setAllAvaliableDataSource(List<EtlDataSource> ds);
+	List<EtlDataSource> getAllAvaliableDataSource();
 
-	ActionOnEtlIssue onMultipleDataSourceForSameMapping();
+	void setAllAvaliableDataSource(List<EtlDataSource> ds);
 
 	PrimaryDataSourceConfiguration getPrimaryDataSource();
 
 	List<FieldsMapping> getAllMapping();
 
-	List<EtlDataSource> getAllNotPrefferredDataSource();
-
-	List<EtlDataSource> getAllAvaliableDataSource();
+	void setAllMapping(List<FieldsMapping> allMapping);
 
 	void setMapping(List<FieldsMapping> mapping);
 
-	void setAllMapping(List<FieldsMapping> allMapping);
+	Boolean isAutoIncrementId();
+
+	ActionOnEtlIssue getIncompleteMappingBehavior();
+
+	void loadDataSourceInfo(Connection conn) throws DBException;
+
+	ActionOnEtlIssue onMultipleDataSourceForSameMapping();
 
 	String applyCondition();
-
-	Boolean isAutoIncrementId();
 
 	EtlDatabaseObject getTargetDefaultObject(Connection srcConn, Connection dstConn) throws DBException;
 
 	ActionOnEtlIssue unmappedFieldBehavior();
 
 	FieldMappingResolutionStrategy mappingResolutionStrategy();
-
-	ActionOnEtlIssue getIncompleteMappingBehavior();
 
 	default Boolean useAsDataSource() {
 		return false;
@@ -76,25 +78,27 @@ public interface EtlTransformTarget extends EtlObjectConfiguration, ConditionalE
 	}
 
 	default void addMapping(FieldsMapping fm) throws ForbiddenOperationException {
+		List<FieldsMapping> duplicates;
+
 		if (this.getAllMapping() == null) {
 			this.setAllMapping(new ArrayList<FieldsMapping>());
 		}
 
-		List<FieldsMapping> duplicates = findMappingsByDstField(fm.getDstField());
+		duplicates = this.findMappingsByDstField(fm.getDstField());
 
 		if (duplicates.isEmpty()) {
 			this.getAllMapping().add(fm);
 			return;
 		}
 
-		if (!allowDuplicateDestinationMappings()) {
+		if (!this.allowDuplicateDestinationMappings()) {
 			throw new ForbiddenOperationException("Duplicate mapping for destination field '" + fm.getDstField()
 					+ "' is not allowed. Enable allowDuplicateDestinationMappings "
 					+ "only when duplicate mappings are controlled by mutually exclusive applyCondition values.");
 		}
 
 		for (FieldsMapping existing : duplicates) {
-			validateDuplicateMapping(existing, fm);
+			this.validateDuplicateMapping(existing, fm);
 		}
 
 		this.getAllMapping().add(fm);
@@ -109,6 +113,7 @@ public interface EtlTransformTarget extends EtlObjectConfiguration, ConditionalE
 		}
 
 		for (FieldsMapping mapping : this.getAllMapping()) {
+
 			if (dstField.equals(mapping.getDstField())) {
 				result.add(mapping);
 			}
@@ -124,6 +129,7 @@ public interface EtlTransformTarget extends EtlObjectConfiguration, ConditionalE
 		}
 
 		for (FieldsMapping mapping : this.getAllMapping()) {
+
 			if (dstField.equals(mapping.getDstField())) {
 				return mapping;
 			}
@@ -134,12 +140,12 @@ public interface EtlTransformTarget extends EtlObjectConfiguration, ConditionalE
 
 	default void validateDuplicateMapping(FieldsMapping existing, FieldsMapping candidate) {
 
-		if (!hasCondition(existing) || !hasCondition(candidate)) {
+		if (!this.hasCondition(existing) || !this.hasCondition(candidate)) {
 			throw new ForbiddenOperationException("Duplicate mappings for destination field '" + candidate.getDstField()
 					+ "' are only allowed when all duplicated mappings define an applyCondition.");
 		}
 
-		if (!conditionsDoNotIntersect(existing.getCondition(), candidate.getCondition())) {
+		if (!this.conditionsDoNotIntersect(existing.getCondition(), candidate.getCondition())) {
 			throw new ForbiddenOperationException("Duplicate mappings for destination field '" + candidate.getDstField()
 					+ "' must have mutually exclusive applyCondition values. " + "Existing condition: ["
 					+ existing.getCondition() + "], " + "new condition: [" + candidate.getCondition() + "]");
@@ -175,9 +181,11 @@ public interface EtlTransformTarget extends EtlObjectConfiguration, ConditionalE
 	default EtlDataSource findDataSource(String dsName) {
 
 		if (this.getAllAvaliableDataSource() != null) {
+
 			for (EtlDataSource ds : this.getAllAvaliableDataSource()) {
+
 				if (ds instanceof PrimaryDataSourceConfiguration
-				        && ((PrimaryDataSourceConfiguration) ds).doNotUseAsDatasource()) {
+						&& ((PrimaryDataSourceConfiguration) ds).doNotUseAsDatasource()) {
 					continue;
 				}
 
@@ -188,9 +196,11 @@ public interface EtlTransformTarget extends EtlObjectConfiguration, ConditionalE
 		}
 
 		if (this.getAllAvaliableDataSource() != null) {
+
 			for (EtlDataSource ds : this.getAllAvaliableDataSource()) {
+
 				if (ds instanceof PrimaryDataSourceConfiguration
-				        && ((PrimaryDataSourceConfiguration) ds).doNotUseAsDatasource()) {
+						&& ((PrimaryDataSourceConfiguration) ds).doNotUseAsDatasource()) {
 					continue;
 				}
 
@@ -201,13 +211,16 @@ public interface EtlTransformTarget extends EtlObjectConfiguration, ConditionalE
 		}
 
 		if (this.hasPreviousDataSourceTargets()) {
+
 			for (EtlTransformTarget ds : this.retrievePreviousDataSourceTargets()) {
+
 				if (((EtlDataSource) ds).getAlias().trim().equals(dsName.trim())) {
 					return (EtlDataSource) ds;
 				}
 			}
 
 			for (EtlTransformTarget ds : this.retrievePreviousDataSourceTargets()) {
+
 				if (((EtlDataSource) ds).getName().trim().equals(dsName.trim())) {
 					return (EtlDataSource) ds;
 				}
@@ -227,16 +240,20 @@ public interface EtlTransformTarget extends EtlObjectConfiguration, ConditionalE
 		boolean needsJdbc = !this.isLoadedDataSourceInfo()
 				|| (this.hasMappingResolutionStrategy() && this.mappingResolutionStrategy().allowDefault())
 				|| (this.hasUnmappedFieldBehavior() && this.unmappedFieldBehavior().useDefaultOnMissingMapping());
+
 		try {
+
 			if (needsJdbc && item != null) {
 				localConnection = item.getRelatedEtlConf().openSrcConn(item);
 				conn = localConnection;
 			}
-			tryToLoadDataSourceToFieldMapping(fm, conn);
+			this.tryToLoadDataSourceToFieldMapping(fm, conn);
+
 			if (localConnection != null) {
 				localConnection.markAsSuccessifullyTerminated();
 			}
 		} finally {
+
 			if (localConnection != null) {
 				localConnection.finalizeConnection(item);
 			}
@@ -246,7 +263,11 @@ public interface EtlTransformTarget extends EtlObjectConfiguration, ConditionalE
 	private void tryToLoadDataSourceToFieldMapping(FieldsMapping fm, Connection conn)
 			throws FieldNotAvaliableInAnyDataSource, FieldAvaliableInMultipleDataSources, DBException {
 
-		getRelatedEtlConf().trace(
+		int qtyOccurences = 0;
+		List<EtlTransformTarget> previousDataSourceTarget;
+		Boolean hasTransformer;
+
+		this.getRelatedEtlConf().trace(
 				"Initializing dataSource info loading within FieldsMapping {} transformer {} on target {}", fm,
 				fm.getTransformer(), this);
 
@@ -254,11 +275,13 @@ public interface EtlTransformTarget extends EtlObjectConfiguration, ConditionalE
 			fm.tryToLoadTransformer(this);
 
 			if (!fm.useDefaultTransformer()) {
+
 				if (fm.useSimpleValueTransformer() && (fm.hasValue() || fm.getTransformerInstance().hasInput())) {
 					// Force the mapping to be resolved as there is no input and srcValue for
 					// SimpleValueTransformer
-				} else
+				} else {
 					return;
+				}
 			}
 		}
 
@@ -272,26 +295,26 @@ public interface EtlTransformTarget extends EtlObjectConfiguration, ConditionalE
 			this.loadDataSourceInfo(conn);
 		}
 
-		int qtyOccurences = 0;
-
 		if (fm.getSrcValue() != null || fm.isMapToNullValue()) {
 			return;
 		}
 
 		if (fm.hasDataSourceName()) {
-			fm.setDataSource(findDataSource(fm.getDataSourceName()));
+			fm.setDataSource(this.findDataSource(fm.getDataSourceName()));
 			return;
 		}
 
 		if (this.hasMappingResolutionStrategy()) {
+
 			if (!this.mappingResolutionStrategy().allowAuto() && this.mappingResolutionStrategy().allowDefault()) {
 				EtlDatabaseObject defaultObject = this.getTargetDefaultObject(conn, conn);
 
 				if (defaultObject != null) {
+
 					try {
 						fm.setSrcValue(defaultObject.getFieldValue(fm.getDstField()));
 					} catch (MissingFieldException e) {
-						getRelatedEtlConf().err(
+						this.getRelatedEtlConf().err(
 								"Error while loading data source info within FieldsMapping {} transformer {} on target {} from object {}",
 								fm, fm.getTransformer(), this, defaultObject);
 
@@ -307,7 +330,9 @@ public interface EtlTransformTarget extends EtlObjectConfiguration, ConditionalE
 		}
 
 		if (utilities.listHasElement(this.getAllPrefferredDataSource())) {
+
 			for (EtlDataSource pref : this.getAllPrefferredDataSource()) {
+
 				if (pref.containsField(fm.getSrcField())) {
 					fm.setDataSourceName(pref.getAlias());
 					fm.setDataSource(pref);
@@ -336,7 +361,9 @@ public interface EtlTransformTarget extends EtlObjectConfiguration, ConditionalE
 		}
 
 		if (qtyOccurences == 0 && utilities.listHasElement(this.getAllNotPrefferredDataSource())) {
+
 			for (EtlDataSource notPref : this.getAllNotPrefferredDataSource()) {
+
 				if (notPref.containsField(fm.getSrcField())) {
 					qtyOccurences++;
 
@@ -374,10 +401,12 @@ public interface EtlTransformTarget extends EtlObjectConfiguration, ConditionalE
 
 		}
 
-		List<EtlTransformTarget> previousDataSourceTarget = this.retrievePreviousDataSourceTargets();
+		previousDataSourceTarget = this.retrievePreviousDataSourceTargets();
 
 		if (qtyOccurences == 0 && utilities.listHasElement(previousDataSourceTarget)) {
+
 			for (EtlTransformTarget ds : previousDataSourceTarget) {
+
 				if (ds.containsField(fm.getSrcField())) {
 					qtyOccurences++;
 
@@ -394,7 +423,7 @@ public interface EtlTransformTarget extends EtlObjectConfiguration, ConditionalE
 			}
 		}
 
-		Boolean hasTransformer = fm.hasTransformer() && !fm.useDefaultTransformer();
+		hasTransformer = fm.hasTransformer() && !fm.useDefaultTransformer();
 
 		if (hasTransformer) {
 			fm.loadType(this, null);
@@ -405,7 +434,9 @@ public interface EtlTransformTarget extends EtlObjectConfiguration, ConditionalE
 		}
 
 		if (qtyOccurences == 0 && !hasTransformer) {
+
 			if (this.hasUnmappedFieldBehavior()) {
+
 				if (this.unmappedFieldBehavior().useDefaultOnMissingMapping()) {
 					EtlDatabaseObject defaultObject = this.getTargetDefaultObject(conn, conn);
 
@@ -413,7 +444,7 @@ public interface EtlTransformTarget extends EtlObjectConfiguration, ConditionalE
 						fm.setSrcValue(defaultObject.getFieldValue(fm.getDstField()));
 						fm.resetAndLoadTransformer(this, FieldTransformerType.SIMPLE_VALUE_TRANSFORMER);
 					}
-				} else if (!unmappedFieldBehavior().ignore()) {
+				} else if (!this.unmappedFieldBehavior().ignore()) {
 					throw new FieldNotAvaliableInAnyDataSource(fm.getSrcField());
 				}
 			} else {
@@ -453,14 +484,17 @@ public interface EtlTransformTarget extends EtlObjectConfiguration, ConditionalE
 	}
 
 	default void addToPrefferedDataSource(EtlDataSource ds) {
+
 		if (this.getAllPrefferredDataSource() == null) {
 			this.setAllPrefferredDataSource(new ArrayList<>());
 		}
 
-		if (ds == null)
+		if (ds == null) {
 			throw new EtlExceptionImpl("Empty ds was provided");
+		}
 
 		for (EtlDataSource ds1 : this.getAllPrefferredDataSource()) {
+
 			if (ds == ds1) {
 				return;
 			}
@@ -469,17 +503,18 @@ public interface EtlTransformTarget extends EtlObjectConfiguration, ConditionalE
 		this.getAllPrefferredDataSource().add(ds);
 	}
 
-	void setAllPrefferredDataSource(List<EtlDataSource> arrayList);
-
 	default void addToNotPrefferedDataSource(EtlDataSource ds) {
+
 		if (this.getAllNotPrefferredDataSource() == null) {
 			this.setAllNotPrefferredDataSource(new ArrayList<>());
 		}
 
-		if (ds == null)
+		if (ds == null) {
 			throw new ForbiddenOperationException("Empty ds was provided");
+		}
 
 		for (EtlDataSource ds1 : this.getAllNotPrefferredDataSource()) {
+
 			if (ds == ds1) {
 				return;
 			}
@@ -489,14 +524,17 @@ public interface EtlTransformTarget extends EtlObjectConfiguration, ConditionalE
 	}
 
 	default void addToAvaliableDataSource(EtlDataSource ds) {
+
 		if (this.getAllAvaliableDataSource() == null) {
 			this.setAllAvaliableDataSource(new ArrayList<>());
 		}
 
-		if (ds == null)
+		if (ds == null) {
 			throw new ForbiddenOperationException("Empty ds was provided");
+		}
 
 		for (EtlDataSource ds1 : this.getAllAvaliableDataSource()) {
+
 			if (ds == ds1) {
 				return;
 			}
@@ -506,17 +544,21 @@ public interface EtlTransformTarget extends EtlObjectConfiguration, ConditionalE
 	}
 
 	default void addAllToAvaliableDataSource(List<? extends EtlDataSource> ds) {
+
 		if (utilities.listHasElement(ds)) {
+
 			for (EtlDataSource d : ds) {
-				addToAvaliableDataSource(d);
+				this.addToAvaliableDataSource(d);
 			}
 		}
 	}
 
 	default void addAllToPreferredDataSource(List<EtlDataSource> ds) {
+
 		if (utilities.listHasElement(ds)) {
+
 			for (EtlDataSource d : ds) {
-				addToPrefferedDataSource(d);
+				this.addToPrefferedDataSource(d);
 			}
 		}
 	}
@@ -526,7 +568,7 @@ public interface EtlTransformTarget extends EtlObjectConfiguration, ConditionalE
 	}
 
 	default boolean hasIncompleteMappingBehavior() {
-		return getIncompleteMappingBehavior() != null;
+		return this.getIncompleteMappingBehavior() != null;
 	}
 
 }

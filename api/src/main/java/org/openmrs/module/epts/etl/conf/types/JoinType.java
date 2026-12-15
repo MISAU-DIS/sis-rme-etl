@@ -2,11 +2,9 @@ package org.openmrs.module.epts.etl.conf.types;
 
 public enum JoinType {
 	// @formatter:off
-	
 	INNER,
 	LEFT,
 	RIGHT;
-	
 	// @formatter:on
 
 	public boolean isLeftJoin() {

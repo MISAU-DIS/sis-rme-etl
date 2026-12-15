@@ -21,6 +21,7 @@ public class ConnectionKeepAliveManager implements AutoCloseable {
 
 	private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(task -> {
 		Thread thread = new Thread(task, "etl-connection-keep-alive");
+
 		thread.setDaemon(true);
 		return thread;
 	});
@@ -30,37 +31,43 @@ public class ConnectionKeepAliveManager implements AutoCloseable {
 	private final ConcurrentMap<ConnectionKeepAlive, Lock> connections = new ConcurrentHashMap<>();
 
 	public ConnectionKeepAliveManager() {
-		scheduler.scheduleWithFixedDelay(this::pingConnections, 4, 4, TimeUnit.MINUTES);
+		this.scheduler.scheduleWithFixedDelay(this::pingConnections, 4, 4, TimeUnit.MINUTES);
 	}
 
 	public synchronized ConnectionKeepAlive register(Connection conn, Lock lock, EtlProcessor processor) {
-		if (closed) {
+		ConnectionKeepAlive cka;
+
+		if (this.closed) {
 			throw new IllegalStateException("Keep-alive manager is closed");
 		}
 		// Keep the public signature for compatibility, but do not retain the processor.
-		ConnectionKeepAlive cka = new ConnectionKeepAlive(conn, lock, 600, this);
+		cka = new ConnectionKeepAlive(conn, lock, 600, this);
 
-		connections.put(cka, lock);
+		this.connections.put(cka, lock);
 
 		return cka;
 	}
 
 	public void unregister(ConnectionKeepAlive cka) {
-		connections.remove(cka);
+		this.connections.remove(cka);
 	}
 
 	@Override
 	public void close() {
 		List<ConnectionKeepAlive> registrations;
+
 		synchronized (this) {
-			if (closed) {
+
+			if (this.closed) {
 				return;
 			}
-			closed = true;
-			registrations = new ArrayList<>(connections.keySet());
+			this.closed = true;
+			registrations = new ArrayList<>(this.connections.keySet());
 		}
-		// Do not interrupt JDBC calls already in progress; registration.close() waits for them.
-		scheduler.shutdown();
+		// Do not interrupt JDBC calls already in progress; registration.close() waits
+		// for them.
+		this.scheduler.shutdown();
+
 		for (ConnectionKeepAlive registration : registrations) {
 			registration.close();
 		}
@@ -68,18 +75,22 @@ public class ConnectionKeepAliveManager implements AutoCloseable {
 
 	private void pingConnections() {
 
-		for (Map.Entry<ConnectionKeepAlive, Lock> e : connections.entrySet()) {
+		for (Map.Entry<ConnectionKeepAlive, Lock> e : this.connections.entrySet()) {
 			e.getKey().pingSafely();
 		}
 	}
 
 	public static ConnectionKeepAliveManager getInstance() {
-		if (INSTANCE != null)
+
+		if (INSTANCE != null) {
 			return INSTANCE;
+		}
 
 		synchronized (LOCK) {
-			if (INSTANCE != null)
+
+			if (INSTANCE != null) {
 				return INSTANCE;
+			}
 
 			INSTANCE = new ConnectionKeepAliveManager();
 		}

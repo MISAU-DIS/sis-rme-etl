@@ -31,46 +31,43 @@ public class FastEtlTransformingTarget implements EtlTransformTarget {
 	private EtlConfiguration relatedEtlConf;
 	private EtlSide etlSide;
 
-	@Override
-	public EtlSide getEtlSide() {
-		return etlSide;
-	}
-
-	@Override
-	public void setEtlSide(EtlSide etlSide) {
-		this.etlSide = etlSide;
-	}
-
 	private FastEtlTransformingTarget(EtlConfiguration relatedEtlConf, List<EtlDataSource> allAvaliableDataSource) {
 		this.relatedEtlConf = relatedEtlConf;
 		this.allAvaliableDataSource = allAvaliableDataSource;
 	}
 
 	@Override
-	public Map<String, Object> retrieveAllAvailableTemplateParameters() {
-		return null;
+	public List<EtlDataSource> getAllAvaliableDataSource() {
+		return this.allAvaliableDataSource;
 	}
 
 	@Override
-	public void fullLoad() throws DBException {
-		throw new ForbiddenOperationException("Forbiden Method!");
+	public void setAllAvaliableDataSource(List<EtlDataSource> allAvaliableDataSource) {
+		this.allAvaliableDataSource = allAvaliableDataSource;
 	}
 
 	@Override
-	public void fullLoad(Connection conn) throws DBException {
-		throw new ForbiddenOperationException("Forbiden Method!");
+	public String getCondition() {
+		return this.condition;
+	}
+
+	public void setCondition(String condition) {
+		this.condition = condition;
 	}
 
 	@Override
-	public TableConfiguration findFullConfiguredConfInAllRelatedTable(String fullTableName,
-			List<Integer> alreadyCheckedObjects) {
-
-		throw new ForbiddenOperationException("Forbiden Method!");
+	public EtlConfiguration getRelatedEtlConf() {
+		return this.relatedEtlConf;
 	}
 
 	@Override
-	public String generateClassName() {
-		throw new ForbiddenOperationException("Forbiden Method!");
+	public EtlSide getEtlSide() {
+		return this.etlSide;
+	}
+
+	@Override
+	public void setEtlSide(EtlSide etlSide) {
+		this.etlSide = etlSide;
 	}
 
 	@Override
@@ -94,17 +91,6 @@ public class FastEtlTransformingTarget implements EtlTransformTarget {
 	}
 
 	@Override
-	public Boolean hasPK() {
-		throw new ForbiddenOperationException("Forbiden Method!");
-
-	}
-
-	@Override
-	public Boolean hasPK(Connection conn) throws DBException {
-		throw new ForbiddenOperationException("Forbiden Method!");
-	}
-
-	@Override
 	public Boolean isMetadata() {
 		throw new ForbiddenOperationException("Forbiden Method!");
 	}
@@ -121,11 +107,6 @@ public class FastEtlTransformingTarget implements EtlTransformTarget {
 
 	@Override
 	public Boolean isDestinationInstallationType() {
-		throw new ForbiddenOperationException("Forbiden Method!");
-	}
-
-	@Override
-	public void generateRelatedPojoClass(EtlSide connInfo, Boolean fullClass) {
 		throw new ForbiddenOperationException("Forbiden Method!");
 	}
 
@@ -155,66 +136,6 @@ public class FastEtlTransformingTarget implements EtlTransformTarget {
 	}
 
 	@Override
-	public String generateSelectFromQuery() {
-		throw new ForbiddenOperationException("Forbiden Method!");
-	}
-
-	@Override
-	public void loadDataSourceInfo(Connection conn) throws DBException {
-	}
-
-	public static FastEtlTransformingTarget fastCreate(EtlConfiguration relatedEtlCOnf,
-			List<EtlDatabaseObject> avaliableSrcObjects, Connection conn) throws DBException {
-
-		if (relatedEtlCOnf == null) {
-			throw new ForbiddenOperationException("relatedEtlConf cannot be null");
-		}
-
-		List<EtlDataSource> ds = null;
-
-		if (utilities.listHasElement(avaliableSrcObjects)) {
-
-			/*
-			 * if (utilities.listHasNoElement(avaliableSrcObjects)) { throw new
-			 * ForbiddenOperationException("You cannot create a FastEtlTransformingTarget withount srcObjects!"
-			 * ); }
-			 */
-
-			ds = new ArrayList<>();
-
-			for (EtlDatabaseObject obj : avaliableSrcObjects) {
-
-				if (obj.getRelatedConfiguration() instanceof EtlDataSource) {
-					ds.add((EtlDataSource) obj.getRelatedConfiguration());
-				}
-			}
-		}
-
-		return new FastEtlTransformingTarget(relatedEtlCOnf, ds);
-	}
-
-	public static FastEtlTransformingTarget fastCreate(EtlConfiguration relatedEtlCOnf,
-			List<EtlDataSource> avaliableDataSources) throws DBException {
-
-		return new FastEtlTransformingTarget(relatedEtlCOnf, avaliableDataSources);
-	}
-
-	@Override
-	public EtlConfiguration getRelatedEtlConf() {
-		return this.relatedEtlConf;
-	}
-
-	@Override
-	public List<EtlDataSource> getAllAvaliableDataSource() {
-		return allAvaliableDataSource;
-	}
-
-	@Override
-	public void setAllAvaliableDataSource(List<EtlDataSource> allAvaliableDataSource) {
-		this.allAvaliableDataSource = allAvaliableDataSource;
-	}
-
-	@Override
 	public List<EtlDataSource> getAllNotPrefferredDataSource() {
 		return null;
 	}
@@ -238,21 +159,16 @@ public class FastEtlTransformingTarget implements EtlTransformTarget {
 	}
 
 	@Override
-	public ActionOnEtlIssue onMultipleDataSourceForSameMapping() {
-		return ActionOnEtlIssue.USE_FIRST;
-	}
-
-	@Override
 	public List<FieldsMapping> getAllMapping() {
 		return null;
 	}
 
 	@Override
-	public void setMapping(List<FieldsMapping> mapping) {
+	public void setAllMapping(List<FieldsMapping> allMapping) {
 	}
 
 	@Override
-	public void setAllMapping(List<FieldsMapping> allMapping) {
+	public void setMapping(List<FieldsMapping> mapping) {
 	}
 
 	@Override
@@ -277,10 +193,6 @@ public class FastEtlTransformingTarget implements EtlTransformTarget {
 
 	public void setRelatedEtlConfig(EtlConfiguration relatedEtlConf) {
 		this.relatedEtlConf = relatedEtlConf;
-	}
-
-	@Override
-	public void tryToReplacePlaceholders(EtlDatabaseObject schemaInfoSrc) {
 	}
 
 	@Override
@@ -317,37 +229,8 @@ public class FastEtlTransformingTarget implements EtlTransformTarget {
 	}
 
 	@Override
-	public String applyCondition() {
-		return null;
-	}
-
-	@Override
-	public EtlDatabaseObject getTargetDefaultObject(Connection srcConn, Connection dstConn) throws DBException {
-		return null;
-	}
-
-	@Override
-	public ActionOnEtlIssue unmappedFieldBehavior() {
-		return ActionOnEtlIssue.IGNORE;
-	}
-
-	@Override
 	public List<EtlFragmentInclude> getInclude() {
 		return null;
-	}
-
-	@Override
-	public FieldMappingResolutionStrategy mappingResolutionStrategy() {
-		return null;
-	}
-
-	@Override
-	public String getCondition() {
-		return this.condition;
-	}
-
-	public void setCondition(String condition) {
-		this.condition = condition;
 	}
 
 	@Override
@@ -375,14 +258,131 @@ public class FastEtlTransformingTarget implements EtlTransformTarget {
 	}
 
 	@Override
-	public TableConfiguration retrieveRelatedTableConf() {
+	public List<String> getIgnorableFields() {
 		// TODO Auto-generated method stub
 		return null;
 	}
 
 	@Override
-	public List<String> getIgnorableFields() {
+	public Map<String, Object> retrieveAllAvailableTemplateParameters() {
+		return null;
+	}
+
+	@Override
+	public void fullLoad() throws DBException {
+		throw new ForbiddenOperationException("Forbiden Method!");
+	}
+
+	@Override
+	public void fullLoad(Connection conn) throws DBException {
+		throw new ForbiddenOperationException("Forbiden Method!");
+	}
+
+	@Override
+	public TableConfiguration findFullConfiguredConfInAllRelatedTable(String fullTableName,
+			List<Integer> alreadyCheckedObjects) {
+
+		throw new ForbiddenOperationException("Forbiden Method!");
+	}
+
+	@Override
+	public String generateClassName() {
+		throw new ForbiddenOperationException("Forbiden Method!");
+	}
+
+	@Override
+	public Boolean hasPK() {
+		throw new ForbiddenOperationException("Forbiden Method!");
+
+	}
+
+	@Override
+	public Boolean hasPK(Connection conn) throws DBException {
+		throw new ForbiddenOperationException("Forbiden Method!");
+	}
+
+	@Override
+	public void generateRelatedPojoClass(EtlSide connInfo, Boolean fullClass) {
+		throw new ForbiddenOperationException("Forbiden Method!");
+	}
+
+	@Override
+	public String generateSelectFromQuery() {
+		throw new ForbiddenOperationException("Forbiden Method!");
+	}
+
+	@Override
+	public void loadDataSourceInfo(Connection conn) throws DBException {
+	}
+
+	@Override
+	public ActionOnEtlIssue onMultipleDataSourceForSameMapping() {
+		return ActionOnEtlIssue.USE_FIRST;
+	}
+
+	@Override
+	public void tryToReplacePlaceholders(EtlDatabaseObject schemaInfoSrc) {
+	}
+
+	@Override
+	public String applyCondition() {
+		return null;
+	}
+
+	@Override
+	public EtlDatabaseObject getTargetDefaultObject(Connection srcConn, Connection dstConn) throws DBException {
+		return null;
+	}
+
+	@Override
+	public ActionOnEtlIssue unmappedFieldBehavior() {
+		return ActionOnEtlIssue.IGNORE;
+	}
+
+	@Override
+	public FieldMappingResolutionStrategy mappingResolutionStrategy() {
+		return null;
+	}
+
+	@Override
+	public TableConfiguration retrieveRelatedTableConf() {
 		// TODO Auto-generated method stub
 		return null;
+	}
+
+	public static FastEtlTransformingTarget fastCreate(EtlConfiguration relatedEtlCOnf,
+			List<EtlDatabaseObject> avaliableSrcObjects, Connection conn) throws DBException {
+
+		List<EtlDataSource> ds = null;
+
+		if (relatedEtlCOnf == null) {
+			throw new ForbiddenOperationException("relatedEtlConf cannot be null");
+		}
+
+		if (utilities.listHasElement(avaliableSrcObjects)) {
+
+			/*
+			 * if (utilities.listHasNoElement(avaliableSrcObjects)) { throw new
+			 * ForbiddenOperationException("You cannot create a FastEtlTransformingTarget withount srcObjects!"
+			 * ); }
+			 */
+
+			ds = new ArrayList<>();
+
+			for (EtlDatabaseObject obj : avaliableSrcObjects) {
+
+				if (obj.getRelatedConfiguration() instanceof EtlDataSource) {
+					ds.add((EtlDataSource) obj.getRelatedConfiguration());
+				}
+			}
+		}
+
+		return new FastEtlTransformingTarget(relatedEtlCOnf, ds);
+	}
+
+	public static FastEtlTransformingTarget fastCreate(EtlConfiguration relatedEtlCOnf,
+			List<EtlDataSource> avaliableDataSources) throws DBException {
+
+		return new FastEtlTransformingTarget(relatedEtlCOnf, avaliableDataSources);
 	}
 }

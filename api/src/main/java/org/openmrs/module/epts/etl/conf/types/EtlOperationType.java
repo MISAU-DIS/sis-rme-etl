@@ -9,7 +9,6 @@ import org.openmrs.module.epts.etl.utilities.CommonUtilities;
  */
 public enum EtlOperationType {
 	// @formatter:off
-
 	CONSOLIDATION,
 	EXPORT,
 	LOAD,
@@ -33,99 +32,10 @@ public enum EtlOperationType {
 	DETECT_MISSING_RECORDS,
 	DB_EXTRACT,
 	DB_PREPARATION;
-	
 	// @formatter:on
-	public static boolean isDetectMIssingRecords(String operationType) {
-		return EtlOperationType.valueOf(operationType).isDetectMIssingRecords();
-	}
-
-	public static boolean isEtl(String operationType) {
-		return EtlOperationType.valueOf(operationType).isEtl();
-	}
-
-	public static boolean isDetectGapesOperation(String operationType) {
-		return EtlOperationType.valueOf(operationType).isDetectGapesOperation();
-	}
-
-	public static boolean isGenericOperation(String operationType) {
-		return EtlOperationType.valueOf(operationType).isGenericOperation();
-	}
-
-	public static boolean isDBMerge(String operationType) {
-		return EtlOperationType.valueOf(operationType).isDbMergeFromSourceDB();
-	}
-
-	public static boolean isPojoGeneration(String operationType) {
-		return isDatabaseModelGeneration(operationType);
-	}
-
-	public static boolean isDatabaseModelGeneration(String operationType) {
-		return EtlOperationType.valueOf(operationType).isDatabaseModelGeneration();
-	}
-
-	public static boolean isInconsistencySolver(String operationType) {
-		return EtlOperationType.valueOf(operationType).isInconsistencySolver();
-	}
-
-	public static boolean isExport(String operationType) {
-		return EtlOperationType.valueOf(operationType).isExport();
-	}
-
-	public static boolean isSynchronization(String operationType) {
-		return EtlOperationType.valueOf(operationType).isDbMergeFromSourceDB();
-	}
-
-	public static boolean isLoad(String operationType) {
-		return EtlOperationType.valueOf(operationType).isLoad();
-	}
-
-	public static boolean isTransport(String operationType) {
-		return EtlOperationType.valueOf(operationType).isTransport();
-	}
-
-	public static boolean isConsolidation(String operationType) {
-		return EtlOperationType.valueOf(operationType).isConsolidation();
-	}
-
-	public static boolean isChangedRecordsDetector(String operationType) {
-		return EtlOperationType.valueOf(operationType).isChangedRecordsDetector();
-	}
-
-	public static boolean isNewRecordsDetector(String operationType) {
-		return EtlOperationType.valueOf(operationType).isNewRecordsDetector();
-	}
-
-	public static boolean isDbQuickExport(String operationType) {
-		return EtlOperationType.valueOf(operationType).isDbQuickExport();
-	}
-
-	public static boolean isDbQuickLoad(String operationType) {
-		return EtlOperationType.valueOf(operationType).isDbQuickLoad();
-	}
-
-	public static boolean isResolveConflicts(String operationType) {
-		return EtlOperationType.valueOf(operationType).isResolveConflicts();
-	}
-
-	public static boolean isMissingRecordsDetector(String operationType) {
-		return EtlOperationType.valueOf(operationType).isMissingRecordsDetector();
-	}
-
-	public static boolean isOutdatedRecordsDetector(String operationType) {
-		return EtlOperationType.valueOf(operationType).isOutdatedRecordsDetector();
-	}
-
-	public static boolean isPhantomRecordsDetector(String operationType) {
-		return EtlOperationType.valueOf(operationType).isPhantomRecordsDetector();
-	}
-
-	public static boolean isSupportedOperation(String operationType) {
-		return CommonUtilities.getInstance().getPosOnArray(EtlOperationType.values(),
-				EtlOperationType.valueOf(operationType)) >= 0;
-	}
 
 	public boolean isPojoGeneration() {
-		return isDatabaseModelGeneration();
+		return this.isDatabaseModelGeneration();
 	}
 
 	public boolean isDatabaseModelGeneration() {
@@ -218,5 +128,95 @@ public enum EtlOperationType {
 
 	public boolean isDbExtract() {
 		return this.equals(DB_EXTRACT);
+	}
+
+	// @formatter:on
+	public static boolean isDetectMIssingRecords(String operationType) {
+		return EtlOperationType.valueOf(operationType).isDetectMIssingRecords();
+	}
+
+	public static boolean isEtl(String operationType) {
+		return EtlOperationType.valueOf(operationType).isEtl();
+	}
+
+	public static boolean isDetectGapesOperation(String operationType) {
+		return EtlOperationType.valueOf(operationType).isDetectGapesOperation();
+	}
+
+	public static boolean isGenericOperation(String operationType) {
+		return EtlOperationType.valueOf(operationType).isGenericOperation();
+	}
+
+	public static boolean isDBMerge(String operationType) {
+		return EtlOperationType.valueOf(operationType).isDbMergeFromSourceDB();
+	}
+
+	public static boolean isPojoGeneration(String operationType) {
+		return isDatabaseModelGeneration(operationType);
+	}
+
+	public static boolean isDatabaseModelGeneration(String operationType) {
+		return EtlOperationType.valueOf(operationType).isDatabaseModelGeneration();
+	}
+
+	public static boolean isInconsistencySolver(String operationType) {
+		return EtlOperationType.valueOf(operationType).isInconsistencySolver();
+	}
+
+	public static boolean isExport(String operationType) {
+		return EtlOperationType.valueOf(operationType).isExport();
+	}
+
+	public static boolean isSynchronization(String operationType) {
+		return EtlOperationType.valueOf(operationType).isDbMergeFromSourceDB();
+	}
+
+	public static boolean isLoad(String operationType) {
+		return EtlOperationType.valueOf(operationType).isLoad();
+	}
+
+	public static boolean isTransport(String operationType) {
+		return EtlOperationType.valueOf(operationType).isTransport();
+	}
+
+	public static boolean isConsolidation(String operationType) {
+		return EtlOperationType.valueOf(operationType).isConsolidation();
+	}
+
+	public static boolean isChangedRecordsDetector(String operationType) {
+		return EtlOperationType.valueOf(operationType).isChangedRecordsDetector();
+	}
+
+	public static boolean isNewRecordsDetector(String operationType) {
+		return EtlOperationType.valueOf(operationType).isNewRecordsDetector();
+	}
+
+	public static boolean isDbQuickExport(String operationType) {
+		return EtlOperationType.valueOf(operationType).isDbQuickExport();
+	}
+
+	public static boolean isDbQuickLoad(String operationType) {
+		return EtlOperationType.valueOf(operationType).isDbQuickLoad();
+	}
+
+	public static boolean isResolveConflicts(String operationType) {
+		return EtlOperationType.valueOf(operationType).isResolveConflicts();
+	}
+
+	public static boolean isMissingRecordsDetector(String operationType) {
+		return EtlOperationType.valueOf(operationType).isMissingRecordsDetector();
+	}
+
+	public static boolean isOutdatedRecordsDetector(String operationType) {
+		return EtlOperationType.valueOf(operationType).isOutdatedRecordsDetector();
+	}
+
+	public static boolean isPhantomRecordsDetector(String operationType) {
+		return EtlOperationType.valueOf(operationType).isPhantomRecordsDetector();
+	}
+
+	public static boolean isSupportedOperation(String operationType) {
+		return CommonUtilities.getInstance().getPosOnArray(EtlOperationType.values(),
+				EtlOperationType.valueOf(operationType)) >= 0;
 	}
 }

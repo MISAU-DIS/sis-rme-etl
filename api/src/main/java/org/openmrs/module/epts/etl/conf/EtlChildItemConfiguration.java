@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.openmrs.module.epts.etl.conf.datasource.EtlSourceConfiguration;
 import org.openmrs.module.epts.etl.conf.datasource.JdbcTablePrimaryDataSourceConfiguration;
 import org.openmrs.module.epts.etl.conf.destination.EtlDestinationConfiguration;
 import org.openmrs.module.epts.etl.conf.interfaces.EtlDataSource;
@@ -17,12 +18,15 @@ import org.openmrs.module.epts.etl.conf.types.FieldMappingResolutionStrategy;
 import org.openmrs.module.epts.etl.connector.ConnectorResource;
 import org.openmrs.module.epts.etl.connector.conf.ConnectorResourceConfiguration;
 import org.openmrs.module.epts.etl.controller.conf.tablemapping.FieldsMapping;
+import org.openmrs.module.epts.etl.exceptions.EtlConfException;
 import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
 import org.openmrs.module.epts.etl.model.Field;
 import org.openmrs.module.epts.etl.model.pojo.generic.DatabaseObjectLoaderHelper;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBConnectionInfo;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
+
+import com.fasterxml.jackson.annotation.JsonIgnore;
 
 public class EtlChildItemConfiguration extends EtlItemConfiguration implements EtlTransformTarget {
 
@@ -46,41 +50,83 @@ public class EtlChildItemConfiguration extends EtlItemConfiguration implements E
 
 	private Boolean loadedDataSourceInfo;
 
-	@Override
-	public String applyCondition() {
-		return applyCondition;
+	private transient Boolean sourceInheritedFromParent;
+
+	private transient Boolean reusesParentRecord;
+
+	public EtlItemConfiguration getParentItemConf() {
+		return this.parentItemConf;
+	}
+
+	public void setParentItemConf(EtlItemConfiguration parentItemConf) {
+		this.parentItemConf = parentItemConf;
 	}
 
 	public String getApplyCondition() {
-		return applyCondition;
+		return this.applyCondition;
 	}
 
 	public void setApplyCondition(String applyCondition) {
 		this.applyCondition = applyCondition;
 	}
 
-	public String getRelatedParentDstConfName() {
-		return relatedParentDstConfName;
-	}
-
-	public void setRelatedParentDstConfName(String relatedParentDstConfName) {
-		this.relatedParentDstConfName = relatedParentDstConfName;
-	}
-
 	public EtlDestinationConfiguration getRelatedParentDstConf() {
-		return relatedParentDstConf;
+		return this.relatedParentDstConf;
 	}
 
 	public void setRelatedParentDstConf(EtlDestinationConfiguration relatedParentDstConf) {
 		this.relatedParentDstConf = relatedParentDstConf;
 	}
 
-	public EtlItemConfiguration getParentItemConf() {
-		return parentItemConf;
+	public String getRelatedParentDstConfName() {
+		return this.relatedParentDstConfName;
 	}
 
-	public void setParentItemConf(EtlItemConfiguration parentItemConf) {
-		this.parentItemConf = parentItemConf;
+	public void setRelatedParentDstConfName(String relatedParentDstConfName) {
+		this.relatedParentDstConfName = relatedParentDstConfName;
+	}
+
+	public List<String> getPrefferredDataSource() {
+		return this.prefferredDataSource;
+	}
+
+	public void setPrefferredDataSource(List<String> prefferredDataSource) {
+		this.prefferredDataSource = prefferredDataSource;
+	}
+
+	@Override
+	public List<EtlDataSource> getAllAvaliableDataSource() {
+		return this.allAvaliableDataSource;
+	}
+
+	@Override
+	public void setAllAvaliableDataSource(List<EtlDataSource> allAvaliableDataSource) {
+		this.allAvaliableDataSource = allAvaliableDataSource;
+	}
+
+	@Override
+	public List<EtlDataSource> getAllNotPrefferredDataSource() {
+		return this.allNotPrefferredDataSource;
+	}
+
+	@Override
+	public void setAllNotPrefferredDataSource(List<EtlDataSource> allNotPrefferredDataSource) {
+		this.allNotPrefferredDataSource = allNotPrefferredDataSource;
+	}
+
+	@Override
+	public List<EtlDataSource> getAllPrefferredDataSource() {
+		return this.allPrefferredDataSource;
+	}
+
+	@Override
+	public void setAllPrefferredDataSource(List<EtlDataSource> allPrefferredDataSource) {
+		this.allPrefferredDataSource = allPrefferredDataSource;
+	}
+
+	@Override
+	public Boolean isLoadedDataSourceInfo() {
+		return isTrue(this.loadedDataSourceInfo);
 	}
 
 	@Override
@@ -89,16 +135,140 @@ public class EtlChildItemConfiguration extends EtlItemConfiguration implements E
 	}
 
 	@Override
+	public String getObjectName() {
+		throw new ForbiddenOperationException("Forbiden Method!");
+	}
+
+	@Override
+	public <T extends Field> List<T> getFields() {
+		throw new ForbiddenOperationException("Forbiden Method!");
+	}
+
+	@Override
+	public UniqueKeyInfo getPrimaryKey() {
+		return null;
+	}
+
+	@Override
+	public String getSharePkWith() {
+		throw new ForbiddenOperationException("Forbiden Method!");
+	}
+
+	@Override
+	public Boolean isMetadata() {
+		throw new ForbiddenOperationException("Forbiden Method!");
+	}
+
+	@Override
+	public DBConnectionInfo getRelatedConnInfo() {
+		throw new ForbiddenOperationException("Forbiden Method!");
+	}
+
+	@Override
+	public void setEtlRecordClass(Class<? extends EtlDatabaseObject> syncRecordClass) {
+		throw new ForbiddenOperationException("Forbiden Method!");
+	}
+
+	@Override
+	public Boolean isDestinationInstallationType() {
+		throw new ForbiddenOperationException("Forbiden Method!");
+	}
+
+	@Override
+	public List<ParentTable> getParentRefInfo() {
+		throw new ForbiddenOperationException("Forbiden Method!");
+	}
+
+	@Override
+	public List<ChildTable> getChildRefInfo() {
+		throw new ForbiddenOperationException("Forbiden Method!");
+	}
+
+	@Override
+	public DatabaseObjectLoaderHelper getLoadHealper() {
+		throw new ForbiddenOperationException("Forbiden Method!");
+	}
+
+	@Override
+	public Boolean isMustLoadChildrenInfo() {
+		throw new ForbiddenOperationException("Forbiden Method!");
+	}
+
+	@Override
+	public String getAlias() {
+		throw new ForbiddenOperationException("Forbiden Method!");
+	}
+
+	@Override
+	public List<FieldsMapping> getAllMapping() {
+		return null;
+	}
+
+	@Override
+	public void setAllMapping(List<FieldsMapping> allMapping) {
+	}
+
+	@Override
+	public void setMapping(List<FieldsMapping> mapping) {
+	}
+
+	@Override
+	public Boolean isAutoIncrementId() {
+		return false;
+	}
+
+	@Override
+	public List<String> getExcludedFieldsFromObjectDesc() {
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+	@Override
+	public ActionOnEtlIssue getIncompleteMappingBehavior() {
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+	@Override
+	public ConnectorResourceConfiguration getResource() {
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+	@Override
+	public void setResource(ConnectorResourceConfiguration resource) {
+		// TODO Auto-generated method stub
+
+	}
+
+	@Override
+	public void setResolvedResource(ConnectorResource resource) {
+		// TODO Auto-generated method stub
+
+	}
+
+	@Override
+	public List<String> getIgnorableFields() {
+		return null;
+	}
+
+	@Override
+	public String applyCondition() {
+		return this.applyCondition;
+	}
+
+	@Override
 	public Map<String, Object> retrieveAllAvailableTemplateParameters() {
 		Map<String, Object> allParameters = new HashMap<>();
 
 		Map<String, Object> superParams = super.retrieveAllAvailableTemplateParameters();
+		Map<String, Object> parentParameters;
 
 		if (superParams != null && !superParams.isEmpty()) {
 			allParameters.putAll(superParams);
 		}
 
-		Map<String, Object> parentParameters = this.getParentItemConf().retrieveAllAvailableTemplateParameters();
+		parentParameters = this.getParentItemConf().retrieveAllAvailableTemplateParameters();
 
 		if (parentParameters != null && !parentParameters.isEmpty()) {
 
@@ -113,23 +283,23 @@ public class EtlChildItemConfiguration extends EtlItemConfiguration implements E
 	@Override
 	public List<EtlDataSource> collectAllAvaliableDataSources(Connection conn) {
 		List<EtlDataSource> ds = super.collectAllAvaliableDataSources(conn);
+		EtlDestinationConfiguration parentDestination;
+		List<EtlDataSource> inherited;
 
-		if (!hasParentItemConf()) {
+		if (!this.hasParentItemConf()) {
 			return ds;
 		}
 
-		resolveRelatedParentDestination();
-		EtlDestinationConfiguration parentDestination = getRelatedParentDstConf();
+		this.resolveRelatedParentDestination();
+		parentDestination = this.getRelatedParentDstConf();
 
 		if (parentDestination == null) {
 			throw new ForbiddenOperationException(
-					"Parent destination '" + getRelatedParentDstConfName() + "' was not found");
+					"Parent destination '" + this.getRelatedParentDstConfName() + "' was not found");
 		}
 
-		List<EtlDataSource> inherited;
-
 		if (parentDestination.isDisabled()) {
-			inherited = getParentItemConf().collectAllAvaliableDataSources(conn);
+			inherited = this.getParentItemConf().collectAllAvaliableDataSources(conn);
 		} else {
 			ds.add(parentDestination);
 			inherited = parentDestination.getAllAvaliableDataSource();
@@ -137,7 +307,7 @@ public class EtlChildItemConfiguration extends EtlItemConfiguration implements E
 			// On-demand destinations may intentionally skip fullLoad during DB
 			// preparation. Their ancestor scope must not depend on that cache.
 			if (inherited == null || inherited.isEmpty()) {
-				inherited = getParentItemConf().collectAllAvaliableDataSources(conn);
+				inherited = this.getParentItemConf().collectAllAvaliableDataSources(conn);
 			}
 		}
 
@@ -156,7 +326,7 @@ public class EtlChildItemConfiguration extends EtlItemConfiguration implements E
 	@Override
 	protected String putOperationElementoOnCode(String codeElements) {
 
-		codeElements += "_on_" + getRelatedEtlConf().generateProcessId()
+		codeElements += "_on_" + super.getRelatedEtlConf().generateProcessId()
 				+ (this.hasParentItemConf() ? "_within_" + this.getParentItemConf().getShortCode() : "");
 
 		return codeElements;
@@ -167,10 +337,71 @@ public class EtlChildItemConfiguration extends EtlItemConfiguration implements E
 		return this.parentItemConf != null;
 	}
 
+	/**
+	 * @return true when the source was omitted and is the source of the parent item
+	 */
+	@JsonIgnore
+	public boolean isSourceInheritedFromParent() {
+		return isTrue(this.sourceInheritedFromParent);
+	}
+
+	/**
+	 * @return true when the source record of the parent is reused instead of being read again
+	 */
+	@JsonIgnore
+	public boolean reusesParentRecord() {
+		return isTrue(this.reusesParentRecord);
+	}
+
+	@Override
+	void prepareSourceConfiguration() {
+
+		if (this.getSource() == null && this.hasParentItemConf()) {
+			this.setSource(this.createSourceFromParent());
+			this.sourceInheritedFromParent = true;
+		}
+
+		super.prepareSourceConfiguration();
+	}
+
+	private EtlSourceConfiguration createSourceFromParent() {
+		JdbcTablePrimaryDataSourceConfiguration parentTable;
+		JdbcTablePrimaryDataSourceConfiguration childTable;
+		EtlSourceConfiguration source;
+
+		if (!(this.getParentItemConf().getPrimaryDataSource() instanceof JdbcTablePrimaryDataSourceConfiguration)) {
+			throw new EtlConfException("The childItemConf within '" + this.getParentItemConf().getConfigCode()
+					+ "' must define 'source': only a child of a JDBC table source can omit it");
+		}
+
+		parentTable = (JdbcTablePrimaryDataSourceConfiguration) this.getParentItemConf().getPrimaryDataSource();
+
+		childTable = new JdbcTablePrimaryDataSourceConfiguration();
+		childTable.setTableName(parentTable.getTableName());
+		childTable.setSchema(parentTable.getSchema());
+		childTable.setJoinFields(ParentRecordReuse.primaryKeyJoinFields(parentTable));
+
+		source = new EtlSourceConfiguration();
+		source.setConnector(this.getParentItemConf().getSource().getConnector());
+		source.setTableDataSource(childTable);
+
+		return source;
+	}
+
 	@Override
 	public synchronized void fullLoad(EtlOperationConfig operationConfig) throws DBException {
 		super.fullLoad(operationConfig);
-		resolveRelatedParentDestination();
+		this.resolveRelatedParentDestination();
+
+		if (this.reusesParentRecord == null) {
+			this.reusesParentRecord = this.isSourceInheritedFromParent()
+					|| ParentRecordReuse.canReuseParentRecord(this);
+
+			if (this.reusesParentRecord()) {
+				this.getRelatedEtlConf().debug("The child item {} reuses the source record of its parent",
+						this.getConfigCode());
+			}
+		}
 	}
 
 	private void resolveRelatedParentDestination() {
@@ -214,26 +445,6 @@ public class EtlChildItemConfiguration extends EtlItemConfiguration implements E
 	}
 
 	@Override
-	public String getObjectName() {
-		throw new ForbiddenOperationException("Forbiden Method!");
-	}
-
-	@Override
-	public <T extends Field> List<T> getFields() {
-		throw new ForbiddenOperationException("Forbiden Method!");
-	}
-
-	@Override
-	public UniqueKeyInfo getPrimaryKey() {
-		return null;
-	}
-
-	@Override
-	public String getSharePkWith() {
-		throw new ForbiddenOperationException("Forbiden Method!");
-	}
-
-	@Override
 	public Boolean hasPK() {
 		throw new ForbiddenOperationException("Forbiden Method!");
 
@@ -245,52 +456,7 @@ public class EtlChildItemConfiguration extends EtlItemConfiguration implements E
 	}
 
 	@Override
-	public Boolean isMetadata() {
-		throw new ForbiddenOperationException("Forbiden Method!");
-	}
-
-	@Override
-	public DBConnectionInfo getRelatedConnInfo() {
-		throw new ForbiddenOperationException("Forbiden Method!");
-	}
-
-	@Override
-	public void setEtlRecordClass(Class<? extends EtlDatabaseObject> syncRecordClass) {
-		throw new ForbiddenOperationException("Forbiden Method!");
-	}
-
-	@Override
-	public Boolean isDestinationInstallationType() {
-		throw new ForbiddenOperationException("Forbiden Method!");
-	}
-
-	@Override
 	public void generateRelatedPojoClass(EtlSide side, Boolean fullClass) {
-		throw new ForbiddenOperationException("Forbiden Method!");
-	}
-
-	@Override
-	public List<ParentTable> getParentRefInfo() {
-		throw new ForbiddenOperationException("Forbiden Method!");
-	}
-
-	@Override
-	public List<ChildTable> getChildRefInfo() {
-		throw new ForbiddenOperationException("Forbiden Method!");
-	}
-
-	@Override
-	public DatabaseObjectLoaderHelper getLoadHealper() {
-		throw new ForbiddenOperationException("Forbiden Method!");
-	}
-
-	@Override
-	public Boolean isMustLoadChildrenInfo() {
-		throw new ForbiddenOperationException("Forbiden Method!");
-	}
-
-	@Override
-	public String getAlias() {
 		throw new ForbiddenOperationException("Forbiden Method!");
 	}
 
@@ -302,13 +468,13 @@ public class EtlChildItemConfiguration extends EtlItemConfiguration implements E
 	@Override
 	public void loadDataSourceInfo(Connection conn) throws DBException {
 
-		if (isLoadedDataSourceInfo()) {
+		if (this.isLoadedDataSourceInfo()) {
 			return;
 		}
 
-		synchronized (LOCK) {
+		synchronized (this.LOCK) {
 
-			if (isLoadedDataSourceInfo()) {
+			if (this.isLoadedDataSourceInfo()) {
 				return;
 			}
 
@@ -322,6 +488,32 @@ public class EtlChildItemConfiguration extends EtlItemConfiguration implements E
 
 			this.loadedDataSourceInfo = true;
 		}
+	}
+
+	@Override
+	public ActionOnEtlIssue onMultipleDataSourceForSameMapping() {
+		return ActionOnEtlIssue.USE_FIRST;
+	}
+
+	@Override
+	public EtlDatabaseObject getTargetDefaultObject(Connection srcConn, Connection dstConn) throws DBException {
+		return null;
+	}
+
+	@Override
+	public ActionOnEtlIssue unmappedFieldBehavior() {
+		return ActionOnEtlIssue.IGNORE;
+	}
+
+	@Override
+	public FieldMappingResolutionStrategy mappingResolutionStrategy() {
+		return null;
+	}
+
+	@Override
+	public TableConfiguration retrieveRelatedTableConf() {
+		// TODO Auto-generated method stub
+		return null;
 	}
 
 	public static EtlChildItemConfiguration fastCreate(AbstractTableConfiguration tableConfig, Connection conn)
@@ -351,127 +543,5 @@ public class EtlChildItemConfiguration extends EtlItemConfiguration implements E
 		etl.setConfigCode(configCode);
 
 		return etl;
-	}
-
-	public List<String> getPrefferredDataSource() {
-		return prefferredDataSource;
-	}
-
-	public void setPrefferredDataSource(List<String> prefferredDataSource) {
-		this.prefferredDataSource = prefferredDataSource;
-	}
-
-	@Override
-	public List<EtlDataSource> getAllAvaliableDataSource() {
-		return allAvaliableDataSource;
-	}
-
-	@Override
-	public void setAllAvaliableDataSource(List<EtlDataSource> allAvaliableDataSource) {
-		this.allAvaliableDataSource = allAvaliableDataSource;
-	}
-
-	@Override
-	public List<EtlDataSource> getAllNotPrefferredDataSource() {
-		return allNotPrefferredDataSource;
-	}
-
-	@Override
-	public void setAllNotPrefferredDataSource(List<EtlDataSource> allNotPrefferredDataSource) {
-		this.allNotPrefferredDataSource = allNotPrefferredDataSource;
-	}
-
-	@Override
-	public List<EtlDataSource> getAllPrefferredDataSource() {
-		return allPrefferredDataSource;
-	}
-
-	@Override
-	public void setAllPrefferredDataSource(List<EtlDataSource> allPrefferredDataSource) {
-		this.allPrefferredDataSource = allPrefferredDataSource;
-	}
-
-	@Override
-	public Boolean isLoadedDataSourceInfo() {
-		return isTrue(loadedDataSourceInfo);
-	}
-
-	@Override
-	public ActionOnEtlIssue onMultipleDataSourceForSameMapping() {
-		return ActionOnEtlIssue.USE_FIRST;
-	}
-
-	@Override
-	public List<FieldsMapping> getAllMapping() {
-		return null;
-	}
-
-	@Override
-	public void setMapping(List<FieldsMapping> mapping) {
-	}
-
-	@Override
-	public void setAllMapping(List<FieldsMapping> allMapping) {
-	}
-
-	@Override
-	public Boolean isAutoIncrementId() {
-		return false;
-	}
-
-	@Override
-	public EtlDatabaseObject getTargetDefaultObject(Connection srcConn, Connection dstConn) throws DBException {
-		return null;
-	}
-
-	@Override
-	public ActionOnEtlIssue unmappedFieldBehavior() {
-		return ActionOnEtlIssue.IGNORE;
-	}
-
-	@Override
-	public FieldMappingResolutionStrategy mappingResolutionStrategy() {
-		return null;
-	}
-
-	@Override
-	public List<String> getExcludedFieldsFromObjectDesc() {
-		// TODO Auto-generated method stub
-		return null;
-	}
-
-	@Override
-	public ActionOnEtlIssue getIncompleteMappingBehavior() {
-		// TODO Auto-generated method stub
-		return null;
-	}
-
-	@Override
-	public ConnectorResourceConfiguration getResource() {
-		// TODO Auto-generated method stub
-		return null;
-	}
-
-	@Override
-	public void setResource(ConnectorResourceConfiguration resource) {
-		// TODO Auto-generated method stub
-
-	}
-
-	@Override
-	public void setResolvedResource(ConnectorResource resource) {
-		// TODO Auto-generated method stub
-
-	}
-
-	@Override
-	public TableConfiguration retrieveRelatedTableConf() {
-		// TODO Auto-generated method stub
-		return null;
-	}
-
-	@Override
-	public List<String> getIgnorableFields() {
-		return null;
 	}
 }

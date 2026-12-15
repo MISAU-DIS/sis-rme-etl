@@ -33,51 +33,85 @@ public final class PhysicalColumnMetadata {
 		this.timestamp = timestamp;
 	}
 
-	public static PhysicalColumnMetadata fromField(Field field) {
-		TypePrecision precision = field.getPrecision();
-		return new PhysicalColumnMetadata(field.getName(), field.getDataType(),
-				precision == null ? null : precision.getLength(),
-				precision == null ? null : precision.getDecimalDigits(), field.isAllowNull(),
-				Boolean.TRUE.equals(field.isAutoIncrement()), Boolean.TRUE.equals(field.isTimeStamp()));
+	public String getName() {
+		return this.name;
+	}
+
+	public String getDataType() {
+		return this.dataType;
+	}
+
+	public Integer getLength() {
+		return this.length;
+	}
+
+	public Integer getDecimalDigits() {
+		return this.decimalDigits;
+	}
+
+	public boolean isNullable() {
+		return this.nullable;
+	}
+
+	public boolean isAutoIncrement() {
+		return this.autoIncrement;
+	}
+
+	public boolean isTimestamp() {
+		return this.timestamp;
 	}
 
 	public Field toField() {
-		Field field = new Field(name);
-		field.setDataType(dataType);
-		if (length != null || decimalDigits != null) field.setPrecision(TypePrecision.init(length, decimalDigits));
-		field.setAllowNull(nullable);
-		field.setAutoIncrement(autoIncrement);
-		field.setTimeStamp(timestamp);
+		Field field = new Field(this.name);
+
+		field.setDataType(this.dataType);
+
+		if (this.length != null || this.decimalDigits != null) {
+			field.setPrecision(TypePrecision.init(this.length, this.decimalDigits));
+		}
+		field.setAllowNull(this.nullable);
+		field.setAutoIncrement(this.autoIncrement);
+		field.setTimeStamp(this.timestamp);
 		return field;
 	}
 
-	public String getName() { return name; }
-	public String getDataType() { return dataType; }
-	public Integer getLength() { return length; }
-	public Integer getDecimalDigits() { return decimalDigits; }
-	public boolean isNullable() { return nullable; }
-	public boolean isAutoIncrement() { return autoIncrement; }
-	public boolean isTimestamp() { return timestamp; }
-
 	@Override
 	public boolean equals(Object object) {
-		if (this == object) return true;
-		if (!(object instanceof PhysicalColumnMetadata)) return false;
-		PhysicalColumnMetadata other = (PhysicalColumnMetadata) object;
-		return nullable == other.nullable && autoIncrement == other.autoIncrement && timestamp == other.timestamp
-				&& Objects.equals(name, other.name) && Objects.equals(dataType, other.dataType)
-				&& Objects.equals(length, other.length) && Objects.equals(decimalDigits, other.decimalDigits);
+		PhysicalColumnMetadata other;
+
+		if (this == object) {
+			return true;
+		}
+
+		if (!(object instanceof PhysicalColumnMetadata)) {
+			return false;
+		}
+		other = (PhysicalColumnMetadata) object;
+		return this.nullable == other.nullable && this.autoIncrement == other.autoIncrement
+				&& this.timestamp == other.timestamp && Objects.equals(this.name, other.name)
+				&& Objects.equals(this.dataType, other.dataType) && Objects.equals(this.length, other.length)
+				&& Objects.equals(this.decimalDigits, other.decimalDigits);
 	}
 
 	@Override
 	public int hashCode() {
-		return Objects.hash(name, dataType, length, decimalDigits, nullable, autoIncrement, timestamp);
+		return Objects.hash(this.name, this.dataType, this.length, this.decimalDigits, this.nullable,
+				this.autoIncrement, this.timestamp);
 	}
 
 	@Override
 	public String toString() {
-		return "PhysicalColumnMetadata{name='" + name + "', dataType='" + dataType + "', length=" + length
-				+ ", decimalDigits=" + decimalDigits + ", nullable=" + nullable + ", autoIncrement=" + autoIncrement
-				+ ", timestamp=" + timestamp + "}";
+		return "PhysicalColumnMetadata{name='" + this.name + "', dataType='" + this.dataType + "', length="
+				+ this.length + ", decimalDigits=" + this.decimalDigits + ", nullable=" + this.nullable
+				+ ", autoIncrement=" + this.autoIncrement + ", timestamp=" + this.timestamp + "}";
+	}
+
+	public static PhysicalColumnMetadata fromField(Field field) {
+		TypePrecision precision = field.getPrecision();
+
+		return new PhysicalColumnMetadata(field.getName(), field.getDataType(),
+				precision == null ? null : precision.getLength(),
+				precision == null ? null : precision.getDecimalDigits(), field.isAllowNull(),
+				Boolean.TRUE.equals(field.isAutoIncrement()), Boolean.TRUE.equals(field.isTimeStamp()));
 	}
 }

@@ -35,6 +35,10 @@ public class EtlDatabaseObjectSearchParams extends AbstractEtlSearchParams<EtlDa
 		super(primaryDataSource, limits);
 	}
 
+	public DatabaseObjectLoaderHelper getLoaderHealper() {
+		return this.getJdbcPrimaryDataSource().getLoadHealper();
+	}
+
 	@Override
 	public SearchClauses<EtlDatabaseObject> generateSearchClauses(IntervalExtremeRecord intervalExtremeRecord,
 			EtlDatabaseObject parentObject, List<EtlDatabaseObject> auxDataSourceObjects, Connection srcConn,
@@ -51,7 +55,7 @@ public class EtlDatabaseObjectSearchParams extends AbstractEtlSearchParams<EtlDa
 		if (utilities.listHasElement(srcConfig.getAuxExtractTable())) {
 
 			for (AuxExtractTable aux : srcConfig.getAuxExtractTable()) {
-				loadAllAuxExtractTable(auxQueryInfo, aux, parentObject, auxDataSourceObjects, srcConn);
+				this.loadAllAuxExtractTable(auxQueryInfo, aux, parentObject, auxDataSourceObjects, srcConn);
 			}
 
 			if (!auxQueryInfo.getAdditionalLeftJoinFields().isEmpty()) {
@@ -59,21 +63,21 @@ public class EtlDatabaseObjectSearchParams extends AbstractEtlSearchParams<EtlDa
 			}
 		}
 
-		tryToAddLimits(intervalExtremeRecord, auxQueryInfo.getSearchClauses());
+		super.tryToAddLimits(intervalExtremeRecord, auxQueryInfo.getSearchClauses());
 
-		tryToAddExtraConditionForExport(auxQueryInfo.getSearchClauses(), parentObject, auxDataSourceObjects,
+		super.tryToAddExtraConditionForExport(auxQueryInfo.getSearchClauses(), parentObject, auxDataSourceObjects,
 				DbmsType.determineFromConnection(srcConn),
 				org.openmrs.module.epts.etl.connector.jdbc.JdbcConnectorRuntimeAdapters.reader(srcConn),
 				org.openmrs.module.epts.etl.connector.jdbc.JdbcConnectorRuntimeAdapters.writer(dstConn));
 
-		tryToAddExtraJoinExtraConditions(auxQueryInfo.getSearchClauses(), parentObject, auxDataSourceObjects,
+		super.tryToAddExtraJoinExtraConditions(auxQueryInfo.getSearchClauses(), parentObject, auxDataSourceObjects,
 				DbmsType.determineFromConnection(srcConn),
 				org.openmrs.module.epts.etl.connector.jdbc.JdbcConnectorRuntimeAdapters.reader(srcConn),
 				org.openmrs.module.epts.etl.connector.jdbc.JdbcConnectorRuntimeAdapters.writer(dstConn));
 
-		if (getFinalCheckStatus().onGoing()) {
+		if (super.getFinalCheckStatus().onGoing()) {
 
-			if (DBUtilities.isSameDatabaseServer(srcConn, dstConn) && getConfig().hasDstWithJoinFieldsToSrc()) {
+			if (DBUtilities.isSameDatabaseServer(srcConn, dstConn) && super.getConfig().hasDstWithJoinFieldsToSrc()) {
 				this.setExtraCondition(this.generateDestinationExclusionClause(srcConn, dstConn));
 			} else {
 				throw new RuntimeException(
@@ -93,12 +97,12 @@ public class EtlDatabaseObjectSearchParams extends AbstractEtlSearchParams<EtlDa
 			List<EtlDatabaseObject> auxDataSourceObjects, Connection srcConn)
 			throws ForbiddenOperationException, DBException {
 
-		loadAuxExtractTable(queryInfo, aux.parseToJoinable(), parentObject, auxDataSourceObjects, srcConn);
+		this.loadAuxExtractTable(queryInfo, aux.parseToJoinable(), parentObject, auxDataSourceObjects, srcConn);
 
 		if (aux.hasAuxExtractTable()) {
 
 			for (JoinableEntity jEntity : aux.getJoiningTable()) {
-				loadAuxExtractTable(queryInfo, jEntity, parentObject, auxDataSourceObjects, srcConn);
+				this.loadAuxExtractTable(queryInfo, jEntity, parentObject, auxDataSourceObjects, srcConn);
 			}
 		}
 	}
@@ -115,6 +119,7 @@ public class EtlDatabaseObjectSearchParams extends AbstractEtlSearchParams<EtlDa
 
 		String joinType = aux.getJoinType().toString();
 		String extraJoinQuery = aux.generateJoinConditionsFields();
+		String newLine;
 
 		if (aux.getJoinExtraConditionScope().isWhereClause() && aux.hasJoinExtraCondition()) {
 			searchClauses.addToClauses(aux.getJoinExtraCondition());
@@ -123,9 +128,9 @@ public class EtlDatabaseObjectSearchParams extends AbstractEtlSearchParams<EtlDa
 		if (utilities.stringHasValue(extraJoinQuery)) {
 			PreparedQuery pQ = PreparedQuery.prepare(
 					QueryDataSourceConfig.fastCreate(extraJoinQuery, this.getJdbcPrimaryDataSource()),
-					getConfig().getRelatedEtlConf(),
-					EtlDataSource
-							.extractDataSourceFromObjects(collectDataSourceObjects(parentObject, auxDataSourceObjects)),
+					super.getConfig().getRelatedEtlConf(),
+					EtlDataSource.extractDataSourceFromObjects(
+							super.collectDataSourceObjects(parentObject, auxDataSourceObjects)),
 					true, DbmsType.determineFromConnection(srcConn));
 
 			PreparedQueryInfo pQInfo = pQ.generatePreparedQuery(this.getRelatedEtlConf(), null, parentObject,
@@ -138,7 +143,7 @@ public class EtlDatabaseObjectSearchParams extends AbstractEtlSearchParams<EtlDa
 			searchClauses.addToParameters(params);
 		}
 
-		String newLine = clauseFrom.toUpperCase().contains("JOIN") ? "\n" : "";
+		newLine = clauseFrom.toUpperCase().contains("JOIN") ? "\n" : "";
 
 		clauseFrom = clauseFrom + " " + newLine + joinType + " join " + aux.getFullTableName() + " "
 				+ aux.getTableAlias() + " on " + extraJoinQuery;
@@ -177,11 +182,7 @@ public class EtlDatabaseObjectSearchParams extends AbstractEtlSearchParams<EtlDa
 	@Override
 	public synchronized int countNotProcessedRecords(OperationController<EtlDatabaseObject> controller, Connection conn)
 			throws DBException {
-		return countAllRecords(controller, conn);
-	}
-
-	public DatabaseObjectLoaderHelper getLoaderHealper() {
-		return this.getJdbcPrimaryDataSource().getLoadHealper();
+		return this.countAllRecords(controller, conn);
 	}
 
 	@Override
@@ -194,16 +195,16 @@ public class EtlDatabaseObjectSearchParams extends AbstractEtlSearchParams<EtlDa
 	@Override
 	public String generateDestinationExclusionClause(Connection srcConn, Connection dstConn) throws DBException {
 
+		String extraCondition = "";
+
 		if (!DBUtilities.isSameDatabaseServer(srcConn, dstConn)) {
 			throw new ForbiddenOperationException(
 					"The database server must be the same to generate exlusion clause!!!");
 		}
 
-		String extraCondition = "";
+		for (JdbcTableDestinationConfiguration dst : super.getConfig().getJdbcDestinations()) {
 
-		for (JdbcTableDestinationConfiguration dst : getConfig().getJdbcDestinations()) {
-
-			if (!dst.hasJoinFields() || getConfig().requireJdbcPrimaryDataSource().hasRequiredExtraDataSource()) {
+			if (!dst.hasJoinFields() || super.getConfig().requireJdbcPrimaryDataSource().hasRequiredExtraDataSource()) {
 				continue;
 			}
 
@@ -213,7 +214,7 @@ public class EtlDatabaseObjectSearchParams extends AbstractEtlSearchParams<EtlDa
 				extraCondition = "(";
 			}
 
-			extraCondition += " NOT EXISTS (" + generateDestinationJoinSubquery(dst, dstConn) + ")";
+			extraCondition += " NOT EXISTS (" + this.generateDestinationJoinSubquery(dst, dstConn) + ")";
 		}
 
 		return extraCondition.isEmpty() ? extraCondition : (extraCondition + ")");
@@ -222,14 +223,14 @@ public class EtlDatabaseObjectSearchParams extends AbstractEtlSearchParams<EtlDa
 
 	public String generateDestinationIntersetionClause(Connection srcConn, Connection dstConn) throws DBException {
 
+		String extraCondition = "";
+
 		if (!DBUtilities.isSameDatabaseServer(srcConn, dstConn)) {
 			throw new ForbiddenOperationException(
 					"The database server must be the same to generate exlusion clause!!!");
 		}
 
-		String extraCondition = "";
-
-		for (JdbcTableDestinationConfiguration dst : getConfig().getJdbcDestinations()) {
+		for (JdbcTableDestinationConfiguration dst : super.getConfig().getJdbcDestinations()) {
 
 			if (!dst.hasJoinFields()) {
 				continue;
@@ -241,13 +242,14 @@ public class EtlDatabaseObjectSearchParams extends AbstractEtlSearchParams<EtlDa
 				extraCondition = "(";
 			}
 
-			extraCondition += " EXISTS (" + generateDestinationJoinSubquery(dst, dstConn) + ")";
+			extraCondition += " EXISTS (" + this.generateDestinationJoinSubquery(dst, dstConn) + ")";
 		}
 
 		return extraCondition += ")";
 	}
 
-	private String generateDestinationJoinSubquery(JdbcTableDestinationConfiguration dstConf, Connection dstConn) throws DBException {
+	private String generateDestinationJoinSubquery(JdbcTableDestinationConfiguration dstConf, Connection dstConn)
+			throws DBException {
 
 		AbstractTableConfiguration srcTabConf = this.getJdbcPrimaryDataSource();
 

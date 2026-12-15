@@ -47,6 +47,7 @@ public class ParentOnDemandLoadWithDefaultsTransformer extends ParentOnDemandLoa
 			EtlTransformTarget relatedEtlTransformTarget, TransformableField field) {
 
 		List<Object> effectiveParameters = new ArrayList<>();
+		String key;
 
 		if (parameters != null) {
 
@@ -65,7 +66,7 @@ public class ParentOnDemandLoadWithDefaultsTransformer extends ParentOnDemandLoa
 
 		effectiveParameters.add("mapping_resolution_strategy:MANUAL_WITH_DEFAULTS");
 
-		String key = buildCacheKey(relatedEtlTransformTarget, field, effectiveParameters);
+		key = buildCacheKey(relatedEtlTransformTarget, field, effectiveParameters);
 
 		try {
 			ParentOnDemandLoadWithDefaultsTransformer created = new ParentOnDemandLoadWithDefaultsTransformer(

@@ -24,10 +24,6 @@ public interface MonitoredOperation extends Runnable {
 
 	void setOperationStatus(EtlOperationStatus status);
 
-	void requestStop();
-
-	boolean stopRequested();
-
 	int getWaitTimeToCheckStatus();
 
 	String getOperationId();
@@ -64,6 +60,10 @@ public interface MonitoredOperation extends Runnable {
 		return this.getOperationStatus().slepping();
 	}
 
+	void requestStop();
+
+	boolean stopRequested();
+
 	default void changeStatusToRunning() {
 		this.setOperationStatus(EtlOperationStatus.RUNNING);
 	}
@@ -89,19 +89,19 @@ public interface MonitoredOperation extends Runnable {
 	}
 
 	default void onStart() {
-		changeStatusToStopped();
+		this.changeStatusToStopped();
 	}
 
 	default void onSleep() {
-		changeStatusToSleeping();
+		this.changeStatusToSleeping();
 	}
 
 	default void onStop() {
-		changeStatusToStopped();
+		this.changeStatusToStopped();
 	}
 
 	default void onFinish() {
-		changeStatusToFinished();
+		this.changeStatusToFinished();
 	}
 
 	void logWarn(String msg);
@@ -109,19 +109,21 @@ public interface MonitoredOperation extends Runnable {
 	void logWarn(String msg, long interval, boolean suppressIfAnyRecentLog);
 
 	default void waitForOperationToStopStop(List<MonitoredOperation> operations) {
+		int maxIterations = 120;
+
 		if (!utilities.listHasElement(operations)) {
 			return;
 		}
-
-		int maxIterations = 120;
 
 		for (int iteration = 0; iteration < maxIterations; iteration++) {
 			boolean anyRunning = false;
 
 			for (MonitoredOperation operation : operations) {
+
 				if (!operation.isStopped()) {
 					anyRunning = true;
-					logWarn("STOP REQUESTED DUE ERROR BUT OPERATION IS STILL RUNNING: " + operation.getOperationId(),
+					this.logWarn(
+							"STOP REQUESTED DUE ERROR BUT OPERATION IS STILL RUNNING: " + operation.getOperationId(),
 							120, false);
 				}
 			}
@@ -133,7 +135,7 @@ public interface MonitoredOperation extends Runnable {
 			TimeCountDown.sleep(5);
 		}
 
-		logWarn("Timeout while waiting for engines to stop.");
+		this.logWarn("Timeout while waiting for engines to stop.");
 	}
 
 }

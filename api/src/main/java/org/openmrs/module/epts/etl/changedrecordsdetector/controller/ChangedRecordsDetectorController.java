@@ -36,13 +36,25 @@ public class ChangedRecordsDetectorController extends OperationController<EtlDat
 	}
 
 	@Override
+	public boolean isDisabled() {
+		// TODO Auto-generated method stub
+		return false;
+	}
+
+	@Override
+	public EtlConfiguration getRelatedEtlConf() {
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+	@Override
 	public void onStart() {
 		super.onStart();
 
 		try {
 
-			if (!existDetectedRecordInfoTable()) {
-				generateDetectedRecordInfoTable();
+			if (!this.existDetectedRecordInfoTable()) {
+				this.generateDetectedRecordInfoTable();
 			}
 		} catch (DBException e) {
 			throw new RuntimeException(e);
@@ -60,24 +72,27 @@ public class ChangedRecordsDetectorController extends OperationController<EtlDat
 		OpenConnection conn = null;
 
 		try {
-			conn = openSrcConnection(this);
+			conn = super.openSrcConnection(this);
 
-			if (operationConfig.isChangedRecordsDetector()) {
+			if (super.operationConfig.isChangedRecordsDetector()) {
 				return DetectedRecordInfoDAO.getFirstChangedRecord(engine.getJdbcPrimaryDataSource(),
-						getEtlConfiguration().getStartDate(), conn);
-			} else if (operationConfig.isNewRecordsDetector()) {
+						super.getEtlConfiguration().getStartDate(), conn);
+			} else if (super.operationConfig.isNewRecordsDetector()) {
 				return DetectedRecordInfoDAO.getFirstNewRecord(engine.getJdbcPrimaryDataSource(),
-						getEtlConfiguration().getStartDate(), conn);
-			} else
+						super.getEtlConfiguration().getStartDate(), conn);
+			} else {
 				throw new ForbiddenOperationException(
-						"The operation '" + getOperationType() + "' is not supported in this controller!");
+						"The operation '" + super.getOperationType() + "' is not supported in this controller!");
+			}
 		} catch (DBException e) {
 			e.printStackTrace();
 
 			throw new RuntimeException(e);
 		} finally {
-			if (conn != null)
+
+			if (conn != null) {
 				conn.finalizeConnection(this);
+			}
 		}
 	}
 
@@ -86,23 +101,24 @@ public class ChangedRecordsDetectorController extends OperationController<EtlDat
 		OpenConnection conn = null;
 
 		try {
-			conn = openSrcConnection(this);
+			conn = super.openSrcConnection(this);
 
-			if (operationConfig.isChangedRecordsDetector()) {
+			if (super.operationConfig.isChangedRecordsDetector()) {
 				return DetectedRecordInfoDAO.getLastChangedRecord(engine.getJdbcPrimaryDataSource(),
-						getEtlConfiguration().getStartDate(), conn);
-			} else if (operationConfig.isNewRecordsDetector()) {
+						super.getEtlConfiguration().getStartDate(), conn);
+			} else if (super.operationConfig.isNewRecordsDetector()) {
 				return DetectedRecordInfoDAO.getLastNewRecord(engine.getJdbcPrimaryDataSource(),
-						getEtlConfiguration().getStartDate(), conn);
-			} else
+						super.getEtlConfiguration().getStartDate(), conn);
+			} else {
 				throw new ForbiddenOperationException(
-						"The operation '" + getOperationType() + "' is not supported in this controller!");
+						"The operation '" + super.getOperationType() + "' is not supported in this controller!");
+			}
 		} catch (DBException e) {
 			e.printStackTrace();
 
 			throw new RuntimeException(e);
 		} finally {
-			finalizeConnection(conn, this);
+			this.finalizeConnection(conn, this);
 		}
 	}
 
@@ -112,7 +128,7 @@ public class ChangedRecordsDetectorController extends OperationController<EtlDat
 	}
 
 	public boolean existDetectedRecordInfoTable() throws DBException {
-		OpenConnection conn = openSrcConnection(this);
+		OpenConnection conn = super.openSrcConnection(this);
 
 		try {
 			String schema = conn.getCatalog();
@@ -151,9 +167,11 @@ public class ChangedRecordsDetectorController extends OperationController<EtlDat
 
 		try {
 
-			conn = openSrcConnection(this);
+			Statement st;
 
-			Statement st = conn.createStatement();
+			conn = super.openSrcConnection(this);
+
+			st = conn.createStatement();
 			st.addBatch(sql);
 			st.addBatch("CREATE INDEX d_rec_info_app_idx ON detected_record_info (app_code);");
 			st.addBatch("CREATE INDEX d_rec_info_origin_idx ON detected_record_info (record_origin_location_code);");
@@ -194,23 +212,12 @@ public class ChangedRecordsDetectorController extends OperationController<EtlDat
 
 		AbstractEtlSearchParams<EtlDatabaseObject> searchParams = new ChangedRecordsDetectorSearchParams(engine,
 				intervalsManager, this.getOperationType());
-		searchParams.setQtdRecordPerSelected(getQtyRecordsPerProcessing());
 
-		searchParams.setSyncStartDate(getEtlConfiguration().getStartDate());
+		searchParams.setQtdRecordPerSelected(super.getQtyRecordsPerProcessing());
+
+		searchParams.setSyncStartDate(super.getEtlConfiguration().getStartDate());
 
 		return searchParams;
-	}
-
-	@Override
-	public boolean isDisabled() {
-		// TODO Auto-generated method stub
-		return false;
-	}
-
-	@Override
-	public EtlConfiguration getRelatedEtlConf() {
-		// TODO Auto-generated method stub
-		return null;
 	}
 
 }

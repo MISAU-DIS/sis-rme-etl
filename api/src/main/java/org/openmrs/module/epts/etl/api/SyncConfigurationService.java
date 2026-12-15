@@ -12,10 +12,11 @@
 package org.openmrs.module.epts.etl.api;
 
 /**
- * This service exposes module's core functionality. It is a Spring managed bean which is configured
- * in moduleApplicationContext.xml.
+ * This service exposes module's core functionality. It is a Spring managed bean
+ * which is configured in moduleApplicationContext.xml.
  *
- * <p>It can be accessed only via Context:<br>
+ * <p>
+ * It can be accessed only via Context:<br>
  * <code>
  * Context.getService(SyncConfigurationService.class).someMethod();
  * </code>

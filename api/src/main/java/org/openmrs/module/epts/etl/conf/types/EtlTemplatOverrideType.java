@@ -6,15 +6,10 @@ package org.openmrs.module.epts.etl.conf.types;
 public enum EtlTemplatOverrideType {
 	// @formatter:off
 	ADD_TO_LIST,
-
 	DELETE_ON_LIST,
-
 	UPDATE_ON_LIST,
-
 	OVERRIDE,
-
 	EMPTY,
-
 	ADD_ALL_TO_LIST;
 	// @formatter:on
 

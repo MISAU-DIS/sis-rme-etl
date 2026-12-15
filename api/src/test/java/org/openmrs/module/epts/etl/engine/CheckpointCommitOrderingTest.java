@@ -46,6 +46,85 @@ import org.openmrs.module.epts.etl.utilities.db.conn.RecordingConnection.State;
 
 @RunWith(Parameterized.class)
 public class CheckpointCommitOrderingTest {
+	private final TestEngine engine;
+	private final EngineProcessingStrategy strategy;
+
+	public CheckpointCommitOrderingTest(ParallelProcessingStrategyType mode, boolean shared) {
+		this.engine = new TestEngine(mode, shared);
+		this.strategy = EngineProcessingStrategies.resolve(mode);
+	}
+
+	@Test
+	public void checkpointMustFollowAllCommits() throws Exception {
+		this.runStrategy();
+		assertNull(this.engine.failure);
+		assertTrue(this.engine.interval().isProcessed());
+		assertEquals(1, Collections.frequency(this.engine.events, "checkpoint"));
+		assertEquals("checkpoint", this.engine.events.get(this.engine.events.size() - 1));
+		assertTrue(this.engine.connections.stream().anyMatch(c -> c.state.committed));
+	}
+
+	@Test
+	public void destinationCommitFailureMustLeaveIntervalPending() {
+		this.engine.failCommit = "dst";
+		this.runExpectingFailure();
+		assertFalse(this.engine.connections.stream().anyMatch(c -> c.state.committed));
+	}
+
+	@Test
+	public void sourceCommitFailureMustLeaveIntervalPending() {
+		this.engine.failCommit = "src";
+		this.runExpectingFailure();
+	}
+
+	@Test
+	public void auxiliaryPersistenceFailureMustLeaveIntervalPending() {
+		this.engine.failAuxiliary = true;
+		this.runExpectingFailure();
+	}
+
+	@Test
+	public void emptyExtractionMustStillWaitForCommit() throws Exception {
+		this.engine.emptyExtraction = true;
+		this.runStrategy();
+		assertTrue(this.engine.interval().isProcessed());
+		assertEquals("checkpoint", this.engine.events.get(this.engine.events.size() - 1));
+	}
+
+	@Test
+	public void emptyExtractionCommitFailureMustLeaveIntervalPending() {
+		this.engine.emptyExtraction = true;
+		this.engine.failCommit = "dst";
+		this.runExpectingFailure();
+	}
+
+	@Test
+	public void sourceOnlyTransactionMustCommitBeforeCheckpoint() throws Exception {
+		this.engine.noDestinationConnection = true;
+		this.runStrategy();
+		assertTrue(this.engine.interval().isProcessed());
+		assertEquals("checkpoint", this.engine.events.get(this.engine.events.size() - 1));
+		assertTrue(this.engine.connections.stream().anyMatch(c -> c.state.committed));
+	}
+
+	private void runStrategy() throws Exception {
+		this.strategy.process(this.engine, Collections.singletonList(this.engine.interval()));
+	}
+
+	private void runExpectingFailure() {
+		Exception thrown = null;
+
+		try {
+			this.runStrategy();
+		} catch (Exception e) {
+			thrown = e;
+		}
+		assertTrue("Failure must be reported", thrown != null || this.engine.failure != null);
+		assertFalse("Uncommitted interval must remain pending", this.engine.interval().isProcessed());
+		assertFalse(this.engine.events.contains("checkpoint"));
+		assertTrue(this.engine.connections.stream().allMatch(OpenConnection::isFinalized));
+	}
+
 	@Parameters(name = "{0}, shared={1}")
 	public static Collection<Object[]> modes() {
 		return Arrays.asList(new Object[][] { { ParallelProcessingStrategyType.SINGLE_THREAD, false },
@@ -55,85 +134,6 @@ public class CheckpointCommitOrderingTest {
 				{ ParallelProcessingStrategyType.RESULT_PARTITIONING, true },
 				{ ParallelProcessingStrategyType.PARALLEL_TRANSFORM_SERIAL_PERSIST, false },
 				{ ParallelProcessingStrategyType.PARALLEL_TRANSFORM_SERIAL_PERSIST, true } });
-	}
-
-	private final TestEngine engine;
-	private final EngineProcessingStrategy strategy;
-
-	public CheckpointCommitOrderingTest(ParallelProcessingStrategyType mode, boolean shared) {
-		engine = new TestEngine(mode, shared);
-		strategy = EngineProcessingStrategies.resolve(mode);
-	}
-
-	@Test
-	public void checkpointMustFollowAllCommits() throws Exception {
-		runStrategy();
-		assertNull(engine.failure);
-		assertTrue(engine.interval().isProcessed());
-		assertEquals(1, Collections.frequency(engine.events, "checkpoint"));
-		assertEquals("checkpoint", engine.events.get(engine.events.size() - 1));
-		assertTrue(engine.connections.stream().anyMatch(c -> c.state.committed));
-	}
-
-	@Test
-	public void destinationCommitFailureMustLeaveIntervalPending() {
-		engine.failCommit = "dst";
-		runExpectingFailure();
-		assertFalse(engine.connections.stream().anyMatch(c -> c.state.committed));
-	}
-
-	@Test
-	public void sourceCommitFailureMustLeaveIntervalPending() {
-		engine.failCommit = "src";
-		runExpectingFailure();
-	}
-
-	@Test
-	public void auxiliaryPersistenceFailureMustLeaveIntervalPending() {
-		engine.failAuxiliary = true;
-		runExpectingFailure();
-	}
-
-	@Test
-	public void emptyExtractionMustStillWaitForCommit() throws Exception {
-		engine.emptyExtraction = true;
-		runStrategy();
-		assertTrue(engine.interval().isProcessed());
-		assertEquals("checkpoint", engine.events.get(engine.events.size() - 1));
-	}
-
-	@Test
-	public void emptyExtractionCommitFailureMustLeaveIntervalPending() {
-		engine.emptyExtraction = true;
-		engine.failCommit = "dst";
-		runExpectingFailure();
-	}
-
-	@Test
-	public void sourceOnlyTransactionMustCommitBeforeCheckpoint() throws Exception {
-		engine.noDestinationConnection = true;
-		runStrategy();
-		assertTrue(engine.interval().isProcessed());
-		assertEquals("checkpoint", engine.events.get(engine.events.size() - 1));
-		assertTrue(engine.connections.stream().anyMatch(c -> c.state.committed));
-	}
-
-	private void runStrategy() throws Exception {
-		strategy.process(engine, Collections.singletonList(engine.interval()));
-	}
-
-	private void runExpectingFailure() {
-		Exception thrown = null;
-
-		try {
-			runStrategy();
-		} catch (Exception e) {
-			thrown = e;
-		}
-		assertTrue("Failure must be reported", thrown != null || engine.failure != null);
-		assertFalse("Uncommitted interval must remain pending", engine.interval().isProcessed());
-		assertFalse(engine.events.contains("checkpoint"));
-		assertTrue(engine.connections.stream().allMatch(OpenConnection::isFinalized));
 	}
 
 	private static class TestEngine extends Engine<EtlDatabaseObject> {
@@ -146,7 +146,8 @@ public class CheckpointCommitOrderingTest {
 			public <R extends EtlDatabaseObject> ConnectorRecordReadersAggregator createSourceReaders(
 					AbstractEtlSearchParams<R> searchParams, BaseConfiguration openedFrom,
 					ConnectorRecordWritersAggregator writers) {
-				ConnectorRecordReader<R> primary = createSourceReader(searchParams, openedFrom, null, writers);
+				ConnectorRecordReader<R> primary = this.createSourceReader(searchParams, openedFrom, null, writers);
+
 				return new ConnectorRecordReadersAggregator(primary.unwrap(OpenConnection.class), primary,
 						Collections.emptyMap(), Collections.emptyMap());
 			}
@@ -155,7 +156,8 @@ public class CheckpointCommitOrderingTest {
 			public <R extends EtlDatabaseObject> ConnectorRecordReader<R> createSourceReader(
 					AbstractEtlSearchParams<R> searchParams, BaseConfiguration openedFrom, OpenConnection etlSrcConn,
 					ConnectorRecordWritersAggregator writers) {
-				Connection src = connection("src");
+				Connection src = TestEngine.this.connection("src");
+
 				return new AbstractConnectorRecordReader<R>() {
 					@Override
 					public ConnectorResource getResource() {
@@ -188,8 +190,9 @@ public class CheckpointCommitOrderingTest {
 
 			@Override
 			public ConnectorRecordWritersAggregator createDestinationWriters(BaseConfiguration openedFrom) {
-				OpenConnection dst = noDestinationConnection ? null : connection("dst");
+				OpenConnection dst = TestEngine.this.noDestinationConnection ? null : TestEngine.this.connection("dst");
 				Map<ConnectorResource, ConnectorRecordWriter<? extends EtlDatabaseObject>> writers = new IdentityHashMap<>();
+
 				if (dst == null) {
 					return new ConnectorRecordWritersAggregator(writers, new IdentityHashMap<>());
 				}
@@ -239,76 +242,83 @@ public class CheckpointCommitOrderingTest {
 				}
 			});
 			this.mode = mode;
-			operation.setUseSharedConnectionPerThread(shared);
-			operation.setMaxSupportedProcessors(1);
-			intervals = new ThreadRecordIntervalsManager<EtlDatabaseObject>() {
+			this.operation.setUseSharedConnectionPerThread(shared);
+			this.operation.setMaxSupportedProcessors(1);
+			this.intervals = new ThreadRecordIntervalsManager<EtlDatabaseObject>() {
 				@Override
 				public synchronized void save() {
 					assertTrue("Connections must be finalized before checkpoint",
-							connections.stream().allMatch(OpenConnection::isFinalized));
-					assertTrue(interval().isProcessed());
-					events.add("checkpoint");
+							TestEngine.this.connections.stream().allMatch(OpenConnection::isFinalized));
+					assertTrue(TestEngine.this.interval().isProcessed());
+					TestEngine.this.events.add("checkpoint");
 				}
 			};
-			intervals.setCurrentLimits(new ThreadCurrentIntervals(1, 10, 1));
-		}
-
-		IntervalExtremeRecord interval() {
-			return intervals.getCurrentLimits().getInternalIntervals().get(0);
+			this.intervals.setCurrentLimits(new ThreadCurrentIntervals(1, 10, 1));
 		}
 
 		@Override
 		public EtlConfiguration getRelatedEtlConf() {
-			return configuration;
+			return this.configuration;
 		}
 
 		@Override
 		public EtlItemConfiguration getEtlItemConfiguration() {
-			return item;
+			return this.item;
 		}
 
 		@Override
 		public EtlOperationConfig getRelatedEtlOperationConfig() {
-			return operation;
+			return this.operation;
 		}
 
 		@Override
 		public ParallelProcessingStrategyType getParallelProcessingStrategy() {
-			return mode;
+			return this.mode;
 		}
 
 		@Override
 		public ThreadRecordIntervalsManager<EtlDatabaseObject> getThreadRecordIntervalsManager() {
-			return intervals;
+			return this.intervals;
+		}
+
+		IntervalExtremeRecord interval() {
+			return this.intervals.getCurrentLimits().getInternalIntervals().get(0);
 		}
 
 		@Override
 		void stopOperationDueError(Exception e) {
-			failure = e;
+			this.failure = e;
 		}
 
 		@Override
 		public OpenConnection tryToOpenDstConn(BaseConfiguration owner) {
-			return noDestinationConnection ? null : connection("dst");
+			return this.noDestinationConnection ? null : this.connection("dst");
 		}
 
 		private OpenConnection connection(String name) {
 			State state = new State();
-			state.failCommit = name.equals(failCommit);
-			RecordingConnection connection = new RecordingConnection(this, name, events, state);
-			connections.add(connection);
+			RecordingConnection connection;
+
+			state.failCommit = name.equals(this.failCommit);
+			connection = new RecordingConnection(this, name, this.events, state);
+			this.connections.add(connection);
 			return connection;
 		}
 
 		@Override
 		public List<EtlDatabaseObject> extract(IntervalExtremeRecord interval,
 				ConnectorRecordReader<EtlDatabaseObject> reader) {
-			if (emptyExtraction)
+			EtlDatabaseObject record;
+
+			if (this.emptyExtraction) {
 				return Collections.emptyList();
-			EtlDatabaseObject record = (EtlDatabaseObject) Proxy.newProxyInstance(getClass().getClassLoader(),
+			}
+			record = (EtlDatabaseObject) Proxy.newProxyInstance(this.getClass().getClassLoader(),
 					new Class<?>[] { EtlDatabaseObject.class }, (proxy, method, args) -> {
-						if (method.getName().equals("createACopy"))
+
+						if (method.getName().equals("createACopy")) {
 							return proxy;
+						}
 						return null;
 					});
 			return Collections.singletonList(record);
@@ -323,21 +333,23 @@ public class CheckpointCommitOrderingTest {
 		@Override
 		void flushPendingPersistence(ConnectorRecordReadersAggregator readers, ConnectorRecordWritersAggregator writers)
 				throws DBException {
-			if (failAuxiliary)
+
+			if (this.failAuxiliary) {
 				throw new IllegalStateException("Auxiliary persistence failed");
+			}
 
 		}
 
 		@Override
 		void flushPendingPersistenceUsingDedicatedConnection(ConnectorRecordReadersAggregator readers,
 				ConnectorRecordWritersAggregator writers) throws DBException {
-			flushPendingPersistence(null, null);
+			this.flushPendingPersistence(null, null);
 
 		}
 
 		@Override
 		TaskProcessor<EtlDatabaseObject> initConcurrentTaskProcessor(IntervalExtremeRecord interval, int index) {
-			return initTaskProcessor(interval, true, "worker-" + index);
+			return this.initTaskProcessor(interval, true, "worker-" + index);
 		}
 
 		@Override
@@ -376,6 +388,7 @@ public class CheckpointCommitOrderingTest {
 					throw new UnsupportedOperationException();
 				}
 			};
+
 			processor.setProcessorId(processorId);
 			return processor;
 		}

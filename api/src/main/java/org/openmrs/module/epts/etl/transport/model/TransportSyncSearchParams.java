@@ -43,17 +43,48 @@ public class TransportSyncSearchParams extends AbstractEtlSearchParams<Transport
 		this.relatedEngine = engine;
 	}
 
+	public String getFileNamePathern() {
+		return this.fileNamePathern;
+	}
+
+	public void setFileNamePathern(String fileNamePathern) {
+		this.fileNamePathern = fileNamePathern;
+	}
+
+	private File getSyncBkpDirectory() throws IOException {
+		return this.getRelatedController().getSyncBkpDirectory(this.getJdbcPrimaryDataSource());
+	}
+
+	private File getSyncDestinationDirectory() throws IOException {
+		return this.getRelatedController().getSyncDestinationDirectory(this.getJdbcPrimaryDataSource());
+	}
+
+	public TransportController getRelatedController() {
+		return (TransportController) this.relatedEngine.getController();
+	}
+
+	private File getSyncDirectory() {
+		return this.getRelatedController().getSyncDirectory(this.getJdbcPrimaryDataSource());
+	}
+
+	@Override
+	protected VOLoaderHelper getLoaderHealper() {
+		// TODO Auto-generated method stub
+		return null;
+	}
+
 	@Override
 	public List<TransportRecord> search(IntervalExtremeRecord intervalExtremeRecord, TransportRecord parentObject,
 			List<TransportRecord> auxDataSourceObjects, Connection srcConn, Connection dstCOnn) throws DBException {
 
 		try {
-			File[] files = getSyncDirectory().listFiles(this);
+			File[] files = this.getSyncDirectory().listFiles(this);
 
 			List<TransportRecord> etlObjects = new ArrayList<>();
 
 			if (files != null && files.length > 0) {
-				etlObjects.add(new TransportRecord(files[0], getSyncDestinationDirectory(), getSyncBkpDirectory()));
+				etlObjects.add(
+						new TransportRecord(files[0], this.getSyncDestinationDirectory(), this.getSyncBkpDirectory()));
 			}
 
 			return etlObjects;
@@ -62,22 +93,6 @@ public class TransportSyncSearchParams extends AbstractEtlSearchParams<Transport
 
 			throw new RuntimeException(e);
 		}
-	}
-
-	private File getSyncBkpDirectory() throws IOException {
-		return getRelatedController().getSyncBkpDirectory(this.getJdbcPrimaryDataSource());
-	}
-
-	private File getSyncDestinationDirectory() throws IOException {
-		return getRelatedController().getSyncDestinationDirectory(this.getJdbcPrimaryDataSource());
-	}
-
-	public String getFileNamePathern() {
-		return fileNamePathern;
-	}
-
-	public void setFileNamePathern(String fileNamePathern) {
-		this.fileNamePathern = fileNamePathern;
 	}
 
 	@Override
@@ -93,13 +108,12 @@ public class TransportSyncSearchParams extends AbstractEtlSearchParams<Transport
 		boolean isNotMinimal = !name.toLowerCase().contains("minimal");
 
 		boolean isInInterval = true;
+		boolean pathernOk = true;
 
-		if (hasLimits()) {
+		if (super.hasLimits()) {
 			isInInterval = isInInterval && name.compareTo(this.firstFileName) >= 0;
 			isInInterval = isInInterval && name.compareTo(this.lastFileName) <= 0;
 		}
-
-		boolean pathernOk = true;
 
 		if (utilities.stringHasValue(this.fileNamePathern)) {
 			pathernOk = name.contains(this.fileNamePathern);
@@ -110,32 +124,19 @@ public class TransportSyncSearchParams extends AbstractEtlSearchParams<Transport
 
 	@Override
 	public int countAllRecords(OperationController<TransportRecord> controller, Connection conn) throws DBException {
-		return countNotProcessedRecords(controller, conn);
+		return this.countNotProcessedRecords(controller, conn);
 	}
 
 	@Override
 	public int countNotProcessedRecords(OperationController<TransportRecord> controller, Connection conn)
 			throws DBException {
-		File[] files = getSyncDirectory().listFiles(this);
+		File[] files = this.getSyncDirectory().listFiles(this);
 
-		if (files != null)
+		if (files != null) {
 			return files.length;
+		}
 
 		return 0;
-	}
-
-	public TransportController getRelatedController() {
-		return (TransportController) relatedEngine.getController();
-	}
-
-	private File getSyncDirectory() {
-		return getRelatedController().getSyncDirectory(this.getJdbcPrimaryDataSource());
-	}
-
-	@Override
-	protected VOLoaderHelper getLoaderHealper() {
-		// TODO Auto-generated method stub
-		return null;
 	}
 
 	@Override

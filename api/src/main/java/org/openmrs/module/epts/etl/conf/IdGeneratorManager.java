@@ -22,11 +22,7 @@ public class IdGeneratorManager extends AbstractEtlDataConfiguration {
 	}
 
 	public EtlDestinationConfiguration getDstConf() {
-		return dstConf;
-	}
-
-	public long retrieveNextIdForRecord() throws ForbiddenOperationException {
-		return lastGeneratedId.incrementAndGet();
+		return this.dstConf;
 	}
 
 	@Override
@@ -37,6 +33,10 @@ public class IdGeneratorManager extends AbstractEtlDataConfiguration {
 	@Override
 	public EtlDataConfiguration getParentConf() {
 		return this.dstConf;
+	}
+
+	public long retrieveNextIdForRecord() throws ForbiddenOperationException {
+		return this.lastGeneratedId.incrementAndGet();
 	}
 
 	@Override

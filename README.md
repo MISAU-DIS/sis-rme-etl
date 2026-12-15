@@ -1,927 +1,160 @@
 # SIS-RME ETL
 
-SIS-RME ETL is a configurable extraction, transformation and loading engine.
-The current architecture separates the logical source model from the connector
-that transports its records. An ETL item selects the endpoint through
-`source.connector`; its primary data source describes the logical records,
-while `source.name` identifies the physical table, file, route, queue or
-topic.
+SIS-RME ETL (`sisrme-etl`) is a generic and extensible ETL (Extract, Transform, Load) engine. It
+provides a configurable framework for data migration, transformation and synchronization
+workflows across different data sources: relational databases (JDBC), JSON and CSV files, and
+other connectors.
 
-The previous database-oriented configuration remains supported and is
-documented separately in [README-legacy.md](README-legacy.md).
+The engine can run inside an OpenMRS instance, as an OpenMRS module, or as a stand-alone Java
+application.
 
-## Configuration overview
+This project is under active development: some features may be incomplete or change.
 
-An `EtlConfiguration` normally contains:
+## Quick start
 
-- a reusable `connectors` catalog;
-- optional default source and destination connectors;
-- one or more root `etlItemConfiguration` entries;
-- one or more `operations`;
-- optional data-model, template, validation and finalization settings.
+Build the project and run a configuration:
 
-```text
-EtlConfiguration
-  ├─ connectors[]
-  ├─ operations[]
-  └─ etlItemConfiguration[]
-       ├─ source
-       │    ├─ connector ──────────────> connector endpoint
-       │    ├─ exactly one primary source
-       │    │    ├─ tableDataSource ───> tableName
-       │    │    ├─ jsonDataSource ────> name
-       │    │    └─ csvDataSource ─────> name
-       │    └─ extra*DataSource[]
-       └─ destinations[]
-            ├─ resource ───────────────> ConnectorRecordWriter
-            └─ inferred/explicit physical adapter
+```bash
+git clone git@github.com:MISAU-DIS/sis-rme-etl.git
+cd sis-rme-etl
+mvn clean install -DskipTests
+java -Dlog.level=INFO -jar api/target/sisrme-etl-api-1.0.jar "path/to/configuration/file.json"
 ```
 
-The primary source is inferred during initialization. There is no `primary`
-property: exactly one of `tableDataSource`, `jsonDataSource` or
-`csvDataSource` must be configured.
-
-## Connectors
-
-Connectors are declared once in `EtlConfiguration.connectors`. A connector is
-not intrinsically a source or destination; the source or destination that
-references it determines the required read or write capability.
+A minimal configuration copies a table from one database to another:
 
 ```json
 {
+  "etlRootDirectory": "/var/lib/sisrme-etl",
+  "originAppLocationCode": "central",
   "connectors": [
     {
-      "id": "openmrs-source",
+      "id": "source-db",
       "type": "JDBC",
-      "uri": "jdbc:mysql://source-host/openmrs",
-      "userName": "etl_reader",
-      "password": "${source_password}",
+      "uri": "jdbc:mysql://localhost:3306/openmrs",
+      "userName": "etl",
+      "password": "${sourcePassword}",
       "properties": {
-        "driverClassName": "com.mysql.cj.jdbc.Driver",
-        "schema": "openmrs"
+        "driverClassName": "com.mysql.cj.jdbc.Driver"
       }
     },
     {
-      "id": "input-files",
-      "type": "FILE",
-      "uri": "/var/lib/sis-rme-etl/input"
-    },
-    {
-      "id": "jsonl-output",
-      "type": "FILE",
-      "uri": "/var/lib/sis-rme-etl/output"
+      "id": "destination-db",
+      "type": "JDBC",
+      "uri": "jdbc:mysql://localhost:3306/openmrs_copy",
+      "userName": "etl",
+      "password": "${destinationPassword}",
+      "properties": {
+        "driverClassName": "com.mysql.cj.jdbc.Driver"
+      }
     }
   ],
-  "defaultSourceConnector": "openmrs-source",
-  "defaultDestinationConnector": "jsonl-output"
-}
-```
-
-| Property | Meaning |
-|---|---|
-| `id` | Unique connector identifier. |
-| `type` | `JDBC`, `FILE`, `REST`, `MESSAGE_QUEUE` or `CUSTOM`. |
-| `uri` | Native endpoint address, such as a JDBC URL or filesystem root. |
-| `userName` | Optional endpoint user name. |
-| `password` | Optional endpoint password. |
-| `properties` | Connector-specific properties. |
-
-`REST`, `MESSAGE_QUEUE` and `CUSTOM` are extension points and require a
-concrete reader or writer implementation before use.
-
-### ETL state connection
-
-The runtime currently persists its own processing state through a JDBC source
-connection. This connection is independent from the connector that reads the
-business records:
-
-1. an explicit `srcConnInfo` supplies the state connection;
-2. otherwise, a JDBC `defaultSourceConnector` supplies it;
-3. if neither is available, or the default connector is not JDBC,
-   `srcConnInfo` is required.
-
-An item can therefore read JSON or CSV while ETL state remains in a database.
-
-### Binary log writing (MySQL)
-
-A JDBC connector can decide whether the changes it makes are written to the
-MySQL binary log, without disabling the binary log on the server. Set the
-connector property `binaryLogWriting`:
-
-| Value | Effect on each session obtained from the pool |
-|---|---|
-| omitted, empty or `DEFAULT` | Nothing is changed; the server default applies. |
-| `false` | `SET SESSION sql_log_bin = 0`: changes are not written to the binary log. |
-| `true` | `SET SESSION sql_log_bin = 1`: changes are written to the binary log. |
-
-```json
-{
-  "id": "migr-dst",
-  "type": "JDBC",
-  "uri": "jdbc:mysql://localhost:3306/sisrme",
-  "properties": {
-    "binaryLogWriting": "${binaryLogWriting}"
-  }
-}
-```
-
-The same field (`binaryLogWriting`) is accepted on legacy `srcConnInfo`,
-`dstConnInfo` and `mainConnInfo` objects. At runtime the policy can be changed
-through `DBConnectionService#disableBinaryLogWriting()`,
-`enableBinaryLogWriting()` and `useServerDefaultBinaryLogWriting()`.
-
-Notes:
-
-- the database user needs `SESSION_VARIABLES_ADMIN` (or
-  `SYSTEM_VARIABLES_ADMIN`/`SUPER`); otherwise obtaining a connection fails
-  with a clear error;
-- the value is applied when a connection is taken from the pool and only when
-  that pooled session does not have it yet; connections already open keep their
-  value until they are returned;
-- one pool is shared by every configuration that uses the same connection URI,
-  so the first configuration defines the policy and conflicting values are
-  logged as warnings;
-- changes that skip the binary log do not reach replicas or binlog-based
-  tools (CDC, Debezium, point-in-time recovery). Use `false` only for data that
-  must stay local to that server;
-- only MySQL connections support this property.
-
-## The `source` configuration
-
-`source` is the connector-neutral aggregate for all inputs of one ETL item. It
-selects the connector and owns one inferred primary source, optional
-additional sources and source processing policies.
-
-### Connector and resource identity
-
-Configure `name`, `alias`, `connector` and `connectorProperties` directly on `source` or each entry in `destinations`. Sources also accept `layout` and `recordPath` at that level. These input fields populate the existing internal resource object; extraction, adapters and connector resolution continue to use that object. The nested `resource` input remains supported for compatibility. Do not mix nested and flattened resource fields in the same declaration (the existing source connector selector remains supported). Serialization and template override paths retain the internal `resource` representation.
-
-
-```jsonc
-"source": {
-  "name": "patient",
-  "connector": "openmrs-source",
-  "tableDataSource": {
-    "tableName": "patient"
-  }
-}
-```
-
-`source.connector` identifies the endpoint and `source.name` identifies
-what is read inside that endpoint. If the connector is omitted,
-`defaultSourceConnector` is used; for a JDBC table, the legacy state connector
-may also provide the endpoint. For JDBC sources, the root resource identity is optional because
-the table name already provides a safe physical fallback. For non-JDBC sources,
-the root resource identity is required so that physical access remains separate from the logical data
-model.
-
-The primary data source `name` is the logical ETL data-source identity. The
-physical file, route, queue, topic or table belongs to `name`.
-`alias` is an optional logical identity for disambiguating resources
-that share the same physical name. When omitted, it defaults to
-`name`. For JDBC resources, an explicitly configured alias becomes
-the corresponding `tableAlias`.
-
-Every primary variant also accepts `alias`. This is the logical name used by
-field mappings, preferred-data-source selection and expression lookup. When it
-is omitted, it defaults to the primary `name` (or the JDBC table identity).
-When both primary `alias` and `source.alias` are present, the resource
-alias is canonical and is propagated to the primary source during item
-initialization.
-
-| `source` property | Meaning |
-|---|---|
-| `name` | Physical resource name. |
-| `alias` | Optional logical alias. |
-| `connector` | Endpoint ID; falls back to `defaultSourceConnector`. |
-| `connectorProperties` | Generic resource properties passed to the connector. |
-| `layout`, `recordPath` | Source record layout and JSON Pointer to records. |
-| `tableDataSource` | JDBC primary record model; mutually exclusive with JSON and CSV. |
-| `jsonDataSource` | JSON primary record model and fields. |
-| `csvDataSource` | CSV primary record model, fields and parsing options. |
-| `extraTableDataSource` | Additional JDBC tables. |
-| `extraQueryDataSource` | Additional SQL queries. |
-| `extraObjectDataSource` | Connector-neutral calculated/transformed objects. |
-| `extraJsonDataSource` | Additional JSON-derived objects. |
-| `extraJsonRecordDataSource` | Nested records extracted from the primary JSON record. |
-| `processingPolicy` | Source policies such as result limiting and processing-state tracking. |
-| `missingRequiredObjectBehavior` | Behaviour when a required source object is absent. `processingPolicy.missingRequiredObjectBehavior` takes precedence. If both are omitted, JDBC uses its primary-source setting when available. |
-
-All primary variants expose `name`, `alias`, `fields` where applicable and the
-common ETL record-model capabilities. JDBC retains its relational properties
-such as `tableName`, joins and extraction conditions. JSON owns its logical
-fields. CSV additionally owns `delimiter`, `hasHeader`, `charset`, `quote` and
-`escape`.
-
-### JDBC table source
-
-```json
-{
-  "configCode": "migrate-patients",
-  "source": {
-    "connector": "openmrs-source",
-    "tableDataSource": {
-      "tableName": "patient",
-      "alias": "source_patient"
-    }
-  },
-  "destinations": [
+  "defaultSourceConnector": "source-db",
+  "defaultDestinationConnector": "destination-db",
+  "operations": [
     {
-      "name": "patient",
-      "alias": "destination_patient",
-      "connector": "destination-db",
-      "tableDataDestination": {}
+      "operationType": "ETL",
+      "processingBatch": 1000
     }
-  ]
-}
-```
-
-`tableDataSource` contains table-specific extraction and relational metadata.
-Its `tableName` is also the physical resource name supplied to the connector.
-The modern `alias` property maps internally to the JDBC `tableAlias`.
-
-### JSON source
-
-```json
-{
-  "configCode": "import-patient-events",
-  "source": {
-    "name": "events/patients.jsonl",
-    "connector": "input-files",
-    "jsonDataSource": {
-      "name": "patientEvent",
-      "alias": "patient_event",
-      "fields": [
-        {
-          "name": "uuid",
-          "dataType": "java.lang.String",
-          "allowNull": false
-        },
-        {
-          "name": "birthdate",
-          "dataType": "java.util.Date"
+  ],
+  "etlItemConfiguration": [
+    {
+      "configCode": "location",
+      "source": {
+        "tableDataSource": {
+          "tableName": "location"
         }
-      ]
-    },
-    "layout": "JSON_LINES",
-    "recordPath": "/"
-  },
-  "destinations": [
-    {
-      "name": "patient",
-      "connector": "destination-db",
-      "tableDataDestination": {}
-    }
-  ]
-}
-```
-
-`recordPath` uses JSON Pointer syntax to locate the records in the
-physical content. `/` selects the root. `JSON_LINES`, `ARRAY` and `OBJECT`
-describe the physical layout. The `jsonDataSource` describes only one logical
-record; its `fields` list feeds the normal ETL `Field` model used by mappings
-and transformations.
-
-Related objects embedded in a JSON record are declared as
-`extraJsonRecordDataSource` directly under `source`, alongside the other
-`extra*DataSource` families. They become ordinary auxiliary ETL source objects,
-keeping the existing data-source and transformation model intact. For example,
-given a document whose records are stored in `person_data` and contain an
-`address` object:
-
-```json
-{
-  "configCode": "import-person-data",
-  "source": {
-    "name": "person-data.json",
-    "connector": "input-files",
-    "jsonDataSource": {
-      "name": "person",
-      "fields": [
+      },
+      "destinations": [
         {
-          "name": "id",
-          "dataType": "java.lang.Integer",
-          "allowNull": false
-        },
-        {
-          "name": "full_name",
-          "dataType": "java.lang.String"
-        },
-        {
-          "name": "uuid",
-          "dataType": "java.lang.String"
-        }
-      ]
-    },
-    "extraJsonRecordDataSource": [
-      {
-        "name": "address",
-        "path": "/address",
-        "cardinality": "ONE",
-        "required": false,
-        "fields": [
-          {
-            "name": "id",
-            "dataType": "java.lang.Integer"
-          },
-          {
-            "name": "person_id",
-            "dataType": "java.lang.Integer"
-          },
-          {
-            "name": "full_address",
-            "dataType": "java.lang.String"
-          },
-          {
-            "name": "uuid",
-            "dataType": "java.lang.String"
-          }
-        ]
-      }
-    ],
-    "layout": "ARRAY",
-    "recordPath": "/person_data"
-  },
-  "destinations": [
-    {
-      "name": "person",
-      "connector": "destination-db",
-      "tableDataDestination": {}
-    }
-  ]
-}
-```
-
-Each extra source has its own flat field model and is attached to the primary
-record through `auxLoadObject`. `ONE` requires an object at the relative path;
-`MANY` requires an array and produces one auxiliary object per element.
-Unknown properties and missing required fields are validated independently for
-the primary and every extra data source.
-
-### CSV source
-
-```json
-{
-  "configCode": "import-patients-csv",
-  "source": {
-    "name": "patients.csv",
-    "connector": "input-files",
-    "csvDataSource": {
-      "name": "patient",
-      "alias": "csv_patient",
-      "delimiter": ";",
-      "hasHeader": true,
-      "charset": "UTF-8",
-      "quote": "\"",
-      "escape": "\\",
-      "fields": [
-        {
-          "name": "uuid",
-          "dataType": "java.lang.String",
-          "allowNull": false
-        },
-        {
-          "name": "gender",
-          "dataType": "java.lang.String"
+          "name": "location"
         }
       ]
     }
-  },
-  "destinations": [
-    {
-      "name": "patient",
-      "connector": "destination-db",
-      "tableDataDestination": {}
-    }
   ]
 }
 ```
 
-The resource owns the physical file name. The CSV variant owns delimiter, header, charset,
-quoting and field metadata. Its connector must provide a compatible reader.
+`${sourcePassword}` and `${destinationPassword}` are [placeholders](docs/guide/configuration.md#placeholders-),
+resolved from the environment. More examples are available in [docs/demo](docs/demo/README.md).
 
-### Additional data sources
+## Core concepts
 
-Additional sources are direct children of `source` and enrich the current
-transformation context without replacing the primary record. Each additional
-source may declare its own `resource`, including a `connector` from the root
-`connectors` catalog:
+- An **ETL configuration** (a JSON file) describes one process: the connectors, the operations and
+  the ETL items. Configurations can be chained with `childConfigFilePath`.
+- An **operation** (for example `ETL`) is a task applied to the ETL items.
+- An **ETL item** reads records from one primary **source**, enriches them with additional data
+  sources, transforms them and writes them to one or more **destinations**.
+- **Connectors** are the endpoints (databases, folders, ...) used by sources and destinations.
 
-```jsonc
-"source": {
-  "connector": "openmrs-source",
-  "tableDataSource": {
-    "tableName": "patient"
-  },
-  "extraTableDataSource": [
-    {
-      "tableName": "person",
-      "resource": {
-        "connector": "demographics-db",
-        "name": "person"
-      }
-    }
-  ],
-  "extraQueryDataSource": [
-    {
-      "name": "latestVisit",
-      "query": "select encounter_id, patient_id from encounter",
-      "resource": {
-        "connector": "clinical-reporting-db",
-        "name": "latest-visit-query"
-      }
-    }
-  ],
-  "extraObjectDataSource": [
-    {
-      "name": "calculatedValues",
-      "resource": {
-        "connector": "rules-source",
-        "name": "calculated-values"
-      }
-    }
-  ],
-  "extraJsonDataSource": [
-    {
-      "name": "demographics",
-      "payload": "${demographics_payload}",
-      "resource": {
-        "connector": "event-source",
-        "name": "demographics-payload"
-      }
-    }
-  ]
-}
-```
+## Architecture
 
-The resource is resolved independently for each additional source:
+SIS-RME ETL is implemented in Java and follows the OpenMRS module architecture. Its core functionality resides at the API level, enabling it to run both as part of an OpenMRS instance or as a stand-alone application.
 
-- `resource.connector` selects an endpoint from `EtlConfiguration.connectors`;
-- when `resource.connector` is omitted, the primary source connector is used;
-- when `resource.name` is omitted, the additional source `name` is used;
-- connector-neutral additional sources without `resource` inherit the complete
-  primary resource;
-- table and query additional sources without `resource` use their table/name on
-  the primary connector.
+At the highest level of the sisrme-etl architecture is the **ETL execution**, which represents a collection of operations executed together to achieve a specific objective.
 
-For example, the following table remains on the primary connector but reads a
-different physical resource:
+![eptssync_arquitecture](docs/Eptssync_Arquitecture.png)
 
-```jsonc
-"extraTableDataSource": [
-  {
-    "tableName": "person_address",
-    "resource": {
-      "name": "person_address"
-    }
-  }
-]
-```
+From a code perspective, the execution starts in the
+[ProcessStarter](api/src/main/java/org/openmrs/module/epts/etl/controller/ProcessStarter.java). It receives
+one or more configuration files (the command-line arguments, or the comma-separated list in the global property
+`eptsetl.startupFile` when the ETL runs inside OpenMRS) and creates one
+[ProcessController](api/src/main/java/org/openmrs/module/epts/etl/controller/ProcessController.java) for each of
+them. Every ProcessController is started on its own thread pool, so **several processes run in parallel**, for
+example a migration and a synchronization. The ProcessStarter waits until all of them finish, and a stop request
+is passed to every running process.
 
-`extraJsonRecordDataSource` normally omits `resource`: it describes a nested
-record that is parsed together with, and therefore inherits the resource of,
-the primary JSON record:
+A process can name the next one with `childConfigFilePath`. When it finishes, the ProcessStarter loads that
+configuration and starts a new ProcessController for it, so the processes of a chain run in sequence while other
+chains keep running in parallel. A dynamic configuration is started by the
+[DynamicProcessStarter](api/src/main/java/org/openmrs/module/epts/etl/controller/DynamicProcessStarter.java), which
+runs one process for each source it discovers, one after the other (see
+[Dynamic source configuration](docs/advanced/dynamic-src-conf.md)). Static and dynamic configurations cannot be
+started together.
 
-```jsonc
-"extraJsonRecordDataSource": [
-  {
-    "name": "address",
-    "path": "/address",
-    "fields": [
-      {
-        "name": "id",
-        "dataType": "java.lang.Integer"
-      },
-      {
-        "name": "person_id",
-        "dataType": "java.lang.Integer"
-      }
-    ]
-  }
-]
-```
+The ETL execution and its operations are defined through a JSON configuration file. This file contains all the information required to execute the workflow.
 
-`extraObjectDataSource`, `extraJsonDataSource` and
-`extraJsonRecordDataSource` are connector-neutral and can enrich JDBC, JSON or
-CSV records. `extraTableDataSource` and `extraQueryDataSource` execute SQL, so
-their resolved connector must be JDBC. It may be the primary connector or a
-different JDBC connector declared specifically by the additional source.
+The process configuration is mapped to the [EtlConfiguration](api/src/main/java/org/openmrs/module/epts/etl/conf/EtlConfiguration.java) class, while each operation is mapped to the [EtlOperationConfig](api/src/main/java/org/openmrs/module/epts/etl/conf/EtlOperationConfig.java) class.
 
-## Destination configuration
+Inside a process, each operation is handled by an
+[OperationController](api/src/main/java/org/openmrs/module/epts/etl/controller/OperationController.java). The
+operations listed in the configuration start in parallel, and an operation declared as `child` of another starts
+when its parent finishes.
 
-The connector-neutral destination model is represented by
-`EtlDestinationConfiguration`. It owns the transformation rules and logical
-record model independently of JDBC:
+By default, each operation is applied to all configured root items. An operation can restrict that scope through an ETL-item whitelist and/or blacklist. The items are defined using the [EtlItemConfiguration](api/src/main/java/org/openmrs/module/epts/etl/conf/EtlItemConfiguration.java), which specifies the rules for extraction, transformation, and loading.
 
-- `resource` is the single configurable identity of the physical destination;
-- `fields` and `primaryKey` describe the destination record;
-- `mapping`, `patchFields`, mapping policies, conditions and transformers remain at the
-  destination root;
-- `tableDataDestination`, `jsonDataDestination` and `csvDataDestination` add
-  only technology-specific capabilities.
+For each item, the OperationController creates an [Engine](api/src/main/java/org/openmrs/module/epts/etl/engine/Engine.java); the items are processed in sequence or in parallel according to the operation `processingMode`. The Engine manages the execution lifecycle of the item and monitors one or more [TaskProcessor](api/src/main/java/org/openmrs/module/epts/etl/processor/TaskProcessor.java)s, which perform the extraction, transformation and loading on the threads defined by the operation `parallelProcessingStrategy`.
 
-The destination root currently exposes the following groups:
+The interaction between these core components is illustrated in the diagram below.
 
-| Group | Properties |
+![how-the-process-is-performed](docs/how-the-process-is-performed.png)
+
+The editable source of the diagram is [how-the-process-is-performed.svg](docs/how-the-process-is-performed.svg).
+
+## Documentation
+
+### Guide
+
+| Document | Content |
 |---|---|
-| Physical identity | `name`, `alias`, `connector`, `connectorProperties`, `fields`, `primaryKey` |
-| Mapping | `mapping`, `joinFields`, `excludedFields`, `ignorableFields`, `patchFields`, `preferredDataSource` |
-| Mapping policies | `mappingResolutionStrategy`, `unmappedFieldBehavior`, `incompleteMappingBehavior`, `allowDuplicateDestinationMappings` |
-| Source resolution | `includeAllFieldsFromDataSource`, `onMultipleDataSourceForSameMapping`, `onMultipleDataSourceWithSameName`, `onMissingRequiredSrcObject` |
-| Transformation | `transformer`, `applyCondition`, `useAsDataSource`, `ignoreNoDstIssue` |
-| Loading | `identifiedRecordAction`, `inconsistencyBehavior`, `primaryKeyInitialIncrementValue`, `disabled` |
-| Physical adapter | `tableDataDestination`, `jsonDataDestination`, `csvDataDestination` |
-
-These logical transformation and conflict-resolution properties belong to
-`EtlDestinationConfiguration`, not to `tableDataDestination`. The JDBC adapter
-only contributes relational metadata and persistence capabilities.
-
-`name`, `alias`, `connector` and `connectorProperties` are configured at the destination root.
-The setters populate the internal resource object. `connectorProperties` carries generic resource properties shared by
-all destination technologies. `alias` provides the logical identity
-used by mappings and data-source lookup while `name` continues to
-identify the physical table, file, route, queue or topic. For JDBC destinations
-the alias is propagated to `tableAlias`.
-
-### JDBC destination
-
-A JDBC adapter can be inferred entirely from the resolved connector:
-
-```json
-{
-  "name": "patient",
-  "alias": "destination_patient",
-  "connector": "destination-db",
-  "connectorProperties": {
-    "schema": "openmrs"
-  },
-  "primaryKey": {
-    "fields": [
-      {
-        "name": "patient_id"
-      }
-    ]
-  },
-  "patchFields": [
-    "uuid",
-    "date_changed"
-  ],
-  "mapping": [
-    {
-      "srcField": "uuid",
-      "dstField": "uuid"
-    }
-  ]
-}
-```
-
-When `primaryKey` or `fields` are explicitly configured at the destination
-root, they take precedence. Otherwise the JDBC adapter may discover fields,
-PKs, unique keys, parents and children during physical metadata loading. A
-discovered PK is promoted to the root destination model.
-
-`tableDataDestination` remains available when the JDBC adapter must be selected
-explicitly, but it does not own another resource:
-
-```json
-{
-  "name": "patient",
-  "connector": "destination-db",
-  "tableDataDestination": {}
-}
-```
-
-### File destinations
-
-JSON and CSV formats can be inferred from `connectorProperties.format` or the
-resource filename extension. They may also be declared explicitly when
-format-specific options are required:
-
-```json
-{
-  "name": "daily/patients.csv",
-  "connector": "file-output",
-  "connectorProperties": {
-    "format": "csv"
-  },
-  "fields": [
-    {
-      "name": "uuid",
-      "dataType": "java.lang.String"
-    },
-    {
-      "name": "birthdate",
-      "dataType": "java.util.Date"
-    }
-  ],
-  "csvDataDestination": {
-    "delimiter": ";",
-    "hasHeader": true,
-    "charset": "UTF-8"
-  }
-}
-```
-
-Adapter resolution uses this precedence:
-
-1. explicitly configured adapter;
-2. `connectorProperties.format`;
-3. `.json`, `.jsonl` or `.csv` resource extension;
-4. resolved connector type, notably JDBC.
-
-At most one adapter may be active. An explicit adapter must be compatible with
-the resolved connector. A destination without `resource` may still perform its
-logical `fullLoad`—loading data sources, mappings and transformers—but it has
-no physical writer.
-
-`EtlItemConfiguration.destinations` is the executable destination contract.
-The former `dstConf` property is no longer part of the current configuration
-model; its historical format and detailed relational options remain documented
-in [README-legacy.md](README-legacy.md). The destination architecture is
-detailed in [Destination architecture — T1](docs/destination-architecture-t1-contracts.md).
-
-## Validation rules
-
-Validation occurs before processing. In particular:
-
-- `source` must define exactly one primary variant;
-- JSON and CSV sources require a non-empty, valid `fields` list;
-- JSON and CSV primary sources require `name`;
-- non-JDBC primary sources require `source`;
-- connector IDs and primary resource names must resolve unambiguously;
-- table/query additional sources require their resolved connector to be JDBC;
-- connector-neutral additional sources accept any primary source;
-- the new destination model accepts at most one explicit adapter;
-- `EtlDestinationConfiguration.resource` owns destination `name`, `connector`
-  and generic properties;
-- adapter-free, JSON and CSV destination models require root `fields`;
-- an explicitly selected destination adapter must be compatible with its
-  resolved connector;
-- unknown JSON configuration properties are rejected.
-
-### Validator connectors
-
-Set `connector` in a `validators` entry to run its SQL against a named JDBC
-connector with read capability. The ID must match an entry in the top-level
-`connectors` catalogue. The validator opens and closes its own connection.
-
-```json
-{
-  "validators": [
-    {
-      "name": "destination_location_exists",
-      "connector": "migr-dst",
-      "value": {
-        "name": "location_id",
-        "dataType": "int",
-        "transformer": "FAST_SQL_TRANSFORMER(select location_id from location where location_id = ${destination_location_id})"
-      },
-      "rule": {
-        "type": "EQUALS",
-        "expectedValue": "${destination_location_id}"
-      },
-      "phase": "BEFORE_LOAD",
-      "behavior": "ABORT_PROCESS"
-    }
-  ]
-}
-```
-
-If both `connector` and `connectionToUse` are set, `connector` takes precedence.
-If `connector` is omitted, the legacy `connectionToUse` setting applies and
-defaults to the ETL source connection. See the
-[legacy validator reference](README-legacy.md#the-validator) for the other
-validator properties.
-
-## Operations and item selection
-
-Operations may select root items through `etlItemConfigCodeWhiteList` and
-`etlItemConfigCodeBlackList`. Manually assigned `configCode` values must be
-unique. Child operations inherit omitted lists from their parent operation,
-and references are validated before execution.
-
-See the complete operation reference in
-[README-legacy.md](README-legacy.md#the-operation-configuration).
-
-### Resuming finished operations on new records
-
-By default, once an ETL item finishes it is skipped on every later start. Set
-`resumeFinishedOnNewRecords` to `true` on the operation to make it
-incremental for newly inserted records:
-
-```json
-{
-  "identifier": "etl_migration",
-  "operationType": "ETL",
-  "resumeFinishedOnNewRecords": "${resumeFinishedOnNewRecords}"
-}
-```
-
-On each start, every finished item queries the current max record id of its
-source:
-
-- if it is not greater than the saved `max_record_id`, the item stays
-  finished and its saved progress (finish time, processing and pause time) is
-  not touched;
-- otherwise the item is reopened and only `[savedMaxRecordId + 1, newMaxRecordId]`
-  is processed. The count of the new records is added to the previous total,
-  the processed count is kept, and the final check only covers the new
-  interval. The time the item stayed finished is not counted as pause time;
-- if the source was empty when the item finished, the whole new range is
-  processed.
-
-An ETL item may override the operation value with its own
-`resumeFinishedOnNewRecords` (`true` or `false`).
-
-Limitations:
-
-- only records with an id greater than the saved max are detected. Updates on
-  already processed records, and old records that only now satisfy the item
-  filters (`extraConditionForExtract`, joins), are not reprocessed. Use a
-  synchronization flow for those cases;
-- the property is ignored when `mustRestartInTheEnd` is `true`, since that mode
-  already reprocesses the whole range;
-- it requires the operation progress to be saved: combining it with
-  `doNotSaveOperationProgress` fails validation;
-- for FILE sources the record id is the line number, so it only works for files
-  that grow at the end.
-
-In the OpenMRS module the value comes from the global property
-`eptsetl.resumeFinishedOnNewRecords` (default `false`).
-
-### Quick status check
-
-On start, every operation loads the progress of each ETL item from
-`table_operation_progress_info`, one query per item. Set `quickStatusCheck` to
-`true` on the operation to read the finished status from the item file under
-the operation status `threads` folder instead:
-
-```json
-{
-  "identifier": "etl_migration",
-  "operationType": "ETL",
-  "quickStatusCheck": "${quickStatusCheck}"
-}
-```
-
-- When an item finishes, the database is updated first and then a
-  `finishedProgress` snapshot (status, min/max record id, total, processed,
-  processing and pause time, start and finish time) is written to its file
-  `<process status folder>/threads/<operation id>`. This happens whenever the
-  progress is saved, so files are ready before the property is turned on.
-- On start, an item whose file holds a finished snapshot is loaded from the file
-  and the database is not queried. Items without a file, without a finished
-  snapshot or with an unreadable file are loaded from the database as before.
-- Items finished before this feature have no snapshot. With
-  `resumeFinishedOnNewRecords` the snapshot is written the first time they are
-  checked; otherwise it is written the next time they finish.
-- When `resumeFinishedOnNewRecords` reopens an item, its file is replaced by the
-  new intervals, so an interrupted run is loaded from the database again.
-
-The database stays the source of truth for running items, but finished items
-are trusted from the file. If you reset an item directly in
-`table_operation_progress_info`, also delete its file in `threads` (deleting the
-process status folder, as `reRunable` does, removes all of them). The property
-requires the operation progress to be saved: combining it with
-`doNotSaveOperationProgress` fails validation.
-
-#### Process level
-
-`quickStatusCheck` can also be set at the root of the ETL configuration (the
-process). Even with the item check, a finished process still builds all its
-operations and loads every item before noticing there is nothing to do. With the
-process check:
-
-```json
-{
-  "originAppLocationCode": "${locationName}",
-  "quickStatusCheck": "${quickStatusCheck}",
-  "operations": []
-}
-```
-
-- When a process ends and all its items are really finished, a `finishTime` is
-  written to its status file `<process status folder>/<process id>_process`.
-  Processes whose operations use `mustRestartInTheEnd` or
-  `resumeFinishedOnNewRecords`, disabled processes and testing items never get
-  a `finishTime`, so they are always checked item by item. A process finished in
-  intro mode is marked with `introMode` and only skipped while the intro mode is
-  on (see [Intro mode](#intro-mode)).
-- On start, a process whose status file has a `finishTime` is skipped without
-  building its operations, and the chain moves on to `childConfigFilePath`. A
-  `reRunable` process whose re-run conditions are satisfied is not skipped.
-- Processes finished before this feature get the `finishTime` the next time they
-  are found finished by the normal check.
-
-To run a skipped process again, delete its status file (or the whole process
-status folder).
-
-### Intro mode
-
-The intro mode is meant for sweep tests of the configurations, where each item
-(fragment) does not need to be processed to the end. Set it at the root of the
-ETL configuration:
-
-```json
-{
-  "introMode": "${introMode}",
-  "introModePercentage": "${introModePercentage}"
-}
-```
-
-- Each ETL item of an `ETL` operation is finished, and marked as `FINISHED`,
-  as soon as `introModePercentage` (default 10, from 1 to 100) of its records
-  are processed, even if records remain. The check runs between processing
-  batches, so up to one `processingBatch` more may be processed. When the total
-  is unknown, the analyzed record id range is used instead.
-- Other operation types (`DB_PREPARATION`, `DATABASE_MODEL_GENERATION`, ...)
-  and operations with `mustRestartInTheEnd` are processed normally.
-- The final data verification is skipped for an item finished by the intro
-  mode, and its intervals file in `threads` keeps where it stopped, marked with
-  `introModeFinished`.
-- With `quickStatusCheck`, the finished snapshot of such items and the
-  `finishTime` of a process finished in intro mode are marked with
-  `introMode`. They are trusted (and skipped) only while the intro mode is on,
-  so repeated sweep runs are fast. Once it is off, those items and processes
-  are checked on `table_operation_progress_info` again.
-
-To complete the remaining records, turn the intro mode off and:
-
-- with `resumeFinishedOnNewRecords` on, nothing else is needed: the items
-  finished by the intro mode are reopened and resumed from where they stopped
-  (including new records, if any);
-- otherwise, un-finish the items in `table_operation_progress_info` (change the
-  status): they resume from their intervals file as any interrupted item.
-
-In the OpenMRS module the value comes from the global property
-`eptsetl.quickStatusCheck` (default `false`), used for both levels.
-
-### OpenMRS search index processor
-
-The operation that updates the OpenMRS search index (`afterEtlActionType`
-`DELETE`, staging table `sesp_sisrme_index_update_staging`) takes its processor
-from the `openmrsIndexUpdateProcessor` variable:
-
-```json
-"processorFullClassName": "${openmrsIndexUpdateProcessor}"
-```
-
-- `org.openmrs.module.epts.etl.openmrs.processor.OpenMrsInternalIndexUpdateProcessor`
-  (default): uses the in-process OpenMRS API (`Context`). It only works when the
-  ETL is started by the OpenMRS module.
-- `org.openmrs.module.epts.etl.openmrs.processor.OpenMrsIndexUpdateProcessor`:
-  calls the OpenMRS REST endpoint (`openmrsBaseUrl`, `openmrsEndpoint`) with
-  `openmrsUsername`/`openmrsPassword` or `openmrsBearerToken`. Use it when the
-  ETL runs outside OpenMRS (command line or IDE).
-
-In the OpenMRS module the value comes from the global property
-`eptsetl.openmrsIndexUpdateProcessor`.
-
-## Startup scripts
-
-The SQL files in `<etlRootDirectory>/dump-scripts/startup/src` and `.../startup/dst` are executed,
-in name order, on the source and destination databases when the main configuration starts
-(child configurations do not run them). `ignoreAllStartupScripts` and `ignorableStartupScripts`
-still allow skipping all or some of them.
-
-Each execution is recorded on the database where the script ran, in the table
-`etl_executed_startup_script` (created on demand on the schema of the connection), keyed by side
-(`SRC`/`DST`) and script file name, together with the SHA-256 of the script, the process id and the
-date. A script is executed only when that database has no record of it, so:
-
-- pointing the ETL to another database, or recreating a database, runs the scripts again on it;
-- a database that already received a script does not receive it twice, whatever ETL root
-  directory is used.
-
-Previous versions marked the scripts as executed with files in
-`<etlRootDirectory>/process_status/executed-startup-scripts`, without saying on which database.
-When such a file exists and the database has no record, the script is not executed again: the
-record is written on the database in use (`registered_from_legacy_marker = 1`) and the file is
-renamed to `*.migrated`, so that it is never applied to another database. To force a script to run
-again on a database, delete its row from `etl_executed_startup_script`.
-
-## Data model
-
-The optional `dataModel` configuration controls precompiled POJOs and static
-schema metadata independently for source and destination models. It also owns
-the additional classpath and POJO source and binary directories.
-
-See the complete property reference in
-[README-legacy.md](README-legacy.md#the-data-model-configuration).
-
-## Build and execution
-
-```bash
-git clone https://github.com/csaude/openmrs-module-epts-etl.git
-cd openmrs-module-epts-etl
-mvn clean install -DskipTests
-```
-
-Run the standalone API JAR with an ETL configuration:
-
-```bash
-java -Dlog.level=INFO -jar sisrme-etl-api-1.0.jar "path/to/configuration/file.json"
-```
-
-Supported log levels include `DEBUG`, `INFO`, `WARN` and `ERR`. Runnable
-examples are available in [docs/demo](docs/demo/README.md).
+| [Configuration](docs/guide/configuration.md) | Structure of the configuration file, root properties, placeholders, default field values, include fragments, validation at startup |
+| [Connectors](docs/guide/connectors.md) | Connector catalog, JDBC settings and connection pool, binary log, ETL state connection |
+| [Operations](docs/guide/operations.md) | Operation types and properties, item selection, parallel processing |
+| [ETL items and sources](docs/guide/sources.md) | ETL items and child items; JDBC, JSON and CSV sources; parents, unique keys, auxiliary tables; expansion and additional data sources; `@param` parameters |
+| [Destinations](docs/guide/destinations.md) | Destination model, JDBC and file destinations, mappings, primary keys, conflicts, updating identified records |
+| [Field transformers](docs/guide/transformers.md) | Reference of the transformers (`FAST_SQL_TRANSFORMER`, `MAPPING_TRANSFORMER`, `PARENT_ON_DEMAND_TRANSFORMER`, ...) |
+| [Conditions](docs/guide/conditions.md) | `applyCondition` syntax and `ETL_CONF_CHECK` |
+| [Running the ETL](docs/guide/running.md) | Build, standalone execution, OpenMRS module and global properties, root directory, process templates |
+
+### Advanced topics
+
+| Document | Content |
+|---|---|
+| [Templates](docs/advanced/templates.md) | Reusable, parameterized configuration blocks |
+| [Validators](docs/advanced/validators.md) | Checks executed when the configuration starts |
+| [Startup scripts](docs/advanced/startup-scripts.md) | SQL scripts executed when the configuration starts, bound to one database |
+| [External data sources](docs/advanced/external-data-sources.md) | Remote data copied into local tables |
+| [Data model](docs/advanced/data-model.md) | Precompiled POJOs and schema metadata |
+| [Operation tuning](docs/advanced/operation-tuning.md) | Resuming finished items, counting with extra data sources, quick status check, intro mode, OpenMRS index processor |
+| [Dynamic configuration](docs/advanced/dynamic-src-conf.md) | Expanding one configuration per record of a table (`dynamicSrcConf`) |
+| [Finalizer](docs/advanced/finalizer.md) | Tasks executed after the process completes |

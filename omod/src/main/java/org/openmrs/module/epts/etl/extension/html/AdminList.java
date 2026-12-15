@@ -20,7 +20,8 @@ import org.openmrs.module.Extension;
 import org.openmrs.module.web.extension.AdministrationSectionExt;
 
 /**
- * This class defines the links that will appear on the administration page under the
+ * This class defines the links that will appear on the administration page
+ * under the
  *
  * "epts.etl.title" heading.
  */

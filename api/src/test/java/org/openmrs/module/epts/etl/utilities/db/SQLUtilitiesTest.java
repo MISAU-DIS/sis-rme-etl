@@ -24,8 +24,9 @@ public class SQLUtilitiesTest {
 
 		String qualified = SQLUtilities.qualifyUnqualifiedSqlFields(query, "encounter");
 
-		assertEquals("1 = (select 1 as value from obs o "
-				+ "where o.encounter_id = encounter.encounter_id and o.value_coded in (165214,165215))",
+		assertEquals(
+				"1 = (select 1 as value from obs o "
+						+ "where o.encounter_id = encounter.encounter_id and o.value_coded in (165214,165215))",
 				qualified);
 	}
 
@@ -46,8 +47,8 @@ public class SQLUtilitiesTest {
 		int secondOccurrence = queryWithRepeatedCandidate.indexOf(candidate) + candidate.length();
 
 		assertTrue(SQLUtilities.isImmediatelyPrecededByEquality(queryWithRepeatedCandidate, candidate, 0));
-		assertFalse(SQLUtilities.isImmediatelyPrecededByEquality(queryWithRepeatedCandidate, candidate,
-				secondOccurrence));
+		assertFalse(
+				SQLUtilities.isImmediatelyPrecededByEquality(queryWithRepeatedCandidate, candidate, secondOccurrence));
 	}
 
 	@Test
@@ -79,27 +80,16 @@ public class SQLUtilitiesTest {
 	@Test
 	public void shouldDetermineFieldsFromFinalSelectAfterMysqlCtes() {
 		String query = "WITH enrollment_candidates AS (\n"
-				+ "  SELECT MIN(e.encounter_datetime) AS date_enrolled FROM encounter e\n"
-				+ "  UNION ALL\n"
-				+ "  SELECT MIN(pg.date_enrolled) FROM patient_program pg\n"
-				+ "),\n"
-				+ "enrollment AS (\n"
-				+ "  SELECT MIN(date_enrolled) AS date_enrolled FROM enrollment_candidates\n"
-				+ "),\n"
-				+ "-- Choose the latest transfer\n"
-				+ "latest_transfer AS (\n"
+				+ "  SELECT MIN(e.encounter_datetime) AS date_enrolled FROM encounter e\n" + "  UNION ALL\n"
+				+ "  SELECT MIN(pg.date_enrolled) FROM patient_program pg\n" + "),\n" + "enrollment AS (\n"
+				+ "  SELECT MIN(date_enrolled) AS date_enrolled FROM enrollment_candidates\n" + "),\n"
+				+ "-- Choose the latest transfer\n" + "latest_transfer AS (\n"
 				+ "  SELECT date_transferred, transferred_from_location_uuid\n"
-				+ "  FROM transfer_candidates ORDER BY date_transferred DESC LIMIT 1\n"
-				+ ")\n"
-				+ "SELECT en.date_enrolled,\n"
-				+ "       en.date_enrolled AS start_date,\n"
-				+ "       tr.date_transferred,\n"
-				+ "       91 AS state,\n"
-				+ "       2 AS program_id,\n"
-				+ "       @dst_location_id AS location_id,\n"
-				+ "       tr.transferred_from_location_uuid,\n"
-				+ "       1065 AS yes_concept_id\n"
-				+ "FROM enrollment en LEFT JOIN latest_transfer tr ON TRUE";
+				+ "  FROM transfer_candidates ORDER BY date_transferred DESC LIMIT 1\n" + ")\n"
+				+ "SELECT en.date_enrolled,\n" + "       en.date_enrolled AS start_date,\n"
+				+ "       tr.date_transferred,\n" + "       91 AS state,\n" + "       2 AS program_id,\n"
+				+ "       @dst_location_id AS location_id,\n" + "       tr.transferred_from_location_uuid,\n"
+				+ "       1065 AS yes_concept_id\n" + "FROM enrollment en LEFT JOIN latest_transfer tr ON TRUE";
 
 		List<String> fieldNames = SQLUtilities.determineFieldsFromQuery(query).stream().map(Field::getName)
 				.collect(Collectors.toList());

@@ -6,6 +6,7 @@ package org.openmrs.module.epts.etl.connector.capability;
  * connector implementation class.
  */
 public enum ConnectorCapability {
+	// @formatter:off
 	READ,
 	WRITE,
 	BATCH_READ,
@@ -17,4 +18,5 @@ public enum ConnectorCapability {
 	ORDERING,
 	PAGINATION,
 	ACKNOWLEDGEMENT
+	// @formatter:on
 }

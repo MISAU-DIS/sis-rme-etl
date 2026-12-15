@@ -93,7 +93,13 @@
 					}
 
 					#etl-monitor .status-dot.running {
-						background: #5b9bd5;
+						background: #4caf50;
+						animation: etl-pulse 1.6s ease-in-out infinite;
+					}
+
+					@keyframes etl-pulse {
+						0%, 100% { box-shadow: 0 0 0 0 rgba(76, 175, 80, 0.55); }
+						50% { box-shadow: 0 0 0 5px rgba(76, 175, 80, 0); }
 					}
 
 					#etl-monitor .status-dot.completed {
@@ -323,8 +329,8 @@
 					}
 
 					#etl-monitor .operation-status.running {
-						background: #d9edf7;
-						color: #31708f;
+						background: #e6f4e1;
+						color: #2f6b2f;
 					}
 
 					#etl-monitor .operation-status.completed {
@@ -401,6 +407,23 @@
 						font-weight: bold;
 					}
 
+					#etl-monitor .progress-bar.running,
+					#etl-monitor .progress-bar.completed {
+						background: #4caf50;
+					}
+
+					#etl-monitor .progress-bar.error {
+						background: #d9534f;
+					}
+
+					#etl-monitor .progress-bar.rejected {
+						background: #f0ad4e;
+					}
+
+					#etl-monitor .progress-bar.idle {
+						background: #8a9bb0;
+					}
+
 					#etl-monitor .message {
 						display: none;
 						margin-top: 10px;
@@ -417,9 +440,48 @@
 
         #etl-monitor #monitorMessage {
             margin: 0 0 12px;
-            padding: 9px;
-            background: #eef6fc;
-            color: #28536e;
+            padding: 10px 12px;
+            font-weight: bold;
+        }
+
+        /* Cor da mensagem conforme o estado do processador:
+           verde = a executar normalmente / concluido, vermelho = erro,
+           ambar = rejeitado, azul-acinzentado = ainda nao arrancou. */
+        #etl-monitor .message.tone-running,
+        #etl-monitor .message.tone-completed {
+            background: #e6f4e1;
+            color: #2f6b2f;
+            border: 1px solid #b9dcab;
+            border-left: 4px solid #4caf50;
+        }
+
+        #etl-monitor .message.tone-error {
+            background: #fdecea;
+            color: #a94442;
+            border: 1px solid #f0c2c0;
+            border-left: 4px solid #d9534f;
+        }
+
+        #etl-monitor .message.tone-warning {
+            background: #fff8e1;
+            color: #8a6d3b;
+            border: 1px solid #f3dfa6;
+            border-left: 4px solid #f0ad4e;
+        }
+
+        #etl-monitor .message.tone-idle {
+            background: #eef2f7;
+            color: #4a5b6d;
+            border: 1px solid #d3dce6;
+            border-left: 4px solid #8a9bb0;
+        }
+
+        #etl-monitor .message .message-icon {
+            display: inline-block;
+            width: 16px;
+            margin-right: 6px;
+            text-align: center;
+            font-weight: bold;
         }
 
         #etl-monitor .operation-error {
@@ -703,6 +765,13 @@
     var monitorTimer = null;
     var monitorRequestInProgress = false;
     var selectedEngineKey = null;
+    var actionMessageExpiresAt = 0;
+
+
+    function showActionMessage(text, tone) {
+        actionMessageExpiresAt = Date.now() + 8000;
+        showMessage(document.getElementById("message"), text, tone);
+    }
 
 
 					/* =========================================================
@@ -741,6 +810,79 @@
 						}
 
 						return "idle";
+					}
+
+
+					/* =========================================================
+					   MESSAGE TONE
+					   ========================================================= */
+
+					function getMessageTone(status) {
+
+						var statusClass = getStatusClass(status);
+
+						if (statusClass === "running" || statusClass === "completed") {
+							return statusClass;
+						}
+
+						if (statusClass === "error") {
+							return "error";
+						}
+
+						if (statusClass === "rejected") {
+							return "warning";
+						}
+
+						return "idle";
+					}
+
+
+					function getToneIcon(tone) {
+
+						if (tone === "running") {
+							return "\u25B6";
+						}
+
+						if (tone === "completed") {
+							return "\u2713";
+						}
+
+						if (tone === "error") {
+							return "\u2715";
+						}
+
+						if (tone === "warning") {
+							return "!";
+						}
+
+						return "\u25CB";
+					}
+
+
+					/*
+					 * Mostra um texto num elemento de mensagem com a cor do estado.
+					 * Texto vazio esconde a mensagem.
+					 */
+					function showMessage(element, text, tone, baseClass) {
+
+						element.textContent = "";
+						element.className = baseClass || "message";
+
+						if (!text) {
+							if (element.id === "monitorMessage") {
+								element.hidden = true;
+							}
+							return;
+						}
+
+						var icon = document.createElement("span");
+						icon.className = "message-icon";
+						icon.textContent = getToneIcon(tone);
+
+						element.appendChild(icon);
+						element.appendChild(document.createTextNode(text));
+						element.className = (baseClass || "message") + " visible tone-" + tone;
+						element.hidden = false;
 					}
 
 
@@ -1088,8 +1230,8 @@
 
             if (operation.errorMessage) {
                 var errorMessage = document.createElement("div");
-                errorMessage.className = "message visible operation-error";
-                errorMessage.textContent = "Último erro: " + operation.errorMessage;
+                showMessage(errorMessage, "Último erro: " + operation.errorMessage, "error",
+                    "message operation-error");
                 panel.appendChild(errorMessage);
             }
 
@@ -1107,7 +1249,7 @@
             var progressContainer = document.createElement("div");
             progressContainer.className = "progress-container";
             var progressBar = document.createElement("div");
-            progressBar.className = "progress-bar";
+            progressBar.className = "progress-bar " + operationStatusClass;
             progressBar.style.width = operationProgress + "%";
             progressBar.innerText = Math.round(operationProgress) + "%";
             progressContainer.appendChild(progressBar);
@@ -1121,8 +1263,7 @@
 
             if (operation.message) {
                 var operationMessage = document.createElement("div");
-                operationMessage.className = "message visible";
-                operationMessage.innerText = operation.message;
+                showMessage(operationMessage, operation.message, getMessageTone(operation.status));
                 panel.appendChild(operationMessage);
             }
 
@@ -1146,13 +1287,16 @@
 						   MESSAGE
 						   ----------------------------------------------------- */
 
-        var monitorMessage = document.getElementById("monitorMessage");
-        monitorMessage.textContent = data.message || "";
-        monitorMessage.hidden = !data.message;
+        showMessage(document.getElementById("monitorMessage"), data.message,
+            getMessageTone(status));
 
-        var messageElement = document.getElementById("message");
-        messageElement.textContent = "";
-        messageElement.className = "message";
+        /*
+         * A mensagem de uma accao (iniciar/parar) fica visivel durante
+         * alguns ciclos; so depois e limpa pela actualizacao automatica.
+         */
+        if (actionMessageExpiresAt < Date.now()) {
+            showMessage(document.getElementById("message"), "", "idle");
+        }
 
 
 						/* -----------------------------------------------------
@@ -1212,17 +1356,8 @@
 
 
 								if (data.message) {
-
-									var messageElement =
-										document.getElementById("message");
-
-
-									messageElement.innerText =
-										data.message;
-
-
-									messageElement.className =
-										"message visible";
+									showActionMessage(data.message,
+										data.success === false ? "error" : "running");
 								}
 
 
@@ -1237,17 +1372,9 @@
 								);
 
 
-								var messageElement =
-									document.getElementById("message");
-
-
-								messageElement.innerText =
-									"Não foi possível iniciar o ETL: " +
-									error.message;
-
-
-								messageElement.className =
-									"message visible";
+								showActionMessage(
+									"Não foi possível iniciar o ETL: " + error.message,
+									"error");
 
 
 								loadMonitor();
@@ -1304,17 +1431,8 @@
 
 
 								if (data.message) {
-
-									var messageElement =
-										document.getElementById("message");
-
-
-									messageElement.innerText =
-										data.message;
-
-
-									messageElement.className =
-										"message visible";
+									showActionMessage(data.message,
+										data.success === false ? "error" : "idle");
 								}
 
 
@@ -1329,17 +1447,9 @@
 								);
 
 
-								var messageElement =
-									document.getElementById("message");
-
-
-								messageElement.innerText =
-									"Não foi possível parar o ETL: " +
-									error.message;
-
-
-								messageElement.className =
-									"message visible";
+								showActionMessage(
+									"Não foi possível parar o ETL: " + error.message,
+									"error");
 
 
 								loadMonitor();
@@ -1407,17 +1517,10 @@
 								);
 
 
-								var messageElement =
-									document.getElementById("message");
-
-
-								messageElement.innerText =
+								showActionMessage(
 									"Não foi possível obter informações do monitor: "
-									+ error.message;
-
-
-								messageElement.className =
-									"message visible";
+									+ error.message,
+									"error");
 
 
 								document.getElementById(

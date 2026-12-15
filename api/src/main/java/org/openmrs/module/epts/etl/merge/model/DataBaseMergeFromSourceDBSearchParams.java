@@ -23,6 +23,17 @@ public class DataBaseMergeFromSourceDBSearchParams extends AbstractEtlSearchPara
 	}
 
 	@Override
+	public Class<EtlStageRecordVO> getRecordClass() {
+		return EtlStageRecordVO.class;
+	}
+
+	@Override
+	protected VOLoaderHelper getLoaderHealper() {
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+	@Override
 	public SearchClauses<EtlStageRecordVO> generateSearchClauses(IntervalExtremeRecord limits,
 			EtlStageRecordVO parentObject, List<EtlStageRecordVO> auxDataSourceObjects, Connection srcConn,
 			Connection dstConn) throws DBException {
@@ -48,11 +59,6 @@ public class DataBaseMergeFromSourceDBSearchParams extends AbstractEtlSearchPara
 		}
 
 		return searchClauses;
-	}
-
-	@Override
-	public Class<EtlStageRecordVO> getRecordClass() {
-		return EtlStageRecordVO.class;
 	}
 
 	@Override
@@ -83,12 +89,6 @@ public class DataBaseMergeFromSourceDBSearchParams extends AbstractEtlSearchPara
 		 * 
 		 * return allRecords - processed;
 		 */
-	}
-
-	@Override
-	protected VOLoaderHelper getLoaderHealper() {
-		// TODO Auto-generated method stub
-		return null;
 	}
 
 	@Override

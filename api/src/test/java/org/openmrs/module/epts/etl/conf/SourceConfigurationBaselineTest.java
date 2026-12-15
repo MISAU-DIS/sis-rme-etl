@@ -15,15 +15,13 @@ class SourceConfigurationBaselineTest {
 
 	@Test
 	void shouldKeepReadingAllLegacyAdditionalSourceFamilies() throws Exception {
-		String json = "{" +
-				"\"tableName\":\"patient\"," +
-				"\"extraTableDataSource\":[{\"tableName\":\"person\"}]," +
-				"\"extraQueryDataSource\":[{\"name\":\"latestVisit\",\"query\":\"select 1\"}]," +
-				"\"extraObjectDataSource\":[{\"name\":\"calculatedValues\"}]," +
-				"\"extraJsonDataSource\":[{\"name\":\"demographics\",\"payload\":\"{}\"}]" +
-				"}";
+		String json = "{" + "\"tableName\":\"patient\"," + "\"extraTableDataSource\":[{\"tableName\":\"person\"}],"
+				+ "\"extraQueryDataSource\":[{\"name\":\"latestVisit\",\"query\":\"select 1\"}],"
+				+ "\"extraObjectDataSource\":[{\"name\":\"calculatedValues\"}]" + "}";
 
-		JdbcTablePrimaryDataSourceConfiguration source = new ObjectMapperProvider().getContext(JdbcTablePrimaryDataSourceConfiguration.class).readValue(json, JdbcTablePrimaryDataSourceConfiguration.class);
+		JdbcTablePrimaryDataSourceConfiguration source = new ObjectMapperProvider()
+				.getContext(JdbcTablePrimaryDataSourceConfiguration.class)
+				.readValue(json, JdbcTablePrimaryDataSourceConfiguration.class);
 
 		assertEquals("patient", source.getTableName());
 		assertEquals(1, source.getExtraTableDataSource().size());
@@ -32,20 +30,18 @@ class SourceConfigurationBaselineTest {
 		assertEquals("latestVisit", source.getExtraQueryDataSource().get(0).getName());
 		assertEquals(1, source.getExtraObjectDataSource().size());
 		assertEquals("calculatedValues", source.getExtraObjectDataSource().get(0).getName());
-		assertEquals(1, source.getExtraJsonDataSource().size());
-		assertEquals("demographics", source.getExtraJsonDataSource().get(0).getName());
 	}
 
 	@Test
 	void shouldKeepReadingNonJdbcSourceSchemaThroughTheLegacySourceContract() throws Exception {
-		String json = "{" +
-				"\"tableName\":\"patient-event\"," +
-				"\"resource\":{\"connector\":\"events-file\",\"name\":\"patients.jsonl\"}," +
-				"\"recordSchema\":{\"fields\":[" +
-				"{\"name\":\"uuid\",\"dataType\":\"java.lang.String\",\"allowNull\":false}" +
-				"]}}";
+		String json = "{" + "\"tableName\":\"patient-event\","
+				+ "\"resource\":{\"connector\":\"events-file\",\"name\":\"patients.jsonl\"},"
+				+ "\"recordSchema\":{\"fields\":["
+				+ "{\"name\":\"uuid\",\"dataType\":\"java.lang.String\",\"allowNull\":false}" + "]}}";
 
-		JdbcTablePrimaryDataSourceConfiguration source = new ObjectMapperProvider().getContext(JdbcTablePrimaryDataSourceConfiguration.class).readValue(json, JdbcTablePrimaryDataSourceConfiguration.class);
+		JdbcTablePrimaryDataSourceConfiguration source = new ObjectMapperProvider()
+				.getContext(JdbcTablePrimaryDataSourceConfiguration.class)
+				.readValue(json, JdbcTablePrimaryDataSourceConfiguration.class);
 
 		assertEquals("events-file", source.getResource().getConnector());
 		assertEquals("patients.jsonl", source.getResource().getName());

@@ -24,11 +24,28 @@ public final class FinishedOperationResumeDecision {
 		this.resumeFromRecordId = resumeFromRecordId;
 	}
 
+	public long getMinRecordId() {
+		return this.minRecordId;
+	}
+
+	public long getMaxRecordId() {
+		return this.maxRecordId;
+	}
+
+	public long getResumeFromRecordId() {
+		return this.resumeFromRecordId;
+	}
+
+	@Override
+	public String toString() {
+		return "[" + this.resumeFromRecordId + " - " + this.maxRecordId + "] (min " + this.minRecordId + ")";
+	}
+
 	/**
-	 * @param savedMinRecordId the minRecordId saved when the item was finished
-	 * @param savedMaxRecordId the maxRecordId saved when the item was finished
+	 * @param savedMinRecordId   the minRecordId saved when the item was finished
+	 * @param savedMaxRecordId   the maxRecordId saved when the item was finished
 	 * @param currentMinRecordId supplies the current min record on the source (only
-	 *            called when nothing was found on the previous run)
+	 *                           called when nothing was found on the previous run)
 	 * @param currentMaxRecordId supplies the current max record on the source
 	 * @return the decision or null if there is no new record to process
 	 */
@@ -38,12 +55,13 @@ public final class FinishedOperationResumeDecision {
 		if (savedMinRecordId == 0) {
 			// The source was empty when the item was finished
 			long newMin = currentMinRecordId.getAsLong();
+			long newMax;
 
 			if (newMin == 0) {
 				return null;
 			}
 
-			long newMax = currentMaxRecordId.getAsLong();
+			newMax = currentMaxRecordId.getAsLong();
 
 			return new FinishedOperationResumeDecision(newMin, Math.max(newMin, newMax), newMin);
 		}
@@ -60,11 +78,12 @@ public final class FinishedOperationResumeDecision {
 	/**
 	 * Resolves the effective value of resumeFinishedOnNewRecords for an item.
 	 * 
-	 * @param itemValue the value on the etl item (null means not defined)
-	 * @param operationValue the value on the operation
-	 * @param resumable true if the operation saves its progress
+	 * @param itemValue           the value on the etl item (null means not defined)
+	 * @param operationValue      the value on the operation
+	 * @param resumable           true if the operation saves its progress
 	 * @param mustRestartInTheEnd true if the operation restarts in the end (this
-	 *            mode already reprocesses the whole range, so it takes precedence)
+	 *                            mode already reprocesses the whole range, so it
+	 *                            takes precedence)
 	 */
 	public static boolean isEnabled(Boolean itemValue, boolean operationValue, boolean resumable,
 			boolean mustRestartInTheEnd) {
@@ -74,22 +93,5 @@ public final class FinishedOperationResumeDecision {
 		}
 
 		return itemValue != null ? itemValue.booleanValue() : operationValue;
-	}
-
-	public long getMinRecordId() {
-		return minRecordId;
-	}
-
-	public long getMaxRecordId() {
-		return maxRecordId;
-	}
-
-	public long getResumeFromRecordId() {
-		return resumeFromRecordId;
-	}
-
-	@Override
-	public String toString() {
-		return "[" + resumeFromRecordId + " - " + maxRecordId + "] (min " + minRecordId + ")";
 	}
 }

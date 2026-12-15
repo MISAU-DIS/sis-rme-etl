@@ -2,8 +2,8 @@ package org.openmrs.module.epts.etl.conf.interfaces;
 
 public enum DataSourceSide {
 	// @formatter:off
-	THIS_IS_DATA_SOURCE, 
-	OTHER_IS_DATA_SOURCE, 
+	THIS_IS_DATA_SOURCE,
+	OTHER_IS_DATA_SOURCE,
 	NONE_IS_DATA_SOURCE;
 	// @formatter:on
 
