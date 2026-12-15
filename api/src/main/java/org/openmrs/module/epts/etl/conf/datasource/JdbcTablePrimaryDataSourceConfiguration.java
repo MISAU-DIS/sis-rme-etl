@@ -464,7 +464,9 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 
 		this.setFullLoaded(true);
 
-		if (this.isJoinable() && !this.doNotLoadJoiningFields()) {
+		// A parent read from a file has no table to join with; such a child relies on its own conditions
+		if (this.isJoinable() && !this.doNotLoadJoiningFields()
+				&& (this.hasJoinFields() || this.parentHasJdbcPrimaryDataSource())) {
 			this.loadJoinElements(schemaInfo, DataSourceSide.OTHER_IS_DATA_SOURCE, conn);
 		}
 
@@ -881,6 +883,11 @@ public class JdbcTablePrimaryDataSourceConfiguration extends AbstractTableConfig
 	@Override
 	public JoinableEntity parseToJoinable() throws ForbiddenOperationException {
 		return this;
+	}
+
+	private boolean parentHasJdbcPrimaryDataSource() {
+		return ((EtlChildItemConfiguration) this.getParentConf()).getParentItemConf()
+				.getPrimaryDataSource() instanceof JdbcTablePrimaryDataSourceConfiguration;
 	}
 
 	@Override

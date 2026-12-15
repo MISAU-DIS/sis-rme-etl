@@ -1,12 +1,12 @@
 {
   "originAppLocationCode": "testing_etl_with_transformers",
-  "etlRootDirectory": "${demoDir}/out-of-the-box-transformers",
-  "syncStageSchema": "etl_demo_stage_area",
+  "etlRootDirectory": "${etlRootDir}",
+  "syncStageSchema": "${stageDb}",
   "connectors": [
     {
       "id": "src-db",
       "type": "JDBC",
-      "uri": "jdbc:mysql://${dbHost}:${dbPort}/etl_demo_field_transformer_db?${dbUrlOptions}",
+      "uri": "jdbc:mysql://${dbHost}:${dbPort}/${srcDb}?${dbUrlOptions}",
       "userName": "${dbUserName}",
       "password": "${dbUserPassword}",
       "properties": {
@@ -16,7 +16,7 @@
     {
       "id": "dst-db",
       "type": "JDBC",
-      "uri": "jdbc:mysql://${dbHost}:${dbPort}/etl_demo_field_transformer_db?${dbUrlOptions}",
+      "uri": "jdbc:mysql://${dbHost}:${dbPort}/etl_demo_transformers_dst?${dbUrlOptions}",
       "userName": "${dbUserName}",
       "password": "${dbUserPassword}",
       "properties": {
@@ -26,20 +26,53 @@
   ],
   "defaultSourceConnector": "src-db",
   "defaultDestinationConnector": "dst-db",
+  "startupScripts": [
+    {
+      "name": "etl_demo_source_data",
+      "connector": "src-db",
+      "database": "${srcDb}",
+      "scripts": [
+        "src/etl_demo_db.sql"
+      ],
+      "runPolicy": "ON_CHANGE"
+    },
+    {
+      "name": "destination_schema",
+      "connector": "dst-db",
+      "database": "etl_demo_transformers_dst",
+      "scripts": [
+        "dst/monthly_payslip.sql"
+      ],
+      "runPolicy": "ON_CHANGE"
+    }
+  ],
   "params": {
     "year": "2024",
     "month": "08"
   },
   "operations": [
     {
-      "operationType": "ETL",
-      "processingBatch": "${processingBatch}"
+      "operationType": "DB_PREPARATION",
+      "processingBatch": 1,
+      "processingMode": "SERIAL",
+      "parallelProcessingStrategy": "SINGLE_THREAD",
+      "totalCountStrategy": "COUNT_ONCE",
+      "skipFinalDataVerification": true,
+      "finishOnNoRemainRecordsToProcess": true,
+      "child": {
+        "operationType": "ETL",
+        "processingBatch": "${processingBatch}",
+        "parallelProcessingStrategy": "${parallelProcessingStrategy}",
+        "finishOnNoRemainRecordsToProcess": true
+      }
     }
   ],
   "etlItemConfiguration": [
     {
-      "srcConf": {
-        "tableName": "employer",
+      "source": {
+        "tableDataSource": {
+          "tableName": "employer"
+        },
         "extraTableDataSource": [
           {
             "tableName": "employer_work_info",
@@ -57,31 +90,63 @@
             "objectFields": [
               {
                 "name": "pos",
-                "dataType": "int",
-                "value": "@year*@month + @id",
-                "transformer": "org.openmrs.module.epts.etl.etl.processor.transformer.ArithmeticFieldTransformer"
+                "transformer": "ARITHMETIC_TRANSFORMER(input:@year*@month + @id,on_error:ABORT_PROCESS)",
+                "dataType": "int"
               },
               {
                 "name": "full_month",
                 "value": "@year@month"
               },
               {
+                "name": "salary_month_start",
+                "value": "@year-@month-01",
+                "transformer": "DATE_TRANSFORMER(operation:START_OF_MONTH,input_format:yyyy-MM-dd)",
+                "dataType": "date"
+              },
+              {
+                "name": "salary_month_end",
+                "value": "@year-@month-01",
+                "transformer": "DATE_TRANSFORMER(operation:END_OF_MONTH,input_format:yyyy-MM-dd)",
+                "dataType": "date"
+              },
+              {
                 "name": "full_name",
-                "value": "(@full_name).toUpperCase()",
-                "transformer": "org.openmrs.module.epts.etl.etl.processor.transformer.StringTranformer"
+                "transformer": "STRING_TRANSFORMER(input:(full_name).toUpperCase())"
               },
               {
                 "name": "salary",
-                "value": "@worked_days*@base",
-                "transformer": "org.openmrs.module.epts.etl.etl.processor.transformer.ArithmeticFieldTransformer"
+                "transformer": "ARITHMETIC_TRANSFORMER(@worked_days*@base)"
+              },
+              {
+                "name": "scale_min_value",
+                "transformer": "ARITHMETIC_TRANSFORMER(input:floor(@worked_days*@base/2500)*2500,on_error:USE_DEFAULT,default_value:0)"
+              },
+              {
+                "name": "scale_max_value",
+                "transformer": "ARITHMETIC_TRANSFORMER(floor(@worked_days*@base/2500)*2500+2500)"
+              },
+              {
+                "name": "uuid",
+                "transformer": "FAST_SQL_TRANSFORMER(select uuid())"
               }
             ]
           }
         ]
       },
-      "dstConf": {
-        "tableName": "monthly_payslip"
-      }
+      "destinations": [
+        {
+          "name": "monthly_payslip",
+          "preferredDataSource": [
+            "payslip_generator"
+          ],
+          "mapping": [
+            {
+              "dstField": "salary_scale_id",
+              "transformer": "PARENT_ON_DEMAND_TRANSFORMER(salary_scale,source_connector:dst-db,on_demand_check_condition:min_value = payslip_generator.scale_min_value and max_value = payslip_generator.scale_max_value,min_value:payslip_generator.scale_min_value,max_value:payslip_generator.scale_max_value)"
+            }
+          ]
+        }
+      ]
     }
   ]
 }

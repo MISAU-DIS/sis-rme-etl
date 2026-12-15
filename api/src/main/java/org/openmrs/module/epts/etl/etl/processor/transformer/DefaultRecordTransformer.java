@@ -193,7 +193,10 @@ public class DefaultRecordTransformer implements EtlRecordTransformer {
 			FieldsMapping pkMapping, List<EtlDatabaseObject> availableSrcObjs, ConnectorRecordReader<?> reader,
 			ConnectorRecordWriter<?> writer, Connection dstConn) throws EtlTransformationException, DBException {
 
-		if (!pkMapping.useDefaultTransformer()) {
+		// A primary key computed by an object data source is kept as computed
+		boolean pkFromObjectDataSource = pkMapping.getDataSource() instanceof org.openmrs.module.epts.etl.conf.datasource.TransformableDataSource;
+
+		if (!pkMapping.useDefaultTransformer() || pkFromObjectDataSource) {
 			FieldTransformingInfo info = pkMapping.transform(processor, srcRecord, transformedRec, availableSrcObjs,
 					reader, writer);
 

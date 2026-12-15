@@ -157,6 +157,13 @@ public class OpenConnection implements Connection, Closeable {
 		}
 	}
 
+	/**
+	 * @return the configuration that opened this connection and may finalize it
+	 */
+	public BaseConfiguration getOpenedFrom() {
+		return this.openedFrom;
+	}
+
 	public void markAsSuccessifullyTerminated() {
 		this.operationTerminatedSuccessifully = true;
 	}

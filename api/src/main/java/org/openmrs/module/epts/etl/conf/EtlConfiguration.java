@@ -1404,11 +1404,17 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 				this.defaultGeneratedObjectKeyTabConf = new EtlConfigurationTableConf(
 						EtlConfiguration.DEFAULT_GENERATED_OBJECT_KEY_TABLE_NAME, this);
 
+				this.defaultGeneratedObjectKeyTabConf.setParentConf(this);
+
 				this.skippedRecordTabConf = new EtlConfigurationTableConf(EtlConfiguration.SKIPPED_RECORD_TABLE_NAME,
 						this);
 
+				this.skippedRecordTabConf.setParentConf(this);
+
 				this.etlRecordErrorTabCof = new EtlConfigurationTableConf(EtlConfiguration.ETL_RECORD_ERROR_TABLE_NAME,
 						this);
+
+				this.etlRecordErrorTabCof.setParentConf(this);
 
 				this.recordWithDefaultParentsInfoTabConf = new EtlConfigurationTableConf(
 						this.getRecordWithDefaultParentInfoTableName(), this);

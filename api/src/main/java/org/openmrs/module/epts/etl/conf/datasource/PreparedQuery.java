@@ -53,6 +53,8 @@ public class PreparedQuery extends AbstractEtlDataConfiguration {
 
 	private List<QueryParameter> queryParams;
 
+	private List<QueryParameter> queryParamOccurrences;
+
 	private String mainQuery;
 
 	private List<String> subqueries;
@@ -91,7 +93,8 @@ public class PreparedQuery extends AbstractEtlDataConfiguration {
 		this.setQuery(this.ensureDynamicElementsLoadedAsParameteres(this.getQuery()));
 		this.setQuery(this.autoDefineDataSourceParameters(this.getQuery()));
 
-		this.queryParams = this.extractParamOnQuery(this.getQuery());
+		this.queryParamOccurrences = this.extractAllParamOccurrencesOnQuery(this.getQuery());
+		this.queryParams = this.removeDuplicatedQueryParameters(this.queryParamOccurrences);
 
 		this.trace("Query Parameters Loaded!");
 	}
@@ -305,6 +308,7 @@ public class PreparedQuery extends AbstractEtlDataConfiguration {
 			List<FieldTransformingInfo> params) {
 
 		Map<String, QueryParameter> paramsByToken = this.buildQueryParameterTokenMap();
+		Map<String, java.util.Deque<QueryParameter>> occurrencesByToken = this.buildQueryParameterOccurrences();
 		Matcher matcher;
 		StringBuffer preparedQuery;
 
@@ -316,7 +320,10 @@ public class PreparedQuery extends AbstractEtlDataConfiguration {
 		preparedQuery = new StringBuffer();
 
 		while (matcher.find()) {
-			QueryParameter param = paramsByToken.get(matcher.group());
+			// Each occurrence keeps its own context (e.g. select field vs table name)
+			java.util.Deque<QueryParameter> occurrences = occurrencesByToken.get(matcher.group());
+			QueryParameter param = occurrences != null && !occurrences.isEmpty() ? occurrences.poll()
+					: paramsByToken.get(matcher.group());
 			FieldTransformingInfo paramTransformInfo = paramValues.get(param.getName());
 			String replacement;
 
@@ -412,13 +419,14 @@ public class PreparedQuery extends AbstractEtlDataConfiguration {
 	}
 
 	/**
-	 * Extract all the parameters presents in a dump query. This assume that the
+	 * Extract every parameter occurrence, in query order, keeping the context of
+	 * each one. This assume that the
 	 * parameter will start with @
 	 * 
 	 * @param sqlQuery the query to extract from
 	 * @return the list of extracted parameters name
 	 */
-	private List<QueryParameter> extractParamOnQuery(String sqlQuery) {
+	private List<QueryParameter> extractAllParamOccurrencesOnQuery(String sqlQuery) {
 
 		List<QueryParameter> parameters;
 		List<String> avaliableSubQueries;
@@ -437,7 +445,7 @@ public class PreparedQuery extends AbstractEtlDataConfiguration {
 			}
 		}
 
-		return this.removeDuplicatedQueryParameters(parameters);
+		return parameters;
 	}
 
 	private List<QueryParameter> removeDuplicatedQueryParameters(List<QueryParameter> parameters) {
@@ -493,6 +501,22 @@ public class PreparedQuery extends AbstractEtlDataConfiguration {
 		}
 
 		return paramsByToken;
+	}
+
+	private Map<String, java.util.Deque<QueryParameter>> buildQueryParameterOccurrences() {
+		Map<String, java.util.Deque<QueryParameter>> occurrences = new HashMap<>();
+
+		List<QueryParameter> allParams = this.queryParamOccurrences != null ? this.queryParamOccurrences
+				: this.getQueryParams();
+
+		for (QueryParameter param : allParams) {
+
+			for (String token : this.buildParameterTokens(param.getName())) {
+				occurrences.computeIfAbsent(token, k -> new java.util.ArrayDeque<>()).add(param);
+			}
+		}
+
+		return occurrences;
 	}
 
 	private List<String> buildParameterTokens(String paramName) {
@@ -688,7 +712,7 @@ public class PreparedQuery extends AbstractEtlDataConfiguration {
 
 				minAllowedParamStart = subQueryStart + containgSubquery.length();
 
-				subqueryParams = this.extractParamOnQuery(containgSubquery);
+				subqueryParams = this.extractAllParamOccurrencesOnQuery(containgSubquery);
 
 				if (utilities.listHasElement(subqueryParams)) {
 					parameters.addAll(subqueryParams);

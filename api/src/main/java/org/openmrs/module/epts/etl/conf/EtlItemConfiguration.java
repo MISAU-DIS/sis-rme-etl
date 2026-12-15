@@ -1484,6 +1484,10 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 			if (utilities.listHasElement(dst.getJoinFields())) {
 				return true;
 			}
+
+			if (dst.isJdbcDestination() && dst.requireJdbcTableDestination().hasJoinFields()) {
+				return true;
+			}
 		}
 
 		return false;

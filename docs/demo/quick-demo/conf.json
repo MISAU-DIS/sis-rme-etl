@@ -1,47 +1,96 @@
 {
-  "originAppLocationCode": "testing_easy_etl",
-  "etlRootDirectory": "${demoDir}/quick-demo",
-  "syncStageSchema": "etl_demo_stage_area",
-  "connectors": [
-    {
-      "id": "src-db",
-      "type": "JDBC",
-      "uri": "jdbc:mysql://${dbHost}:${dbPort}/etl_demo_src_db?${dbUrlOptions}",
-      "userName": "${dbUserName}",
-      "password": "${dbUserPassword}",
-      "properties": {
-        "driverClassName": "${driverClassName}"
-      }
-    },
-    {
-      "id": "dst-db",
-      "type": "JDBC",
-      "uri": "jdbc:mysql://${dbHost}:${dbPort}/etl_demo_dst_db?${dbUrlOptions}",
-      "userName": "${dbUserName}",
-      "password": "${dbUserPassword}",
-      "properties": {
-        "driverClassName": "${driverClassName}"
-      }
-    }
-  ],
-  "defaultSourceConnector": "src-db",
-  "defaultDestinationConnector": "dst-db",
-  "operations": [
-    {
-      "operationType": "ETL",
-      "processingBatch": "${processingBatch}"
-    }
-  ],
-  "etlItemConfiguration": [
-    {
-      "srcConf": {
-        "tableName": "person"
-      }
-    },
-    {
-      "srcConf": {
-        "tableName": "address"
-      }
-    }
-  ]
+	"originAppLocationCode": "testing_quick_demo",
+	"etlRootDirectory": "${etlRootDir}",
+	"syncStageSchema": "${stageDb}",
+	"connectors": [
+		{
+			"id": "src-db",
+			"type": "JDBC",
+			"uri": "jdbc:mysql://${dbHost}:${dbPort}/${srcDb}?${dbUrlOptions}",
+			"userName": "${dbUserName}",
+			"password": "${dbUserPassword}",
+			"properties": {
+				"driverClassName": "${driverClassName}"
+			}
+		},
+		{
+			"id": "dst-db",
+			"type": "JDBC",
+			"uri": "jdbc:mysql://${dbHost}:${dbPort}/etl_demo_quick_dst?${dbUrlOptions}",
+			"userName": "${dbUserName}",
+			"password": "${dbUserPassword}",
+			"properties": {
+				"driverClassName": "${driverClassName}"
+			}
+		}
+	],
+	"defaultSourceConnector": "src-db",
+	"defaultDestinationConnector": "dst-db",
+	"startupScripts": [
+		{
+			"name": "etl_demo_source_data",
+			"connector": "src-db",
+			"database": "${srcDb}",
+			"scripts": [
+				"src/etl_demo_db.sql"
+			],
+			"runPolicy": "ON_CHANGE"
+		},
+		{
+			"name": "destination_schema",
+			"connector": "dst-db",
+			"database": "etl_demo_quick_dst",
+			"scripts": [
+				"dst/quick_demo.sql"
+			],
+			"runPolicy": "ON_CHANGE"
+		}
+	],
+	"operations": [
+		{
+			"operationType": "DB_PREPARATION",
+			"processingBatch": 1,
+			"processingMode": "SERIAL",
+			"parallelProcessingStrategy": "SINGLE_THREAD",
+			"totalCountStrategy": "COUNT_ONCE",
+			"skipFinalDataVerification": true,
+			"finishOnNoRemainRecordsToProcess": true,
+			"child": {
+				"operationType": "ETL",
+				"processingBatch": "${processingBatch}",
+				"parallelProcessingStrategy": "${parallelProcessingStrategy}",
+				"finishOnNoRemainRecordsToProcess": true
+			}
+		}
+	],
+	"etlItemConfiguration": [
+		{
+			"source": {
+				"tableDataSource": {
+					"tableName": "office_type"
+				}
+			}
+		},
+		{
+			"source": {
+				"tableDataSource": {
+					"tableName": "office"
+				}
+			}
+		},
+		{
+			"source": {
+				"tableDataSource": {
+					"tableName": "person"
+				}
+			}
+		},
+		{
+			"source": {
+				"tableDataSource": {
+					"tableName": "address"
+				}
+			}
+		}
+	]
 }

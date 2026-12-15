@@ -391,11 +391,15 @@ public abstract class AbstractGeneratedDatabaseObject extends AbstractDatabaseOb
 			throw new ForbiddenOperationException("You cannot copy from empty record!!!");
 		}
 
-		destinationConfiguration = this.getDestinationTableConfiguration();
+		// A record read from a file (JSON, CSV) has no physical table; all its fields are copied
+		destinationConfiguration = this.physicalTableConfiguration() != null
+				|| this.getRelatedConfiguration() instanceof EtlDestinationConfiguration
+						? this.getDestinationTableConfiguration()
+						: null;
 
 		for (Field destinationField : this.getFields()) {
 
-			if (this.isIgnorableField(destinationField, destinationConfiguration)) {
+			if (destinationConfiguration != null && this.isIgnorableField(destinationField, destinationConfiguration)) {
 				continue;
 			}
 
@@ -404,7 +408,10 @@ public abstract class AbstractGeneratedDatabaseObject extends AbstractDatabaseOb
 
 		this.setUuid(source.getUuid());
 
-		this.loadUniqueKeyValues(destinationConfiguration);
+		if (destinationConfiguration != null) {
+			this.loadUniqueKeyValues(destinationConfiguration);
+		}
+
 		this.copySharedPkFrom(source);
 	}
 

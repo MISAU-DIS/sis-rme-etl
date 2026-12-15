@@ -131,7 +131,10 @@ public class QueryParameter extends Field {
 
 		ParameterContextType type = null;
 
-		if (beforeCompareClauseMatcher.find() || afterCompareClauseMatcher.find()) {
+		if (beforeParam.endsWith(".")) {
+			// A qualified name such as alias.@field or schema.@table
+			type = ParameterContextType.DB_RESOURCE;
+		} else if (beforeCompareClauseMatcher.find() || afterCompareClauseMatcher.find()) {
 			type = ParameterContextType.COMPARE_CLAUSE;
 		} else if (this.isSelectStarting(beforeParam) && !beforeParam.contains(" from ")
 				&& (afterParam.contains(" from ") || dbmsType.isMysql())) {

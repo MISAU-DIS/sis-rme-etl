@@ -162,4 +162,4 @@ This process performs physical remotion of records on the target database. The t
 
 ## Examples
 
-Runnable examples are available in [docs/demo](../demo/README.md#etl-quick-examples).
+Runnable examples are available in [docs/demo](../demo/README.md#etl-demos).
