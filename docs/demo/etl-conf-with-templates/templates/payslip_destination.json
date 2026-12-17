@@ -1,0 +1,21 @@
+{
+  "name": "payslip_destination",
+  "parameters": [
+    "table",
+    "connector",
+    "data_source"
+  ],
+  "template": {
+    "name": "${table}",
+    "connector": "${connector}",
+    "preferredDataSource": [
+      "${data_source}"
+    ],
+    "mapping": [
+      {
+        "dstField": "salary_scale_id",
+        "transformer": "PARENT_ON_DEMAND_TRANSFORMER(salary_scale,source_connector:dst-db,on_demand_check_condition:min_value = ${data_source}.scale_min_value and max_value = ${data_source}.scale_max_value,min_value:${data_source}.scale_min_value,max_value:${data_source}.scale_max_value)"
+      }
+    ]
+  }
+}

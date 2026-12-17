@@ -19,6 +19,7 @@ import org.openmrs.module.epts.etl.exceptions.FieldNotAvaliableInAnyDataSource;
 import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
 import org.openmrs.module.epts.etl.exceptions.InvalidAtomicConditionException;
 import org.openmrs.module.epts.etl.exceptions.MissingFieldException;
+import org.openmrs.module.epts.etl.exceptions.RequireJdbcException;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
 import org.openmrs.module.epts.etl.model.Field;
 import org.openmrs.module.epts.etl.model.pojo.generic.EtlObjectConfiguration;
@@ -233,13 +234,16 @@ public interface EtlTransformTarget extends EtlObjectConfiguration, ConditionalE
 	default void tryToLoadDataSourceToFieldMapping(FieldsMapping fm)
 			throws FieldNotAvaliableInAnyDataSource, FieldAvaliableInMultipleDataSources, DBException {
 		OpenConnection localConnection = null;
+		OpenConnection targetConnection = null;
 		Connection conn = null;
+		Connection targetConn = null;
 		EtlItemConfiguration item = this instanceof EtlItemConfigurationComponent
 				? ((EtlItemConfigurationComponent) this).getParentEtlItemConf()
 				: null;
-		boolean needsJdbc = !this.isLoadedDataSourceInfo()
-				|| (this.hasMappingResolutionStrategy() && this.mappingResolutionStrategy().allowDefault())
+		boolean needsDefaultObject = (this.hasMappingResolutionStrategy()
+				&& this.mappingResolutionStrategy().allowDefault())
 				|| (this.hasUnmappedFieldBehavior() && this.unmappedFieldBehavior().useDefaultOnMissingMapping());
+		boolean needsJdbc = !this.isLoadedDataSourceInfo() || needsDefaultObject;
 
 		try {
 
@@ -247,20 +251,52 @@ public interface EtlTransformTarget extends EtlObjectConfiguration, ConditionalE
 				localConnection = item.getRelatedEtlConf().openSrcConn(item);
 				conn = localConnection;
 			}
-			this.tryToLoadDataSourceToFieldMapping(fm, conn);
+
+			if (needsDefaultObject && item != null) {
+				targetConnection = this.tryToOpenTargetConnection(item);
+			}
+
+			targetConn = targetConnection != null ? targetConnection : conn;
+
+			this.tryToLoadDataSourceToFieldMapping(fm, conn, targetConn);
 
 			if (localConnection != null) {
 				localConnection.markAsSuccessifullyTerminated();
+			}
+
+			if (targetConnection != null) {
+				targetConnection.markAsSuccessifullyTerminated();
 			}
 		} finally {
 
 			if (localConnection != null) {
 				localConnection.finalizeConnection(item);
 			}
+
+			if (targetConnection != null) {
+				targetConnection.finalizeConnection(item);
+			}
 		}
 	}
 
-	private void tryToLoadDataSourceToFieldMapping(FieldsMapping fm, Connection conn)
+	/**
+	 * Opens the connection of the resource where this target is written. The default object of
+	 * the target and its default parents are looked up and created there.
+	 *
+	 * @param openedFrom the configuration that owns the connection
+	 * @return the connection, or null when the target is not bound to a JDBC resource
+	 * @throws DBException if the connection cannot be opened
+	 */
+	private OpenConnection tryToOpenTargetConnection(BaseConfiguration openedFrom) throws DBException {
+
+		try {
+			return this.openConnection(openedFrom);
+		} catch (RequireJdbcException e) {
+			return null;
+		}
+	}
+
+	private void tryToLoadDataSourceToFieldMapping(FieldsMapping fm, Connection conn, Connection targetConn)
 			throws FieldNotAvaliableInAnyDataSource, FieldAvaliableInMultipleDataSources, DBException {
 
 		int qtyOccurences = 0;
@@ -307,7 +343,7 @@ public interface EtlTransformTarget extends EtlObjectConfiguration, ConditionalE
 		if (this.hasMappingResolutionStrategy()) {
 
 			if (!this.mappingResolutionStrategy().allowAuto() && this.mappingResolutionStrategy().allowDefault()) {
-				EtlDatabaseObject defaultObject = this.getTargetDefaultObject(conn, conn);
+				EtlDatabaseObject defaultObject = this.getTargetDefaultObject(conn, targetConn);
 
 				if (defaultObject != null) {
 
@@ -438,7 +474,7 @@ public interface EtlTransformTarget extends EtlObjectConfiguration, ConditionalE
 			if (this.hasUnmappedFieldBehavior()) {
 
 				if (this.unmappedFieldBehavior().useDefaultOnMissingMapping()) {
-					EtlDatabaseObject defaultObject = this.getTargetDefaultObject(conn, conn);
+					EtlDatabaseObject defaultObject = this.getTargetDefaultObject(conn, targetConn);
 
 					if (defaultObject != null) {
 						fm.setSrcValue(defaultObject.getFieldValue(fm.getDstField()));

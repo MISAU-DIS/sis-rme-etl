@@ -112,6 +112,29 @@ class FileConnectorRecordWriterTest {
 	}
 
 	@Test
+	void shouldWriteCsvRowsWithASingleHeaderToACsvResource() throws Exception {
+		ConnectorRecordWriter<GenericDatabaseObject> writer = ConnectorRecordWriterFactory
+				.create(this.resource("out/person.csv"), null);
+
+		writer.write(new ConnectorWriteRequest<>(ConnectorWriteMode.INSERT,
+				Collections.singletonList(this.record(17, "O'Neil, Ana", Boolean.TRUE))));
+		writer.write(new ConnectorWriteRequest<>(ConnectorWriteMode.INSERT,
+				Collections.singletonList(this.record(18, null, Boolean.FALSE))));
+
+		assertEquals(Arrays.asList("person_id,name,voided", "17,\"O'Neil, Ana\",true", "18,,false"),
+				Files.readAllLines(this.directory.resolve("out/person.csv")));
+	}
+
+	@Test
+	void shouldQuoteCsvValuesHoldingSpecialCharacters() {
+		assertEquals("plain", FileConnectorRecordWriter.csvValue("plain", ",", '"', '\\'));
+		assertEquals("\"a,b\"", FileConnectorRecordWriter.csvValue("a,b", ",", '"', '\\'));
+		assertEquals("\"say \"\"hi\"\"\"", FileConnectorRecordWriter.csvValue("say \"hi\"", ",", '"', '\\'));
+		assertEquals("2026-12-11", FileConnectorRecordWriter.csvValue(java.sql.Date.valueOf("2026-12-11"), ",", '"', null));
+		assertEquals("a;b", FileConnectorRecordWriter.csvValue("a;b", ",", '"', null));
+	}
+
+	@Test
 	void shouldFormatDatesAndBinaryValuesAsSqlLiterals() {
 		assertEquals("'2026-12-11'", FileConnectorRecordWriter.sqlLiteral(java.sql.Date.valueOf("2026-12-11")));
 		assertEquals("'2026-12-11 10:15:30'",

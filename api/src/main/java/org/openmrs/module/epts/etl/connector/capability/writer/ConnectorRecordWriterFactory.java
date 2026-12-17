@@ -4,6 +4,8 @@ import java.sql.Connection;
 import java.util.Collections;
 
 import org.openmrs.module.epts.etl.conf.AbstractTableConfiguration;
+import org.openmrs.module.epts.etl.conf.destination.CsvDestinationConfiguration;
+import org.openmrs.module.epts.etl.conf.destination.DestinationDataConfiguration;
 import org.openmrs.module.epts.etl.conf.types.EtlSide;
 import org.openmrs.module.epts.etl.connector.ConnectorEndpoint;
 import org.openmrs.module.epts.etl.connector.ConnectorResource;
@@ -30,6 +32,16 @@ public final class ConnectorRecordWriterFactory {
 
 	public static <T extends EtlDatabaseObject> ConnectorRecordWriter<T> create(ConnectorResource resource,
 			AbstractTableConfiguration tableConfiguration, Connection destinationConnection) {
+		return create(resource, tableConfiguration, destinationConnection, null);
+	}
+
+	/**
+	 * @param dataConfiguration the record configuration of the destination
+	 *                          ({@code csvDataDestination}, ...); it may be null
+	 */
+	public static <T extends EtlDatabaseObject> ConnectorRecordWriter<T> create(ConnectorResource resource,
+			AbstractTableConfiguration tableConfiguration, Connection destinationConnection,
+			DestinationDataConfiguration dataConfiguration) {
 
 		ConnectorEndpoint endpoint;
 
@@ -58,7 +70,10 @@ public final class ConnectorRecordWriterFactory {
 		}
 
 		if (endpoint.getType() == ConnectorType.FILE) {
-			return new FileConnectorRecordWriter<>(resource);
+			return new FileConnectorRecordWriter<>(resource,
+					dataConfiguration instanceof CsvDestinationConfiguration
+							? (CsvDestinationConfiguration) dataConfiguration
+							: null);
 		}
 
 		if (endpoint.getType() == ConnectorType.CONSOLE) {

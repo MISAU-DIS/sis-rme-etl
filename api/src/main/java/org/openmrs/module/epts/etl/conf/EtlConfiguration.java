@@ -18,8 +18,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import org.openmrs.module.epts.etl.conf.datasource.EtlConfParamsAsDataSource;
 import org.openmrs.module.epts.etl.conf.datasource.DynamicSourceConfiguration;
+import org.openmrs.module.epts.etl.conf.datasource.EtlConfParamsAsDataSource;
 import org.openmrs.module.epts.etl.conf.external.ExternalDataSourceConfiguration;
 import org.openmrs.module.epts.etl.conf.interfaces.BaseConfiguration;
 import org.openmrs.module.epts.etl.conf.interfaces.EtlDataConfiguration;
@@ -2731,26 +2731,6 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		}
 
 		return clonedEtlConf;
-	}
-
-	private Map<String, String> tryToLoadPlaceHolders(Map<String, String> params, EtlDatabaseObject schemaInfoSrc) {
-
-		if (params != null) {
-
-			Map<String, String> newMap = new LinkedHashMap<>();
-
-			for (Map.Entry<String, String> entry : params.entrySet()) {
-				newMap.put(entry.getKey(), SQLUtilities.tryToReplaceParamsInQuery(entry.getValue(), schemaInfoSrc));
-			}
-
-			return newMap;
-		} else {
-			return null;
-		}
-	}
-
-	private String tryToLoadPlaceHolders(String str, EtlDatabaseObject schemaInfoSrc) {
-		return SQLUtilities.tryToReplaceParamsInQuery(str, schemaInfoSrc);
 	}
 
 	public String generateFullRecursiveInfoTableName() {

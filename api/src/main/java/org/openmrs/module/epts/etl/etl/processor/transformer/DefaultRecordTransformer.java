@@ -103,8 +103,11 @@ public class DefaultRecordTransformer implements EtlRecordTransformer {
 		this.applyFieldTransformations(processor, srcObject, transformedRec, transformationRecords, reader, writer,
 				dstConn);
 
-		this.resolvePrimaryKeyAndParent(processor, srcObject, transformedRec, migratedDstParent, transformationRecords,
-				reader, writer, dstConn);
+		// A destination without primary key (for instance a CSV file) only receives the mapped fields
+		if (DefaultRecordTransformer.primaryKeyName(dstConf) != null) {
+			this.resolvePrimaryKeyAndParent(processor, srcObject, transformedRec, migratedDstParent,
+					transformationRecords, reader, writer, dstConn);
+		}
 
 		if (transformationType.onDemand()) {
 			transformedRec.setUuid(UUID.randomUUID().toString());
@@ -360,10 +363,11 @@ public class DefaultRecordTransformer implements EtlRecordTransformer {
 			ConnectorRecordWriter<?> writer, Connection dstConn) throws DBException {
 
 		EtlDestinationConfiguration dstConf = (EtlDestinationConfiguration) transformedRec.getRelatedConfiguration();
+		String pkName = DefaultRecordTransformer.primaryKeyName(dstConf);
 
 		for (FieldsMapping fieldsMapping : dstConf.getAllMapping()) {
 
-			if (!fieldsMapping.getDstField().equals(dstConf.getPrimaryKey().asSimpleKey().getName())) {
+			if (!fieldsMapping.getDstField().equals(pkName)) {
 
 				if (fieldsMapping.shouldBeProcessed(srcObject, srcObjects, reader, writer)) {
 					dstConf.getRelatedEtlConf().trace("Transforming field " + fieldsMapping);
@@ -448,6 +452,15 @@ public class DefaultRecordTransformer implements EtlRecordTransformer {
 				}
 			}
 		}
+	}
+
+	private static String primaryKeyName(EtlDestinationConfiguration dstConf) {
+
+		if (dstConf.getPrimaryKey() == null || dstConf.getPrimaryKey().asSimpleKey() == null) {
+			return null;
+		}
+
+		return dstConf.getPrimaryKey().asSimpleKey().getName();
 	}
 
 	public static DefaultRecordTransformer getInstance() {

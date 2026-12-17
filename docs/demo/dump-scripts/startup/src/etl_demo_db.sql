@@ -143,3 +143,15 @@ INSERT IGNORE INTO employer_work_info (year, month, employer_id, worked_days) VA
 	 (2024, 8, 8, 26),
 	 (2024, 8, 9, 30),
 	 (2024, 8, 10, 29);
+
+INSERT IGNORE INTO employer_work_info (year, month, employer_id, worked_days) VALUES
+	 (2024, 7, 1, 31),
+	 (2024, 7, 2, 29),
+	 (2024, 7, 3, 30),
+	 (2024, 7, 4, 31),
+	 (2024, 7, 5, 25),
+	 (2024, 7, 6, 31),
+	 (2024, 7, 7, 28),
+	 (2024, 7, 8, 31),
+	 (2024, 7, 9, 30),
+	 (2024, 7, 10, 27);

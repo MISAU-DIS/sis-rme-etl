@@ -53,6 +53,8 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 
 	private List<JsonRecordDataSourceConfiguration> extraJsonRecordDataSource;
 
+	private List<CsvRecordDataSourceConfiguration> extraCsvDataSource;
+
 	private ExpansionSourceConfiguration expansion;
 
 	private SourceProcessingPolicy processingPolicy;
@@ -163,6 +165,14 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 
 	public void setExtraJsonRecordDataSource(List<JsonRecordDataSourceConfiguration> extraJsonRecordDataSource) {
 		this.extraJsonRecordDataSource = extraJsonRecordDataSource;
+	}
+
+	public List<CsvRecordDataSourceConfiguration> getExtraCsvDataSource() {
+		return this.extraCsvDataSource;
+	}
+
+	public void setExtraCsvDataSource(List<CsvRecordDataSourceConfiguration> extraCsvDataSource) {
+		this.extraCsvDataSource = extraCsvDataSource;
 	}
 
 	public ExpansionSourceConfiguration getExpansion() {
@@ -472,6 +482,14 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 				dataSource.fullLoad();
 			}
 		}
+
+		if (this.hasExtraCsvDataSourceConfig()) {
+
+			for (CsvRecordDataSourceConfiguration dataSource : this.extraCsvDataSource) {
+				dataSource.setRelatedPrimaryDataSource(this.primaryDataSource);
+				dataSource.fullLoad();
+			}
+		}
 	}
 
 	private void loadEtlFields(JdbcTablePrimaryDataSourceConfiguration jdbcSource) {
@@ -507,6 +525,11 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 		// opposite
 		if (this.hasExtraJsonRecordDataSourceConfig()) {
 			dataSources.addAll(this.getExtraJsonRecordDataSource());
+		}
+
+		// CSV data sources only depend on records already available (the main record and the JSON records)
+		if (this.hasExtraCsvDataSourceConfig()) {
+			dataSources.addAll(this.extraCsvDataSource);
 		}
 
 		if (this.hasExtraTableDataSourceConfig()) {
@@ -551,6 +574,10 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 		if (this.hasExtraJsonRecordDataSourceConfig()) {
 			configured.addAll(this.getExtraJsonRecordDataSource());
 		}
+
+		if (this.hasExtraCsvDataSourceConfig()) {
+			configured.addAll(this.extraCsvDataSource);
+		}
 		return configured;
 	}
 
@@ -560,6 +587,10 @@ public class EtlSourceConfiguration extends AbstractEtlDataConfiguration {
 
 	public boolean hasExtraJsonRecordDataSourceConfig() {
 		return utilities.listHasElement(this.extraJsonRecordDataSource);
+	}
+
+	public boolean hasExtraCsvDataSourceConfig() {
+		return utilities.listHasElement(this.extraCsvDataSource);
 	}
 
 	public boolean hasExtraTableDataSourceConfig() {

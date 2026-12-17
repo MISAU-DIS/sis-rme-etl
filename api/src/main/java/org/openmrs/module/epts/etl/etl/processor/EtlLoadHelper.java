@@ -731,6 +731,7 @@ public class EtlLoadHelper {
 					destination.requireJdbcTableDestination(), currentWriter.unwrap(Connection.class));
 		}
 
-		return ConnectorRecordWriterFactory.create(destination.getResolvedResource(), null);
+		return ConnectorRecordWriterFactory.create(destination.getResolvedResource(), null, null,
+				destination.getDestinationDataConfiguration());
 	}
 }

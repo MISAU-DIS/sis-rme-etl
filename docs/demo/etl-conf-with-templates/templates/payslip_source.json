@@ -1,0 +1,73 @@
+{
+  "name": "payslip_source",
+  "parameters": [
+    "year",
+    "month"
+  ],
+  "template": {
+    "tableDataSource": {
+      "tableName": "employer"
+    },
+    "extraTableDataSource": [
+      {
+        "tableName": "employer_work_info",
+        "joinExtraCondition": "year = ${year} and month = ${month}",
+        "joinType": "INNER"
+      },
+      {
+        "tableName": "salary_parameter",
+        "joinType": "INNER"
+      }
+    ],
+    "extraObjectDataSource": [
+      {
+        "name": "payslip_generator",
+        "objectFields": [
+          {
+            "name": "pos",
+            "transformer": "ARITHMETIC_TRANSFORMER(input:${year}*${month} + @id,on_error:ABORT_PROCESS)",
+            "dataType": "int"
+          },
+          {
+            "name": "full_month",
+            "value": "${year}${month}"
+          },
+          {
+            "name": "salary_month_start",
+            "value": "${year}-${month}-01",
+            "transformer": "DATE_TRANSFORMER(operation:START_OF_MONTH,input_format:yyyy-MM-dd)",
+            "dataType": "date"
+          },
+          {
+            "name": "salary_month_end",
+            "value": "${year}-${month}-01",
+            "transformer": "DATE_TRANSFORMER(operation:END_OF_MONTH,input_format:yyyy-MM-dd)",
+            "dataType": "date"
+          },
+          {
+            "name": "full_name",
+            "transformer": "STRING_TRANSFORMER(input:(full_name).toUpperCase())"
+          },
+          {
+            "name": "salary",
+            "transformer": "ARITHMETIC_TRANSFORMER(@worked_days*@base)"
+          },
+          {
+            "name": "scale_min_value",
+            "transformer": "ARITHMETIC_TRANSFORMER(floor(@worked_days*@base/2500)*2500)",
+            "dataType": "int"
+          },
+          {
+            "name": "scale_max_value",
+            "transformer": "ARITHMETIC_TRANSFORMER(floor(@worked_days*@base/2500)*2500+2500)",
+            "dataType": "int"
+          },
+          {
+            "name": "uuid",
+            "transformer": "FAST_SQL_TRANSFORMER(select uuid())"
+          }
+        ]
+      }
+    ]
+  }
+}

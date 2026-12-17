@@ -833,7 +833,7 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 				writers.put(resource,
 						ConnectorRecordWriterFactory.create(resource,
 								destination.isJdbcDestination() ? destination.requireJdbcTableDestination() : null,
-								connection));
+								connection, destination.getDestinationDataConfiguration()));
 				resources.put(destination, resource);
 			}
 		} catch (DBException | RuntimeException exception) {
@@ -1865,7 +1865,10 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 		connectorType = this.getResolvedDstResource(destination).getEndpoint().getType();
 
 		if (connectorType != ConnectorType.JDBC) {
-			return true;
+			// Records are copied as read only when nothing else contributes to the destination record
+			return !this.getSource().hasAdditionalDataSource() && !this.getSource().hasExpansion()
+					&& !utilities.listHasElement(destination.getMapping())
+					&& !utilities.listHasElement(destination.getPreferredDataSource());
 		}
 
 		if (this.getRelatedEtlConf().isDoNotTransformsPrimaryKeys()) {

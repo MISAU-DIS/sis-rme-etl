@@ -79,6 +79,8 @@ script again. When running from an IDE, pass the same values as JVM options:
 | [Extraction rules](#using-complex-extraction-queries) | `extraction-rules/conf.json` | `testing_etl_with_extraction_rules` | `etl_demo_extraction_rules_dst` |
 | [The power of parameters](#the-power-of-parameters) | `the-power-of-parameters/conf.json` | `testing_etl_with_parameters` | `etl_demo_parameters_dst` |
 | [Field transformers](#exploring-objectdatasource-field-transformers) | `out-of-the-box-transformers/conf.json` | `testing_etl_with_transformers` | `etl_demo_transformers_dst` |
+| [Templates](#reusing-configuration-with-templates) | `etl-conf-with-templates/conf_db.json` | `testing_templates_db` | `etl_demo_templates_db_dst` |
+| [Templates with overrides](#reusing-configuration-with-templates) | `etl-conf-with-templates/conf_csv.json` | `testing_templates_csv` | none: writes `output/monthly_payslip_2024_07.csv` |
 | [JDBC connector](#connectors) | `connectors/conf/jdbc_connector.json` | `testing_jdbc_connector` | `etl_demo_jdbc_connector_dst` |
 | [JDBC connector with child items](#connectors) | `connectors/conf/jdbc_with_child_connector.json` | `testing_jdbc_with_child_connector` | `etl_demo_jdbc_with_child_connector_dst` |
 | [CSV connector](#connectors) | `connectors/conf/csv_connector.json` | `testing_csv_connector` | `etl_demo_csv_connector_dst` |
@@ -186,6 +188,45 @@ Let's explain each transformer present on the configuration:
 - (7) salary_scale_id: here the transformer is used in a destination mapping. The **PARENT_ON_DEMAND_TRANSFORMER** finds a parent record in the destination and returns its key, creating the record when it does not exist. It looks in "salary_scale" for the scale whose bounds match `payslip_generator.scale_min_value` and `payslip_generator.scale_max_value` (`on_demand_check_condition`), creates it with `min_value` and `max_value` when no scale matches, and returns its id. `source_connector:dst-db` makes the lookup use the destination database, where "salary_scale" lives. The transformers (1) to (6) can also be used in destination mappings, as shown in the next section.
 
 **To run this demo** set `startupFile="out-of-the-box-transformers/conf.json"` and run `sh/run.sh`. To run it again after changing the destination tables, drop the database `etl_demo_transformers_dst`, the stage database `etl_demo_stage` and the folder `process_status/`.
+
+#### Reusing configuration with templates
+A [template](../advanced/templates.md) is a reusable piece of configuration, kept in a file of its own and used by name from any configuration. A template may declare parameters, so that each configuration that uses it supplies only the values that vary. When a configuration needs something the template does not offer, it changes the result of the template with overrides instead of copying it.
+
+In this demo, we will illustrate templates with the *Monthly Payslip* of the [field transformers demo](#exploring-objectdatasource-field-transformers). The source and the destination of the payslip become two templates, used by two configurations:
+
+- [conf_db.json](etl-conf-with-templates/conf_db.json) generates the payslips of August 2024 and writes them to the database `etl_demo_templates_db_dst`, exactly like the transformers demo. It is the simplest use of a template: only the parameters change.
+- [conf_csv.json](etl-conf-with-templates/conf_csv.json) generates the payslips of July 2024 and writes them to the CSV file `output/monthly_payslip_2024_07.csv` of the demo home. It uses the same templates, but with overrides: the salary parameters are read from the CSV file [data/salary_parameter.csv](etl-conf-with-templates/data_/salary_parameter.csv) instead of the database table, and the salary scale is written as a text such as `SCALE 5000 to 7500` instead of a key of the `salary_scale` table.
+
+The templates are in [etl-conf-with-templates/templates](etl-conf-with-templates/templates). As the configurations do not set `templatesDir`, the ETL loads every `.json` file of the `templates` folder next to the configuration file.
+
+The image below highlights the templates (1) and the way the first configuration uses them (2).
+
+ ![etl-conf-with-templates](img/etl-conf-with-templates.png)
+
+- (1) The templates [payslip_source](etl-conf-with-templates/templates/payslip_source.json) and [payslip_destination](etl-conf-with-templates/templates/payslip_destination.json). Each template definition has:
+  - a) `name`: the name the configurations use to refer to the template; the file that holds it does not matter;
+  - b) `parameters`: the names of the values that each configuration must supply. In the body, a parameter is written as `${name}`, and every occurrence is replaced by the value the configuration passes before the configuration element is built;
+  - c) `template`: the body, that is, the configuration element itself. Its type is the type of the element that uses the template: the body of `payslip_source` is a `source`, and the body of `payslip_destination` is a destination;
+  - d) in `payslip_source`, the parameters `year` and `month` select the month of work in the `joinExtraCondition` of `employer_work_info` (`year = ${year} and month = ${month}`) and feed the fields of `payslip_generator`: `pos` (`${year}*${month} + @id`), `full_month` (`${year}${month}`) and the first and last days of the month (`${year}-${month}-01`). The rest of the source is the one of the transformers demo: the employer, its work information, its salary parameter and the computed fields;
+  - e) in `payslip_destination`, the parameters `table` and `connector` give the destination `name` (the table or the file to write) and its `connector`, and the parameter `data_source` names the data source from which the destination takes its values (`"preferredDataSource": ["${data_source}"]`). The body also maps `salary_scale_id` with the PARENT_ON_DEMAND_TRANSFORMER, which finds or creates the salary scale in the destination database; its conditions read the scale bounds from the same data source (`${data_source}.scale_min_value` and `${data_source}.scale_max_value`).
+- (2) The item of `conf_db.json` uses the templates in place of a source and a destination:
+  - a) `"source": { "template": { ... } }` builds the whole source from `payslip_source`, with `year` `2024` and `month` `08`;
+  - b) the destination is built from `payslip_destination`, with `table` `monthly_payslip`, `connector` `dst-db` (the connector of the database `etl_demo_templates_db_dst`) and `data_source` `payslip_generator`, the extraObjectDataSource of the source template;
+  - c) nothing else is needed: the configuration only declares its connectors, startup scripts and operations. The result is the payslip of August 2024 in `monthly_payslip`, with the salary scales created on demand in `salary_scale`.
+
+The image below highlights the overrides of the second configuration (3).
+
+ ![etl-conf-with-templates-overrides](img/etl-conf-with-templates-overrides.png)
+
+- (3) The item of `conf_csv.json` uses the same templates with other values and with overrides. An override is declared in `override`, next to `name` and `parameters`, and changes the element built by the template: `path` names a property of that element, `type` says what to do (`OVERRIDE`, `EMPTY`, `ADD_TO_LIST`, `ADD_ALL_TO_LIST`, `UPDATE_ON_LIST` or `DELETE_ON_LIST`), `match` selects an element of a list and `value` is the new content:
+  - a) the source template receives `year` `2024` and `month` `07`, so the payslips are those of July 2024;
+  - b) the override `DELETE_ON_LIST` on `extraTableDataSource`, with `match` `{ "tableName": "salary_parameter" }`, removes the `salary_parameter` table from the source;
+  - c) the override `ADD_TO_LIST` on `extraCsvDataSource` adds an [extraCsvDataSource](../guide/sources.md#extracsvdatasource) named `salary_parameter`, which reads `salary_parameter.csv` through the FILE connector `csv-in` and joins its `id` column with the `salary_scale_id` of the employer. The file has the same values and the same field names as the table, so `payslip_generator` (for example `@base`) and the mappings work unchanged;
+  - d) the destination template receives `table` `monthly_payslip_2024_07.csv`, `connector` `csv-out` and the same `data_source`, `payslip_generator`. The connector `csv-out` is a FILE connector whose `uri` is the `output` folder of the demo home. The destination now writes a [CSV file](../guide/destinations.md#csv-files);
+  - e) the override `UPDATE_ON_LIST` on `mapping`, with `match` `{ "dstField": "salary_scale_id" }`, replaces the PARENT_ON_DEMAND_TRANSFORMER, which needs the `salary_scale` table, by the column `salary_scale` with the value `SCALE @scale_min_value to @scale_max_value` (for example `SCALE 5000 to 7500`);
+  - f) the destination also declares its `fields`, outside the template: a file has no table to take the columns from, so `fields` gives the columns of the CSV file and their order. The two dates are declared with `"dataType": "date"`, so they are written without time.
+
+**To run these demos** set `startupFile="etl-conf-with-templates/conf_db.json"` or `startupFile="etl-conf-with-templates/conf_csv.json"` and run `sh/run.sh`. The CSV file is created in the `output` folder of the demo home; the rows are appended to it, so delete the file before running `conf_csv.json` again from the beginning.
 
 #### Connectors
 The configurations in [connectors/conf](connectors/conf) show reading from and writing to different

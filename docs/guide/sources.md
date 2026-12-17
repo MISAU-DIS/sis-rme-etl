@@ -724,6 +724,8 @@ The resource is resolved independently for each additional source:
 - when `resource.name` is omitted, the additional source `name` is used;
 - `extraObjectDataSource` and `extraJsonRecordDataSource` without `resource` use the
   resource of the primary source;
+- `extraCsvDataSource` always declares a `resource`: `resource.name` is the CSV file, read through
+  a FILE connector;
 - table and query additional sources without `resource` use their table/name on
   the primary connector.
 
@@ -764,8 +766,8 @@ the primary JSON record:
 ]
 ```
 
-`extraObjectDataSource` and `extraJsonRecordDataSource` work with any connector and can enrich JDBC,
-JSON or CSV records. `extraTableDataSource` and `extraQueryDataSource` execute SQL, so
+`extraObjectDataSource`, `extraJsonRecordDataSource` and `extraCsvDataSource` work with any primary
+source and can enrich JDBC, JSON or CSV records. `extraTableDataSource` and `extraQueryDataSource` execute SQL, so
 their resolved connector must be JDBC. It may be the primary connector or a
 different JDBC connector declared specifically by the additional source.
 
@@ -781,6 +783,7 @@ The ETL engine currently supports the following types of extra data sources:
 - **extraTableDataSource** – Retrieves additional data directly from a database table.
 - **extraJsonRecordDataSource** – Exposes a JSON object nested in the primary JSON record or carried by a field of a source record (see [extraJsonRecordDataSource](#extrajsonrecorddatasource)).
 - **extraObjectDataSource** – Loads additional data from a Java object.
+- **extraCsvDataSource** – Looks up a record of a CSV file read through a FILE connector (see [extraCsvDataSource](#extracsvdatasource)).
 
 Although each data source type has its own configuration, they all share a common set of concepts and behaviors described in this section. These include properties such as whether the data source is required, how missing required objects are handled, and other common configuration options.
 
@@ -1042,6 +1045,86 @@ For each message, the ETL engine:
 The `extraJsonRecordDataSource` entries are loaded before the `extraTableDataSource`, `extraQueryDataSource` and `extraObjectDataSource` entries, so those can use the JSON records in their conditions and parameters.
 
 A data source can also read a payload carried by another data source, for example `"payload": "@api_response.body"`.
+
+### extraCsvDataSource
+
+The **extraCsvDataSource** exposes a record of a CSV file as an additional ETL data source. The file is
+read through a FILE connector, once, when the first record is needed; its records are then indexed by
+the `joinFields`. For each source record, the join fields select the matching CSV record, which joins
+the transformation context like any other data source and may be referenced by mappings,
+transformers and conditions.
+
+#### Configuration properties
+
+| Property | Description |
+|---|---|
+| `name` | Unique name of the data source in the transformation context. |
+| `resource` | The CSV file: `resource.connector` names a FILE connector and `resource.name` is the file, relative to the connector `uri`. When `resource.connector` is omitted, the connector of the primary source is used, and it must also be a FILE connector. |
+| `fields` | Columns of the file exposed as fields, with their `dataType`. With a header, every column of the header must be declared. |
+| `joinFields` | Relate the file to the records already available. `srcField` is a column of the file and `dstField` a field of the main source record or of another loaded data source; `dstField` may be qualified with the name or alias of that data source (`employer.salary_scale_id`). At least one join field is required. |
+| `required` | When `true`, a source record without a matching CSV record fails according to `missingRequiredObjectBehavior`. |
+| `onMultipleSrcObjectsFound` | What to do when several CSV records match: `ABORT_PROCESS` (default) stops the process; any other value uses the first record. |
+| `delimiter`, `hasHeader`, `charset`, `quote`, `escape` | Parsing options, as in the [CSV source](#csv-source). Defaults: `,`, `true`, `UTF-8`, `"` and `\`. |
+| `condition` | Optional condition that decides whether the data source is loaded for a record. |
+
+#### Example
+
+The file `salary_parameter.csv` holds the base salary of each scale:
+
+```text
+id,scale,base
+1,SCLAE_I,150
+2,SCLAE_II,200
+3,SCLAE_III,275
+```
+
+The source below reads the employers from the database and takes the scale and base of each one
+from the file, joining the `id` column of the file with the `salary_scale_id` field of the employer:
+
+```json
+"source": {
+  "tableDataSource": {
+    "tableName": "employer"
+  },
+  "extraCsvDataSource": [
+    {
+      "name": "salary_parameter",
+      "resource": {
+        "connector": "csv-in",
+        "name": "salary_parameter.csv"
+      },
+      "fields": [
+        {
+          "name": "id",
+          "dataType": "integer"
+        },
+        {
+          "name": "scale",
+          "dataType": "string"
+        },
+        {
+          "name": "base",
+          "dataType": "double"
+        }
+      ],
+      "joinFields": [
+        {
+          "srcField": "id",
+          "dstField": "salary_scale_id"
+        }
+      ],
+      "required": true
+    }
+  ]
+}
+```
+
+The connector `csv-in` is a FILE connector whose `uri` is the folder of the file (see
+[Connectors](connectors.md)). The fields `scale` and `base` are then available as
+`salary_parameter.scale` and `salary_parameter.base`, or as `@base` in a transformer.
+
+The `extraCsvDataSource` entries are loaded after the `extraJsonRecordDataSource` entries and before
+the other extra data sources, so their join fields may use the main record and the JSON records.
 
 ## Parameters in SQL (`@param`)
 
