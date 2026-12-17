@@ -164,103 +164,26 @@ In this ETL we have "system_table" as the main source table. Our destination tab
 **To run this demo** set `startupFile="the-power-of-parameters/conf.json"` and run `sh/run.sh`.
 
 #### Exploring ObjectDataSource Field Transformers
-As explained [here](../guide/sources.md#extraobjectdatasource), an ObjectDataSource adds an object as an extra data source. This demo uses a simple ObjectDataSource without a custom object fields generator: the value of each field is fixed and computed with a [field transformer](../guide/transformers.md). Every transformer is written in its compact form, `TRANSFORMER_NAME(parameters)`. The demo uses these out-of-the-box transformers:
- - [ARITHMETIC_TRANSFORMER](../guide/transformers.md#arithmetic_transformer), which evaluates arithmetic expressions;
- - [STRING_TRANSFORMER](../guide/transformers.md#string_transformer), which transforms values with string methods;
- - [DATE_TRANSFORMER](../guide/transformers.md#date_transformer), which parses, formats and shifts dates;
- - [FAST_SQL_TRANSFORMER](../guide/transformers.md#fast_sql_transformer), which takes the value from a SQL query;
- - [PARENT_ON_DEMAND_TRANSFORMER](../guide/transformers.md#parent_on_demand_transformer), which finds a parent record in the destination, creating it when it does not exist, and returns its key;
- - [SIMPLE_VALUE_TRANSFORMER](../guide/transformers.md#simple_value_transformer), which assigns a value directly; it is used by default when no transformer is given.
+A field transformer computes the value of a field during the transformation. As detailed [here](../guide/transformers.md), the transformers are written in the compact form `TRANSFORMER_NAME(parameters)`, and several of them are available out of the box. Transformers can appear in two places of an ETL item configuration: in the fields of an [extraObjectDataSource](../guide/sources.md#extraobjectdatasource), where each field value is computed by a transformer, and in the `mapping` of a destination, where the value of a destination field is computed by a transformer.
 
-The demo generates a *Monthly Payslip* from the source tables `employer`, `employer_work_info` and `salary_parameter`. Each payslip is linked to a *salary scale*, a band of 2500 that contains the salary earned that month. The destination tables are:
-- `salary_scale` (`id`, `min_value`, `max_value`), filled on demand;
-- `monthly_payslip` (`pos`, `full_month`, `salary_month_start`, `salary_month_end`, `full_name`, `scale`, `base`, `worked_days`, `salary`, `salary_scale_id`, `uuid`).
+In this demo, we will illustrate both places: an "extraObjectDataSource" whose field values are computed with transformers, and a destination mapping that uses a transformer.
 
-The image below shows the involved tables and the result we want to accomplish.
+Imagine we want to generate a *Monthly Payslip* from the data in the source tables "employer", "employer_work_info" and "salary_parameter". Each payslip must also be linked to a *salary scale*, a band of 2500 that contains the salary earned that month. The destination database has two tables: "monthly_payslip", which stores the payslips, and "salary_scale" (id, min_value, max_value), which stores the scales and is filled on demand. The image below shows the involved tables and the result we want to accomplish.
 
-![img](img/payslip.png)
+ ![img](img/payslip.png)
 
-We will be using [this configuration file](out-of-the-box-transformers/conf.json). The items below describe its "source" and "destinations".
+Now, let's define the transformation rules. Our main source table is "employer", and the destination table is "monthly_payslip". The image below highlights the relevant aspects of the transformers: (1) to (6) are fields of the "extraObjectDataSource" named "payslip_generator", from which "monthly_payslip" takes its values, and (7) is a mapping of the destination. The [configuration file](out-of-the-box-transformers/conf.json) uses the same transformers to produce the other values the payslip needs, such as the last day of the salary month (`salary_month_end`) and the bounds of the salary scale (`scale_min_value` and `scale_max_value`).
 
-![transformation-with-transformers](img/out-of-box-transformers.png)
+ ![transformation-with-transformers](img/out-of-box-transformers.png)
 
-The source adds an "extraObjectDataSource" named "payslip_generator", and the destination `monthly_payslip` takes its values from it (`preferredDataSource`). Each field of the object has a transformer:
-
-```json
-{
-  "name": "payslip_generator",
-  "objectFields": [
-    {
-      "name": "pos",
-      "transformer": "ARITHMETIC_TRANSFORMER(input:@year*@month + @id,on_error:ABORT_PROCESS)",
-      "dataType": "int"
-    },
-    {
-      "name": "full_month",
-      "value": "@year@month"
-    },
-    {
-      "name": "salary_month_start",
-      "value": "@year-@month-01",
-      "transformer": "DATE_TRANSFORMER(operation:START_OF_MONTH,input_format:yyyy-MM-dd)",
-      "dataType": "date"
-    },
-    {
-      "name": "salary_month_end",
-      "value": "@year-@month-01",
-      "transformer": "DATE_TRANSFORMER(operation:END_OF_MONTH,input_format:yyyy-MM-dd)",
-      "dataType": "date"
-    },
-    {
-      "name": "full_name",
-      "transformer": "STRING_TRANSFORMER(input:(full_name).toUpperCase())"
-    },
-    {
-      "name": "salary",
-      "transformer": "ARITHMETIC_TRANSFORMER(@worked_days*@base)"
-    },
-    {
-      "name": "scale_min_value",
-      "transformer": "ARITHMETIC_TRANSFORMER(input:floor(@worked_days*@base/2500)*2500,on_error:USE_DEFAULT,default_value:0)"
-    },
-    {
-      "name": "scale_max_value",
-      "transformer": "ARITHMETIC_TRANSFORMER(floor(@worked_days*@base/2500)*2500+2500)"
-    },
-    {
-      "name": "uuid",
-      "transformer": "FAST_SQL_TRANSFORMER(select uuid())"
-    }
-  ]
-}
-```
-
-- **pos**: **ARITHMETIC_TRANSFORMER** with named parameters. The expression `@year*@month + @id` is given in `input`, and `on_error:ABORT_PROCESS` stops the process if it cannot be evaluated. `@year` and `@month` come from the configuration params and `@id` from the main source record. `dataType` converts the result to an integer. As "pos" is the primary key of the destination, the computed value is kept as the key of the record.
-- **full_month**: **SIMPLE_VALUE_TRANSFORMER**. The transformer is omitted because it is detected automatically. It assigns constant values or values from parameters, here `@year@month` (for example `202408`).
-- **salary_month_start** and **salary_month_end**: **DATE_TRANSFORMER**. The value `@year-@month-01` is parsed with `input_format:yyyy-MM-dd`, and the operations `START_OF_MONTH` and `END_OF_MONTH` return the first and the last day of the salary month (for example `2024-08-01` and `2024-08-31`).
-- **full_name**: **STRING_TRANSFORMER** changes the name to upper case: `STRING_TRANSFORMER(input:(full_name).toUpperCase())`. The value to transform goes within "()", and the expression must call a method that returns a value; otherwise, an exception occurs.
-- **salary**: **ARITHMETIC_TRANSFORMER** with a single parameter, which is the expression (`@worked_days*@base`).
-- **scale_min_value** and **scale_max_value**: the bounds of the salary scale, computed with **ARITHMETIC_TRANSFORMER**. The lower bound uses named parameters with `on_error:USE_DEFAULT,default_value:0`, so it falls back to 0 when the expression cannot be evaluated. The upper bound uses the single-parameter form. These fields are not written to `monthly_payslip`; they are used to find the salary scale.
-- **uuid**: **FAST_SQL_TRANSFORMER** runs `select uuid()` and keeps the first column of the first row. As no connector is given, the query runs on the connector of the record being read.
-
-The destination `monthly_payslip` adds one mapping for `salary_scale_id`:
-
-```json
-{
-  "name": "monthly_payslip",
-  "preferredDataSource": [
-    "payslip_generator"
-  ],
-  "mapping": [
-    {
-      "dstField": "salary_scale_id",
-      "transformer": "PARENT_ON_DEMAND_TRANSFORMER(salary_scale,source_connector:dst-db,on_demand_check_condition:min_value = payslip_generator.scale_min_value and max_value = payslip_generator.scale_max_value,min_value:payslip_generator.scale_min_value,max_value:payslip_generator.scale_max_value)"
-    }
-  ]
-}
-```
-
-**PARENT_ON_DEMAND_TRANSFORMER** looks in `salary_scale` for the scale whose bounds match `scale_min_value` and `scale_max_value` (`on_demand_check_condition`). When no scale matches, it creates one with `min_value` and `max_value` taken from the object, and returns its `id`. `source_connector:dst-db` makes the lookup use the destination database, where `salary_scale` lives. This transformer is placed in the destination mapping because it creates a record in the destination.
+Let's explain each transformer present on the configuration:
+- (1) pos: here we use the **ARITHMETIC_TRANSFORMER**, which evaluates arithmetic expressions, with named parameters. The expression `@year*@month + @id` is given in `input`, and `on_error:ABORT_PROCESS` stops the process if the expression cannot be evaluated. The parameters @year and @month are picked from the configuration params and @id from the main source table. As "pos" is the primary key of the destination, the computed value is kept as the key of the record. Other values for `on_error` are MARK_RECORD_AS_FAILED, LOG, SET_TO_NULL and USE_DEFAULT (with `default_value`), as used by `scale_min_value` in the configuration file;
+- (2) full_month: here we use the **SIMPLE_VALUE_TRANSFORMER**, which assigns constant values or values from parameters. Note that the transformer is omitted, since it is used by default; the value `@year@month` gives, for example, `202408`;
+- (3) salary_month_start: here we use the **DATE_TRANSFORMER**, which parses, formats and shifts dates. The input `@year-@month-01` is parsed with `input_format:yyyy-MM-dd`, and the operation START_OF_MONTH returns the first day of the salary month. The field `salary_month_end` uses END_OF_MONTH to get the last day;
+- (4) full_name: here we use the **STRING_TRANSFORMER**, which transforms values with string methods, to change the name to upper case. Note that the value we want to transform is put within the "()", and the expression must invoke a method that returns a value; otherwise, an exception will occur;
+- (5) salary: here we use the **ARITHMETIC_TRANSFORMER** again, now with a single parameter, which is the expression (`@worked_days*@base`);
+- (6) uuid: here we use the **FAST_SQL_TRANSFORMER**, which takes the value from a SQL query (first column of the first row). The query `select uuid()` generates a unique identifier for the payslip. As no connector is given, the query runs on the connector of the record being read;
+- (7) salary_scale_id: here the transformer is used in a destination mapping. The **PARENT_ON_DEMAND_TRANSFORMER** finds a parent record in the destination and returns its key, creating the record when it does not exist. It looks in "salary_scale" for the scale whose bounds match `payslip_generator.scale_min_value` and `payslip_generator.scale_max_value` (`on_demand_check_condition`), creates it with `min_value` and `max_value` when no scale matches, and returns its id. `source_connector:dst-db` makes the lookup use the destination database, where "salary_scale" lives. The transformers (1) to (6) can also be used in destination mappings, as shown in the next section.
 
 ##### Using the same transformers in destination mappings
 This demo applies the transformers to the fields of an ObjectDataSource, but the same transformers can be used directly in the `mapping` of a destination, without the ObjectDataSource. The destination below fills the same fields of `monthly_payslip`, taking the values straight from the source records and the configuration params:

@@ -99,8 +99,7 @@
               },
               {
                 "name": "salary_month_start",
-                "value": "@year-@month-01",
-                "transformer": "DATE_TRANSFORMER(operation:START_OF_MONTH,input_format:yyyy-MM-dd)",
+                "transformer": "DATE_TRANSFORMER(input:@year-@month-01,operation:START_OF_MONTH,input_format:yyyy-MM-dd)",
                 "dataType": "date"
               },
               {
