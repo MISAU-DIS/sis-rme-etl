@@ -27,6 +27,7 @@ import org.openmrs.module.epts.etl.model.SearchClauses;
 import org.openmrs.module.epts.etl.model.pojo.generic.DatabaseObjectLoaderHelper;
 import org.openmrs.module.epts.etl.utilities.db.DBUtilities;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
+import org.openmrs.module.epts.etl.utilities.db.conn.OpenConnection;
 
 public class EtlDatabaseObjectSearchParams extends AbstractEtlSearchParams<EtlDatabaseObject> {
 
@@ -76,14 +77,26 @@ public class EtlDatabaseObjectSearchParams extends AbstractEtlSearchParams<EtlDa
 				org.openmrs.module.epts.etl.connector.jdbc.JdbcConnectorRuntimeAdapters.writer(dstConn));
 
 		if (super.getFinalCheckStatus().onGoing()) {
+			OpenConnection openedDstConn = null;
 
-			if (DBUtilities.isSameDatabaseServer(srcConn, dstConn) && super.getConfig().hasDstWithJoinFieldsToSrc()) {
-				this.setExtraCondition(this.generateDestinationExclusionClause(srcConn, dstConn));
-			} else {
-				throw new RuntimeException(
-						"The application cannot performe the final check as there is not join fields between the src and dst");
+			try {
+				if (dstConn == null) {
+					openedDstConn = super.getRelatedEtlConf().openDstConn(super.getConfig());
+					dstConn = openedDstConn;
+				}
+
+				if (DBUtilities.isSameDatabaseServer(srcConn, dstConn) && super.getConfig().hasDstWithJoinFieldsToSrc()) {
+					this.setExtraCondition(this.generateDestinationExclusionClause(srcConn, dstConn));
+				} else {
+					throw new RuntimeException(
+							"The application cannot performe the final check as there is not join fields between the src and dst");
+				}
+			} finally {
+				if (openedDstConn != null) {
+					openedDstConn.markAsSuccessifullyTerminated();
+					openedDstConn.finalizeConnection(super.getConfig());
+				}
 			}
-
 		}
 
 		if (utilities.stringHasValue(this.getExtraCondition())) {

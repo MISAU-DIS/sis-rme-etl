@@ -15,7 +15,6 @@ import org.openmrs.module.epts.etl.etl.model.EtlDatabaseObjectSearchParams;
 import org.openmrs.module.epts.etl.exceptions.EtlExceptionImpl;
 import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
-import org.openmrs.module.epts.etl.model.Field;
 import org.openmrs.module.epts.etl.model.SearchClauses;
 import org.openmrs.module.epts.etl.model.SimpleValue;
 import org.openmrs.module.epts.etl.model.base.BaseDAO;
@@ -1027,6 +1026,31 @@ public class DatabaseObjectDAO extends BaseDAO {
 		return result;
 	}
 
+	private static void patch(EtlDatabaseObject record, JdbcTableDestinationConfiguration dstConf, Connection conn)
+			throws DBException {
+		List<Object> params = new java.util.ArrayList<>();
+		String setClause = "";
+
+		if (!utilities.listHasElement(dstConf.getPatchFields())) {
+			return;
+		}
+
+		for (String patchField : dstConf.getPatchFields()) {
+			setClause = utilities.concatStringsWithSeparator(setClause, patchField + " = ?", ", ");
+
+			params.add(record.getFieldValue(patchField));
+		}
+
+		for (Object keyValue : record.getObjectId().parseValuesToArray()) {
+			params.add(keyValue);
+		}
+
+		String sql = "UPDATE " + dstConf.getFullTableName() + " SET " + setClause + " WHERE "
+				+ record.getObjectId().parseToParametrizedStringConditionWithoutAlias();
+
+		executeQueryWithRetryOnError(sql, params.toArray(), conn);
+	}
+
 	public static EtlOperationResultHeader<EtlDatabaseObject> update(List<EtlDatabaseObject> objects,
 			JdbcTableDestinationConfiguration dstConf, Connection conn) throws DBException {
 
@@ -1045,13 +1069,12 @@ public class DatabaseObjectDAO extends BaseDAO {
 			}
 
 			if (dstConf.hasActionWhenRecordIdIsSet() && dstConf.getIdentifiedRecordAction().isPatchUpdate()) {
+				// Only the patch fields are written; every other column keeps its value
+				DatabaseObjectDAO.patch(record, dstConf, conn);
 
-				for (Field field : dstConf.getFields()) {
+				result.addToRecordsWithNoError(record.getEtlInfo().getRelatedSrcObject());
 
-					if (!dstConf.getPatchFields().contains(field.getName())) {
-						record.setFieldValue(field.getName(), recordOnDB.getFieldValue(field.getName()));
-					}
-				}
+				continue;
 			}
 
 			record.update(dstConf, conn);

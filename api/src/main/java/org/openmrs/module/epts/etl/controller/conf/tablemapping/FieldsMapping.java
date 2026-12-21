@@ -844,7 +844,8 @@ public class FieldsMapping extends Field implements TransformableField, Conditio
 			}
 		}
 
-		if (dsF.getValue() != null && dsF.getValue().toString().startsWith("@")) {
+		// A field with a transformer keeps its value as the expression to transform
+		if (!dsF.hasTransformer() && dsF.getValue() != null && dsF.getValue().toString().startsWith("@")) {
 
 			String fn = dsF.getValue().toString().substring(1);
 

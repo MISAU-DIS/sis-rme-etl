@@ -27,9 +27,56 @@ Values inside a transformer may reference fields of the available data sources
 
 ```
 ARITHMETIC_TRANSFORMER
+ARITHMETIC_TRANSFORMER(expression)
+ARITHMETIC_TRANSFORMER(input:expression,on_error:behavior,default_value:number)
 ```
 
-Evaluates arithmetic expressions defined in the field value. The expression may contain numeric literals, arithmetic operators, and dynamic parameters referencing source fields. Before evaluation, any dynamic parameters are resolved and the resulting expression is evaluated using the exp4j expression engine.;
+Evaluates an arithmetic expression. The expression may contain numeric literals, arithmetic operators,
+functions supported by the exp4j expression engine (such as `floor`, `ceil`, `abs` or `sqrt`) and dynamic
+parameters (`@param`) resolved from the configuration parameters or from the fields of the source records.
+The parameters are resolved first and the resulting expression is then evaluated. The result is a number
+(`double`); set the `dataType` of the field (for example `int`) to convert it.
+
+The expression can be given in three ways:
+- Without parameters, the field value (`value` of an object field, `srcValue` of a mapping) is the expression.
+- With a single parameter, that parameter is the expression.
+- With named parameters, the expression is given in `input` and other parameters control how errors are handled.
+
+Supported parameters:
+- *input:expression* – The expression to evaluate. When omitted, the field value is used.
+- *on_error:behavior* – What to do when the expression cannot be evaluated (for example, a missing
+  parameter or an invalid expression):
+  - *ABORT_PROCESS* (default) – Stops the process.
+  - *MARK_RECORD_AS_FAILED* – Marks the record as failed and continues with the next records.
+  - *LOG* – Logs the error and skips the record.
+  - *SET_TO_NULL* – Sets the field to `null`.
+  - *USE_DEFAULT* – Sets the field to `default_value`.
+- *default_value:number* – The value used with `on_error:USE_DEFAULT`. Required in that case.
+
+Examples:
+
+```json
+{
+  "name": "salary",
+  "transformer": "ARITHMETIC_TRANSFORMER(@worked_days*@base)"
+}
+```
+
+```json
+{
+  "name": "scale_min_value",
+  "transformer": "ARITHMETIC_TRANSFORMER(input:floor(@worked_days*@base/2500)*2500,on_error:USE_DEFAULT,default_value:0)"
+}
+```
+
+```json
+{
+  "name": "pos",
+  "value": "@year*@month + @id",
+  "transformer": "ARITHMETIC_TRANSFORMER",
+  "dataType": "int"
+}
+```
 
 ## STRING_TRANSFORMER
 
@@ -568,7 +615,7 @@ Supported parameters:
 - *amount:number* – Numeric value used by date arithmetic operations.
 - *unit:unitName* – Unit used by arithmetic operations. Supported values may include *DAYS*, *MONTHS*, *YEARS*, *HOURS*, *MINUTES*, and *SECONDS*.
 - *on_invalid:behavior* – Optional behavior when the date cannot be parsed or transformed.
-  -
+
 Supported operations:
 - *PARSE* – Converts a string into a date/datetime.
 - *FORMAT* – Formats a date/datetime into a string.
@@ -577,9 +624,23 @@ Supported operations:
 - *NOW* – Returns the current date/datetime.
 - *START_OF_DAY* – Returns the date at the beginning of the day.
 - *END_OF_DAY* – Returns the date at the end of the day.
+- *START_OF_MONTH* – Returns the first day of the month, at the beginning of the day.
+- *END_OF_MONTH* – Returns the last day of the month, at the end of the day.
 
 Examples:
 - DATE_TRANSFORMER(input:encounter_datetime,operation:FORMAT,output_format:yyyy-MM-dd)
 - DATE_TRANSFORMER(input:birthdate,operation:ADD,amount:1,unit:YEARS)
 - DATE_TRANSFORMER(input:@migration_date,operation:PARSE,input_format:yyyy-MM-dd)
 - DATE_TRANSFORMER(input:COALESCE_TRANSFORMER(obs_datetime,encounter_datetime),operation:FORMAT,output_format:yyyy-MM-dd HH:mm:ss)
+
+When `input` is omitted, the field value is transformed. The example below returns the last day of the
+month given by the `@year` and `@month` parameters:
+
+```json
+{
+  "name": "salary_month_end",
+  "value": "@year-@month-01",
+  "transformer": "DATE_TRANSFORMER(operation:END_OF_MONTH,input_format:yyyy-MM-dd)",
+  "dataType": "date"
+}
+```

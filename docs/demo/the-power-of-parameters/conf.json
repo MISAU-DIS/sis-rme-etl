@@ -1,12 +1,12 @@
 {
   "originAppLocationCode": "testing_etl_with_parameters",
-  "etlRootDirectory": "${demoDir}/the-power-of-parameters",
-  "syncStageSchema": "etl_demo_stage_area",
+  "etlRootDirectory": "${etlRootDir}",
+  "syncStageSchema": "${stageDb}",
   "connectors": [
     {
       "id": "src-db",
       "type": "JDBC",
-      "uri": "jdbc:mysql://${dbHost}:${dbPort}/etl_demo_params_power_src_db?${dbUrlOptions}",
+      "uri": "jdbc:mysql://${dbHost}:${dbPort}/${srcDb}?${dbUrlOptions}",
       "userName": "${dbUserName}",
       "password": "${dbUserPassword}",
       "properties": {
@@ -16,7 +16,7 @@
     {
       "id": "dst-db",
       "type": "JDBC",
-      "uri": "jdbc:mysql://${dbHost}:${dbPort}/etl_demo_params_power_dst_db?${dbUrlOptions}",
+      "uri": "jdbc:mysql://${dbHost}:${dbPort}/etl_demo_parameters_dst?${dbUrlOptions}",
       "userName": "${dbUserName}",
       "password": "${dbUserPassword}",
       "properties": {
@@ -26,16 +26,49 @@
   ],
   "defaultSourceConnector": "src-db",
   "defaultDestinationConnector": "dst-db",
+  "startupScripts": [
+    {
+      "name": "etl_demo_source_data",
+      "connector": "src-db",
+      "database": "${srcDb}",
+      "scripts": [
+        "src/etl_demo_db.sql"
+      ],
+      "runPolicy": "ON_CHANGE"
+    },
+    {
+      "name": "destination_schema",
+      "connector": "dst-db",
+      "database": "etl_demo_parameters_dst",
+      "scripts": [
+        "dst/parameters.sql"
+      ],
+      "runPolicy": "ON_CHANGE"
+    }
+  ],
   "operations": [
     {
-      "operationType": "ETL",
-      "processingBatch": "${processingBatch}"
+      "operationType": "DB_PREPARATION",
+      "processingBatch": 1,
+      "processingMode": "SERIAL",
+      "parallelProcessingStrategy": "SINGLE_THREAD",
+      "totalCountStrategy": "COUNT_ONCE",
+      "skipFinalDataVerification": true,
+      "finishOnNoRemainRecordsToProcess": true,
+      "child": {
+        "operationType": "ETL",
+        "processingBatch": "${processingBatch}",
+        "parallelProcessingStrategy": "${parallelProcessingStrategy}",
+        "finishOnNoRemainRecordsToProcess": true
+      }
     }
   ],
   "etlItemConfiguration": [
     {
-      "srcConf": {
-        "tableName": "system_table",
+      "source": {
+        "tableDataSource": {
+          "tableName": "system_table"
+        },
         "extraQueryDataSource": [
           {
             "name": "records_on_src",
@@ -43,13 +76,15 @@
           },
           {
             "name": "records_on_dst",
-            "query": "select count(*) as qty_records_on_dst from @table_name src inner join etl_demo_params_power_dst_db.@table_name dst on dst.@unique_key_field = src.@unique_key_field"
+            "query": "select count(*) as qty_records_on_dst, @table_name as dst_table_name from @table_name src inner join etl_demo_parameters_dst.@table_name dst on dst.@unique_key_field = src.@unique_key_field"
           }
         ]
       },
-      "dstConf": {
-        "tableName": "table_info"
-      }
+      "destinations": [
+        {
+          "name": "table_info"
+        }
+      ]
     }
   ]
 }

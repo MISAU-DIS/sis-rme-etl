@@ -1,12 +1,12 @@
 {
   "originAppLocationCode": "testing_etl_with_query_data_source",
-  "etlRootDirectory": "${demoDir}/etl-with-query-data-source",
-  "syncStageSchema": "etl_demo_stage_area",
+  "etlRootDirectory": "${etlRootDir}",
+  "syncStageSchema": "${stageDb}",
   "connectors": [
     {
       "id": "src-db",
       "type": "JDBC",
-      "uri": "jdbc:mysql://${dbHost}:${dbPort}/etl_demo_with_query_src_db?${dbUrlOptions}",
+      "uri": "jdbc:mysql://${dbHost}:${dbPort}/${srcDb}?${dbUrlOptions}",
       "userName": "${dbUserName}",
       "password": "${dbUserPassword}",
       "properties": {
@@ -16,7 +16,7 @@
     {
       "id": "dst-db",
       "type": "JDBC",
-      "uri": "jdbc:mysql://${dbHost}:${dbPort}/etl_demo_with_query_dst_db?${dbUrlOptions}",
+      "uri": "jdbc:mysql://${dbHost}:${dbPort}/etl_demo_query_data_source_dst?${dbUrlOptions}",
       "userName": "${dbUserName}",
       "password": "${dbUserPassword}",
       "properties": {
@@ -26,16 +26,49 @@
   ],
   "defaultSourceConnector": "src-db",
   "defaultDestinationConnector": "dst-db",
+  "startupScripts": [
+    {
+      "name": "etl_demo_source_data",
+      "connector": "src-db",
+      "database": "${srcDb}",
+      "scripts": [
+        "src/etl_demo_db.sql"
+      ],
+      "runPolicy": "ON_CHANGE"
+    },
+    {
+      "name": "destination_schema",
+      "connector": "dst-db",
+      "database": "etl_demo_query_data_source_dst",
+      "scripts": [
+        "dst/person_data.sql"
+      ],
+      "runPolicy": "ON_CHANGE"
+    }
+  ],
   "operations": [
     {
-      "operationType": "ETL",
-      "processingBatch": "${processingBatch}"
+      "operationType": "DB_PREPARATION",
+      "processingBatch": 1,
+      "processingMode": "SERIAL",
+      "parallelProcessingStrategy": "SINGLE_THREAD",
+      "totalCountStrategy": "COUNT_ONCE",
+      "skipFinalDataVerification": true,
+      "finishOnNoRemainRecordsToProcess": true,
+      "child": {
+        "operationType": "ETL",
+        "processingBatch": "${processingBatch}",
+        "parallelProcessingStrategy": "${parallelProcessingStrategy}",
+        "finishOnNoRemainRecordsToProcess": true
+      }
     }
   ],
   "etlItemConfiguration": [
     {
-      "srcConf": {
-        "tableName": "person",
+      "source": {
+        "tableDataSource": {
+          "tableName": "person"
+        },
         "extraQueryDataSource": [
           {
             "name": "address_data",
@@ -43,9 +76,9 @@
           }
         ]
       },
-      "dstConf": [
+      "destinations": [
         {
-          "tableName": "person_data",
+          "name": "person_data",
           "mapping": [
             {
               "srcField": "person.uuid",

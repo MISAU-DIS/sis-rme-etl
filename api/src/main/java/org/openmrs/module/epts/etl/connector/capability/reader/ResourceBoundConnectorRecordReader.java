@@ -54,7 +54,10 @@ public final class ResourceBoundConnectorRecordReader<T extends EtlDatabaseObjec
 	public void finalizeCapability(BaseConfiguration openedFrom) {
 
 		if (this.nativeState instanceof OpenConnection) {
-			((OpenConnection) this.nativeState).finalizeConnection(openedFrom);
+			OpenConnection connection = (OpenConnection) this.nativeState;
+
+			// The reader owns the connection it was created with
+			connection.finalizeConnection(connection.getOpenedFrom());
 		}
 	}
 

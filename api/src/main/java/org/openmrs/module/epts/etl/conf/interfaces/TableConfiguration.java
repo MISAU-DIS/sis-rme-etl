@@ -664,9 +664,7 @@ public interface TableConfiguration extends EtlDataSource {
 
 					if (!defaultGeneratedObjectKeyTabConf.isFullLoaded()) {
 
-						defaultGeneratedObjectKeyTabConf.setTableName(this.getRelatedEtlConf().getSyncStageSchema()
-								+ "." + defaultGeneratedObjectKeyTabConf.getTableName());
-
+						// The schema is already set on the stage table configuration
 						defaultGeneratedObjectKeyTabConf.setTableAlias(defaultGeneratedObjectKeyTabConf.getTableName());
 						defaultGeneratedObjectKeyTabConf.fullLoad();
 					}
@@ -2416,8 +2414,9 @@ public interface TableConfiguration extends EtlDataSource {
 
 		// Assuming that this data source is parent
 		List<ParentTable> pInfo = relatedTabConf.findAllRefToParent(this.getTableName());
+		boolean thisIsParent = utilities.listHasElement(pInfo);
 
-		if (!utilities.listHasElement(pInfo)) {
+		if (!thisIsParent) {
 			// Assuming that this data source is child
 			pInfo = this.findAllRefToParent(relatedTabConf.getTableName());
 		}
@@ -2438,11 +2437,12 @@ public interface TableConfiguration extends EtlDataSource {
 		}
 
 		for (RefMapping map : ref.getRefMapping()) {
-			String srcField = dsSide.otherIsDataSource() ? map.getParentField().getName()
-					: map.getChildField().getName();
+			String fieldOfThis = thisIsParent ? map.getParentField().getName() : map.getChildField().getName();
+			String fieldOfRelated = thisIsParent ? map.getChildField().getName() : map.getParentField().getName();
 
-			String dstField = dsSide.otherIsDataSource() ? map.getChildField().getName()
-					: map.getParentField().getName();
+			// When the related table is the data source, the srcField belongs to it
+			String srcField = dsSide.otherIsDataSource() ? fieldOfRelated : fieldOfThis;
+			String dstField = dsSide.otherIsDataSource() ? fieldOfThis : fieldOfRelated;
 
 			joinFields.add(generateJoinMapping(srcField, dstField, target, dsName, conn));
 		}

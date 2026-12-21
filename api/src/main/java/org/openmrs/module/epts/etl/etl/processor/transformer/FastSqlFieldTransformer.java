@@ -185,6 +185,9 @@ public class FastSqlFieldTransformer extends AbstractEtlFieldTransformer {
 		if (this.hasOverrideConnection()) {
 			conn = super.getOverrideConnection();
 			queryReader = JdbcConnectorRuntimeAdapters.reader(conn);
+		} else if (TransformerConnectors.writerConnection(this.resolveQueryResource(reader), writer) != null) {
+			conn = TransformerConnectors.writerConnection(this.resolveQueryResource(reader), writer);
+			queryReader = JdbcConnectorRuntimeAdapters.reader(conn);
 		} else {
 			queryReader = TransformerConnectors.jdbcReader(this.resolveQueryResource(reader), reader,
 					super.getRelatedEtlTransformTarget().getRelatedEtlConf(), super.getRelatedEtlTransformTarget(),

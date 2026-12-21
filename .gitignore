@@ -50,6 +50,8 @@ release.properties
 docs/demo/**/process_status/
 docs/demo/**/logs/
 docs/demo/**/data/
+docs/demo/**/output/
 env.properties*
 env.*
+!env.template.properties
 /logs

@@ -1,0 +1,173 @@
+{
+  "originAppLocationCode": "testing_templates_csv",
+  "etlRootDirectory": "${etlRootDir}",
+  "syncStageSchema": "${stageDb}",
+  "connectors": [
+    {
+      "id": "src-db",
+      "type": "JDBC",
+      "uri": "jdbc:mysql://${dbHost}:${dbPort}/${srcDb}?${dbUrlOptions}",
+      "userName": "${dbUserName}",
+      "password": "${dbUserPassword}",
+      "properties": {
+        "driverClassName": "${driverClassName}"
+      }
+    },
+    {
+      "id": "csv-in",
+      "type": "FILE",
+      "uri": "${etlRootDir}/etl-conf-with-templates/data_"
+    },
+    {
+      "id": "csv-out",
+      "type": "FILE",
+      "uri": "${etlRootDir}/output"
+    }
+  ],
+  "defaultSourceConnector": "src-db",
+  "defaultDestinationConnector": "csv-out",
+  "startupScripts": [
+    {
+      "name": "etl_demo_source_data",
+      "connector": "src-db",
+      "database": "${srcDb}",
+      "scripts": [
+        "src/etl_demo_db.sql"
+      ],
+      "runPolicy": "ON_CHANGE"
+    }
+  ],
+  "operations": [
+    {
+      "operationType": "DB_PREPARATION",
+      "processingBatch": 1,
+      "processingMode": "SERIAL",
+      "parallelProcessingStrategy": "SINGLE_THREAD",
+      "totalCountStrategy": "COUNT_ONCE",
+      "skipFinalDataVerification": true,
+      "finishOnNoRemainRecordsToProcess": true,
+      "child": {
+        "operationType": "ETL",
+        "processingBatch": "${processingBatch}",
+        "parallelProcessingStrategy": "${parallelProcessingStrategy}",
+        "finishOnNoRemainRecordsToProcess": true
+      }
+    }
+  ],
+  "etlItemConfiguration": [
+    {
+      "source": {
+        "template": {
+          "name": "payslip_source",
+          "parameters": {
+            "year": "2024",
+            "month": "07"
+          },
+          "override": [
+            {
+              "path": "extraTableDataSource",
+              "type": "DELETE_ON_LIST",
+              "match": {
+                "tableName": "salary_parameter"
+              }
+            },
+            {
+              "path": "extraCsvDataSource",
+              "type": "ADD_TO_LIST",
+              "value": {
+                "name": "salary_parameter",
+                "resource": {
+                  "connector": "csv-in",
+                  "name": "salary_parameter.csv"
+                },
+                "fields": [
+                  {
+                    "name": "id",
+                    "dataType": "integer"
+                  },
+                  {
+                    "name": "scale",
+                    "dataType": "string"
+                  },
+                  {
+                    "name": "base",
+                    "dataType": "double"
+                  }
+                ],
+                "joinFields": [
+                  {
+                    "srcField": "id",
+                    "dstField": "salary_scale_id"
+                  }
+                ],
+                "required": true
+              }
+            }
+          ]
+        }
+      },
+      "destinations": [
+        {
+          "template": {
+            "name": "payslip_destination",
+            "parameters": {
+              "table": "monthly_payslip_2024_07.csv",
+              "connector": "csv-out",
+              "data_source": "payslip_generator"
+            },
+            "override": [
+              {
+                "path": "mapping",
+                "type": "UPDATE_ON_LIST",
+                "match": {
+                  "dstField": "salary_scale_id"
+                },
+                "value": {
+                  "dstField": "salary_scale",
+                  "srcValue": "SCALE @scale_min_value to @scale_max_value"
+                }
+              }
+            ]
+          },
+          "fields": [
+            {
+              "name": "pos"
+            },
+            {
+              "name": "full_month"
+            },
+            {
+              "name": "salary_month_start",
+              "dataType": "date"
+            },
+            {
+              "name": "salary_month_end",
+              "dataType": "date"
+            },
+            {
+              "name": "full_name"
+            },
+            {
+              "name": "scale"
+            },
+            {
+              "name": "base"
+            },
+            {
+              "name": "worked_days"
+            },
+            {
+              "name": "salary"
+            },
+            {
+              "name": "salary_scale"
+            },
+            {
+              "name": "uuid"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

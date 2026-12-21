@@ -71,6 +71,30 @@ final class TransformerConnectors {
 	 * @param description the description of the requester, used in error messages
 	 * @return the resource
 	 */
+	/**
+	 * Returns the connection of the destination writer when it points to the same
+	 * endpoint as the given resource, so that the query sees the records already
+	 * written by the current batch and not yet committed.
+	 *
+	 * @param resource the resource on which the query runs
+	 * @param writer the writer of the record being transformed
+	 * @return the writer connection or null when it cannot be reused
+	 */
+	static Connection writerConnection(ConnectorResource resource,
+			org.openmrs.module.epts.etl.connector.capability.ConnectorRecordWriter<?> writer) {
+
+		if (writer == null || writer.getResource() == null
+				|| !ConnectorRecordReadersAggregator.sameEndpoint(writer.getResource(), resource)) {
+			return null;
+		}
+
+		try {
+			return writer.unwrap(Connection.class);
+		} catch (IllegalArgumentException | ClassCastException | UnsupportedOperationException e) {
+			return null;
+		}
+	}
+
 	static ConnectorResource jdbcResource(EtlConfiguration etlConfiguration, String connectorId, String resourceName,
 			String description) {
 		ConnectorEndpoint endpoint;

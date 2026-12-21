@@ -1,7 +1,7 @@
 {
-	"originAppLocationCode": "testing_site",
-	"etlRootDirectory": "${demoDir}/misc",
-	"syncStageSchema": "${miscSrcDb}_stage_area",
+	"originAppLocationCode": "testing_db_extract",
+	"etlRootDirectory": "${etlRootDir}",
+	"syncStageSchema": "${stageDb}",
 	"connectors": [
 		{
 			"id": "src-db",
@@ -68,10 +68,12 @@
 	],
 	"etlItemConfiguration": [
 		{
-			"srcConf": {
-				"tableName": "person",
-				"tableAlias": "person_src_ds",
-				"extraConditionForExtract": "person_id not in (273)",
+			"source": {
+				"tableDataSource": {
+					"tableName": "person",
+					"tableAlias": "person_src_ds",
+					"extraConditionForExtract": "person_id not in (273)"
+				},
 				"extraTableDataSource": [
 					{
 						"tableName": "person_name",
@@ -96,9 +98,9 @@
 					}
 				]
 			},
-			"dstConf": [
+			"destinations": [
 				{
-					"tableName": "person_data",
+					"name": "person_data",
 					"mapping": [
 						{
 							"dstField": "full_name",
@@ -134,4 +136,4 @@
 			]
 		}
 	]
-}
+}

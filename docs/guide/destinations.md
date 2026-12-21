@@ -114,6 +114,28 @@ format-specific options are needed:
 }
 ```
 
+### CSV files
+
+A FILE destination whose `name` ends with `.csv`, whose `connectorProperties.format` is `csv` or that
+declares a `csvDataDestination` receives one CSV row per record. The columns are the destination
+`fields`, in their order. The rows are appended to the file, and a header with the field names is
+written first when the file does not exist yet or is empty (and `hasHeader` is not `false`).
+
+Values are written as they are, with these rules:
+
+- `null` becomes an empty value;
+- dates are written as `yyyy-MM-dd HH:mm:ss`, or as `yyyy-MM-dd` when the field is declared with
+  `"dataType": "date"`;
+- a value holding the delimiter, the quote, the escape character or a line break is written between
+  quotes, with the quote doubled and the escape character escaped.
+
+The `delimiter`, `hasHeader`, `charset`, `quote` and `escape` of the `csvDataDestination` are used
+when declared; otherwise the defaults are `,`, `true`, `UTF-8`, `"` and `\`.
+
+Like a table, a file destination takes its values from the mappings, the `preferredDataSource` and
+the extra data sources of the source. A file has no primary key, so the destination does not need
+one: each record is written with the values of its fields.
+
 ### SQL dump
 
 A FILE destination whose `name` ends with `.sql`, or whose `connectorProperties.format` is `sql`,

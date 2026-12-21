@@ -9,6 +9,8 @@ public enum DateTransformOperation {
 	NOW,
 	START_OF_DAY,
 	END_OF_DAY,
+	START_OF_MONTH,
+	END_OF_MONTH,
 	DATE_ONLY;
 	// @formatter:on
 

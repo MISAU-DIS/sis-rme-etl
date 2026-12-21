@@ -207,6 +207,12 @@ public class DateFieldTransformer extends AbstractEtlFieldTransformer {
 			case END_OF_DAY:
 				return this.getEndOfDay(readyValueToTransform);
 
+			case START_OF_MONTH:
+				return this.getStartOfMonth(readyValueToTransform);
+
+			case END_OF_MONTH:
+				return this.getEndOfMonth(readyValueToTransform);
+
 			default:
 				throw new ForbiddenOperationException("Unsupported operation: " + this.operation);
 
@@ -348,6 +354,28 @@ public class DateFieldTransformer extends AbstractEtlFieldTransformer {
 		cal.set(Calendar.SECOND, 59);
 
 		cal.set(Calendar.MILLISECOND, 999);
+
+		return cal.getTime();
+	}
+
+	private Date getStartOfMonth(Object value) throws ParseException {
+
+		Calendar cal = Calendar.getInstance();
+
+		cal.setTime(this.getStartOfDay(value));
+
+		cal.set(Calendar.DAY_OF_MONTH, 1);
+
+		return cal.getTime();
+	}
+
+	private Date getEndOfMonth(Object value) throws ParseException {
+
+		Calendar cal = Calendar.getInstance();
+
+		cal.setTime(this.getEndOfDay(value));
+
+		cal.set(Calendar.DAY_OF_MONTH, cal.getActualMaximum(Calendar.DAY_OF_MONTH));
 
 		return cal.getTime();
 	}

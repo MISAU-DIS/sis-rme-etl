@@ -840,8 +840,11 @@ public class EtlInfo extends AbstractEtlDataConfiguration {
 
 		EtlInfo inf = new EtlInfo(srcObj, dstObj, etlProcessor);
 
-		EtlDestinationConfiguration dstConf = ((DestinationDataConfiguration) dstObj.getRelatedConfiguration())
-				.getMainDestination();
+		Object relatedConf = dstObj.getRelatedConfiguration();
+
+		EtlDestinationConfiguration dstConf = relatedConf instanceof EtlDestinationConfiguration
+				? (EtlDestinationConfiguration) relatedConf
+				: ((DestinationDataConfiguration) relatedConf).getMainDestination();
 
 		for (Field f : dstObj.getFields()) {
 

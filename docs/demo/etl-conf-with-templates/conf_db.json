@@ -1,0 +1,91 @@
+{
+  "originAppLocationCode": "testing_templates_db",
+  "etlRootDirectory": "${etlRootDir}",
+  "syncStageSchema": "${stageDb}",
+  "connectors": [
+    {
+      "id": "src-db",
+      "type": "JDBC",
+      "uri": "jdbc:mysql://${dbHost}:${dbPort}/${srcDb}?${dbUrlOptions}",
+      "userName": "${dbUserName}",
+      "password": "${dbUserPassword}",
+      "properties": {
+        "driverClassName": "${driverClassName}"
+      }
+    },
+    {
+      "id": "dst-db",
+      "type": "JDBC",
+      "uri": "jdbc:mysql://${dbHost}:${dbPort}/etl_demo_templates_db_dst?${dbUrlOptions}",
+      "userName": "${dbUserName}",
+      "password": "${dbUserPassword}",
+      "properties": {
+        "driverClassName": "${driverClassName}"
+      }
+    }
+  ],
+  "defaultSourceConnector": "src-db",
+  "defaultDestinationConnector": "dst-db",
+  "startupScripts": [
+    {
+      "name": "etl_demo_source_data",
+      "connector": "src-db",
+      "database": "${srcDb}",
+      "scripts": [
+        "src/etl_demo_db.sql"
+      ],
+      "runPolicy": "ON_CHANGE"
+    },
+    {
+      "name": "destination_schema",
+      "connector": "dst-db",
+      "database": "etl_demo_templates_db_dst",
+      "scripts": [
+        "dst/monthly_payslip.sql"
+      ],
+      "runPolicy": "ON_CHANGE"
+    }
+  ],
+  "operations": [
+    {
+      "operationType": "DB_PREPARATION",
+      "processingBatch": 1,
+      "processingMode": "SERIAL",
+      "parallelProcessingStrategy": "SINGLE_THREAD",
+      "totalCountStrategy": "COUNT_ONCE",
+      "skipFinalDataVerification": true,
+      "finishOnNoRemainRecordsToProcess": true,
+      "child": {
+        "operationType": "ETL",
+        "processingBatch": "${processingBatch}",
+        "parallelProcessingStrategy": "${parallelProcessingStrategy}",
+        "finishOnNoRemainRecordsToProcess": true
+      }
+    }
+  ],
+  "etlItemConfiguration": [
+    {
+      "source": {
+        "template": {
+          "name": "payslip_source",
+          "parameters": {
+            "year": "2024",
+            "month": "08"
+          }
+        }
+      },
+      "destinations": [
+        {
+          "template": {
+            "name": "payslip_destination",
+            "parameters": {
+              "table": "monthly_payslip",
+              "connector": "dst-db",
+              "data_source": "payslip_generator"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
