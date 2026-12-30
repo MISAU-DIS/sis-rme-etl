@@ -8,6 +8,13 @@ cd sis-rme-etl
 mvn clean install -DskipTests
 ```
 
+The build produces the API JAR (`api/target/sisrme-etl-api-<version>.jar`), the OpenMRS module and
+the optional [connector modules](connectors.md#connector-modules), each one as a single JAR with
+its client libraries:
+
+- `connector-kafka/target/connectors/etl-connector-kafka.jar`;
+- `connector-jms/target/connectors/etl-connector-jms.jar`.
+
 ## Standalone
 
 Run the API JAR with an ETL configuration:
@@ -21,6 +28,21 @@ java -Dlog.level=INFO -jar sisrme-etl-api-1.0.jar "path/to/configuration/file.js
   [placeholders](configuration.md#placeholders-), for example
   `-Detl.env.file=etl/env.properties`.
 
+### Installing connector modules
+
+A connector module is installed by adding its JAR to the classpath. Keep the module JARs in a
+folder of their own and start the ETL with its main class:
+
+```bash
+java -Dlog.level=INFO \
+  -cp "app/sisrme-etl-api-1.0.jar:app/connectors/*" \
+  org.openmrs.module.epts.etl.Main "path/to/configuration/file.json"
+```
+
+On Windows, separate the classpath entries with `;`. The `JMS` module also needs the JMS client
+library of the broker in the same folder (for example `artemis-jms-client-all` for ActiveMQ
+Artemis).
+
 When the ETL runs outside OpenMRS, the operations that depend on the OpenMRS API must use
 processors that do not need it (see
 [OpenMRS search index processor](../advanced/operation-tuning.md#openmrs-search-index-processor)).
@@ -30,6 +52,16 @@ processors that do not need it (see
 The module starts the configuration named by the global property `eptsetl.startupFile` when
 `eptsetl.enabled` is true. Every global property whose name starts with `eptsetl.` is available to the
 configuration as a placeholder, without the prefix (`eptsetl.migrDstDb` resolves `${migrDstDb}`).
+
+The connector modules are packaged into the OpenMRS module with the Maven profiles of the same
+name:
+
+```bash
+mvn clean install -DskipTests -Pconnector-kafka,connector-jms
+```
+
+The `connector-jms` profile does not include the JMS client of a broker: add the client library
+of the broker as a dependency of that profile in `omod/pom.xml`.
 
 The global properties declared by the module are listed below. Besides the engine settings, many of
 them are placeholders used by the SIS-RME migration and synchronization configurations.

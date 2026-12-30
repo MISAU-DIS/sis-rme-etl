@@ -229,4 +229,35 @@
 		</plugins>
 	</build>
 
+	<profiles>
+		<!-- Optional connector modules, packaged into lib/ of the OMOD: -Pconnector-kafka,connector-jms -->
+		<profile>
+			<id>connector-kafka</id>
+			<dependencies>
+				<dependency>
+					<groupId>${project.parent.groupId}</groupId>
+					<artifactId>etl-connector-kafka</artifactId>
+					<version>${project.parent.version}</version>
+					<exclusions>
+						<!-- Provided by OpenMRS -->
+						<exclusion>
+							<groupId>org.slf4j</groupId>
+							<artifactId>*</artifactId>
+						</exclusion>
+					</exclusions>
+				</dependency>
+			</dependencies>
+		</profile>
+		<profile>
+			<id>connector-jms</id>
+			<dependencies>
+				<dependency>
+					<groupId>${project.parent.groupId}</groupId>
+					<artifactId>etl-connector-jms</artifactId>
+					<version>${project.parent.version}</version>
+				</dependency>
+			</dependencies>
+		</profile>
+	</profiles>
+
 </project>

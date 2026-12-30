@@ -569,6 +569,39 @@ the primary and every extra data source.
 The resource owns the physical file name. The CSV variant owns delimiter, header, charset,
 quoting and field metadata. Its connector must provide a compatible reader.
 
+## Message source
+
+A source whose connector is `KAFKA` or `JMS` receives the records of a topic or queue. `name` is
+the topic or queue, and a `jsonDataSource` describes the message record, including the message
+metadata to keep (`_offset`, `_messageId`, ...). The `ETL` operation processes it as a stream and
+acknowledges each batch only after it was loaded. See
+[Message connectors](connectors.md#message-connectors).
+
+```json
+"source": {
+  "name": "patient.events",
+  "connector": "kafka",
+  "connectorProperties": {
+    "groupId": "sisrme-etl",
+    "deadLetter": "patient.events.dlt"
+  },
+  "jsonDataSource": {
+    "name": "patient_event",
+    "fields": [
+      {
+        "name": "patient_id",
+        "dataType": "java.lang.Integer",
+        "allowNull": false
+      },
+      {
+        "name": "_offset",
+        "dataType": "java.lang.Long"
+      }
+    ]
+  }
+}
+```
+
 ## Expansion
 
 The **expansion** turns a single source record into several independent transformation contexts: one for each related record it finds.

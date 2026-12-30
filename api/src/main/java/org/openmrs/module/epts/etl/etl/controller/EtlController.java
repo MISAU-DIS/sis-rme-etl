@@ -112,6 +112,11 @@ public class EtlController extends SiteOperationController<EtlDatabaseObject> {
 		return true;
 	}
 
+	@Override
+	public boolean supportsStreamSources() {
+		return true;
+	}
+
 	public AbstractEtlSearchParams<EtlDatabaseObject> initMainSearchParams(
 			ThreadRecordIntervalsManager<EtlDatabaseObject> intervalsMgt, Engine<EtlDatabaseObject> engine) {
 

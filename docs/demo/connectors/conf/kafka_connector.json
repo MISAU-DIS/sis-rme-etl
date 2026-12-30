@@ -1,0 +1,192 @@
+{
+  "originAppLocationCode": "testing_kafka_connector",
+  "etlRootDirectory": "${etlRootDir}",
+  "syncStageSchema": "${stageDb}",
+  "connectors": [
+    {
+      "id": "src-db",
+      "type": "JDBC",
+      "uri": "jdbc:mysql://${dbHost}:${dbPort}/${srcDb}?${dbUrlOptions}",
+      "userName": "${dbUserName}",
+      "password": "${dbUserPassword}",
+      "properties": {
+        "driverClassName": "${driverClassName}"
+      }
+    },
+    {
+      "id": "dst-db",
+      "type": "JDBC",
+      "uri": "jdbc:mysql://${dbHost}:${dbPort}/etl_demo_kafka_connector_dst?${dbUrlOptions}",
+      "userName": "${dbUserName}",
+      "password": "${dbUserPassword}",
+      "properties": {
+        "driverClassName": "${driverClassName}"
+      }
+    },
+    {
+      "id": "kafka",
+      "type": "KAFKA",
+      "uri": "localhost:9092",
+      "properties": {
+        "groupId": "etl-demo-kafka-connector",
+        "pollTimeoutMillis": 1000
+      }
+    }
+  ],
+  "defaultSourceConnector": "src-db",
+  "defaultDestinationConnector": "dst-db",
+  "startupScripts": [
+    {
+      "name": "etl_demo_source_data",
+      "connector": "src-db",
+      "database": "${srcDb}",
+      "scripts": [
+        "src/etl_demo_db.sql"
+      ],
+      "runPolicy": "ON_CHANGE"
+    },
+    {
+      "name": "destination_schema",
+      "connector": "dst-db",
+      "database": "etl_demo_kafka_connector_dst",
+      "scripts": [
+        "dst/kafka_connector.sql"
+      ],
+      "runPolicy": "ON_CHANGE"
+    }
+  ],
+  "operations": [
+    {
+      "operationType": "DB_PREPARATION",
+      "processingBatch": 1,
+      "processingMode": "SERIAL",
+      "parallelProcessingStrategy": "SINGLE_THREAD",
+      "totalCountStrategy": "COUNT_ONCE",
+      "skipFinalDataVerification": true,
+      "finishOnNoRemainRecordsToProcess": true,
+      "child": {
+        "operationType": "ETL",
+        "processingBatch": "${processingBatch}",
+        "processingMode": "SERIAL",
+        "parallelProcessingStrategy": "SINGLE_THREAD",
+        "finishOnNoRemainRecordsToProcess": true,
+        "streamIdleTimeoutSeconds": 10
+      }
+    }
+  ],
+  "etlItemConfiguration": [
+    {
+      "configCode": "person_to_kafka",
+      "source": {
+        "tableDataSource": {
+          "tableName": "person"
+        }
+      },
+      "destinations": [
+        {
+          "name": "etl_demo.person",
+          "connector": "kafka",
+          "connectorProperties": {
+            "keyField": "uuid",
+            "envelope": true
+          },
+          "fields": [
+            {
+              "name": "id",
+              "dataType": "java.lang.Integer"
+            },
+            {
+              "name": "full_name",
+              "dataType": "java.lang.String"
+            },
+            {
+              "name": "creation_date",
+              "dataType": "datetime"
+            },
+            {
+              "name": "uuid",
+              "dataType": "java.lang.String"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "configCode": "person_from_kafka",
+      "source": {
+        "name": "etl_demo.person",
+        "connector": "kafka",
+        "connectorProperties": {
+          "startFrom": "earliest",
+          "envelope": true,
+          "deadLetter": "etl_demo.person.dlt"
+        },
+        "jsonDataSource": {
+          "name": "person_message",
+          "fields": [
+            {
+              "name": "id",
+              "dataType": "java.lang.Integer",
+              "allowNull": false
+            },
+            {
+              "name": "full_name",
+              "dataType": "java.lang.String"
+            },
+            {
+              "name": "creation_date",
+              "dataType": "datetime"
+            },
+            {
+              "name": "uuid",
+              "dataType": "java.lang.String",
+              "allowNull": false
+            },
+            {
+              "name": "_operation",
+              "dataType": "java.lang.String"
+            },
+            {
+              "name": "_partition",
+              "dataType": "java.lang.Integer"
+            },
+            {
+              "name": "_offset",
+              "dataType": "java.lang.Long"
+            }
+          ],
+          "primaryKey": {
+            "fields": [
+              {
+                "name": "id"
+              }
+            ]
+          }
+        }
+      },
+      "destinations": [
+        {
+          "name": "person_message",
+          "mapping": [
+            {
+              "srcField": "id",
+              "dstField": "person_id"
+            },
+            {
+              "srcField": "_operation",
+              "dstField": "operation"
+            },
+            {
+              "srcField": "_partition",
+              "dstField": "kafka_partition"
+            },
+            {
+              "srcField": "_offset",
+              "dstField": "kafka_offset"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

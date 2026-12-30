@@ -14,8 +14,8 @@ import org.openmrs.module.epts.etl.conf.types.EtlSide;
 import org.openmrs.module.epts.etl.connector.ConnectorEndpoint;
 import org.openmrs.module.epts.etl.connector.ConnectorResource;
 import org.openmrs.module.epts.etl.connector.ConnectorType;
-import org.openmrs.module.epts.etl.connector.UnsupportedConnectorCapabilityException;
 import org.openmrs.module.epts.etl.connector.capability.ConnectorCapability;
+import org.openmrs.module.epts.etl.connector.spi.ConnectorProviderNotFoundException;
 import org.openmrs.module.epts.etl.utilities.ObjectMapperProvider;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBConnectionInfo;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBConnectionIsolationLevel;
@@ -84,7 +84,7 @@ class ConnectorConfigurationResolverTest {
 		ConnectorEndpoint endpoint = ConnectorConfigurationResolver.resolveEndpoint(configured);
 
 		assertEquals(ConnectorType.REST, endpoint.getType());
-		assertThrows(UnsupportedConnectorCapabilityException.class,
+		assertThrows(ConnectorProviderNotFoundException.class,
 				() -> ConnectorConfigurationResolver.requireDirectionCapability(endpoint, EtlSide.SRC));
 	}
 

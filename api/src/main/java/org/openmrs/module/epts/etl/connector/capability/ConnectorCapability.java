@@ -17,6 +17,8 @@ public enum ConnectorCapability {
 	FILTERING,
 	ORDERING,
 	PAGINATION,
-	ACKNOWLEDGEMENT
+	ACKNOWLEDGEMENT,
+	/** Records arrive continuously and are read with a message session, not by id intervals. */
+	STREAM
 	// @formatter:on
 }

@@ -15,7 +15,7 @@ every configuration.
 
 ```
 etl-demo/
-├─ app/                    ETL API jar (sisrme-etl-api-1.0.jar)
+├─ app/                    ETL API jar (sisrme-etl-api-1.0.jar) and connectors/ with the connector modules
 ├─ sh/run.sh               startup script
 ├─ env.template.properties environment template
 ├─ env.properties          your environment (copy of the template)
@@ -29,7 +29,9 @@ etl-demo/
 ```
 
 **2. Add the application.** Build the ETL API module and copy `sisrme-etl-api-1.0.jar` to the
-`app/` directory of the demo home.
+`app/` directory of the demo home. The Kafka demo also needs the Kafka connector module: copy
+`etl-connector-kafka.jar` to `app/connectors/` (see
+[Connector modules](../guide/connectors.md#connector-modules)).
 
 **3. Create the environment.** Copy `env.template.properties` to `env.properties` and edit it:
 
@@ -85,6 +87,7 @@ script again. When running from an IDE, pass the same values as JVM options:
 | [JDBC connector with child items](#connectors) | `connectors/conf/jdbc_with_child_connector.json` | `testing_jdbc_with_child_connector` | `etl_demo_jdbc_with_child_connector_dst` |
 | [CSV connector](#connectors) | `connectors/conf/csv_connector.json` | `testing_csv_connector` | `etl_demo_csv_connector_dst` |
 | [JSON connector](#connectors) | `connectors/conf/json_connector.json` | `testing_json_connector` | `etl_demo_json_connector_dst` |
+| [Kafka connector](#connectors) | `connectors/conf/kafka_connector.json` | `testing_kafka_connector` | `etl_demo_kafka_connector_dst` |
 
 The progress of each run is kept in the stage database and in `process_status/` in the demo home.
 A demo that has finished is not processed again. To run the demos again from the beginning, drop
@@ -246,6 +249,14 @@ The configurations in [connectors/conf](connectors/conf) show reading from and w
 - [json_connector.json](connectors/conf/json_connector.json): reads people with their nested address
   from `connectors/data_/json/person_data.json`, creating each office on demand from the name in the
   file.
+- [kafka_connector.json](connectors/conf/kafka_connector.json): publishes the people of the source
+  database to the Kafka topic `etl_demo.person` (one enveloped message per person, keyed by `uuid`)
+  and, in a second item, receives the topic as a [message stream](../guide/connectors.md#message-streams)
+  into `person_message`, keeping the operation, partition and offset of each message. It needs a
+  Kafka broker at `localhost:9092` (change the `uri` of the `kafka` connector for another broker)
+  and the Kafka connector module in `app/connectors/`. The stream ends after 10 seconds without new
+  messages (`streamIdleTimeoutSeconds`). The consumer group `etl-demo-kafka-connector` keeps its
+  position in the topic, so a new run only receives the messages published after the last one.
 
 **To run one of these demos** set `startupFile` to its file (for example
 `startupFile="connectors/conf/csv_connector.json"`) and run `sh/run.sh`.

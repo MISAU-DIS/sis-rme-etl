@@ -1548,6 +1548,9 @@ public class EtlDestinationConfiguration extends AbstractEtlDataConfiguration
 							+ resolved.getName() + "'; use a .json/.jsonl/.csv/.sql name, resource.properties.format, "
 							+ "or configure the adapter explicitly");
 				}
+			} else if (connectorType == ConnectorType.JMS || connectorType == ConnectorType.KAFKA) {
+				this.jsonDataDestination = new JsonDestinationConfiguration();
+				this.destinationDataConfiguration = this.jsonDataDestination;
 			} else if (connectorType == ConnectorType.CONSOLE) {
 				this.consoleDataDestination = new ConsoleDestinationConfiguration();
 				this.destinationDataConfiguration = this.consoleDataDestination;
@@ -1610,6 +1613,11 @@ public class EtlDestinationConfiguration extends AbstractEtlDataConfiguration
 	}
 
 	private void validateAdapterCompatibility(ConnectorType connectorType) {
+
+		if ((connectorType == ConnectorType.JMS || connectorType == ConnectorType.KAFKA)
+				&& this.destinationDataConfiguration != this.jsonDataDestination) {
+			throw new EtlConfException("JMS and KAFKA connectors require jsonDataDestination");
+		}
 
 		if (connectorType == ConnectorType.JDBC && this.destinationDataConfiguration != this.tableDataDestination) {
 			throw new EtlConfException("A JDBC connector requires tableDataDestination");

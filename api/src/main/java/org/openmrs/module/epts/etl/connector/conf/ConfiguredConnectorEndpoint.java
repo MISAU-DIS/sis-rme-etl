@@ -1,13 +1,16 @@
 package org.openmrs.module.epts.etl.connector.conf;
 
-import java.util.Collections;
 import java.util.Set;
 
 import org.openmrs.module.epts.etl.connector.ConnectorEndpoint;
 import org.openmrs.module.epts.etl.connector.ConnectorType;
 import org.openmrs.module.epts.etl.connector.capability.ConnectorCapability;
+import org.openmrs.module.epts.etl.connector.spi.ConnectorProviders;
 
-/** Endpoint representation used before a concrete connector is installed. */
+/**
+ * Endpoint of a non-JDBC connector; its capabilities are the ones of the
+ * installed provider.
+ */
 final class ConfiguredConnectorEndpoint implements ConnectorEndpoint {
 
 	private final ConnectorEndpointConfiguration configuration;
@@ -38,16 +41,7 @@ final class ConfiguredConnectorEndpoint implements ConnectorEndpoint {
 
 	@Override
 	public Set<ConnectorCapability> getCapabilities() {
-
-		if (this.configuration.getType() == ConnectorType.FILE) {
-			return java.util.EnumSet.of(ConnectorCapability.READ, ConnectorCapability.BATCH_READ,
-					ConnectorCapability.WRITE, ConnectorCapability.BATCH_WRITE);
-		}
-
-		if (this.configuration.getType() == ConnectorType.CONSOLE) {
-			return java.util.EnumSet.of(ConnectorCapability.WRITE, ConnectorCapability.BATCH_WRITE);
-		}
-		return Collections.emptySet();
+		return ConnectorProviders.capabilitiesOf(this.configuration.getType());
 	}
 
 	@Override

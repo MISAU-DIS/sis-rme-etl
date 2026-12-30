@@ -10,6 +10,7 @@ import org.openmrs.module.epts.etl.connector.ConnectorType;
 import org.openmrs.module.epts.etl.connector.capability.ConnectorCapability;
 import org.openmrs.module.epts.etl.connector.jdbc.JdbcConnectorEndpoint;
 import org.openmrs.module.epts.etl.connector.jdbc.JdbcTableResource;
+import org.openmrs.module.epts.etl.connector.spi.ConnectorProviders;
 import org.openmrs.module.epts.etl.utilities.CommonUtilities;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBConnectionInfo;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBConnectionIsolationLevel;
@@ -31,6 +32,10 @@ public final class ConnectorConfigurationResolver {
 		if (endpoint == null) {
 			return null;
 		}
+
+		// A type without provider fails with the module to install, not with its
+		// missing capabilities
+		ConnectorProviders.require(endpoint.getType());
 
 		required = direction == EtlSide.SRC ? ConnectorCapability.READ : ConnectorCapability.WRITE;
 

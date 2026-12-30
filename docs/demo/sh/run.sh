@@ -53,6 +53,12 @@ esac
     exit 1
 }
 
+# The connector modules (app/connectors/*.jar) are added to the classpath
+case "$(uname -s)" in
+    CYGWIN*|MINGW*|MSYS*) cp_separator=";" ;;
+    *) cp_separator=":" ;;
+esac
+
 echo "Demo home: $etlRootDir"
 echo "Using startupFile: $conf_file"
 echo "Log level: $logLevel"
@@ -84,5 +90,6 @@ java \
     "-Dlogback.configurationFile=$logback_file" \
     "-Detl.env.file=$env_file" \
     "-DetlRootDir=$etlRootDir" \
-    -jar "$jar_file" \
+    -cp "$jar_file$cp_separator$home_dir/app/connectors/*" \
+    org.openmrs.module.epts.etl.Main \
     "$conf_file"
