@@ -10,6 +10,7 @@ import org.openmrs.module.epts.etl.engine.Engine;
 import org.openmrs.module.epts.etl.engine.record_intervals_manager.IntervalExtremeRecord;
 import org.openmrs.module.epts.etl.etl.model.EtlLoadStatus;
 import org.openmrs.module.epts.etl.etl.processor.EtlProcessor;
+import org.openmrs.module.epts.etl.exceptions.EtlExceptionImpl;
 import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
 import org.openmrs.module.epts.etl.model.pojo.generic.DatabaseObjectDAO;
@@ -141,9 +142,7 @@ public abstract class AbstractOpenMrsIndexUpdateProcessor extends EtlProcessor {
 		record.setFieldValue("retry_count", retryCount);
 		record.setFieldValue("processing_state", EtlLoadStatus.NOT_LOADED_DUE_ERRORS);
 		record.setFieldValue("processing_date", DateAndTimeUtilities.getCurrentSystemDate(srcConn));
-		record.setFieldValue("processing_error",
-				exception.getLocalizedMessage() != null ? exception.getLocalizedMessage()
-						: exception.getClass().getCanonicalName());
+		record.setFieldValue("processing_error", EtlExceptionImpl.describeWithCauses(exception));
 
 		super.logWarn("Could not update the OpenMRS index for staging record {}. Error: {}", record.getObjectId(),
 				record.getFieldValue("processing_error"));

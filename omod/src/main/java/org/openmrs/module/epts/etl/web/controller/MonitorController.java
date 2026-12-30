@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import org.openmrs.module.epts.etl.exceptions.EtlExceptionImpl;
 import org.openmrs.module.epts.etl.monitor.dto.MonitorInfoDTO;
 import org.openmrs.module.epts.etl.monitor.service.EtlMonitorService;
 import org.openmrs.module.epts.etl.service.EtlProcessService;
@@ -103,7 +104,7 @@ public class MonitorController {
 			LOGGER.error("[ETL-MONITOR] Error getting ETL monitor", e);
 
 			return ResponseEntity.ok(this.createErrorResponse("Unable to get ETL monitor: "
-					+ (e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName())));
+					+ EtlExceptionImpl.describeWithCauses(e)));
 		} finally {
 			this.monitorRequestInProgress.set(false);
 		}
@@ -137,7 +138,7 @@ public class MonitorController {
 			LOGGER.error("[ETL-START] Error starting ETL", e);
 
 			return this.createOperationErrorResponse("Não foi possível iniciar o ETL: "
-					+ (e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName()));
+					+ EtlExceptionImpl.describeWithCauses(e));
 		}
 	}
 
@@ -169,7 +170,7 @@ public class MonitorController {
 			LOGGER.error("[ETL-STOP] Error stopping ETL", e);
 
 			return this.createOperationErrorResponse("Não foi possível parar o ETL: "
-					+ (e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName()));
+					+ EtlExceptionImpl.describeWithCauses(e));
 		}
 	}
 

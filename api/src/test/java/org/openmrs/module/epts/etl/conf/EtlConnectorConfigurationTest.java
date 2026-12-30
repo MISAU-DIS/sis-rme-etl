@@ -279,17 +279,32 @@ class EtlConnectorConfigurationTest {
 	}
 
 	@Test
-	void shouldReportUnavailableConnectorCapabilitiesDuringConfigurationValidation() {
+	void shouldReportMissingConnectorProviderDuringConfigurationValidation() {
 		EtlConfiguration configuration = new EtlConfiguration();
 		ConnectorEndpointConfiguration source;
 
 		source = new ConnectorEndpointConfiguration();
 		source.setId("events");
-		source.setType(ConnectorType.MESSAGE_QUEUE);
+		source.setType(ConnectorType.REST);
 		configuration.setConnectors(java.util.Collections.singletonList(source));
 		configuration.setDefaultSourceConnector("events");
 
-		assertTrue(configuration.validateConnectorConfigurations().get(0).contains("READ"));
+		assertTrue(configuration.validateConnectorConfigurations().get(0)
+				.contains("No connector provider is installed for connector type REST"));
+	}
+
+	@Test
+	void shouldNameTheModuleOfAnOptionalConnectorThatIsNotInstalled() {
+		EtlConfiguration configuration = new EtlConfiguration();
+		ConnectorEndpointConfiguration source;
+
+		source = new ConnectorEndpointConfiguration();
+		source.setId("events");
+		source.setType(ConnectorType.KAFKA);
+		configuration.setConnectors(java.util.Collections.singletonList(source));
+		configuration.setDefaultSourceConnector("events");
+
+		assertTrue(configuration.validateConnectorConfigurations().get(0).contains("etl-connector-kafka"));
 	}
 
 	@Test
@@ -716,7 +731,7 @@ class EtlConnectorConfigurationTest {
 		ConnectorEndpointConfiguration source = new ConnectorEndpointConfiguration();
 
 		source.setId("events");
-		source.setType(ConnectorType.MESSAGE_QUEUE);
+		source.setType(ConnectorType.REST);
 		configuration.setConnectors(java.util.Collections.singletonList(source));
 		configuration.setDefaultSourceConnector("events");
 

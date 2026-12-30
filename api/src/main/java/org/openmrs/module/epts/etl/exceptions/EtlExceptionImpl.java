@@ -1,11 +1,23 @@
 package org.openmrs.module.epts.etl.exceptions;
 
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Set;
+
 import org.openmrs.module.epts.etl.conf.types.ActionOnEtlIssue;
 import org.openmrs.module.epts.etl.model.base.EtlObject;
 
 public class EtlExceptionImpl extends RuntimeException implements EtlException {
 
 	private static final long serialVersionUID = 1L;
+
+	/** Maximum number of exceptions of a cause chain included in a description. */
+	public static final int MAX_DESCRIBED_CAUSES = 20;
+
+	/**
+	 * Maximum length of the message of each exception included in a description.
+	 */
+	public static final int MAX_DESCRIBED_MESSAGE_LENGTH = 2000;
 
 	private EtlObject etlObject;
 
@@ -113,6 +125,74 @@ public class EtlExceptionImpl extends RuntimeException implements EtlException {
 		}
 
 		return msg;
+	}
+
+	/**
+	 * Describes an exception together with its causes, one per line ("Caused by:
+	 * ..."), so that the root cause of the error is visible where only a message
+	 * can be shown, such as the monitor of the module.
+	 * <p>
+	 * The messages are taken without the record details. A cause whose message is
+	 * already part of the message of the exception that wraps it is omitted, and
+	 * each message is limited to {@value #MAX_DESCRIBED_MESSAGE_LENGTH} characters.
+	 * </p>
+	 *
+	 * @param e the exception to describe
+	 * @return the description; null when the exception is null
+	 */
+	public static String describeWithCauses(Throwable e) {
+		StringBuilder description;
+		Set<Throwable> visited;
+		String previousMessage;
+		Throwable current;
+
+		if (e == null) {
+			return null;
+		}
+
+		description = new StringBuilder();
+		visited = Collections.newSetFromMap(new IdentityHashMap<>());
+		previousMessage = null;
+		current = e;
+
+		while (current != null && visited.size() < MAX_DESCRIBED_CAUSES && visited.add(current)) {
+			String message;
+			String text;
+
+			message = rawMessage(current);
+
+			if (message == null || previousMessage == null || !previousMessage.contains(message)) {
+				text = message == null ? current.getClass().getSimpleName()
+						: current instanceof EtlExceptionImpl ? message
+								: current.getClass().getSimpleName() + ": " + message;
+
+				if (description.length() > 0) {
+					description.append("\nCaused by: ");
+				}
+
+				description.append(text.length() > MAX_DESCRIBED_MESSAGE_LENGTH
+						? text.substring(0, MAX_DESCRIBED_MESSAGE_LENGTH) + "..."
+						: text);
+			}
+
+			previousMessage = message;
+			current = current.getCause();
+		}
+
+		return description.toString();
+	}
+
+	/**
+	 * @return the message of the exception without the record details; null when it
+	 *         has no message
+	 */
+	private static String rawMessage(Throwable e) {
+		String message;
+
+		message = e instanceof EtlExceptionImpl ? ((EtlExceptionImpl) e).getSuperLocalizedMessage()
+				: e.getLocalizedMessage();
+
+		return message == null || message.trim().isEmpty() ? null : message.trim();
 	}
 
 }

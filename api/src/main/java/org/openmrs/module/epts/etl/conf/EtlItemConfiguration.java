@@ -31,6 +31,7 @@ import org.openmrs.module.epts.etl.conf.types.ParallelProcessingStrategyType;
 import org.openmrs.module.epts.etl.connector.ConnectorEndpoint;
 import org.openmrs.module.epts.etl.connector.ConnectorResource;
 import org.openmrs.module.epts.etl.connector.ConnectorType;
+import org.openmrs.module.epts.etl.connector.capability.ConnectorCapability;
 import org.openmrs.module.epts.etl.connector.capability.ConnectorRecordReader;
 import org.openmrs.module.epts.etl.connector.capability.ConnectorRecordWriter;
 import org.openmrs.module.epts.etl.connector.capability.reader.ConnectorRecordReaderFactory;
@@ -1852,6 +1853,18 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 		return super.equals(obj);
 	}
 
+	/**
+	 * @return true when the primary source is a message STREAM: it is read with a
+	 *         message session, not by id intervals
+	 */
+	@JsonIgnore
+	public boolean usesStreamSource() {
+		ConnectorResource resource = this.getResolvedSrcResource();
+
+		return resource != null && resource.getEndpoint() != null
+				&& resource.getEndpoint().supports(ConnectorCapability.STREAM);
+	}
+
 	public boolean canQuickTransform(EtlProcessor processor) {
 
 		EtlDestinationConfiguration destination;
@@ -1865,7 +1878,8 @@ public class EtlItemConfiguration extends AbstractEtlDataConfiguration {
 		connectorType = this.getResolvedDstResource(destination).getEndpoint().getType();
 
 		if (connectorType != ConnectorType.JDBC) {
-			// Records are copied as read only when nothing else contributes to the destination record
+			// Records are copied as read only when nothing else contributes to the
+			// destination record
 			return !this.getSource().hasAdditionalDataSource() && !this.getSource().hasExpansion()
 					&& !utilities.listHasElement(destination.getMapping())
 					&& !utilities.listHasElement(destination.getPreferredDataSource());

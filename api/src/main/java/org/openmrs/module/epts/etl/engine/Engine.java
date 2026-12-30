@@ -21,12 +21,18 @@ import org.openmrs.module.epts.etl.conf.types.EtlTotalRecordsCountStrategy;
 import org.openmrs.module.epts.etl.conf.types.ExtraDataSourcesCountMode;
 import org.openmrs.module.epts.etl.conf.types.ParallelProcessingStrategyType;
 import org.openmrs.module.epts.etl.connector.ConnectorReadRequest;
+import org.openmrs.module.epts.etl.connector.ConnectorResource;
 import org.openmrs.module.epts.etl.connector.ConnectorType;
 import org.openmrs.module.epts.etl.connector.capability.ConnectorCapabilityProvider;
 import org.openmrs.module.epts.etl.connector.capability.ConnectorRecordReader;
 import org.openmrs.module.epts.etl.connector.capability.ConnectorRecordWriter;
 import org.openmrs.module.epts.etl.connector.capability.reader.ConnectorRecordReadersAggregator;
 import org.openmrs.module.epts.etl.connector.capability.writer.ConnectorRecordWritersAggregator;
+import org.openmrs.module.epts.etl.connector.messaging.ConnectorMessageReader;
+import org.openmrs.module.epts.etl.connector.messaging.MessageStreamRecordReader;
+import org.openmrs.module.epts.etl.connector.messaging.MessageStreamSession;
+import org.openmrs.module.epts.etl.connector.spi.ConnectorProviders;
+import org.openmrs.module.epts.etl.connector.spi.ConnectorReaderContext;
 import org.openmrs.module.epts.etl.controller.OperationController;
 import org.openmrs.module.epts.etl.engine.record_intervals_manager.FinishedProgressSnapshot;
 import org.openmrs.module.epts.etl.engine.record_intervals_manager.IntervalExtremeRecord;
@@ -427,6 +433,12 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 
 		try {
 			boolean restart;
+
+			if (this.usesStreamSource()) {
+				this.runStream();
+
+				return;
+			}
 
 			if (this.checkFinishedOperationForNewRecords) {
 				this.checkFinishedOperationForNewRecords = false;
@@ -1669,7 +1681,11 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 					this.finalizeConnections(readers, writers);
 
 					taskProcessor.getLimits().markAsProcessed();
-					this.getThreadRecordIntervalsManager().save();
+
+					// The broker keeps the position of a stream: there are no intervals to resume
+					if (!this.usesStreamSource()) {
+						this.getThreadRecordIntervalsManager().save();
+					}
 
 					this.logTrace("WORK OF TASK PERSISTED ON INTERVAL " + taskProcessor.getLimits());
 				} else if (this.getRelatedEtlConf().hasTestingItem()) {
@@ -1935,6 +1951,184 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 						.getType() == ConnectorType.FILE;
 	}
 
+	/**
+	 * @return true when the primary source is a message STREAM (Kafka, JMS, ...)
+	 *         read by this operation
+	 */
+	public boolean usesStreamSource() {
+		return this.getController() != null && this.getController().supportsStreamSources()
+				&& this.getEtlItemConfiguration() != null && this.getEtlItemConfiguration().usesStreamSource();
+	}
+
+	/**
+	 * Processes a STREAM source: polls one batch at a time, transforms and loads
+	 * it, and acknowledges it to the source only after the destinations committed
+	 * it. A failed batch is rejected and the operation stops; the source delivers
+	 * the batch again on the next run. The stream finishes after
+	 * streamIdleTimeoutSeconds without messages when
+	 * finishOnNoRemainRecordsToProcess is true; otherwise it keeps polling until a
+	 * stop is requested.
+	 */
+	private void runStream() throws Exception {
+		MessageStreamSession<T> session;
+		long lastMessageAt;
+
+		this.logWarn("INITIALIZING STREAM ENGINE FOR ETL CONFIG ["
+				+ this.getEtlItemConfiguration().getConfigCode().toUpperCase() + "]");
+
+		if (this.getParallelProcessingStrategy().isMultiThreaded()) {
+			this.logInfo("A STREAM source is processed by one thread; {} is not applied",
+					this.getParallelProcessingStrategy());
+		}
+
+		this.changeStatusToRunning();
+		this.initializeStreamSearchParams();
+
+		if (this.getRelatedEtlOperationConfig().usesDefaultRecords()) {
+			this.getEtlItemConfiguration().tryToCreateDefaultRecordsForAllTables();
+		}
+
+		session = this.openMessageStreamSession();
+
+		this.getSearchParams().setMessageStreamSession(session);
+
+		try {
+			lastMessageAt = System.currentTimeMillis();
+
+			while (true) {
+				int received;
+
+				if (this.stopRequested() || this.isStopped()) {
+					this.logWarn("Stopping the stream as stop requested!");
+					this.changeStatusToStopped();
+
+					return;
+				}
+
+				received = this.processStreamBatch();
+
+				if (received < 0) {
+					return;
+				}
+
+				if (received > 0) {
+					lastMessageAt = System.currentTimeMillis();
+				} else if (this.streamIsDrained(lastMessageAt)) {
+					this.finishStream();
+
+					return;
+				}
+
+				if (this.getRelatedEtlConf().hasTestingItem()) {
+					// Testing items are not confirmed: polling again would receive the same batch
+					this.finishStream();
+
+					return;
+				}
+			}
+		} finally {
+			this.getSearchParams().setMessageStreamSession(null);
+
+			try {
+				session.close();
+			} catch (Exception e) {
+				this.logWarn("Failed to close the message session of {}: {}",
+						this.getEtlItemConfiguration().getConfigCode(), e.getMessage());
+			}
+		}
+	}
+
+	private void initializeStreamSearchParams() {
+		ThreadRecordIntervalsManager<T> intervals;
+		int batch = this.getMaxRecordsPerProcessing();
+
+		intervals = new ThreadRecordIntervalsManager<>(this, 1, Long.MAX_VALUE, batch, 1);
+		intervals.setThreadCode(this.getEngineId());
+
+		this.setSearchParams(this.controller.initMainSearchParams(intervals, this));
+		this.getSearchParams().setThreadRecordIntervalsManager(intervals);
+	}
+
+	private MessageStreamSession<T> openMessageStreamSession() {
+		ConnectorResource resource = this.getEtlItemConfiguration().getResolvedSrcResource();
+		ConnectorMessageReader<T> reader;
+
+		reader = ConnectorProviders.require(resource.getEndpoint().getType())
+				.openMessageReader(new ConnectorReaderContext<>(resource, this.getSearchParams(), null));
+
+		return new MessageStreamSession<>(resource, reader, this.getMaxRecordsPerProcessing());
+	}
+
+	/**
+	 * Processes one batch of the stream.
+	 *
+	 * @return the number of messages received, or -1 when the batch failed and the
+	 *         operation was stopped
+	 */
+	private int processStreamBatch() throws DBException {
+		TaskProcessor<T> processor;
+		IntervalExtremeRecord interval;
+		ConnectorRecordWritersAggregator writers;
+		ConnectorRecordReadersAggregator readers;
+		boolean persistWork;
+		long first;
+		ConnectorRecordReader<T> primary;
+
+		this.increaseIteration();
+
+		first = this.getProgressMeter().getProcessed() + 1;
+		interval = new IntervalExtremeRecord(first, first + this.getMaxRecordsPerProcessing() - 1);
+		processor = this.initTaskProcessor(interval, false, this.getEngineId());
+		persistWork = !this.getRelatedEtlConf().hasTestingItem();
+
+		writers = this.getEtlItemConfiguration().createDestinationWriters(this);
+		readers = this.getEtlItemConfiguration().createSourceReaders(this.getSearchParams(), this, writers);
+
+		try {
+			this.performExtractTransformationAndLoading(processor, false, persistWork, readers, writers);
+		} finally {
+			this.finalizeConnections(readers, writers);
+		}
+
+		if (processor.getTaskResultInfo().hasFatalError()) {
+			this.stopOperationDueError(processor.getTaskResultInfo().getFatalException());
+
+			return -1;
+		}
+
+		primary = readers.getPrimary();
+
+		if (primary instanceof MessageStreamRecordReader
+				&& ((MessageStreamRecordReader<T>) primary).getBatch() != null) {
+			return ((MessageStreamRecordReader<T>) primary).getBatch().getRecords().size();
+		}
+
+		return 0;
+	}
+
+	private boolean streamIsDrained(long lastMessageAt) {
+		long idleMillis = System.currentTimeMillis() - lastMessageAt;
+
+		if (!this.getRelatedEtlOperationConfig().finishOnNoRemainRecordsToProcess() || this.mustRestartInTheEnd()) {
+			return false;
+		}
+
+		return idleMillis >= this.getRelatedEtlOperationConfig().streamIdleTimeoutSeconds() * 1000L;
+	}
+
+	private void finishStream() throws DBException {
+		this.logInfo("FINISHING STREAM OF ETL CONFIG '{}' AFTER {} RECORDS",
+				this.getEtlItemConfiguration().getConfigCode(), this.getProgressMeter().getProcessed());
+
+		this.changeStatusToFinished();
+
+		if (this.getRelatedOperationController().isResumable()) {
+			this.getRelatedOperationController().markTableOperationAsFinished(this.getEtlItemConfiguration());
+		}
+
+		this.getRelatedOperationController().finalize(this);
+	}
+
 	private void logFileBatchPolicy(String message) {
 
 		if (!this.fileBatchPolicyLogged) {
@@ -2035,9 +2229,14 @@ public class Engine<T extends EtlDatabaseObject> extends AbstractBaseConfigurati
 
 	public synchronized void refreshProgressMeter(TaskProcessor<T> taskProcessor, Connection conn) throws DBException {
 		int newlyProcessedRecords = taskProcessor.getTaskResultInfo().countAllSuccessfulyProcessedRecords();
+		int total;
+
+		// The total of a stream is unknown: it grows with the processed records
+		total = this.usesStreamSource() ? this.getProgressMeter().getProcessed() + newlyProcessedRecords
+				: this.getProgressMeter().getTotal();
 
 		this.logDebug("REFRESHING PROGRESS METER FOR MORE " + newlyProcessedRecords + " RECORDS.");
-		this.getProgressMeter().refresh("RUNNING", this.getProgressMeter().getTotal(),
+		this.getProgressMeter().refresh("RUNNING", total,
 				this.getProgressMeter().getProcessed() + newlyProcessedRecords,
 				this.getThreadRecordIntervalsManager().getCurrentLastRecordId());
 

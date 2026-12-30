@@ -7,6 +7,7 @@ import org.openmrs.module.epts.etl.controller.ProcessController;
 import org.openmrs.module.epts.etl.controller.ProcessStarter;
 import org.openmrs.module.epts.etl.engine.Engine;
 import org.openmrs.module.epts.etl.engine.EtlProgressMeter;
+import org.openmrs.module.epts.etl.exceptions.EtlExceptionImpl;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
 import org.openmrs.module.epts.etl.model.TableOperationProgressInfo;
 import org.openmrs.module.epts.etl.monitor.dto.MonitorInfoDTO;
@@ -153,11 +154,7 @@ public class EtlMonitorService {
 		lastException = meter.getLastException();
 
 		if (lastException != null) {
-			String errorMessage = lastException.getMessage();
-
-			info.setErrorMessage(
-					errorMessage == null || errorMessage.isBlank() ? lastException.getClass().getSimpleName()
-							: errorMessage);
+			info.setErrorMessage(EtlExceptionImpl.describeWithCauses(lastException));
 		}
 
 		message = meter.getStatusMsg();

@@ -20,12 +20,24 @@ public interface ConnectorRecordCapabilityProviderAggregator {
 
 	default void finalizeAvaliableCapabilities(BaseConfiguration openedFrom) {
 		List<ConnectorCapabilityProvider<?>> capabilities = this.collectAvaliableCapabilities();
+		RuntimeException failure = null;
 
 		if (capabilities != null) {
 
 			for (ConnectorCapabilityProvider<?> c : capabilities) {
-				c.finalizeCapability(openedFrom);
+				try {
+					c.finalizeCapability(openedFrom);
+				} catch (RuntimeException e) {
+					if (failure == null) {
+						failure = e;
+					} else if (failure != e) {
+						failure.addSuppressed(e);
+					}
+				}
 			}
+		}
+		if (failure != null) {
+			throw failure;
 		}
 	}
 

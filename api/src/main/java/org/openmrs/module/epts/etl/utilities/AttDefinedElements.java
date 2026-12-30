@@ -512,13 +512,13 @@ public class AttDefinedElements {
 
 	public static boolean isDateType(String type) {
 		boolean isDatabaseDateType = utilities.isStringIn(type.toUpperCase(), "DATE", "DATETIME", "TIME", "TIMESTAMP");
-		boolean isJavaDateType = utilities.isStringIn(type.toUpperCase(), "java.util.Date");
+		boolean isJavaDateType = utilities.isStringIn(type.toUpperCase(), "JAVA.UTIL.DATE");
 
 		return isDatabaseDateType || isJavaDateType;
 	}
 
 	public static boolean isBooleanType(String type) {
-		return utilities.isStringIn(type.toLowerCase(), "boolean", "java.lang.Boolean", "bit");
+		return utilities.isStringIn(type.toLowerCase(), "boolean", "java.lang.boolean", "bit");
 	}
 
 	public static String[] convertTableAttNameToClassAttName(String[] dbAtts) {

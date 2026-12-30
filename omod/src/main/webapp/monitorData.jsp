@@ -486,6 +486,7 @@
 
         #etl-monitor .operation-error {
             overflow-wrap: anywhere;
+            white-space: pre-wrap;
             margin-bottom: 10px;
         }
 

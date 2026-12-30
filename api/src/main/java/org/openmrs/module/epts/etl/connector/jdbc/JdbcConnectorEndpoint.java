@@ -12,7 +12,7 @@ import org.openmrs.module.epts.etl.utilities.db.conn.DBConnectionInfo;
 /** Compatibility adapter exposing {@link DBConnectionInfo} as an endpoint. */
 public final class JdbcConnectorEndpoint implements ConnectorEndpoint {
 
-	private static final Set<ConnectorCapability> CAPABILITIES = Collections
+	static final Set<ConnectorCapability> CAPABILITIES = Collections
 			.unmodifiableSet(EnumSet.of(ConnectorCapability.READ, ConnectorCapability.WRITE,
 					ConnectorCapability.BATCH_READ, ConnectorCapability.BATCH_WRITE, ConnectorCapability.TRANSACTIONS,
 					ConnectorCapability.SCHEMA_DISCOVERY, ConnectorCapability.RELATIONAL_KEYS,

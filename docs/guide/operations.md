@@ -93,6 +93,7 @@ and references are validated before execution.
 - *disabled*: If set to true, the operation will not be executed.
 - *child*: Defines a nested operation that will be executed after the main operation completes.
 - *finishOnNoRemainRecordsToProcess*: Controls early termination of the operation. If true, the process finishes as soon as the expected number of records is processed, even if the maximum record range has not been reached.
+- *streamIdleTimeoutSeconds*: For items whose source is a [message stream](connectors.md#message-streams), the number of seconds without new messages after which the stream ends, when *finishOnNoRemainRecordsToProcess* is true. Default 60. When *finishOnNoRemainRecordsToProcess* is false, the stream keeps waiting for messages until the process is stopped.
 - *totalCountStrategy*: Defines how the total number of records to process is calculated:
   - *COUNT_ONCE* – Calculates total count only during the first execution (default)
   - *USE_MAX_RECORD_ID_AS_COUNT* – Uses the maximum record ID as an approximation of total count

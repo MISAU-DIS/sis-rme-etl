@@ -13,15 +13,16 @@ import org.openmrs.module.epts.etl.conf.AbstractTableConfiguration;
 import org.openmrs.module.epts.etl.conf.EtlConfiguration;
 import org.openmrs.module.epts.etl.conf.EtlItemConfiguration;
 import org.openmrs.module.epts.etl.conf.EtlOperationConfig;
+import org.openmrs.module.epts.etl.conf.datasource.JdbcTablePrimaryDataSourceConfiguration;
 import org.openmrs.module.epts.etl.conf.datasource.PreparedQueryInfo;
 import org.openmrs.module.epts.etl.conf.datasource.PrimaryDataSourceConfiguration;
-import org.openmrs.module.epts.etl.conf.datasource.JdbcTablePrimaryDataSourceConfiguration;
 import org.openmrs.module.epts.etl.conf.datasource.TableDataSourceConfig;
 import org.openmrs.module.epts.etl.conf.interfaces.EtlAdditionalDataSource;
 import org.openmrs.module.epts.etl.conf.interfaces.SqlFunctionType;
 import org.openmrs.module.epts.etl.conf.types.DbmsType;
 import org.openmrs.module.epts.etl.connector.capability.ConnectorRecordReader;
 import org.openmrs.module.epts.etl.connector.capability.ConnectorRecordWriter;
+import org.openmrs.module.epts.etl.connector.messaging.MessageStreamSession;
 import org.openmrs.module.epts.etl.controller.OperationController;
 import org.openmrs.module.epts.etl.engine.record_intervals_manager.IntervalExtremeRecord;
 import org.openmrs.module.epts.etl.engine.record_intervals_manager.ThreadCurrentIntervals;
@@ -61,6 +62,12 @@ public abstract class AbstractEtlSearchParams<T extends EtlDatabaseObject> exten
 	private PrimaryDataSourceConfiguration primaryDataSource;
 
 	private MigrationFinalCheckStatus finalCheckStatus;
+
+	/**
+	 * The message session of a STREAM source, opened by the engine for the whole
+	 * run of the item.
+	 */
+	private MessageStreamSession<T> messageStreamSession;
 
 	public AbstractEtlSearchParams(PrimaryDataSourceConfiguration primaryDataSource,
 			ThreadRecordIntervalsManager<T> limits) {
@@ -127,6 +134,14 @@ public abstract class AbstractEtlSearchParams<T extends EtlDatabaseObject> exten
 
 	public void setFinalCheckStatus(MigrationFinalCheckStatus finalCheckStatus) {
 		this.finalCheckStatus = finalCheckStatus;
+	}
+
+	public MessageStreamSession<T> getMessageStreamSession() {
+		return this.messageStreamSession;
+	}
+
+	public void setMessageStreamSession(MessageStreamSession<T> messageStreamSession) {
+		this.messageStreamSession = messageStreamSession;
 	}
 
 	public EtlItemConfiguration getConfig() {

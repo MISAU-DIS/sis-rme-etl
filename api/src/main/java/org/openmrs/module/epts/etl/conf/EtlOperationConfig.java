@@ -110,6 +110,12 @@ public class EtlOperationConfig extends AbstractEtlDataConfiguration {
 	private boolean finishOnNoRemainRecordsToProcess;
 
 	/**
+	 * Seconds without new messages after which a STREAM source is considered
+	 * drained. Only used when finishOnNoRemainRecordsToProcess is true.
+	 */
+	private Integer streamIdleTimeoutSeconds;
+
+	/**
 	 * The strategy to be used to calculate the total of records to be processed.
 	 */
 	private EtlTotalRecordsCountStrategy totalCountStrategy;
@@ -363,6 +369,14 @@ public class EtlOperationConfig extends AbstractEtlDataConfiguration {
 
 	public void setFinishOnNoRemainRecordsToProcess(boolean finishOnNoRemainRecordsToProcess) {
 		this.finishOnNoRemainRecordsToProcess = finishOnNoRemainRecordsToProcess;
+	}
+
+	public Integer getStreamIdleTimeoutSeconds() {
+		return this.streamIdleTimeoutSeconds;
+	}
+
+	public void setStreamIdleTimeoutSeconds(Integer streamIdleTimeoutSeconds) {
+		this.streamIdleTimeoutSeconds = streamIdleTimeoutSeconds;
 	}
 
 	public EtlTotalRecordsCountStrategy getTotalCountStrategy() {
@@ -631,6 +645,14 @@ public class EtlOperationConfig extends AbstractEtlDataConfiguration {
 
 	public boolean finishOnNoRemainRecordsToProcess() {
 		return this.isFinishOnNoRemainRecordsToProcess();
+	}
+
+	/**
+	 * @return the configured streamIdleTimeoutSeconds; 60 when it is not configured
+	 */
+	public int streamIdleTimeoutSeconds() {
+		return this.streamIdleTimeoutSeconds == null || this.streamIdleTimeoutSeconds <= 0 ? 60
+				: this.streamIdleTimeoutSeconds;
 	}
 
 	public boolean useseMysqlInsertIgnore() {

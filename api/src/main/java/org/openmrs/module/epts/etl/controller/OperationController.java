@@ -540,6 +540,12 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 
 	public boolean operationTableIsAlreadyFinished(EtlItemConfiguration etlConfig) {
 
+		// A stream never finishes for good: each run consumes the messages that arrived
+		// since the last one
+		if (this.supportsStreamSources() && etlConfig.usesStreamSource()) {
+			return false;
+		}
+
 		try {
 			TableOperationProgressInfo tableOpPm = this.retrieveProgressInfo(etlConfig);
 
@@ -1099,6 +1105,15 @@ public abstract class OperationController<T extends EtlDatabaseObject> extends A
 	}
 
 	public abstract boolean canBeRunInMultipleEngines();
+
+	/**
+	 * @return true when the operation reads the records of a STREAM source (Kafka,
+	 *         JMS, ...) from a message session. The other operations treat such
+	 *         items as usual.
+	 */
+	public boolean supportsStreamSources() {
+		return false;
+	}
 
 	public abstract void afterEtl(List<T> objs, ConnectorRecordReadersAggregator readers,
 			ConnectorRecordWritersAggregator writers) throws DBException;
