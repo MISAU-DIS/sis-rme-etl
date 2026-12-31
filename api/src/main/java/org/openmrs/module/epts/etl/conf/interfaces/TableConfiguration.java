@@ -2,14 +2,17 @@ package org.openmrs.module.epts.etl.conf.interfaces;
 
 import java.io.IOException;
 import java.sql.Connection;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
+import org.openmrs.module.epts.etl.utilities.db.dialect.DatabaseDialect;
+import org.openmrs.module.epts.etl.model.TypePrecision;
 import org.openmrs.module.epts.etl.conf.AbstractRelatedTable;
 import org.openmrs.module.epts.etl.conf.ChildTable;
 import org.openmrs.module.epts.etl.conf.EtlConfigurationTableConf;
@@ -36,6 +39,7 @@ import org.openmrs.module.epts.etl.conf.types.SqlOrderingType;
 import org.openmrs.module.epts.etl.controller.conf.tablemapping.FieldsMapping;
 import org.openmrs.module.epts.etl.engine.Engine;
 import org.openmrs.module.epts.etl.etl.model.EtlDatabaseObjectSearchParams;
+import org.openmrs.module.epts.etl.etl.model.stage.StageAreaStorageManager;
 import org.openmrs.module.epts.etl.exceptions.DatabaseResourceDoesNotExists;
 import org.openmrs.module.epts.etl.exceptions.DuplicateMappingException;
 import org.openmrs.module.epts.etl.exceptions.EtlConfException;
@@ -48,6 +52,7 @@ import org.openmrs.module.epts.etl.model.DefaultObjectGenerationContext;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
 import org.openmrs.module.epts.etl.model.Field;
 import org.openmrs.module.epts.etl.model.base.BaseDAO;
+import org.openmrs.module.epts.etl.model.pojo.generic.RecordWithDefaultParentInfo;
 import org.openmrs.module.epts.etl.model.pojo.generic.DatabaseObjectDAO;
 import org.openmrs.module.epts.etl.utilities.AttDefinedElements;
 import org.openmrs.module.epts.etl.utilities.DatabaseEntityPOJOGenerator;
@@ -55,6 +60,10 @@ import org.openmrs.module.epts.etl.utilities.db.DBUtilities;
 import org.openmrs.module.epts.etl.utilities.db.SQLUtilities;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
 import org.openmrs.module.epts.etl.utilities.db.conn.OpenConnection;
+import org.openmrs.module.epts.etl.utilities.db.dialect.DatabaseDialects;
+import org.openmrs.module.epts.etl.utilities.db.dialect.DatabaseMetadataReader;
+import org.openmrs.module.epts.etl.utilities.db.dialect.ForeignKeyColumn;
+import org.openmrs.module.epts.etl.utilities.db.dialect.SqlIdentifiers;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
@@ -67,6 +76,9 @@ public interface TableConfiguration extends EtlDataSource {
 	public static final String STAGE_TABLE_SRC_UNIQUE_KEYS_SUFIX = "_src_unique_keys";
 
 	public static final String STAGE_TABLE_DST_SUFIX = "_dst_stage";
+
+	/** Oracle accepts at most 1000 values on a list */
+	int MAX_SKIPPED_RECORDS_BY_CLAUSE = 1000;
 
 	public static final String STAGE_TABLE_SRC_SUFIX = "_src_stage";
 
@@ -285,6 +297,13 @@ public interface TableConfiguration extends EtlDataSource {
 
 	public abstract Boolean isGeneric();
 
+	/**
+	 * @return the full name of this table to use on a SQL command
+	 */
+	default String generateSqlTableName() {
+		return SqlIdentifiers.qualify(this.hasSchema() ? this.getSchema() : null, this.getTableName());
+	}
+
 	void loadManualConfiguredPk(Connection conn) throws ForbiddenOperationException, DBException;
 
 	Boolean includePrimaryKeyOnInsert();
@@ -313,7 +332,16 @@ public interface TableConfiguration extends EtlDataSource {
 		return this.getTableName() != null && !this.getTableName().isEmpty();
 	}
 
+	/**
+	 * @return the connection to the database which has this table. The tables of
+	 *         the stage area can be on another database
+	 */
+	default Connection resolveConnection(Connection conn) throws DBException {
+		return conn;
+	}
+
 	default void createTable(Connection conn) throws DBException {
+		conn = this.getRelatedEtlConf().toStageConnection(conn);
 
 		synchronized (lock) {
 
@@ -321,6 +349,7 @@ public interface TableConfiguration extends EtlDataSource {
 
 				String notNullConstraint = "NOT NULL";
 				String nullConstraint = "NULL";
+				DatabaseDialect dialect = DatabaseDialects.of(conn);
 				List<String> definitions;
 				String sql;
 
@@ -337,18 +366,32 @@ public interface TableConfiguration extends EtlDataSource {
 				for (Field f : this.getFields()) {
 					String constraint = f.allowNull() ? nullConstraint : notNullConstraint;
 
-					if (f.isClob()) {
+					if (!dialect.isMysql() && f.hasDataType()) {
+						TypePrecision precision = f.getPrecision() == null ? TypePrecision.init(0, 0)
+								: f.getPrecision();
+						String type = dialect.getColumnType(f.getDataType(),
+								precision.getLength() == null ? 0 : precision.getLength(),
+								precision.getDecimalDigits() == null ? 0 : precision.getDecimalDigits(),
+								this.isKeyColumn(f.getName()));
+
+						definitions.add(dialect.defineColumn(f.getName(), type, constraint, null));
+					} else if (f.isClob()) {
 						definitions.add(DBUtilities.generateTableClobField(f.getName(), constraint, conn));
 					} else if (f.isTextField()) {
 						definitions.add(DBUtilities.generateTableTextField(f.getName(), constraint, conn));
 					} else if (f.isString()) {
 						definitions.add(DBUtilities.generateTableVarcharField(f.getName(), f.getPrecision().getLength(),
 								constraint, conn));
-					} else if (f.isLongField()) {
+					} else if (f.isLongField() || "BIGINT".equalsIgnoreCase(f.getDataType())) {
 						definitions.add(DBUtilities.generateTableBigIntField(f.getName(), constraint, conn));
-					} else if (f.isIntegerField() || f.isSmallIntType()) {
+					} else if (f.isIntegerField() || f.isSmallIntType()
+							|| "SMALLINT".equalsIgnoreCase(f.getDataType())) {
 						definitions.add(DBUtilities.generateTableIntegerField(f.getName(), f.getPrecision().getLength(),
 								constraint, conn));
+					} else if (f.isBooleanColumnType()) {
+						definitions.add(DBUtilities.generateTableIntegerField(f.getName(), 1, constraint, conn));
+					} else if (f.isNumberOfAnyScale()) {
+						definitions.add(DBUtilities.generateTableDecimalField(f.getName(), 38, 10, constraint, conn));
 					} else if (f.isDateField()) {
 						definitions.add(DBUtilities.generateTableDateTimeField(f.getName(), constraint, conn));
 					} else if (f.isDecimalField()) {
@@ -375,11 +418,29 @@ public interface TableConfiguration extends EtlDataSource {
 					}
 				}
 
-				sql = "CREATE TABLE " + this.getFullTableName() + "(\n" + String.join(",\n", definitions) + "\n)";
+				sql = "CREATE TABLE " + this.generateSqlTableName() + "(\n" + String.join(",\n", definitions) + "\n)";
 
 				BaseDAO.executeBatch(conn, sql);
 			}
 		}
+	}
+
+	/**
+	 * @return true if the column belongs to the primary key or to a unique key
+	 */
+	default boolean isKeyColumn(String column) {
+		List<UniqueKeyInfo> keys = new ArrayList<>();
+
+		if (this.hasPK()) {
+			keys.add(this.getPrimaryKey());
+		}
+
+		if (this.hasUniqueKeys()) {
+			keys.addAll(this.getUniqueKeys());
+		}
+
+		return keys.stream().flatMap(key -> key.getFields().stream())
+				.anyMatch(field -> field.getName().equalsIgnoreCase(column));
 	}
 
 	default Boolean useManualGeneratedObjectId() {
@@ -559,17 +620,21 @@ public interface TableConfiguration extends EtlDataSource {
 
 				try {
 
-					ResultSet rs = conn.getMetaData().getPrimaryKeys(this.getCatalog(conn), this.getSchema(),
-							this.getTableName());
+					DatabaseMetadataReader reader = new DatabaseMetadataReader(conn);
+					List<String> columns = new ArrayList<>();
 
-					while (rs.next()) {
+					reader.readPrimaryKey(this.getSchema(), this.getTableName()).values().forEach(columns::addAll);
+
+					Collections.sort(columns);
+
+					for (String column : columns) {
 						Key pk;
 
 						primaryKey = new PrimaryKey(this);
 						primaryKey.setKeyName("pk");
 
 						pk = new Key();
-						pk.setName(rs.getString("COLUMN_NAME"));
+						pk.setName(column);
 
 						pk.setDataType(this.getField(pk.getName()).getDataType());
 
@@ -604,9 +669,10 @@ public interface TableConfiguration extends EtlDataSource {
 	}
 
 	/**
-	 * Returns the default object of this table on the destination, generating and saving it if it
-	 * does not exist. Recursive relationships between the default objects (e.g. person <-> users or
-	 * users.creator -> users) are resolved through {@link DefaultObjectGenerationContext}.
+	 * Returns the default object of this table on the destination, generating and
+	 * saving it if it does not exist. Recursive relationships between the default
+	 * objects (e.g. person <-> users or users.creator -> users) are resolved
+	 * through {@link DefaultObjectGenerationContext}.
 	 */
 	@SuppressWarnings("deprecation")
 	default EtlDatabaseObject generateAndSaveDefaultObject(Connection srcConn, Connection dstConn) throws DBException {
@@ -639,9 +705,11 @@ public interface TableConfiguration extends EtlDataSource {
 
 						defaultObject.loadWithDefaultValues(srcConn, dstConn);
 
-						if (dst.useManualGeneratedObjectId() && !dst.getRelatedEtlConf().isDoNotTransformsPrimaryKeys()) {
+						if (dst.useManualGeneratedObjectId()
+								&& !dst.getRelatedEtlConf().isDoNotTransformsPrimaryKeys()) {
 							defaultObject.loadObjectIdData();
-							defaultObject.getObjectId().asSimpleKey().setValue(dst.getPrimaryKeyInitialIncrementValue());
+							defaultObject.getObjectId().asSimpleKey()
+									.setValue(dst.getPrimaryKeyInitialIncrementValue());
 						}
 
 						try {
@@ -717,6 +785,39 @@ public interface TableConfiguration extends EtlDataSource {
 		}
 	}
 
+	/**
+	 * Generates the conditions which select the records waiting for their parents.
+	 * There is one condition if the stage area is on the database of this table.
+	 * Otherwise there is one for each group of records.
+	 */
+	default List<String> generateSkippedRecordInclusionClauses(Connection conn) throws DBException {
+		List<String> clauses = new ArrayList<>();
+		String column;
+		List<Long> ids;
+
+		if (!this.getRelatedEtlConf().isStageOnAnotherDatabase()) {
+			clauses.add(this.generateSkippedRecordInclusionClause());
+
+			return clauses;
+		}
+
+		if (!this.getPrimaryKey().isSimpleKey()) {
+			throw new ForbiddenOperationException("Only simple pk is supported!");
+		}
+
+		column = this.getTableAlias() + "."
+				+ SqlIdentifiers.quoteIfNeeded(this.getPrimaryKey().retrieveSimpleKeyColumnName());
+		ids = RecordWithDefaultParentInfo.getAllPendingIds(this, conn);
+
+		for (int i = 0; i < ids.size(); i += MAX_SKIPPED_RECORDS_BY_CLAUSE) {
+			List<Long> group = ids.subList(i, Math.min(i + MAX_SKIPPED_RECORDS_BY_CLAUSE, ids.size()));
+
+			clauses.add(column + " in (" + group.stream().map(String::valueOf).collect(Collectors.joining(", ")) + ")");
+		}
+
+		return clauses;
+	}
+
 	default String generateSkippedRecordInclusionClause() {
 
 		EtlConfigurationTableConf recWithDefaultParents;
@@ -728,7 +829,8 @@ public interface TableConfiguration extends EtlDataSource {
 
 		recWithDefaultParents = this.getRelatedEtlConf().getRecordWithDefaultParentsInfoTabConf();
 
-		sql += this.getTableAlias() + "." + this.getPrimaryKey().retrieveSimpleKeyColumnName();
+		sql += this.getTableAlias() + "."
+				+ SqlIdentifiers.quoteIfNeeded(this.getPrimaryKey().retrieveSimpleKeyColumnName());
 		sql += " in  (	select src_rec_id \n";
 		sql += "		from " + recWithDefaultParents.getFullTableName() + "\n";
 		sql += " 		where src_table_name = '" + this.getTableName() + "' \n";
@@ -809,23 +911,7 @@ public interface TableConfiguration extends EtlDataSource {
 	default int countChildren(Connection conn) throws SQLException {
 		String tableName = SQLUtilities.extractTableNameFromFullTableName(this.getTableName());
 
-		ResultSet foreignKeyRS = conn.getMetaData().getExportedKeys(this.getCatalog(conn), this.getSchema(), tableName);
-
-		try {
-
-			if (DBUtilities.isMySQLDB(conn)) {
-				foreignKeyRS.last();
-			} else {
-
-				while (foreignKeyRS.next()) {
-				}
-			}
-
-			return foreignKeyRS.getRow();
-		} finally {
-			foreignKeyRS.close();
-		}
-
+		return new DatabaseMetadataReader(conn).readExportedKeys(this.getSchema(), tableName).size();
 	}
 
 	default void logInfo(String msg) {
@@ -899,23 +985,7 @@ public interface TableConfiguration extends EtlDataSource {
 	}
 
 	default int countParents(Connection conn) throws SQLException {
-		ResultSet foreignKeyRS = conn.getMetaData().getImportedKeys(this.getCatalog(conn), this.getSchema(),
-				this.getTableName());
-
-		try {
-
-			if (DBUtilities.isMySQLDB(conn)) {
-				foreignKeyRS.last();
-			} else {
-
-				while (foreignKeyRS.next()) {
-				}
-			}
-
-			return foreignKeyRS.getRow();
-		} finally {
-			foreignKeyRS.close();
-		}
+		return new DatabaseMetadataReader(conn).readImportedKeys(this.getSchema(), this.getTableName()).size();
 	}
 
 	default void loadParents(Connection conn) throws DBException {
@@ -925,8 +995,7 @@ public interface TableConfiguration extends EtlDataSource {
 			synchronized (this) {
 
 				try {
-					ResultSet foreignKeyRS = null;
-					int count;
+					List<ForeignKeyColumn> foreignKeys;
 
 					if (this.isParentsLoaded()) {
 						return;
@@ -934,7 +1003,8 @@ public interface TableConfiguration extends EtlDataSource {
 
 					this.logDebug("LOADING PARENTS FOR TABLE '" + this.getTableName() + "'");
 
-					count = this.countParents(conn);
+					foreignKeys = new DatabaseMetadataReader(conn).readImportedKeys(this.getSchema(),
+							this.getTableName());
 
 					// First load all necessary info on configured parents
 
@@ -959,193 +1029,176 @@ public interface TableConfiguration extends EtlDataSource {
 						}
 					}
 
-					if (count == 0) {
+					if (foreignKeys.isEmpty()) {
 						this.logDebug("NO PARENT FOUND FOR TABLE '" + this.getTableName() + "'");
 					} else {
 
-						try {
-							this.logDebug("DISCOVERED '" + count + "' PARENTS FOR TABLE '" + this.getTableName() + "'");
+						this.logDebug("DISCOVERED '" + foreignKeys.size() + "' PARENTS FOR TABLE '"
+								+ this.getTableName() + "'");
 
-							foreignKeyRS = conn.getMetaData().getImportedKeys(this.getCatalog(conn), this.getSchema(),
-									this.getTableName());
+						for (ForeignKeyColumn foreignKey : foreignKeys) {
 
-							while (foreignKeyRS.next()) {
+							String refCode;
+							String childFieldName;
 
-								String refCode;
-								String childFieldName;
+							this.logDebug("CONFIGURING PARENT [" + foreignKey.getParentTable().getName()
+									+ "] FOR TABLE '" + this.getTableName() + "'");
 
-								this.logDebug("CONFIGURING PARENT [" + foreignKeyRS.getString("PKTABLE_NAME")
-										+ "] FOR TABLE '" + this.getTableName() + "'");
+							refCode = foreignKey.getKeyName();
 
-								refCode = foreignKeyRS.getString("FK_NAME");
+							childFieldName = foreignKey.getChildColumn();
 
-								childFieldName = foreignKeyRS.getString("FKCOLUMN_NAME");
+							if (!utilities.containsAll(this.getIgnorableFields(), childFieldName)) {
+								String parentFieldName = foreignKey.getParentColumn();
+								String parentTableName = foreignKey.getParentTable().getName();
 
-								if (!utilities.containsAll(this.getIgnorableFields(), childFieldName)) {
-									String parentFieldName = foreignKeyRS.getString("PKCOLUMN_NAME");
-									String parentTableName = foreignKeyRS.getString("PKTABLE_NAME");
+								ParentTableImpl parentTabConf = ParentTableImpl.init(parentTableName, refCode, this);
 
-									ParentTableImpl parentTabConf = ParentTableImpl.init(parentTableName, refCode,
-											this);
+								if (childFieldName.equals(this.getPrimaryKey().asSimpleKey().getName())) {
+									this.setSharePkWith(parentTableName);
 
-									if (childFieldName.equals(this.getPrimaryKey().asSimpleKey().getName())) {
-										this.setSharePkWith(parentTableName);
+									if (this instanceof JdbcTableDestinationConfiguration) {
+										JdbcTableDestinationConfiguration dstConf = (JdbcTableDestinationConfiguration) this;
 
-										if (this instanceof JdbcTableDestinationConfiguration) {
-											JdbcTableDestinationConfiguration dstConf = (JdbcTableDestinationConfiguration) this;
+										if (dstConf.hasParentDstConf()) {
+											// Try to retrieve parent from the parent etlItemConf
 
-											if (dstConf.hasParentDstConf()) {
-												// Try to retrieve parent from the parent etlItemConf
-
-												if (dstConf.getMainDestination().getParentDstConf().getName()
-														.equals(this.getSharePkWith())) {
-													parentTabConf.setIgnorableFields(dstConf.getMainDestination()
-															.getParentDstConf().getIgnorableFields());
-												}
+											if (dstConf.getMainDestination().getParentDstConf().getName()
+													.equals(this.getSharePkWith())) {
+												parentTabConf.setIgnorableFields(dstConf.getMainDestination()
+														.getParentDstConf().getIgnorableFields());
 											}
 										}
 									}
-
-									parentTabConf.setParentConf(this.getParentConf());
-									parentTabConf.setSchema(foreignKeyRS.getString("PKTABLE_SCHEM"));
-
-									if (!parentTabConf.hasSchema()) {
-										parentTabConf.setSchema(foreignKeyRS.getString("PKTABLE_CAT"));
-									}
-
-									this.addParentMappingInfo(refCode, childFieldName, parentTabConf, parentFieldName,
-											conn);
-
-									this.logDebug("PARENT [" + foreignKeyRS.getString("PKTABLE_NAME") + "] FOR TABLE '"
-											+ this.getTableName() + "' CONFIGURED");
 								}
 
-								// Copy additional configured Info
-								if (this.hasParentRefInfo() && this.hasParents()) {
+								parentTabConf.setParentConf(this.getParentConf());
+								parentTabConf.setSchema(foreignKey.getParentTable().getSchema());
 
-									for (ParentTable autoLoadedRefInfo : this.getParentRefInfo()) {
+								this.addParentMappingInfo(refCode, childFieldName, parentTabConf, parentFieldName,
+										conn);
 
-										for (ParentTable manualConfiguredRefInfo : this.getParents()) {
+								this.logDebug("PARENT [" + foreignKey.getParentTable().getName() + "] FOR TABLE '"
+										+ this.getTableName() + "' CONFIGURED");
+							}
 
-											ParentTable mixedConfiguredRef = manualConfiguredRefInfo;
+							// Copy additional configured Info
+							if (this.hasParentRefInfo() && this.hasParents()) {
 
-											if (autoLoadedRefInfo.getTableName()
-													.equals(manualConfiguredRefInfo.getTableName())) {
+								for (ParentTable autoLoadedRefInfo : this.getParentRefInfo()) {
 
-												if (!manualConfiguredRefInfo.hasMapping()) {
+									for (ParentTable manualConfiguredRefInfo : this.getParents()) {
 
-													if (autoLoadedRefInfo.isCompositeMapping()) {
+										ParentTable mixedConfiguredRef = manualConfiguredRefInfo;
+
+										if (autoLoadedRefInfo.getTableName()
+												.equals(manualConfiguredRefInfo.getTableName())) {
+
+											if (!manualConfiguredRefInfo.hasMapping()) {
+
+												if (autoLoadedRefInfo.isCompositeMapping()) {
+													throw new ForbiddenOperationException(
+															"You must manual configure the ref info for parent "
+																	+ manualConfiguredRefInfo.getTableName()
+																	+ " on table " + this.getTableName()
+																	+ ". Optionaly you can remove the manual parent specification");
+												}
+
+												// create default refInfo to force the copy of shared ref info
+
+												mixedConfiguredRef = ParentTableImpl
+														.init(manualConfiguredRefInfo.getTableName(), "", this);
+
+												mixedConfiguredRef.setConditionalFields(
+														manualConfiguredRefInfo.getConditionalFields());
+
+												mixedConfiguredRef.setChildTableConf(this);
+
+												mixedConfiguredRef.setRefMapping(autoLoadedRefInfo.cloneAllMapping());
+
+												mixedConfiguredRef.getSimpleRefMapping()
+														.setDefaultValueDueInconsistency(manualConfiguredRefInfo
+																.getDefaultValueDueInconsistency());
+												mixedConfiguredRef.getSimpleRefMapping().setSetNullDueInconsistency(
+														manualConfiguredRefInfo.isSetNullDueInconsistency());
+
+												mixedConfiguredRef.setDefaultValueDueInconsistency(
+														manualConfiguredRefInfo.getDefaultValueDueInconsistency());
+												mixedConfiguredRef.setSetNullDueInconsistency(
+														manualConfiguredRefInfo.isSetNullDueInconsistency());
+												mixedConfiguredRef.setIgnorableFields(
+														manualConfiguredRefInfo.getIgnorableFields());
+											}
+
+											if (autoLoadedRefInfo.equals(mixedConfiguredRef)) {
+												autoLoadedRefInfo.setConditionalFields(
+														mixedConfiguredRef.getConditionalFields());
+
+												autoLoadedRefInfo.setDefaultValueDueInconsistency(
+														manualConfiguredRefInfo.getDefaultValueDueInconsistency());
+												autoLoadedRefInfo.setSetNullDueInconsistency(
+														manualConfiguredRefInfo.isSetNullDueInconsistency());
+
+												autoLoadedRefInfo.setIgnorableFields(
+														manualConfiguredRefInfo.getIgnorableFields());
+
+												for (RefMapping map : autoLoadedRefInfo.getRefMapping()) {
+													RefMapping configuredMap = mixedConfiguredRef.findRefMapping(
+															map.getChildFieldName(), map.getParentFieldName());
+
+													if (configuredMap == null) {
 														throw new ForbiddenOperationException(
-																"You must manual configure the ref info for parent "
-																		+ manualConfiguredRefInfo.getTableName()
-																		+ " on table " + this.getTableName()
-																		+ ". Optionaly you can remove the manual parent specification");
+																"The mapping [" + map.getChildFieldName() + " : "
+																		+ map.getParentFieldName()
+																		+ "] was not found on configured mapping!");
 													}
 
-													// create default refInfo to force the copy of shared ref info
-
-													mixedConfiguredRef = ParentTableImpl
-															.init(manualConfiguredRefInfo.getTableName(), "", this);
-
-													mixedConfiguredRef.setConditionalFields(
-															manualConfiguredRefInfo.getConditionalFields());
-
-													mixedConfiguredRef.setChildTableConf(this);
-
-													mixedConfiguredRef
-															.setRefMapping(autoLoadedRefInfo.cloneAllMapping());
-
-													mixedConfiguredRef.getSimpleRefMapping()
-															.setDefaultValueDueInconsistency(manualConfiguredRefInfo
-																	.getDefaultValueDueInconsistency());
-													mixedConfiguredRef.getSimpleRefMapping().setSetNullDueInconsistency(
-															manualConfiguredRefInfo.isSetNullDueInconsistency());
-
-													mixedConfiguredRef.setDefaultValueDueInconsistency(
-															manualConfiguredRefInfo.getDefaultValueDueInconsistency());
-													mixedConfiguredRef.setSetNullDueInconsistency(
-															manualConfiguredRefInfo.isSetNullDueInconsistency());
-													mixedConfiguredRef.setIgnorableFields(
-															manualConfiguredRefInfo.getIgnorableFields());
-												}
-
-												if (autoLoadedRefInfo.equals(mixedConfiguredRef)) {
-													autoLoadedRefInfo.setConditionalFields(
-															mixedConfiguredRef.getConditionalFields());
-
-													autoLoadedRefInfo.setDefaultValueDueInconsistency(
-															manualConfiguredRefInfo.getDefaultValueDueInconsistency());
-													autoLoadedRefInfo.setSetNullDueInconsistency(
-															manualConfiguredRefInfo.isSetNullDueInconsistency());
-
-													autoLoadedRefInfo.setIgnorableFields(
-															manualConfiguredRefInfo.getIgnorableFields());
-
-													for (RefMapping map : autoLoadedRefInfo.getRefMapping()) {
-														RefMapping configuredMap = mixedConfiguredRef.findRefMapping(
-																map.getChildFieldName(), map.getParentFieldName());
-
-														if (configuredMap == null) {
-															throw new ForbiddenOperationException(
-																	"The mapping [" + map.getChildFieldName() + " : "
-																			+ map.getParentFieldName()
-																			+ "] was not found on configured mapping!");
-														}
-
-														map.setIgnorable(map.isIgnorable() ? configuredMap.isIgnorable()
-																: map.isIgnorable());
-														map.setDefaultValueDueInconsistency(
-																configuredMap.getDefaultValueDueInconsistency());
-														map.setSetNullDueInconsistency(
-																configuredMap.isSetNullDueInconsistency());
-													}
+													map.setIgnorable(map.isIgnorable() ? configuredMap.isIgnorable()
+															: map.isIgnorable());
+													map.setDefaultValueDueInconsistency(
+															configuredMap.getDefaultValueDueInconsistency());
+													map.setSetNullDueInconsistency(
+															configuredMap.isSetNullDueInconsistency());
 												}
 											}
 										}
 									}
 								}
-							}
-							// Check if there is a configured parent but not defined on the db schema
-
-							if (utilities.listHasElement(this.getParents())) {
-
-								for (ParentTable configuredParent : this.getParents()) {
-
-									if (configuredParent.hasMapping()) {
-
-										if (!this.getParentRefInfo().contains(configuredParent)) {
-											configuredParent.setManualyConfigured(true);
-
-											this.getParentRefInfo().add(configuredParent);
-										}
-									}
-								}
-							}
-
-							if (this.hasParentRefInfo()) {
-								// Find and exclude duplicated ref
-
-								List<ParentTable> cleanList = new ArrayList<>();
-
-								for (ParentTable ref : this.getParentRefInfo()) {
-
-									if (!cleanList.contains(ref)) {
-										cleanList.add(ref);
-									}
-								}
-
-								this.setParentRefInfo(cleanList);
-							}
-
-							this.logDebug("LOADED PARENTS FOR TABLE '" + this.getTableName() + "'");
-						} finally
-
-						{
-
-							if (foreignKeyRS != null) {
-								foreignKeyRS.close();
 							}
 						}
+						// Check if there is a configured parent but not defined on the db schema
+
+						if (utilities.listHasElement(this.getParents())) {
+
+							for (ParentTable configuredParent : this.getParents()) {
+
+								if (configuredParent.hasMapping()) {
+
+									if (!this.getParentRefInfo().contains(configuredParent)) {
+										configuredParent.setManualyConfigured(true);
+
+										this.getParentRefInfo().add(configuredParent);
+									}
+								}
+							}
+						}
+
+						if (this.hasParentRefInfo()) {
+							// Find and exclude duplicated ref
+
+							List<ParentTable> cleanList = new ArrayList<>();
+
+							for (ParentTable ref : this.getParentRefInfo()) {
+
+								if (!cleanList.contains(ref)) {
+									cleanList.add(ref);
+								}
+							}
+
+							this.setParentRefInfo(cleanList);
+						}
+
+						this.logDebug("LOADED PARENTS FOR TABLE '" + this.getTableName() + "'");
 					}
 
 					this.setParentsLoaded(true);
@@ -1165,7 +1218,7 @@ public interface TableConfiguration extends EtlDataSource {
 		synchronized (this) {
 
 			List<ChildTable> childRefInfo;
-			int count;
+			List<ForeignKeyColumn> foreignKeys;
 
 			if (!this.isMustLoadChildrenInfo()) {
 				return;
@@ -1177,61 +1230,39 @@ public interface TableConfiguration extends EtlDataSource {
 
 			this.setChildRefInfo(childRefInfo);
 
-			count = this.countChildren(conn);
+			foreignKeys = new DatabaseMetadataReader(conn).readExportedKeys(this.getSchema(),
+					SQLUtilities.extractTableNameFromFullTableName(this.getTableName()));
 
-			if (count == 0) {
+			if (foreignKeys.isEmpty()) {
 				this.logDebug("NO CHILDREN FOUND FOR TABLE '" + this.getTableName() + "'");
 			} else {
-				ResultSet foreignKeyRS = null;
+				int i = 0;
 
-				try {
-					int i = 0;
+				this.logDebug(
+						"DISCOVERED '" + foreignKeys.size() + "' CHILDREN FOR TABLE '" + this.getTableName() + "'");
 
-					this.logDebug("DISCOVERED '" + count + "' CHILDREN FOR TABLE '" + this.getTableName() + "'");
+				for (ForeignKeyColumn foreignKey : foreignKeys) {
+					String refCode = foreignKey.getKeyName();
+					String childTableName = foreignKey.getChildTable().getName();
+					ChildTable childTabConf;
 
-					foreignKeyRS = conn.getMetaData().getExportedKeys(this.getCatalog(conn), this.getSchema(),
-							this.getTableName());
+					this.logDebug("CONFIGURING CHILD " + ++i + " [" + childTableName + "] FOR TABLE '"
+							+ this.getTableName() + "'");
 
-					while (foreignKeyRS.next()) {
-						String refCode;
-						String childTableName;
-						String childFieldName;
-						String parentFieldName;
-						ChildTable childTabConf;
+					childTabConf = ChildTable.init(childTableName, refCode, this);
 
-						this.logDebug("CONFIGURING CHILD " + ++i + " [" + foreignKeyRS.getString("FKTABLE_NAME")
-								+ "] FOR TABLE '" + this.getTableName() + "'");
+					childTabConf.setParentTableConf(this);
+					childTabConf.setParentConf(this.getParentConf());
+					childTabConf.setSchema(foreignKey.getChildTable().getSchema());
 
-						refCode = foreignKeyRS.getString("FK_NAME");
+					this.addChildMappingInfo(refCode, childTabConf, foreignKey.getChildColumn(),
+							foreignKey.getParentColumn(), conn);
 
-						childTableName = foreignKeyRS.getString("FKTABLE_NAME");
-						childFieldName = foreignKeyRS.getString("FKCOLUMN_NAME");
-
-						parentFieldName = foreignKeyRS.getString("PKCOLUMN_NAME");
-
-						childTabConf = ChildTable.init(childTableName, refCode, this);
-
-						childTabConf.setParentTableConf(this);
-						childTabConf.setParentConf(this.getParentConf());
-						childTabConf.setSchema(foreignKeyRS.getString("FKTABLE_SCHEM"));
-
-						if (!childTabConf.hasSchema()) {
-							childTabConf.setSchema(foreignKeyRS.getString("PKTABLE_CAT"));
-						}
-
-						this.addChildMappingInfo(refCode, childTabConf, childFieldName, parentFieldName, conn);
-
-						this.logDebug("CHILDREN " + i + " [" + foreignKeyRS.getString("FKTABLE_NAME") + "] FOR TABLE '"
-								+ this.getTableName() + "' CONFIGURED");
-					}
-
-					this.logDebug("LOADED CHILDREN FOR TABLE '" + this.getTableName() + "'");
-				} finally {
-
-					if (foreignKeyRS != null) {
-						foreignKeyRS.close();
-					}
+					this.logDebug("CHILDREN " + i + " [" + childTableName + "] FOR TABLE '" + this.getTableName()
+							+ "' CONFIGURED");
 				}
+
+				this.logDebug("LOADED CHILDREN FOR TABLE '" + this.getTableName() + "'");
 			}
 		}
 
@@ -1407,42 +1438,42 @@ public interface TableConfiguration extends EtlDataSource {
 
 	@JsonIgnore
 	default String generateRelatedSrcStageTableName() {
-		return this.getTableName() + STAGE_TABLE_SRC_SUFIX;
+		return SqlIdentifiers.shorten(this.getTableName(), STAGE_TABLE_SRC_SUFIX);
 	}
 
 	@JsonIgnore
 	default String generateRelatedProcessedRecordStageTableName() {
-		return this.getTableName() + STAGE_TABLE_PROCESSED_SUFIX;
+		return SqlIdentifiers.shorten(this.getTableName(), STAGE_TABLE_PROCESSED_SUFIX);
 	}
 
 	@JsonIgnore
 	default String generateRelatedDstStageTableName() {
-		return this.getTableName() + STAGE_TABLE_DST_SUFIX;
+		return SqlIdentifiers.shorten(this.getTableName(), STAGE_TABLE_DST_SUFIX);
 	}
 
 	@JsonIgnore
 	default String generateRelatedStageSrcUniqueKeysTableName() {
-		return this.generateRelatedSrcStageTableName() + STAGE_TABLE_SRC_UNIQUE_KEYS_SUFIX;
+		return SqlIdentifiers.shorten(this.getTableName(), STAGE_TABLE_SRC_SUFIX + STAGE_TABLE_SRC_UNIQUE_KEYS_SUFIX);
 	}
 
 	@JsonIgnore
 	default String generateRelatedStageDstUniqueKeysTableName() {
-		return this.generateRelatedDstStageTableName() + STAGE_TABLE_DST_UNIQUE_KEYS;
+		return SqlIdentifiers.shorten(this.getTableName(), STAGE_TABLE_DST_SUFIX + STAGE_TABLE_DST_UNIQUE_KEYS);
 	}
 
 	@JsonIgnore
 	default String generateFullSrcStageTableName() {
-		return this.getSyncStageSchema() + "." + this.generateRelatedSrcStageTableName();
+		return SqlIdentifiers.qualify(this.getSyncStageSchema(), this.generateRelatedSrcStageTableName());
 	}
 
 	@JsonIgnore
 	default String generateFullProcessedRecordStageTableName() {
-		return this.getSyncStageSchema() + "." + this.generateRelatedProcessedRecordStageTableName();
+		return SqlIdentifiers.qualify(this.getSyncStageSchema(), this.generateRelatedProcessedRecordStageTableName());
 	}
 
 	@JsonIgnore
 	default String generateFullDstStageTableName() {
-		return this.getSyncStageSchema() + "." + this.generateRelatedDstStageTableName();
+		return SqlIdentifiers.qualify(this.getSyncStageSchema(), this.generateRelatedDstStageTableName());
 	}
 
 	default String generateFullTableName(Connection conn) throws DBException {
@@ -1455,7 +1486,7 @@ public interface TableConfiguration extends EtlDataSource {
 			throw new ForbiddenOperationException("No alias is defined for table " + this.getTableName());
 		}
 
-		return this.generateFullTableName(conn) + " " + this.getTableAlias();
+		return SqlIdentifiers.qualify(this.getSchema(), this.getTableName()) + " " + this.getTableAlias();
 	}
 
 	default String generateFullTableNameWithAlias() {
@@ -1468,7 +1499,7 @@ public interface TableConfiguration extends EtlDataSource {
 			throw new ForbiddenOperationException("No schema is defined for table" + this.getTableName());
 		}
 
-		return this.getSchema() + "." + this.generateTableNameWithAlias();
+		return SqlIdentifiers.quoteIfNeeded(this.getSchema()) + "." + this.generateTableNameWithAlias();
 	}
 
 	default String generateTableNameWithAlias() {
@@ -1477,17 +1508,17 @@ public interface TableConfiguration extends EtlDataSource {
 			throw new ForbiddenOperationException("No alias is defined for table " + this.getTableName());
 		}
 
-		return this.getTableName() + " " + this.getTableAlias();
+		return SqlIdentifiers.quoteIfNeeded(this.getTableName()) + " " + this.getTableAlias();
 	}
 
 	@JsonIgnore
 	default String generateFullStageSrcUniqueKeysTableName() {
-		return this.getSyncStageSchema() + "." + this.generateRelatedStageSrcUniqueKeysTableName();
+		return SqlIdentifiers.qualify(this.getSyncStageSchema(), this.generateRelatedStageSrcUniqueKeysTableName());
 	}
 
 	@JsonIgnore
 	default String generateFullStageDstUniqueKeysTableName() {
-		return this.getSyncStageSchema() + "." + this.generateRelatedStageDstUniqueKeysTableName();
+		return SqlIdentifiers.qualify(this.getSyncStageSchema(), this.generateRelatedStageDstUniqueKeysTableName());
 	}
 
 	@JsonIgnore
@@ -1517,7 +1548,8 @@ public interface TableConfiguration extends EtlDataSource {
 
 		try {
 
-			return DBUtilities.isResourceExist(schema, null, resourceType, stageTable, conn);
+			return DBUtilities.isResourceExist(schema, null, resourceType, stageTable,
+					this.getRelatedEtlConf().toStageConnection(conn));
 		} catch (SQLException e) {
 			e.printStackTrace();
 
@@ -1590,7 +1622,8 @@ public interface TableConfiguration extends EtlDataSource {
 				}
 
 				if (this.useConfiguredNativeAutoIncrement(conn)) {
-					DBUtilities.setMySQLAutoIncrementValue(this.getFullTableName(),
+					DBUtilities.setAutoIncrementValue(this.getSchema(), this.getTableName(),
+							this.getPrimaryKey().retrieveSimpleKeyColumnName(),
 							this.getPrimaryKeyInitialIncrementValue(), conn);
 					this.setAutoIncrementId(true);
 					this.setIncludePrimaryKeyOnInsert(false);
@@ -1609,6 +1642,9 @@ public interface TableConfiguration extends EtlDataSource {
 							|| this.getRelatedEtlConf().isDoNotTransformsPrimaryKeys())
 							&& !(this instanceof EtlConfigurationTableConf)) {
 						this.setIncludePrimaryKeyOnInsert(true);
+					} else if (!this.isAutoIncrementId() && this.hasPK() && !this.getPrimaryKey().isCompositeKey()) {
+						// A table of processed records keeps the key of the source
+						this.setIncludePrimaryKeyOnInsert(true);
 					}
 				}
 
@@ -1622,7 +1658,7 @@ public interface TableConfiguration extends EtlDataSource {
 					String tableAlias = this.getTableAlias();
 
 					this.setExtraConditionForExtract(this.getExtraConditionForExtract().replaceAll(
-							"(?<![^,\\s])" + tableName + "\\.", Matcher.quoteReplacement(tableAlias + ".")));
+							"(?<![\\w$.`\"])" + tableName + "\\.", Matcher.quoteReplacement(tableAlias + ".")));
 				}
 
 				this.loadOwnElements(null, conn);
@@ -1661,7 +1697,7 @@ public interface TableConfiguration extends EtlDataSource {
 		fields = new ArrayList<>();
 
 		for (Key f : this.getPrimaryKey().getFields()) {
-			fields.add(f.generateAliasedColumn(this));
+			fields.add(SqlIdentifiers.quoteIfNeeded(f.generateAliasedColumn(this)));
 		}
 
 		oInfo = new EtlQueryOrderingInfo(fields, SqlOrderingType.ASC);
@@ -1676,13 +1712,12 @@ public interface TableConfiguration extends EtlDataSource {
 
 	/**
 	 * A configured initial value takes precedence over manual ID generation when
-	 * the empty destination table already provides a native MySQL AUTO_INCREMENT.
-	 * Existing tables with records keep their current schema-defined sequence.
+	 * the empty destination table already generates its own IDs. Existing tables
+	 * with records keep their current schema-defined sequence.
 	 */
 	default Boolean useConfiguredNativeAutoIncrement(Connection conn) throws DBException {
 		return this.getPrimaryKeyInitialIncrementValue() != null && this.getPrimaryKeyInitialIncrementValue() > 0
-				&& DBUtilities.isMySQLDB(conn) && this.useAutoIncrementId(conn)
-				&& DBUtilities.isTableEmpty(this.getFullTableName(), conn);
+				&& this.useAutoIncrementId(conn) && DBUtilities.isTableEmpty(this.generateSqlTableName(), conn);
 	}
 
 	default void addParent(ParentTable p) {
@@ -2066,7 +2101,7 @@ public interface TableConfiguration extends EtlDataSource {
 				joinFields += " AND ";
 			}
 
-			joinFields += uniqueKeyFields.get(i) + " = ? ";
+			joinFields += SqlIdentifiers.quoteIfNeeded(uniqueKeyFields.get(i).getName()) + " = ? ";
 		}
 
 		return joinFields;
@@ -2088,7 +2123,8 @@ public interface TableConfiguration extends EtlDataSource {
 
 			field = uniqueKeyFields.get(i);
 
-			conditionFields += AttDefinedElements.defineSqlAtribuitionString(field.getName(), field.getValue());
+			conditionFields += AttDefinedElements
+					.defineSqlAtribuitionString(SqlIdentifiers.quoteIfNeeded(field.getName()), field.getValue());
 		}
 
 		return conditionFields;
@@ -2221,8 +2257,8 @@ public interface TableConfiguration extends EtlDataSource {
 			}
 		}
 
-		this.setInsertSQLWithoutObjectId("INSERT INTO " + this.getFullTableName() + "(" + insertSQLFieldsWithoutObjectId
-				+ ") VALUES( " + insertSQLQuestionMarksWithoutObjectId + ");");
+		this.setInsertSQLWithoutObjectId("INSERT INTO " + this.generateSqlTableName() + "("
+				+ insertSQLFieldsWithoutObjectId + ") VALUES( " + insertSQLQuestionMarksWithoutObjectId + ");");
 
 		this.setInsertSQLQuestionMarksWithoutObjectId(insertSQLQuestionMarksWithoutObjectId);
 	}
@@ -2241,7 +2277,7 @@ public interface TableConfiguration extends EtlDataSource {
 					attElements.getSqlInsertLastEndPartDefinition());
 		}
 
-		this.setInsertSQLWithObjectId("INSERT INTO " + this.getFullTableName() + "(" + insertSQLFieldsWithObjectId
+		this.setInsertSQLWithObjectId("INSERT INTO " + this.generateSqlTableName() + "(" + insertSQLFieldsWithObjectId
 				+ ") VALUES( " + insertSQLQuestionMarksWithObjectId + ");");
 
 		this.setInsertSQLQuestionMarksWithObjectId(insertSQLQuestionMarksWithObjectId);
@@ -2259,7 +2295,7 @@ public interface TableConfiguration extends EtlDataSource {
 			}
 		}
 
-		updateSQL = "UPDATE " + this.getFullTableName() + " SET ";
+		updateSQL = "UPDATE " + this.generateSqlTableName() + " SET ";
 
 		for (Field field : this.getFields()) {
 			AttDefinedElements attElements = field.getAttDefinedElements();
@@ -2580,7 +2616,7 @@ public interface TableConfiguration extends EtlDataSource {
 		if (fieldParts.length > 1) {
 			return fieldName;
 		} else if (this.containsField(fieldName)) {
-			return this.getTableAlias() + "." + fieldName;
+			return this.getTableAlias() + "." + SqlIdentifiers.quoteIfNeeded(fieldName);
 		}
 
 		return fieldName;
@@ -2670,12 +2706,7 @@ public interface TableConfiguration extends EtlDataSource {
 	default String getCatalog(Connection conn) throws DBException {
 
 		try {
-
-			if (DBUtilities.isMySQLDB(conn)) {
-				return this.getSchema();
-			} else {
-				return conn.getCatalog();
-			}
+			return DatabaseDialects.of(conn).isMysql() ? this.getSchema() : conn.getCatalog();
 		} catch (SQLException e) {
 			throw new DBException(e);
 		}
@@ -3061,6 +3092,7 @@ public interface TableConfiguration extends EtlDataSource {
 	}
 
 	default void createRelatedDstSyncStage(Connection conn) throws DBException {
+		conn = this.getRelatedEtlConf().toStageConnection(conn);
 
 		synchronized (lock) {
 
@@ -3073,7 +3105,7 @@ public interface TableConfiguration extends EtlDataSource {
 
 				String tableName = this.generateRelatedDstStageTableName();
 
-				String fullTableName = this.getSyncStageSchema() + "." + tableName;
+				String fullTableName = SqlIdentifiers.qualify(this.getSyncStageSchema(), tableName);
 				String checkCondition = "migration_status IN (-1,0,1,2,3,4)";
 				String keyName;
 				String indexName1;
@@ -3126,14 +3158,7 @@ public interface TableConfiguration extends EtlDataSource {
 				indexName2 = tableName + "_src_rec_idx";
 				idxDefinition2 = DBUtilities.generateIndexDefinition(fullTableName, indexName2, indexFields2, conn);
 
-				try {
-					BaseDAO.executeBatch(conn, sql, idxDefinition1, idxDefinition2);
-				} catch (DBException e) {
-
-					if (!e.getLocalizedMessage().contains("Duplicate key name")) {
-						throw e;
-					}
-				}
+				BaseDAO.executeBatch(conn, sql, idxDefinition1, idxDefinition2);
 			}
 
 		}
@@ -3151,6 +3176,7 @@ public interface TableConfiguration extends EtlDataSource {
 
 	default void createRelatedSyncStageAreaUniqueKeysTable(String tableName, String parentTableName, Connection conn)
 			throws DBException {
+		conn = this.getRelatedEtlConf().toStageConnection(conn);
 
 		synchronized (lock) {
 
@@ -3163,7 +3189,7 @@ public interface TableConfiguration extends EtlDataSource {
 
 				String uuid = utilities.removeCharactersOnString(UUID.randomUUID().toString(), "-");
 
-				String fullTableName = this.getSyncStageSchema() + "." + tableName;
+				String fullTableName = SqlIdentifiers.qualify(this.getSyncStageSchema(), tableName);
 				String indexName;
 				String indexFields = "key_name, column_name, key_value";
 				String idxDefinition;
@@ -3186,14 +3212,7 @@ public interface TableConfiguration extends EtlDataSource {
 				indexName = ("idx_" + uuid).toLowerCase();
 				idxDefinition = DBUtilities.generateIndexDefinition(fullTableName, indexName, indexFields, conn);
 
-				try {
-					BaseDAO.executeBatch(conn, sql, idxDefinition);
-				} catch (DBException e) {
-
-					if (!e.getLocalizedMessage().contains("Duplicate key name")) {
-						throw e;
-					}
-				}
+				BaseDAO.executeBatch(conn, sql, idxDefinition);
 			}
 		}
 	}
@@ -3202,7 +3221,7 @@ public interface TableConfiguration extends EtlDataSource {
 
 		synchronized (lock) {
 
-			if (DBUtilities.isMySQLDB(conn)) {
+			if (DBUtilities.isMySQLDB(conn) && !this.getRelatedEtlConf().isStageOnAnotherDatabase()) {
 				String stageTableName = this.generateRelatedProcessedRecordStageTableName();
 				String fullStageTableName;
 				List<String> sql;
@@ -3215,7 +3234,7 @@ public interface TableConfiguration extends EtlDataSource {
 
 				sql = new ArrayList<>();
 
-				sql.add("CREATE TABLE " + fullStageTableName + " LIKE " + this.getFullTableName());
+				sql.add("CREATE TABLE " + fullStageTableName + " LIKE " + this.generateSqlTableName());
 
 				if (!this.containsField("processing_status")) {
 					sql.add("ALTER TABLE " + fullStageTableName + " ADD COLUMN processing_status "
@@ -3247,12 +3266,16 @@ public interface TableConfiguration extends EtlDataSource {
 
 				BaseDAO.executeBatch(conn, sql.toArray(new String[0]));
 			} else {
-				throw new EtlExceptionImpl("Unsupported database engine for this operation!!!");
+
+				if (!this.existRelatedProcessedRecordStageTable(conn)) {
+					StageAreaStorageManager.createProcessedRecordStageTable(this, conn);
+				}
 			}
 		}
 	}
 
 	default void createRelatedSrcStageAreaTable(Connection conn) throws DBException {
+		conn = this.getRelatedEtlConf().toStageConnection(conn);
 
 		synchronized (lock) {
 
@@ -3325,8 +3348,16 @@ public interface TableConfiguration extends EtlDataSource {
 	}
 
 	default void createLastUpdateDateMonitorTrigger(Connection conn) throws SQLException {
-		String insert = this.generateTriggerCode(this.generateLastUpdateDateInsertTriggerMonitor(), "INSERT");
-		String update = this.generateTriggerCode(this.generateLastUpdateDateUpdateTriggerMonitor(), "UPDATE");
+
+		String insert;
+		String update;
+
+		if (!DBUtilities.isMySQLDB(conn)) {
+			throw DatabaseDialects.of(conn).unsupported("the detection of changes with triggers");
+		}
+
+		insert = this.generateTriggerCode(this.generateLastUpdateDateInsertTriggerMonitor(), "INSERT");
+		update = this.generateTriggerCode(this.generateLastUpdateDateUpdateTriggerMonitor(), "UPDATE");
 
 		BaseDAO.executeBatch(conn, insert, update);
 	}
@@ -3344,7 +3375,7 @@ public interface TableConfiguration extends EtlDataSource {
 	}
 
 	default Boolean isExistRelatedTriggers(Connection conn) throws SQLException {
-		return DBUtilities.isResourceExist(conn.getCatalog(), this.getTableName(), DBUtilities.RESOURCE_TYPE_TRIGGER,
+		return DBUtilities.isResourceExist(this.getSchema(), this.getTableName(), DBUtilities.RESOURCE_TYPE_TRIGGER,
 				this.generateLastUpdateDateInsertTriggerMonitor(), conn);
 	}
 

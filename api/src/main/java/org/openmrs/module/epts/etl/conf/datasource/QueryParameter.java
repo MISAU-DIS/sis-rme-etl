@@ -137,7 +137,7 @@ public class QueryParameter extends Field {
 		} else if (beforeCompareClauseMatcher.find() || afterCompareClauseMatcher.find()) {
 			type = ParameterContextType.COMPARE_CLAUSE;
 		} else if (this.isSelectStarting(beforeParam) && !beforeParam.contains(" from ")
-				&& (afterParam.contains(" from ") || dbmsType.isMysql())) {
+				&& (afterParam.contains(" from ") || !dbmsType.isOracle())) {
 			type = ParameterContextType.SELECT_FIELD;
 		} else if (inClauseBeforeMatcher.matches() || inClauseAfterMatcher.matches()) {
 			type = ParameterContextType.IN_CLAUSE;

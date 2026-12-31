@@ -9,6 +9,7 @@ import java.lang.reflect.Proxy;
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
 import java.sql.PreparedStatement;
+import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -27,8 +28,9 @@ import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
 import org.openmrs.module.epts.etl.model.pojo.generic.Oid;
 
 /**
- * Simulates the generation of the default objects of person and users on the destination, where
- * person.creator -> users, users.person_id -> person and users.creator -> users.
+ * Simulates the generation of the default objects of person and users on the
+ * destination, where person.creator -> users, users.person_id -> person and
+ * users.creator -> users.
  */
 class DefaultObjectGenerationContextTest {
 
@@ -119,13 +121,13 @@ class DefaultObjectGenerationContextTest {
 	}
 
 	@Test
-	void shouldRejectRecursiveRelationshipsOutsideMySql() throws Exception {
+	void shouldRejectRecursiveRelationshipsWhenForeignKeysCannotBeDisabled() throws Exception {
 		DefaultObjectGenerationContext context;
 		EtlDatabaseObject record;
 
 		record = record(new HashMap<>(), "user_id");
 		context = DefaultObjectGenerationContext.begin(table("users", "user_id"),
-				connection("PostgreSQL JDBC Driver", new ArrayList<>()));
+				connection("Microsoft JDBC Driver for SQL Server", new ArrayList<>()));
 
 		try {
 			context.attachRecord(record);
@@ -143,8 +145,7 @@ class DefaultObjectGenerationContextTest {
 		TableConfiguration users;
 
 		users = table("users", "user_id");
-		context = DefaultObjectGenerationContext.begin(users,
-				connection("MySQL Connector/J", new ArrayList<>()));
+		context = DefaultObjectGenerationContext.begin(users, connection("MySQL Connector/J", new ArrayList<>()));
 
 		try {
 			assertThrows(ForbiddenOperationException.class,
@@ -159,6 +160,10 @@ class DefaultObjectGenerationContextTest {
 
 		metaData = (DatabaseMetaData) Proxy.newProxyInstance(DefaultObjectGenerationContextTest.class.getClassLoader(),
 				new Class<?>[] { DatabaseMetaData.class }, (proxy, method, args) -> {
+
+					if (method.getName().equals("getURL")) {
+						return null;
+					}
 
 					if (method.getName().equals("getDriverName")) {
 						return driverName;
@@ -178,6 +183,11 @@ class DefaultObjectGenerationContextTest {
 						return statement(statements);
 
 					case "prepareStatement":
+
+						if (driverName.contains("SQL Server")) {
+							throw new SQLException("Permission denied");
+						}
+
 						return preparedStatement((String) args[0], statements);
 
 					default:
@@ -246,10 +256,15 @@ class DefaultObjectGenerationContextTest {
 					switch (method.getName()) {
 					case "getTableName":
 					case "getFullTableName":
+					case "generateSqlTableName":
 						return tableName;
 
 					case "getPrimaryKey":
 						return primaryKey;
+
+					case "getFields":
+					case "getSchema":
+						return null;
 
 					default:
 						throw new AssertionError("Unexpected table call: " + method.getName());

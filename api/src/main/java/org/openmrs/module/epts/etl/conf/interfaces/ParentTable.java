@@ -14,6 +14,7 @@ import org.openmrs.module.epts.etl.conf.datasource.PrimaryDataSourceConfiguratio
 import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
 import org.openmrs.module.epts.etl.model.Field;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
+import org.openmrs.module.epts.etl.utilities.db.dialect.SqlIdentifiers;
 
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 
@@ -66,8 +67,9 @@ public interface ParentTable extends RelatedTable {
 
 			field = this.getRefMapping().get(i);
 
-			conditionFields += this.getRelatedTabConf().getTableAlias() + "." + field.getChildFieldName() + " = "
-					+ this.getTableAlias() + "." + field.getParentFieldName();
+			conditionFields += this.getRelatedTabConf().getTableAlias() + "."
+					+ SqlIdentifiers.quoteIfNeeded(field.getChildFieldName()) + " = " + this.getTableAlias() + "."
+					+ SqlIdentifiers.quoteIfNeeded(field.getParentFieldName());
 		}
 
 		return conditionFields;

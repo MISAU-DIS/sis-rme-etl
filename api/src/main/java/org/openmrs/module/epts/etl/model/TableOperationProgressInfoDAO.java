@@ -12,7 +12,8 @@ public class TableOperationProgressInfoDAO extends BaseDAO {
 
 	public static void insert(TableOperationProgressInfo record, EtlItemConfiguration config, Connection conn)
 			throws DBException {
-		String syncStageSchema = config.getRelatedEtlConf().getSyncStageSchema();
+		String stageTable = config.getRelatedEtlConf().generateStageTableName("table_operation_progress_info");
+		Connection stageConn = config.getRelatedEtlConf().toStageConnection(conn);
 
 		//@// @formatter:off
 		Object[] params = { record.getOperationId(), 
@@ -33,7 +34,7 @@ public class TableOperationProgressInfoDAO extends BaseDAO {
 		// @formatter:on
 		String sql = "";
 
-		sql += "INSERT INTO " + syncStageSchema + ".table_operation_progress_info(operation_id,\n";
+		sql += "INSERT INTO " + stageTable + "(operation_id,\n";
 		sql += "																  operation_name,\n";
 		sql += "																  table_name,\n";
 		sql += "																  record_origin_location_code,\n";
@@ -60,12 +61,13 @@ public class TableOperationProgressInfoDAO extends BaseDAO {
 		sql += "		   ?,\n";
 		sql += "		   ?);";
 
-		executeQueryWithRetryOnError(sql, params, conn);
+		executeQueryWithRetryOnError(sql, params, stageConn);
 	}
 
 	public static void update(TableOperationProgressInfo record, EtlItemConfiguration config, Connection conn)
 			throws DBException {
-		String syncStageSchema = config.getRelatedEtlConf().getSyncStageSchema();
+		String stageTable = config.getRelatedEtlConf().generateStageTableName("table_operation_progress_info");
+		Connection stageConn = config.getRelatedEtlConf().toStageConnection(conn);
 
 		//@// @formatter:off
 		Object[] params = { DateAndTimeUtilities.getCurrentSystemDate(conn), 
@@ -80,7 +82,7 @@ public class TableOperationProgressInfoDAO extends BaseDAO {
 		
 		String sql = "";
 		
-		sql += " UPDATE " + syncStageSchema + ".table_operation_progress_info\n";
+		sql += " UPDATE " + stageTable + "\n";
 		sql += " SET	last_refresh_at = ?,\n";
 		sql += "		total_records = ?,\n";
 		sql += "		min_record_id = ?,\n";
@@ -91,18 +93,19 @@ public class TableOperationProgressInfoDAO extends BaseDAO {
 		sql += "		status=?";
 		sql += " WHERE operation_id = ? ";
 		
-		executeQueryWithRetryOnError(sql, params, conn);
+		executeQueryWithRetryOnError(sql, params, stageConn);
 	}
 	
 	public static <T extends EtlDatabaseObject> TableOperationProgressInfo find(OperationController<T> controller, EtlItemConfiguration config,
 	        Connection conn) throws DBException {
-		String syncStageSchema = config.getRelatedEtlConf().getSyncStageSchema();
+		String stageTable = config.getRelatedEtlConf().generateStageTableName("table_operation_progress_info");
+		Connection stageConn = config.getRelatedEtlConf().toStageConnection(conn);
 		
 		Object[] params = { TableOperationProgressInfo.generateOperationId(controller, config) };
 		
-		String sql = "SELECT * FROM " + syncStageSchema + ".table_operation_progress_info WHERE operation_id = ?";
+		String sql = "SELECT * FROM " + stageTable + " WHERE operation_id = ?";
 		
-		TableOperationProgressInfo vo = BaseDAO.find(TableOperationProgressInfo.class, sql, params, conn);
+		TableOperationProgressInfo vo = BaseDAO.find(TableOperationProgressInfo.class, sql, params, stageConn);
 		
 		if (vo != null) {
 			vo.setEtlConfiguration(config);
@@ -115,16 +118,17 @@ public class TableOperationProgressInfoDAO extends BaseDAO {
 	
 	public static void delete(TableOperationProgressInfo record, EtlItemConfiguration config, Connection conn)
 	        throws DBException {
-		String syncStageSchema = config.getRelatedEtlConf().getSyncStageSchema();
+		String stageTable = config.getRelatedEtlConf().generateStageTableName("table_operation_progress_info");
+		Connection stageConn = config.getRelatedEtlConf().toStageConnection(conn);
 		
 		Object[] params = { record.getOperationId() };
 		
 		String sql = "";
 		
-		sql += " DELETE FROM  " + syncStageSchema + ".table_operation_progress_info\n";
+		sql += " DELETE FROM  " + stageTable + "\n";
 		sql += " WHERE operation_id = ? ";
 		
-		executeQueryWithRetryOnError(sql, params, conn);
+		executeQueryWithRetryOnError(sql, params, stageConn);
 	}
 	
 }

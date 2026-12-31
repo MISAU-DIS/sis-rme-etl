@@ -251,13 +251,13 @@ public interface EtlDatabaseObject extends EtlObject {
 			TableConfiguration parentTableConfiguration, boolean ignorable, Connection conn)
 			throws ParentNotYetMigratedException, DBException;
 
-	String generateMissingInfo(Map<ParentTableImpl, Integer> missingParents);
+	String generateMissingInfo(Map<ParentTableImpl, Long> missingParents);
 
 	void remove(Connection conn) throws DBException;
 
-	Map<ParentTableImpl, Integer> loadMissingParents(TableConfiguration tableInfo, Connection conn) throws DBException;
+	Map<ParentTableImpl, Long> loadMissingParents(TableConfiguration tableInfo, Connection conn) throws DBException;
 
-	void removeDueInconsistency(TableConfiguration syncTableInfo, Map<ParentTableImpl, Integer> missingParents,
+	void removeDueInconsistency(TableConfiguration syncTableInfo, Map<ParentTableImpl, Long> missingParents,
 			Connection conn) throws DBException;
 
 	void changeParentValue(ParentTable refInfo, EtlDatabaseObject newParent);

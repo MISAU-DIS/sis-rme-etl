@@ -61,7 +61,7 @@ public class InconsistenceSolverController extends OperationController<EtlDataba
 			obj = DatabaseObjectDAO.getFirstNeverProcessedRecordOnOrigin(engine.getJdbcPrimaryDataSource(), conn);
 
 			if (obj != null) {
-				return obj.getObjectId().getSimpleValueAsInt();
+				return obj.getObjectId().asSimpleNumericValue();
 			}
 
 			return 0;
@@ -86,7 +86,7 @@ public class InconsistenceSolverController extends OperationController<EtlDataba
 			obj = DatabaseObjectDAO.getLastNeverProcessedRecordOnOrigin(engine.getJdbcPrimaryDataSource(), conn);
 
 			if (obj != null) {
-				return obj.getObjectId().getSimpleValueAsInt();
+				return obj.getObjectId().asSimpleNumericValue();
 			}
 
 			return 0;

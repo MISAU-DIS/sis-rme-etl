@@ -21,9 +21,13 @@ public class DBOperation {
 
 	private List<Long> generatedIds;
 
-	public DBOperation(String sql, Object[] params, Connection conn, int maxTry, DBException exception) {
+	private final String keyColumn;
+
+	public DBOperation(String sql, Object[] params, String keyColumn, Connection conn, int maxTry,
+			DBException exception) {
 		this.sql = sql;
 		this.params = params;
+		this.keyColumn = keyColumn;
 		this.conn = conn;
 		this.maxTry = maxTry;
 		this.qtyTry = 0;
@@ -82,7 +86,7 @@ public class DBOperation {
 			this.logAsWarn(error);
 
 			try {
-				this.generatedIds = BaseDAO.executeQueryWithoutRetry(this.sql, this.params, this.conn);
+				this.generatedIds = BaseDAO.executeQueryWithoutRetry(this.sql, this.params, this.keyColumn, this.conn);
 
 				BaseDAO.LOG.warn("RECOVERED AFTER {}", error.toUpperCase());
 			} catch (DBException e) {

@@ -23,7 +23,7 @@ public class InconsistentStateException extends EtlExceptionImpl {
 
 	public static CommonUtilities utilities = CommonUtilities.getInstance();
 
-	Map<ParentTableImpl, Integer> missingParents;
+	Map<ParentTableImpl, Long> missingParents;
 
 	public InconsistentStateException() {
 		super("The dstRecord is in inconsistent state. There are missing some parents");
@@ -33,7 +33,7 @@ public class InconsistentStateException extends EtlExceptionImpl {
 		super(msg);
 	}
 
-	public InconsistentStateException(EtlDatabaseObject obj, Map<ParentTableImpl, Integer> missingParents) {
+	public InconsistentStateException(EtlDatabaseObject obj, Map<ParentTableImpl, Long> missingParents) {
 		super(generateMissingInfo(obj, missingParents), obj, ActionOnEtlIssue.ABORT_PROCESS);
 
 		this.missingParents = missingParents;
@@ -47,10 +47,10 @@ public class InconsistentStateException extends EtlExceptionImpl {
 		this(inconsistenceInfo.getObj(), inconsistenceInfo.parseToMissingInfo());
 	}
 
-	public static String generateMissingInfo(EtlDatabaseObject obj, Map<ParentTableImpl, Integer> missingParents) {
+	public static String generateMissingInfo(EtlDatabaseObject obj, Map<ParentTableImpl, Long> missingParents) {
 		String missingInfo = "";
 
-		for (Entry<ParentTableImpl, Integer> missing : missingParents.entrySet()) {
+		for (Entry<ParentTableImpl, Long> missing : missingParents.entrySet()) {
 			missingInfo = utilities.concatStringsWithSeparator(missingInfo,
 					"[" + missing.getKey().getTableName() + ": " + missing.getValue() + "]", ";");
 		}

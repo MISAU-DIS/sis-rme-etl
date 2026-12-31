@@ -93,8 +93,8 @@ public class TableOperationProgressInfo extends BaseVO {
 
 	@Override
 	public void load(ResultSet resultSet) throws SQLException {
-		int minRecordId;
-		int maxRecordId;
+		long minRecordId;
+		long maxRecordId;
 		int total;
 		double processing_time;
 		double pause_time;
@@ -105,11 +105,11 @@ public class TableOperationProgressInfo extends BaseVO {
 
 		super.load(resultSet);
 
-		minRecordId = resultSet.getInt("min_record_id");
-		maxRecordId = resultSet.getInt("max_record_id");
+		minRecordId = resultSet.getLong("min_record_id");
+		maxRecordId = resultSet.getLong("max_record_id");
 		total = resultSet.getInt("total_records");
-		processing_time = resultSet.getInt("processing_time");
-		pause_time = resultSet.getInt("pause_time");
+		processing_time = resultSet.getDouble("processing_time");
+		pause_time = resultSet.getDouble("pause_time");
 		status = EtlOperationStatus.valueOf(resultSet.getString("status"));
 
 		processed = resultSet.getInt("total_processed_records");

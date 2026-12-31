@@ -9,7 +9,6 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Savepoint;
-import java.sql.Statement;
 import java.sql.Timestamp;
 import java.sql.Types;
 import java.text.DateFormat;
@@ -24,7 +23,11 @@ import org.apache.commons.fileupload.FileItem;
 import org.openmrs.module.epts.etl.exceptions.EtlConfException;
 import org.openmrs.module.epts.etl.utilities.CommonUtilities;
 import org.openmrs.module.epts.etl.utilities.EtlLogger;
+import org.openmrs.module.epts.etl.utilities.db.DBUtilities;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
+import org.openmrs.module.epts.etl.utilities.db.dialect.DatabaseDialect;
+import org.openmrs.module.epts.etl.utilities.db.dialect.DatabaseDialects;
+import org.openmrs.module.epts.etl.utilities.db.dialect.TypedNull;
 
 /**
  * Base DAO This class provides the base datasource & common functionaloty for
@@ -186,6 +189,10 @@ public abstract class BaseDAO {
 
 			rs = st.getResultSet();
 
+			if (voDataLoader != null) {
+				voDataLoader.verifyColumns(rs, voClass);
+			}
+
 			while (rs.next()) {
 				T instance = factory.newInstance();
 
@@ -262,12 +269,21 @@ public abstract class BaseDAO {
 	 */
 	public static List<Long> executeQueryWithRetryOnError(String sql, Object[] params, Connection connection)
 			throws DBException {
+		return executeQueryWithRetryOnError(sql, params, null, connection);
+	}
+
+	/**
+	 * @param keyColumn the column whose generated values are returned. Null if they
+	 *                  are not needed
+	 */
+	public static List<Long> executeQueryWithRetryOnError(String sql, Object[] params, String keyColumn,
+			Connection connection) throws DBException {
 
 		try {
-			return executeQueryWithoutRetry(sql, params, connection);
+			return executeQueryWithoutRetry(sql, params, keyColumn, connection);
 		} catch (DBException e) {
 
-			DBOperation dbOp = tryToSolveIssues(e, sql, params, connection);
+			DBOperation dbOp = tryToSolveIssues(e, sql, params, keyColumn, connection);
 
 			if (dbOp == null) {
 				throw e;
@@ -277,91 +293,92 @@ public abstract class BaseDAO {
 		}
 	}
 
+	/**
+	 * Executes the given commands. An index which already exists is not an error.
+	 */
 	public static void executeBatch(Connection conn, String... batches) throws DBException {
 
-		try (Statement st = conn.createStatement()) {
+		try {
+			DBUtilities.executeBatch(conn, batches);
+		} catch (DBException e) {
 
-			for (String batch : batches) {
-
-				if (batch != null && !batch.trim().isEmpty()) {
-					st.addBatch(batch);
-				}
-			}
-
-			st.executeBatch();
-		} catch (SQLException e) {
-
-			if (!e.getLocalizedMessage().contains("Duplicate key name")) {
+			if (!e.isAlredyExistTableException()) {
 				throw new DBException("Error executing batch", e);
 			}
 		}
 	}
 
-	public static List<Long> executeQueryWithoutRetry(String sql, Object[] params, Connection connection)
-			throws DBException {
-
-		PreparedStatement st = null;
+	public static List<Long> executeQueryWithoutRetry(String sql, Object[] params, String keyColumn,
+			Connection connection) throws DBException {
+		DatabaseDialect dialect = DatabaseDialects.of(connection);
+		Savepoint savepoint = null;
 
 		try {
 
-			List<Long> generatedKeys;
-			ResultSet rs;
-
-			st = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS);
-
-			LOG.trace("Executing query: \n" + utilities.garantirXCaracteres(sql, 500));
-
-			LOG.trace("Loading Params");
-
-			loadParamsToStatment(st, params, connection);
-
-			LOG.trace("Performing execution");
-
-			st.execute();
-
-			LOG.trace("Done execution of query");
-
-			generatedKeys = new ArrayList<>();
-
-			rs = st.getGeneratedKeys();
-
-			LOG.trace("Retrieving the generated IDs");
-
-			while (rs != null && rs.next()) {
-				generatedKeys.add(rs.getLong(1));
+			// Without the savepoint, an error resolved by the ETL would still invalidate
+			// the transaction
+			if (dialect.abortsTransactionOnError()) {
+				savepoint = dialect.createSavepoint(connection);
 			}
 
-			LOG.trace("Returning");
+			try (PreparedStatement st = dialect.prepareInsert(sql, keyColumn, connection)) {
+				List<Long> generatedKeys;
 
-			return generatedKeys;
+				LOG.trace("Executing query: \n" + utilities.garantirXCaracteres(sql, 500));
+
+				loadParamsToStatment(st, params, connection);
+
+				st.execute();
+
+				LOG.trace("Done execution of query");
+
+				generatedKeys = keyColumn == null ? new ArrayList<>() : readGeneratedKeys(st);
+
+				dialect.releaseSavepoint(savepoint, connection);
+
+				return generatedKeys;
+			}
 		} catch (SQLException e) {
-			throw new DBException(e);
+
+			if (savepoint != null) {
+				rollback(connection, savepoint);
+			}
+
+			throw e instanceof DBException ? (DBException) e : new DBException(e);
 		} catch (IOException e) {
 			throw new RuntimeException(e);
-		} finally {
-
-			try {
-
-				if (st != null) {
-					st.close();
-					st = null;
-				}
-			} catch (NullPointerException e) {
-				st = null;
-			} catch (SQLException e) {
-				st = null;
-				throw new DBException(e);
-			}
-			st = null;
 		}
+	}
+
+	/**
+	 * @return the values generated by the last insert of the given statement
+	 */
+	public static List<Long> readGeneratedKeys(PreparedStatement st) throws SQLException {
+		List<Long> generatedKeys = new ArrayList<>();
+
+		try (ResultSet rs = st.getGeneratedKeys()) {
+
+			while (rs != null && rs.next()) {
+				long key = rs.getLong(1);
+
+				if (!rs.wasNull()) {
+					generatedKeys.add(key);
+				}
+			}
+		}
+
+		return generatedKeys;
 	}
 
 	public static void loadParamsToStatment(PreparedStatement st, Object[] params, Connection conn)
 			throws SQLException, IOException {
+		DatabaseDialect dialect;
 
 		if (params == null) {
 			return;
 		}
+
+		dialect = DatabaseDialects.of(conn);
 
 		for (int i = 0; i < params.length; i++) {
 
@@ -370,18 +387,22 @@ public abstract class BaseDAO {
 			} else if (params[i] instanceof FileItem) {
 				st.setBinaryStream(i + 1, ((FileItem) params[i]).getInputStream(),
 						((FileItem) params[i]).getInputStream().available());
+			} else if (params[i] instanceof Timestamp) {
+				st.setTimestamp(i + 1, (Timestamp) params[i]);
 			} else if (params[i] instanceof Date) {
 				st.setTimestamp(i + 1, new Timestamp(((Date) params[i]).getTime()));
 			} else if (params[i] instanceof Character) {
-				st.setString(i + 1, params[i].toString());
+				dialect.setParameter(st, i + 1, params[i].toString());
+			} else if (params[i] instanceof TypedNull) {
+				st.setNull(i + 1, ((TypedNull) params[i]).getSqlType());
 			} else {
-				st.setObject(i + 1, params[i]);
+				dialect.setParameter(st, i + 1, params[i]);
 			}
 		}
 	}
 
-	private static DBOperation tryToSolveIssues(DBException e, String sql, Object[] params, Connection conn)
-			throws DBException {
+	private static DBOperation tryToSolveIssues(DBException e, String sql, Object[] params, String keyColumn,
+			Connection conn) throws DBException {
 
 		try {
 
@@ -395,13 +416,13 @@ public abstract class BaseDAO {
 		}
 
 		if (e.isDeadLock()) {
-			DBOperation dbOp = new DBOperation(sql, params, conn, 25, e);
+			DBOperation dbOp = new DBOperation(sql, params, keyColumn, conn, 25, e);
 
 			dbOp.retryDueTemporaryDBError("DEADLOCK");
 
 			return dbOp;
 		} else if (e.isLockWaitTimeExceded()) {
-			DBOperation dbOp = new DBOperation(sql, params, conn, 25, e);
+			DBOperation dbOp = new DBOperation(sql, params, keyColumn, conn, 25, e);
 
 			dbOp.retryDueTemporaryDBError("LOCK WAIT TIME EXCEED");
 

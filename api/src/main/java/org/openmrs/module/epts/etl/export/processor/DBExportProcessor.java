@@ -45,8 +45,8 @@ public class DBExportProcessor extends org.openmrs.module.epts.etl.processor.Jdb
 					super.getEtlItemConfiguration().getOriginAppLocationCode(), true);
 
 			jsonFIle = this.generateJSONTempFile(jsonInfo,
-					syncRecordsAsOpenMRSObjects.get(0).getObjectId().getSimpleValueAsInt(),
-					syncRecordsAsOpenMRSObjects.get(records.size() - 1).getObjectId().getSimpleValueAsInt());
+					syncRecordsAsOpenMRSObjects.get(0).getObjectId().asSimpleNumericValue(),
+					syncRecordsAsOpenMRSObjects.get(records.size() - 1).getObjectId().asSimpleNumericValue());
 
 			super.logInfo("WRITING '" + records.size() + "' " + super.getMainSrcTableName() + " TO JSON FILE ["
 					+ jsonFIle.getAbsolutePath() + ".json]");
@@ -112,8 +112,7 @@ public class DBExportProcessor extends org.openmrs.module.epts.etl.processor.Jdb
 
 	}
 
-	private File generateJSONTempFile(SyncJSONInfo jsonInfo, Integer startRecord, Integer lastRecord)
-			throws IOException {
+	private File generateJSONTempFile(SyncJSONInfo jsonInfo, Long startRecord, Long lastRecord) throws IOException {
 		return this.getRelatedOperationController().generateJSONTempFile(jsonInfo, super.getJdbcPrimaryDataSource(),
 				startRecord, lastRecord);
 	}

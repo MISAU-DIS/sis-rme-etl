@@ -70,7 +70,7 @@ public class DetectGapesController extends EtlController {
 	}
 
 	private void createGapesTable(Connection conn) throws DBException {
-		String tableName = super.operationConfig.getRelatedEtlConf().getSyncStageSchema() + ".sync_table_gape";
+		String tableName = super.operationConfig.getRelatedEtlConf().generateStageTableName("sync_table_gape");
 		String sql = "";
 		String notNullConstraint = "NOT NULL";
 		String endLineMarker = ",\n";

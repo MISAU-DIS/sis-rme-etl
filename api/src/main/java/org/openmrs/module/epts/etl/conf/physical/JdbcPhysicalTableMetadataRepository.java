@@ -2,17 +2,20 @@ package org.openmrs.module.epts.etl.conf.physical;
 
 import java.io.IOException;
 import java.sql.Connection;
-import java.sql.DatabaseMetaData;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import org.openmrs.module.epts.etl.model.Field;
 import org.openmrs.module.epts.etl.utilities.db.DBUtilities;
+import org.openmrs.module.epts.etl.utilities.db.dialect.DatabaseMetadataReader;
+import org.openmrs.module.epts.etl.utilities.db.dialect.ForeignKeyColumn;
+import org.openmrs.module.epts.etl.utilities.db.dialect.ForeignKeyColumn.TableReference;
 
 /** Live-schema repository backed exclusively by JDBC DatabaseMetaData. */
 public final class JdbcPhysicalTableMetadataRepository implements PhysicalTableMetadataRepository {
@@ -59,112 +62,95 @@ public final class JdbcPhysicalTableMetadataRepository implements PhysicalTableM
 
 	private PhysicalKeyMetadata primaryKey(PhysicalTableKey key, List<PhysicalColumnMetadata> columns)
 			throws SQLException {
-		List<PhysicalKeyMetadata.PhysicalKeyColumnMetadata> keyColumns = new ArrayList<>();
-		String keyName = null;
+		Map<String, List<String>> primaryKey = this.reader().readPrimaryKey(key.getSchema(), key.getTableName());
 
-		try (ResultSet result = this.metadata().getPrimaryKeys(this.catalogForMetadata(key), key.getSchema(),
-				key.getTableName())) {
-
-			while (result.next()) {
-				String columnName;
-
-				keyName = result.getString("PK_NAME");
-				columnName = result.getString("COLUMN_NAME");
-				keyColumns.add(new PhysicalKeyMetadata.PhysicalKeyColumnMetadata(columnName,
-						this.dataType(columns, columnName)));
-			}
+		for (Map.Entry<String, List<String>> definition : primaryKey.entrySet()) {
+			return this.key(definition, columns);
 		}
-		return keyColumns.isEmpty() ? null : new PhysicalKeyMetadata(keyName, keyColumns, false);
+
+		return null;
 	}
 
 	private List<PhysicalKeyMetadata> uniqueKeys(PhysicalTableKey key, List<PhysicalColumnMetadata> columns,
 			PhysicalKeyMetadata primaryKey) throws SQLException {
-		Map<String, List<PhysicalKeyMetadata.PhysicalKeyColumnMetadata>> indexes = new LinkedHashMap<>();
-		List<PhysicalKeyMetadata> keys;
+		List<PhysicalKeyMetadata> keys = new ArrayList<>();
+		Set<String> columnNames = new HashSet<>();
+		Map<String, List<String>> indexes;
 
-		try (ResultSet result = this.metadata().getIndexInfo(this.catalogForMetadata(key), key.getSchema(),
-				key.getTableName(), true, true)) {
-
-			while (result.next()) {
-				String indexName = result.getString("INDEX_NAME");
-				String columnName = result.getString("COLUMN_NAME");
-
-				if (indexName == null || columnName == null) {
-					continue;
-				}
-				indexes.computeIfAbsent(indexName, ignored -> new ArrayList<>())
-						.add(new PhysicalKeyMetadata.PhysicalKeyColumnMetadata(columnName,
-								this.dataType(columns, columnName)));
-			}
+		for (PhysicalColumnMetadata column : columns) {
+			columnNames.add(column.getName());
 		}
-		keys = new ArrayList<>();
 
-		for (Map.Entry<String, List<PhysicalKeyMetadata.PhysicalKeyColumnMetadata>> index : indexes.entrySet()) {
-			PhysicalKeyMetadata candidate = new PhysicalKeyMetadata(index.getKey(), index.getValue(), false);
+		indexes = this.reader().readUniqueIndexes(key.getSchema(), key.getTableName(), columnNames);
+
+		for (Map.Entry<String, List<String>> index : indexes.entrySet()) {
+			PhysicalKeyMetadata candidate = this.key(index, columns);
 
 			if (primaryKey == null || !primaryKey.getColumns().equals(candidate.getColumns())) {
 				keys.add(candidate);
 			}
 		}
+
 		return keys;
+	}
+
+	private PhysicalKeyMetadata key(Map.Entry<String, List<String>> definition, List<PhysicalColumnMetadata> columns) {
+		List<PhysicalKeyMetadata.PhysicalKeyColumnMetadata> keyColumns = new ArrayList<>();
+
+		for (String column : definition.getValue()) {
+			keyColumns.add(new PhysicalKeyMetadata.PhysicalKeyColumnMetadata(column, this.dataType(columns, column)));
+		}
+
+		return new PhysicalKeyMetadata(definition.getKey(), keyColumns, false);
 	}
 
 	private List<PhysicalForeignKeyMetadata> importedForeignKeys(PhysicalTableKey key) throws SQLException {
 		Map<String, ForeignKeyBuilder> builders = new LinkedHashMap<>();
 		List<PhysicalForeignKeyMetadata> keys;
 
-		try (ResultSet result = this.metadata().getImportedKeys(this.catalogForMetadata(key), key.getSchema(),
-				key.getTableName())) {
+		for (ForeignKeyColumn column : this.reader().readImportedKeys(key.getSchema(), key.getTableName())) {
+			TableReference parent = column.getParentTable();
+			String name = column.getKeyName();
+			ForeignKeyBuilder builder = builders.computeIfAbsent(name == null ? parent.getName() : name,
+					ignored -> new ForeignKeyBuilder(name, parent));
 
-			while (result.next()) {
-				String name = result.getString("FK_NAME");
-				String stableName = name == null ? result.getString("PKTABLE_NAME") : name;
-				ForeignKeyBuilder builder = builders.computeIfAbsent(stableName,
-						ignored -> new ForeignKeyBuilder(name, this.read(result, "PKTABLE_CAT"),
-								this.read(result, "PKTABLE_SCHEM"), this.read(result, "PKTABLE_NAME")));
-
-				builder.mappings.add(new PhysicalForeignKeyMetadata.PhysicalForeignKeyMapping(
-						result.getString("FKCOLUMN_NAME"), result.getString("PKCOLUMN_NAME")));
-			}
+			builder.mappings.add(new PhysicalForeignKeyMetadata.PhysicalForeignKeyMapping(column.getChildColumn(),
+					column.getParentColumn()));
 		}
+
 		keys = new ArrayList<>(builders.size());
-		for (ForeignKeyBuilder builder : builders.values())
-			keys.add(builder.build());
+
+		for (ForeignKeyBuilder builder : builders.values()) {
+			keys.add(new PhysicalForeignKeyMetadata(builder.name, builder.table.getCatalog(),
+					builder.table.getReportedSchema(), builder.table.getName(), builder.mappings));
+		}
+
 		return keys;
 	}
 
 	/** Loads relationships in which this table is the referenced parent. */
 	public List<PhysicalExportedForeignKeyMetadata> findExportedForeignKeys(PhysicalTableKey key) throws SQLException {
-		Map<String, ExportedForeignKeyBuilder> builders = new LinkedHashMap<>();
+		Map<String, ForeignKeyBuilder> builders = new LinkedHashMap<>();
 		List<PhysicalExportedForeignKeyMetadata> keys;
 
-		try (ResultSet result = this.metadata().getExportedKeys(this.catalogForMetadata(key), key.getSchema(),
-				key.getTableName())) {
+		for (ForeignKeyColumn column : this.reader().readExportedKeys(key.getSchema(), key.getTableName())) {
+			TableReference child = column.getChildTable();
+			String name = column.getKeyName();
+			ForeignKeyBuilder builder = builders.computeIfAbsent(name == null ? child.getName() : name,
+					ignored -> new ForeignKeyBuilder(name, child));
 
-			while (result.next()) {
-				String name = result.getString("FK_NAME");
-				String stableName = name == null ? result.getString("FKTABLE_NAME") : name;
-				ExportedForeignKeyBuilder builder = builders.computeIfAbsent(stableName,
-						ignored -> new ExportedForeignKeyBuilder(name, this.read(result, "FKTABLE_CAT"),
-								this.read(result, "FKTABLE_SCHEM"), this.read(result, "FKTABLE_NAME")));
-
-				builder.mappings.add(new PhysicalForeignKeyMetadata.PhysicalForeignKeyMapping(
-						result.getString("FKCOLUMN_NAME"), result.getString("PKCOLUMN_NAME")));
-			}
+			builder.mappings.add(new PhysicalForeignKeyMetadata.PhysicalForeignKeyMapping(column.getChildColumn(),
+					column.getParentColumn()));
 		}
+
 		keys = new ArrayList<>(builders.size());
-		for (ExportedForeignKeyBuilder builder : builders.values())
-			keys.add(builder.build());
-		return keys;
-	}
 
-	private String read(ResultSet result, String column) {
-
-		try {
-			return result.getString(column);
-		} catch (SQLException exception) {
-			return null;
+		for (ForeignKeyBuilder builder : builders.values()) {
+			keys.add(new PhysicalExportedForeignKeyMetadata(builder.name, builder.table.getCatalog(),
+					builder.table.getReportedSchema(), builder.table.getName(), builder.mappings));
 		}
+
+		return keys;
 	}
 
 	private String dataType(List<PhysicalColumnMetadata> columns, String columnName) {
@@ -178,51 +164,23 @@ public final class JdbcPhysicalTableMetadataRepository implements PhysicalTableM
 		return null;
 	}
 
-	private DatabaseMetaData metadata() throws SQLException {
-		return this.connection.getMetaData();
+	private DatabaseMetadataReader reader() throws SQLException {
+		return new DatabaseMetadataReader(this.connection);
 	}
 
-	private String catalogForMetadata(PhysicalTableKey key) throws SQLException {
-		return DBUtilities.isMySQLDB(this.connection) ? key.getSchema()
-				: (key.getCatalog().isEmpty() ? this.connection.getCatalog() : key.getCatalog());
-	}
-
+	/**
+	 * Collects the columns of a foreign key and the table on its other side
+	 */
 	private static final class ForeignKeyBuilder {
 		private final String name;
-		private final String catalog;
-		private final String schema;
-		private final String table;
+
+		private final TableReference table;
+
 		private final List<PhysicalForeignKeyMetadata.PhysicalForeignKeyMapping> mappings = new ArrayList<>();
 
-		private ForeignKeyBuilder(String name, String catalog, String schema, String table) {
+		private ForeignKeyBuilder(String name, TableReference table) {
 			this.name = name;
-			this.catalog = catalog;
-			this.schema = schema;
 			this.table = table;
-		}
-
-		private PhysicalForeignKeyMetadata build() {
-			return new PhysicalForeignKeyMetadata(this.name, this.catalog, this.schema, this.table, this.mappings);
-		}
-	}
-
-	private static final class ExportedForeignKeyBuilder {
-		private final String name;
-		private final String catalog;
-		private final String schema;
-		private final String table;
-		private final List<PhysicalForeignKeyMetadata.PhysicalForeignKeyMapping> mappings = new ArrayList<>();
-
-		private ExportedForeignKeyBuilder(String name, String catalog, String schema, String table) {
-			this.name = name;
-			this.catalog = catalog;
-			this.schema = schema;
-			this.table = table;
-		}
-
-		private PhysicalExportedForeignKeyMetadata build() {
-			return new PhysicalExportedForeignKeyMetadata(this.name, this.catalog, this.schema, this.table,
-					this.mappings);
 		}
 	}
 }

@@ -10,6 +10,7 @@ import org.openmrs.module.epts.etl.model.Field;
 import org.openmrs.module.epts.etl.model.pojo.generic.Oid;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBConnectionInfo;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
+import org.openmrs.module.epts.etl.utilities.db.dialect.SqlIdentifiers;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
@@ -122,8 +123,9 @@ public class ParentTableImpl extends AbstractRelatedTable implements ParentTable
 
 			field = this.getRefMapping().get(i);
 
-			conditionFields += this.getRelatedTabConf().getTableAlias() + "." + field.getChildFieldName() + " = "
-					+ this.getTableAlias() + "." + field.getParentFieldName();
+			conditionFields += this.getRelatedTabConf().getTableAlias() + "."
+					+ SqlIdentifiers.quoteIfNeeded(field.getChildFieldName()) + " = " + this.getTableAlias() + "."
+					+ SqlIdentifiers.quoteIfNeeded(field.getParentFieldName());
 		}
 
 		return conditionFields;

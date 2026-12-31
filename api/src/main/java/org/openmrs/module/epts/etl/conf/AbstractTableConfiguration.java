@@ -36,6 +36,8 @@ import org.openmrs.module.epts.etl.utilities.db.DBUtilities;
 import org.openmrs.module.epts.etl.utilities.db.SQLUtilities;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
 import org.openmrs.module.epts.etl.utilities.db.conn.OpenConnection;
+import org.openmrs.module.epts.etl.utilities.db.dialect.DatabaseDialect;
+import org.openmrs.module.epts.etl.utilities.db.dialect.DatabaseDialects;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
@@ -750,6 +752,7 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 	public void tryToLoadSchemaInfo(EtlDatabaseObject schemaInfoSrc, Connection conn)
 			throws DBException, ForbiddenOperationException, DatabaseResourceDoesNotExists {
 
+		DatabaseDialect dialect;
 		Boolean exists;
 
 		TableConfiguration.super.tryToLoadSchemaInfo(schemaInfoSrc, conn);
@@ -770,6 +773,13 @@ public abstract class AbstractTableConfiguration extends AbstractEtlDataConfigur
 		if (this.getSchema() == null) {
 			this.setSchema(DBUtilities.determineSchemaName(conn));
 		}
+
+		// The names of some engines are not case sensitive. Only one form is used, as
+		// they identify the table on the configuration
+		dialect = DatabaseDialects.of(conn);
+
+		this.setSchema(dialect.toEtlName(this.getSchema()));
+		this.setTableName(dialect.toEtlName(this.getTableName()));
 
 		exists = DBUtilities.isTableExists(this.getSchema(), this.getTableName(), conn);
 

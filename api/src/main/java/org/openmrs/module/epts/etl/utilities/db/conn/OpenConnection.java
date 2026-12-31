@@ -29,7 +29,7 @@ import java.util.concurrent.Executor;
 import org.openmrs.module.epts.etl.conf.interfaces.BaseConfiguration;
 import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
 import org.openmrs.module.epts.etl.utilities.CommonUtilities;
-import org.openmrs.module.epts.etl.utilities.db.DBUtilities;
+import org.openmrs.module.epts.etl.utilities.db.dialect.DatabaseDialect;
 
 /**
  * @author jpboane
@@ -62,6 +62,12 @@ public class OpenConnection implements Connection, Closeable {
 	 * ({@link DBConnectionInfo#isAutoCommit()}) applies.
 	 */
 	private Boolean requestedAutoCommit;
+
+	/**
+	 * Connection to the database of the stage area, when it is not the database of
+	 * this connection. It is committed, rolled back and closed with this one.
+	 */
+	private OpenConnection stageConnection;
 
 	protected OpenConnection(Connection conn, BaseConfiguration openedFrom, DBConnectionService service) {
 		this.connection = conn;
@@ -121,8 +127,19 @@ public class OpenConnection implements Connection, Closeable {
 		return this.connService;
 	}
 
+	/**
+	 * @return the configuration that opened this connection and may finalize it
+	 */
+	public BaseConfiguration getOpenedFrom() {
+		return this.openedFrom;
+	}
+
 	public DBConnectionInfo getDbConnInfo() {
 		return this.connService.getDbConnInfo();
+	}
+
+	public DatabaseDialect getDialect() {
+		return this.getDbConnInfo().getDialect();
 	}
 
 	/**
@@ -158,10 +175,38 @@ public class OpenConnection implements Connection, Closeable {
 	}
 
 	/**
-	 * @return the configuration that opened this connection and may finalize it
+	 * @param stageConnInfo the database of the stage area
+	 * @return this connection if it already uses that database; otherwise the
+	 *         connection which follows the transactions of this one
 	 */
-	public BaseConfiguration getOpenedFrom() {
-		return this.openedFrom;
+	public synchronized OpenConnection getStageConnection(DBConnectionInfo stageConnInfo) throws DBException {
+
+		if (this.getDbConnInfo() == stageConnInfo || this.getDbConnInfo().equals(stageConnInfo)) {
+			return this;
+		}
+
+		try {
+
+			if (this.connection == null) {
+				throw new SQLException("The stage area cannot be used by a finalized connection");
+			}
+
+			if (this.stageConnection == null || this.stageConnection.isFinalized()) {
+				boolean autoCommit = this.getAutoCommit();
+
+				this.stageConnection = stageConnInfo.openConnection(this.openedFrom);
+
+				if (this.stageConnection.getAutoCommit() != autoCommit) {
+					this.stageConnection.setAutoCommit(autoCommit);
+				}
+			}
+		} catch (DBException e) {
+			throw e;
+		} catch (SQLException e) {
+			throw new DBException(e);
+		}
+
+		return this.stageConnection;
 	}
 
 	public void markAsSuccessifullyTerminated() {
@@ -285,14 +330,14 @@ public class OpenConnection implements Connection, Closeable {
 	public PreparedStatement prepareStatement(String sql) throws SQLException {
 		this.tryToReopen();
 
-		return this.connection.prepareStatement(sql);
+		return this.connection.prepareStatement(this.getDialect().translate(sql));
 	}
 
 	@Override
 	public CallableStatement prepareCall(String sql) throws SQLException {
 		this.tryToReopen();
 
-		return this.connection.prepareCall(sql);
+		return this.connection.prepareCall(this.getDialect().translate(sql));
 	}
 
 	@Override
@@ -307,6 +352,10 @@ public class OpenConnection implements Connection, Closeable {
 		this.tryToReopen();
 
 		this.connection.setAutoCommit(autoCommit);
+
+		if (this.stageConnection != null) {
+			this.stageConnection.setAutoCommit(autoCommit);
+		}
 
 		this.requestedAutoCommit = autoCommit;
 	}
@@ -325,6 +374,13 @@ public class OpenConnection implements Connection, Closeable {
 		if (this.connection == null || this.connection.isClosed()) {
 			throw new SQLException("Cannot commit a closed connection");
 		}
+
+		// The stage area is saved first: if the second commit fails, the work is
+		// repeated instead of being lost
+		if (this.stageConnection != null) {
+			this.stageConnection.commit();
+		}
+
 		this.connection.commit();
 
 		DBConnectionInfo.logTrace("Connection committed {}", this);
@@ -343,6 +399,10 @@ public class OpenConnection implements Connection, Closeable {
 	public void rollback() throws SQLException {
 		DBConnectionInfo.logDebug("Rolling back connection {}", this);
 
+		if (this.stageConnection != null) {
+			this.stageConnection.rollback();
+		}
+
 		if (!this.isClosed()) {
 			this.connection.rollback();
 		}
@@ -352,6 +412,15 @@ public class OpenConnection implements Connection, Closeable {
 
 	@Override
 	public void close() {
+		OpenConnection stage = this.stageConnection;
+
+		if (stage != null) {
+			this.stageConnection = null;
+
+			// What had to be saved was already committed with this connection
+			stage.setOperationTerminatedSuccessifully(false);
+			stage.finalizeConnection(this.openedFrom);
+		}
 
 		try {
 
@@ -431,14 +500,14 @@ public class OpenConnection implements Connection, Closeable {
 			throws SQLException {
 		this.tryToReopen();
 
-		return this.connection.prepareStatement(sql, resultSetType, resultSetConcurrency);
+		return this.connection.prepareStatement(this.getDialect().translate(sql), resultSetType, resultSetConcurrency);
 	}
 
 	@Override
 	public CallableStatement prepareCall(String sql, int resultSetType, int resultSetConcurrency) throws SQLException {
 		this.tryToReopen();
 
-		return this.connection.prepareCall(sql, resultSetType, resultSetConcurrency);
+		return this.connection.prepareCall(this.getDialect().translate(sql), resultSetType, resultSetConcurrency);
 	}
 
 	@Override
@@ -510,7 +579,8 @@ public class OpenConnection implements Connection, Closeable {
 			int resultSetHoldability) throws SQLException {
 		this.tryToReopen();
 
-		return this.connection.prepareStatement(sql, resultSetType, resultSetConcurrency, resultSetHoldability);
+		return this.connection.prepareStatement(this.getDialect().translate(sql), resultSetType, resultSetConcurrency,
+				resultSetHoldability);
 	}
 
 	@Override
@@ -518,28 +588,29 @@ public class OpenConnection implements Connection, Closeable {
 			int resultSetHoldability) throws SQLException {
 		this.tryToReopen();
 
-		return this.connection.prepareCall(sql, resultSetType, resultSetConcurrency, resultSetHoldability);
+		return this.connection.prepareCall(this.getDialect().translate(sql), resultSetType, resultSetConcurrency,
+				resultSetHoldability);
 	}
 
 	@Override
 	public PreparedStatement prepareStatement(String sql, int autoGeneratedKeys) throws SQLException {
 		this.tryToReopen();
 
-		return this.connection.prepareStatement(sql, autoGeneratedKeys);
+		return this.connection.prepareStatement(this.getDialect().translate(sql), autoGeneratedKeys);
 	}
 
 	@Override
 	public PreparedStatement prepareStatement(String sql, int[] columnIndexes) throws SQLException {
 		this.tryToReopen();
 
-		return this.connection.prepareStatement(sql, columnIndexes);
+		return this.connection.prepareStatement(this.getDialect().translate(sql), columnIndexes);
 	}
 
 	@Override
 	public PreparedStatement prepareStatement(String sql, String[] columnNames) throws SQLException {
 		this.tryToReopen();
 
-		return this.connection.prepareStatement(sql, columnNames);
+		return this.connection.prepareStatement(this.getDialect().translate(sql), columnNames);
 	}
 
 	@Override
@@ -644,21 +715,14 @@ public class OpenConnection implements Connection, Closeable {
 			return schema;
 		}
 
-		this.tryToReopen();
+		if (this.getDialect().isMysql()) {
+			this.tryToReopen();
 
-		if (DBUtilities.isMySQLDB(this)) {
 			return this.getCatalog();
 		}
 
-		if (DBUtilities.isOracleDB(this)) {
-			return this.getMetaData().getUserName();
-		}
-
-		if (DBUtilities.isPostgresDB(this)) {
-			return "public";
-		}
-
-		return this.connection.getSchema();
+		return this.getDialect().determineDefaultSchema(this.getDbConnInfo().getConnectionURI(),
+				this.getDbConnInfo().getDataBaseUserName());
 	}
 
 	@Override

@@ -139,7 +139,7 @@ public class ExtraDataSourcesCountSqlFilter {
 			return null;
 		}
 
-		return "EXISTS (SELECT 1 FROM " + ds.getFullTableName() + " " + ds.getTableAlias() + " WHERE "
+		return "EXISTS (SELECT 1 FROM " + ds.generateSqlTableName() + " " + ds.getTableAlias() + " WHERE "
 				+ ds.generateJoinCondition() + ")";
 	}
 

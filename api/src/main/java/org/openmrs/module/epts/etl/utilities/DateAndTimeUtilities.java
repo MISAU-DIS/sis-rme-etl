@@ -4,7 +4,6 @@
 package org.openmrs.module.epts.etl.utilities;
 
 import java.sql.Connection;
-import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -16,7 +15,7 @@ import java.util.Date;
 import java.util.List;
 
 import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
-import org.openmrs.module.epts.etl.utilities.db.DBUtilities;
+import org.openmrs.module.epts.etl.utilities.db.dialect.DatabaseDialects;
 
 public class DateAndTimeUtilities {
 
@@ -1551,175 +1550,22 @@ public class DateAndTimeUtilities {
 				DateAndTimeUtilities.DAY_FORMAT) > 0;
 	}
 
+	/**
+	 * @return the current date and time of the database, without milliseconds
+	 */
 	static public Date getCurrentSystemDate(Connection conn) {
 
-		try {
+		try (Statement st = conn.createStatement();
+				ResultSet rs = st.executeQuery(DatabaseDialects.of(conn).getCurrentTimestampQuery())) {
 
-			if (DBUtilities.determineDataBaseFromConnection(conn).equals(DBUtilities.MYSQL_DATABASE)) {
-				return tryToGetMySQLDate(conn);
+			if (!rs.next()) {
+				return null;
 			}
 
-			if (DBUtilities.determineDataBaseFromConnection(conn).equals(DBUtilities.ORACLE_DATABASE)) {
-				return tryToGetOracleDate(conn);
-			}
-
-			if (DBUtilities.determineDataBaseFromConnection(conn).equals(DBUtilities.POSTGRESQL_DATABASE)) {
-				return tryToGetPostgresDate(conn);
-			}
-
-			throw new ForbiddenOperationException("Base de Dados nao suportada!");
+			return new Date(rs.getTimestamp(1).getTime() / 1000 * 1000);
 		} catch (SQLException e) {
 			throw new RuntimeException(e);
-
 		}
-	}
-
-	/**
-	 * @Tenta obter a data do sistema assumindo que o motor de base de dados E MySQL
-	 *        Caso o motor nAo seja o que se presume, rebenta uma excepçAo
-	 * @param context
-	 * @return
-	 */
-	@SuppressWarnings("resource")
-	private static Date tryToGetMySQLDate(Connection conn) {
-
-		Date data = null;
-
-		Statement st = null;
-		ResultSet rs = null;
-		String sql = "";
-		ArrayList<String> logs = new ArrayList<String>();
-
-		try {
-
-			st = conn.createStatement();
-			logs.add("Opened st");
-
-			sql = "SELECT CURRENT_TIMESTAMP as data";
-
-			rs = st.executeQuery(sql);
-			logs.add("Opened rs");
-
-			while (rs.next()) {
-				data = DateAndTimeUtilities.createDate(
-						DateAndTimeUtilities.formatToDDMMYYYY_HHMISS(rs.getTimestamp("data")),
-						DateAndTimeUtilities.DATE_TIME_FORMAT);
-			}
-		} catch (SQLException e) {
-
-		} finally {
-
-			try {
-				st.close();
-				logs.add("Closed st");
-				rs.close();
-				logs.add("Closed rs");
-			} catch (Exception e) {
-				// e.printStackTrace();
-			} finally {
-				// File.write("C:\\sqlHelperLogs.txt", logs);
-			}
-		}
-
-		return data;
-	}
-
-	/**
-	 * @Tenta obter a data do sistema assumindo que o motor de base de dados E
-	 *        Postgres Caso o motor nAo seja o que se presume, rebenta uma excepçAo
-	 * @param context
-	 * @return
-	 */
-	@SuppressWarnings("resource")
-	private static Date tryToGetPostgresDate(Connection conn) {
-		ArrayList<String> logs = new ArrayList<String>();
-		Date data = null;
-
-		ResultSet rs = null;
-		String sql = "";
-
-		PreparedStatement st = null;
-
-		try {
-
-			sql = "SELECT current_timestamp as data";
-			st = conn.prepareStatement(sql);
-			logs.add("Opened st");
-
-			st.executeQuery();
-			rs = st.getResultSet();
-			logs.add("Opened rs");
-
-			while (rs.next()) {
-				data = rs.getTimestamp("data");
-			}
-		} catch (SQLException e) {
-			// e.printStackTrace();
-
-		} finally {
-
-			try {
-				st.close();
-				logs.add("Closed st");
-				rs.close();
-				logs.add("Closed rs");
-			} catch (Exception e) {
-				// e.printStackTrace();
-			} finally {
-				// File.write("C:\\sqlHelperLogs.txt", logs);
-			}
-		}
-
-		return data;
-	}
-
-	/**
-	 * @Tenta obter a data do sistema assumindo que o motor de base de dados E
-	 *        ORACLE Caso o motor nAo seja o que se presume, rebenta uma excepçAo
-	 * @param context
-	 * @return
-	 */
-	private static Date tryToGetOracleDate(Connection conn) {
-		Date data = null;
-
-		Statement st = null;
-		ResultSet rs = null;
-		String sql = "";
-		ArrayList<String> logs = new ArrayList<String>();
-
-		try {
-
-			st = conn.createStatement();
-			logs.add("Opened st");
-
-			sql = "SELECT sysdate as data FROM dual";
-
-			rs = st.executeQuery(sql);
-			logs.add("Opened rs");
-
-			while (rs.next()) {
-				data = DateAndTimeUtilities.createDate(
-						DateAndTimeUtilities.formatToDDMMYYYY_HHMISS(rs.getTimestamp("data")),
-						DateAndTimeUtilities.DATE_TIME_FORMAT);
-			}
-
-		} catch (Exception e) {
-
-		} finally {
-
-			try {
-				st.close();
-				logs.add("closed st");
-				rs.close();
-				logs.add("closed rs");
-			} catch (Exception e) {
-				// e.printStackTrace();
-			} finally {
-				// File.write("C:\\sqlHelperLogs.txt", logs);
-			}
-		}
-
-		return data;
 	}
 
 	/**

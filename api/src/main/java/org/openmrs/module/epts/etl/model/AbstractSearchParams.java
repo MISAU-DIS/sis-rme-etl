@@ -8,13 +8,12 @@ import java.util.List;
 
 import org.openmrs.module.epts.etl.conf.AbstractBaseConfiguration;
 import org.openmrs.module.epts.etl.conf.datasource.EtlQueryOrderingInfo;
-import org.openmrs.module.epts.etl.conf.types.DbmsType;
 import org.openmrs.module.epts.etl.engine.record_intervals_manager.IntervalExtremeRecord;
-import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
 import org.openmrs.module.epts.etl.model.base.VO;
 import org.openmrs.module.epts.etl.utilities.CommonUtilities;
-import org.openmrs.module.epts.etl.utilities.DateAndTimeUtilities;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
+import org.openmrs.module.epts.etl.utilities.db.dialect.DatabaseDialect;
+import org.openmrs.module.epts.etl.utilities.db.dialect.DatabaseDialects;
 
 public abstract class AbstractSearchParams<T extends VO> extends AbstractBaseConfiguration {
 
@@ -186,25 +185,22 @@ public abstract class AbstractSearchParams<T extends VO> extends AbstractBaseCon
 	}
 
 	private String parseParamToString(Object param, Connection conn) throws DBException {
-		DbmsType dbmsType = DbmsType.determineFromConnection(conn);
+		DatabaseDialect dialect = DatabaseDialects.of(conn);
+
+		if (param == null) {
+			return "null";
+		}
 
 		if (param instanceof Date) {
-
-			if (dbmsType.isOracle() || dbmsType.isPostgres()) {
-
-				return "TO_DATE('" + DateAndTimeUtilities.formatToDDMMYYYY_HHMISS((Date) param) + "', '"
-						+ DateAndTimeUtilities.DATE_TIME_FORMAT + "')";
-			} else if (dbmsType.isMysql()) {
-				return DateAndTimeUtilities.formatToYYYYMMDD_HHMISS((Date) param);
-			} else if (dbmsType.issSqlServer()) {
-				return "CONVERT(date, '" + DateAndTimeUtilities.formatToYYYYMMDD_HHMISS((Date) param) + "',120)";
-			} else {
-				throw new ForbiddenOperationException("Unsuported dbms '" + dbmsType + "'");
-			}
+			return dialect.formatDateLiteral((Date) param);
 		}
 
 		if (param instanceof String) {
-			return "'" + param.toString() + "'";
+			return dialect.formatStringLiteral((String) param);
+		}
+
+		if (param instanceof Boolean) {
+			return dialect.formatBooleanLiteral((Boolean) param);
 		}
 
 		return param.toString();

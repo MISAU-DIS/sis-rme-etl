@@ -36,8 +36,9 @@ Startup scripts are never discovered from a directory: each configuration declar
 - `name` (required, unique on the configuration);
 - `connector` (required): a JDBC connector of `connectors`;
 - `database` (required): the database where the scripts run. Before executing anything the ETL
-  checks that the connector is connected to that database, both on its URI and with
-  `SELECT DATABASE()`. On mismatch the process is aborted and nothing is executed;
+  checks that the connector is connected to that database, both on its URI and on the open
+  connection. On Oracle it is the schema of the connector (by default, the user). On mismatch the
+  process is aborted and nothing is executed;
 - `scripts`: executed in the declared order. Relative paths are resolved on
   `<etlRootDirectory>/dump-scripts/startup`; absolute paths are allowed. A missing file aborts the
   process before any script runs. It can be a list or a string, and each element can hold several
@@ -53,6 +54,19 @@ Startup scripts are never discovered from a directory: each configuration declar
 - `runPolicy`: `ONCE` (default, executed once per database), `ON_CHANGE` (executed again when the
   SHA-256 of the script changes) or `ALWAYS` (each start; only for idempotent scripts);
 - `disabled`: skips the list.
+
+The commands of a script end as on the command line program of each engine:
+
+| Engine | End of a command |
+|---|---|
+| MySQL | `;`, or the delimiter defined with `DELIMITER` |
+| PostgreSQL | `;`. The blocks between `$$` are not split |
+| SQL Server | a line with only `GO` |
+| Oracle | `;`. Blocks, triggers and procedures end with a line with only `/` |
+
+A script stops on its first error, which tells the line of the command. The commands which only exist
+on the command line programs are refused or fail: on PostgreSQL, for example, the commands that start
+with `\` and `COPY ... FROM stdin` (generate the script with `pg_dump --inserts`).
 
 Every configuration of a chain (`childConfigFilePath`) runs its own lists, so a script can be
 declared where it is needed. Dynamic configurations do not run startup scripts.

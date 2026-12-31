@@ -7,7 +7,6 @@ import org.openmrs.module.epts.etl.detectgapes.controller.DetectGapesController;
 import org.openmrs.module.epts.etl.detectgapes.model.GapeDAO;
 import org.openmrs.module.epts.etl.engine.Engine;
 import org.openmrs.module.epts.etl.engine.record_intervals_manager.IntervalExtremeRecord;
-import org.openmrs.module.epts.etl.etl.processor.EtlProcessor;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
 import org.openmrs.module.epts.etl.model.base.EtlObject;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
@@ -49,14 +48,14 @@ public class DetectGapesProcessor extends org.openmrs.module.epts.etl.etl.proces
 		for (EtlObject record : etlObjects) {
 			EtlDatabaseObject rec = (EtlDatabaseObject) record;
 
-			int diff = rec.getObjectId().getSimpleValueAsInt() - this.prevRec.getObjectId().getSimpleValueAsInt();
+			long diff = rec.getObjectId().asSimpleNumericValue() - this.prevRec.getObjectId().asSimpleNumericValue();
 
 			if (diff > 1) {
 				super.logDebug("Found gape of " + diff + " between " + this.prevRec.getObjectId() + " and "
 						+ rec.getObjectId());
 
-				for (int i = this.prevRec.getObjectId().getSimpleValueAsInt() + 1; i < rec.getObjectId()
-						.getSimpleValueAsInt(); i++) {
+				for (long i = this.prevRec.getObjectId().asSimpleNumericValue() + 1; i < rec.getObjectId()
+						.asSimpleNumericValue(); i++) {
 					GapeDAO.insert(super.getJdbcPrimaryDataSource(), i, srcConn);
 				}
 			}

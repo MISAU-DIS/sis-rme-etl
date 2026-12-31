@@ -21,6 +21,7 @@ import org.openmrs.module.epts.etl.conf.EtlConfiguration;
 import org.openmrs.module.epts.etl.conf.StartupScriptExecutionRegistry;
 import org.openmrs.module.epts.etl.conf.StartupScriptExecutionRegistry.Decision;
 import org.openmrs.module.epts.etl.conf.StartupScriptExecutionRegistry.ExecutionRecord;
+import org.openmrs.module.epts.etl.conf.types.DbmsType;
 import org.openmrs.module.epts.etl.conf.types.ActionOnEtlIssue;
 import org.openmrs.module.epts.etl.connector.ConnectorEndpoint;
 import org.openmrs.module.epts.etl.connector.ConnectorType;
@@ -189,7 +190,10 @@ public class StartupScriptsExecutor {
 	 * connection URI and by the database actually in use on the server).
 	 */
 	private void checkDatabase(StartupScriptsConfiguration list, DBConnectionInfo connInfo) throws DBException {
-		String configured = connInfo.determineSchema();
+		DbmsType engine = connInfo.getDialect().getType();
+		String configured = engine.isPostgres() || engine.issSqlServer()
+				? connInfo.getDialect().getDatabaseName(connInfo.getConnectionURI())
+				: connInfo.determineSchema();
 		OpenConnection conn;
 
 		if (!list.getDatabase().equalsIgnoreCase(configured)) {
@@ -200,7 +204,8 @@ public class StartupScriptsExecutor {
 
 		conn = connInfo.openConnection(this.etlConf);
 
-		try (Statement st = conn.createStatement(); ResultSet rs = st.executeQuery("SELECT DATABASE()")) {
+		try (Statement st = conn.createStatement();
+				ResultSet rs = st.executeQuery(connInfo.getDialect().getCurrentDatabaseQuery())) {
 			String inUse = rs.next() ? rs.getString(1) : null;
 
 			if (inUse == null || !list.getDatabase().equalsIgnoreCase(inUse)) {

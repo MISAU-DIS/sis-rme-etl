@@ -6,11 +6,13 @@ import java.util.List;
 
 import org.openmrs.module.epts.etl.conf.EtlConfigurationTableConf;
 import org.openmrs.module.epts.etl.conf.PrimaryKey;
+import org.openmrs.module.epts.etl.conf.UniqueKeyInfo;
 import org.openmrs.module.epts.etl.conf.interfaces.TableConfiguration;
 import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
 import org.openmrs.module.epts.etl.model.Field;
 import org.openmrs.module.epts.etl.model.pojo.generic.EtlObjectConfiguration;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
+import org.openmrs.module.epts.etl.utilities.db.dialect.SqlIdentifiers;
 
 /**
  * Resolves the JDBC storage used by the Stage Area independently from the
@@ -30,14 +32,15 @@ public final class StageAreaStorageManager {
 			EtlStageTableType type, Connection stageConnection) throws DBException {
 
 		if (type.isSrc()) {
-			return resolvePhysicalTable(configuration,
-					generateStageTableName(configuration, type) + TableConfiguration.STAGE_TABLE_SRC_UNIQUE_KEYS_SUFIX,
+			return resolvePhysicalTable(configuration, SqlIdentifiers.shorten(resolveObjectName(configuration),
+					TableConfiguration.STAGE_TABLE_SRC_SUFIX + TableConfiguration.STAGE_TABLE_SRC_UNIQUE_KEYS_SUFIX),
 					stageConnection);
 		}
 
 		if (type.isDst()) {
 			return resolvePhysicalTable(configuration,
-					generateStageTableName(configuration, type) + TableConfiguration.STAGE_TABLE_DST_UNIQUE_KEYS,
+					SqlIdentifiers.shorten(resolveObjectName(configuration),
+							TableConfiguration.STAGE_TABLE_DST_SUFIX + TableConfiguration.STAGE_TABLE_DST_UNIQUE_KEYS),
 					stageConnection);
 		}
 
@@ -72,15 +75,15 @@ public final class StageAreaStorageManager {
 		String objectName = resolveObjectName(configuration);
 
 		if (type.isSrc()) {
-			return objectName + TableConfiguration.STAGE_TABLE_SRC_SUFIX;
+			return SqlIdentifiers.shorten(objectName, TableConfiguration.STAGE_TABLE_SRC_SUFIX);
 		}
 
 		if (type.isDst()) {
-			return objectName + TableConfiguration.STAGE_TABLE_DST_SUFIX;
+			return SqlIdentifiers.shorten(objectName, TableConfiguration.STAGE_TABLE_DST_SUFIX);
 		}
 
 		if (type.isProcessedRecord()) {
-			return objectName + TableConfiguration.STAGE_TABLE_PROCESSED_SUFIX;
+			return SqlIdentifiers.shorten(objectName, TableConfiguration.STAGE_TABLE_PROCESSED_SUFIX);
 		}
 
 		throw new ForbiddenOperationException("Unsupported Stage Area table type: " + type);
@@ -111,8 +114,12 @@ public final class StageAreaStorageManager {
 		return descriptor;
 	}
 
-	private static void createProcessedRecordStageTable(EtlObjectConfiguration configuration,
-			Connection stageConnection) throws DBException {
+	/**
+	 * Creates the table which keeps a copy of the processed records, from the
+	 * description of their fields
+	 */
+	public static void createProcessedRecordStageTable(EtlObjectConfiguration configuration, Connection stageConnection)
+			throws DBException {
 		EtlConfigurationTableConf processed = new EtlConfigurationTableConf(
 				generateStageTableName(configuration, EtlStageTableType.PROCESSED_RECORD),
 				configuration.getRelatedEtlConf());
@@ -135,7 +142,51 @@ public final class StageAreaStorageManager {
 			processed.setPrimaryKey(primaryKey);
 		}
 
+		processed.setUniqueKeys(copyUniqueKeys(configuration, processed));
 		processed.createTable(stageConnection);
+	}
+
+	/**
+	 * The processed records are found again by the unique keys of the source
+	 */
+	private static List<UniqueKeyInfo> copyUniqueKeys(EtlObjectConfiguration configuration,
+			EtlConfigurationTableConf processed) {
+		List<UniqueKeyInfo> copies = new ArrayList<>();
+
+		if (configuration.getUniqueKeys() == null) {
+			return copies;
+		}
+
+		for (UniqueKeyInfo uniqueKey : configuration.getUniqueKeys()) {
+			UniqueKeyInfo copy = new UniqueKeyInfo(processed);
+
+			if (!containsAllFields(processed.getFields(), uniqueKey)) {
+				continue;
+			}
+
+			copy.copy(uniqueKey);
+			copy.setKeyName(SqlIdentifiers.shorten(processed.getTableName(), "_uk" + (copies.size() + 1)));
+			copies.add(copy);
+		}
+
+		return copies;
+	}
+
+	private static boolean containsAllFields(List<Field> fields, UniqueKeyInfo uniqueKey) {
+
+		for (Field key : uniqueKey.getFields()) {
+			boolean found = false;
+
+			for (Field field : fields) {
+				found = found || field.getName().equalsIgnoreCase(key.getName());
+			}
+
+			if (!found) {
+				return false;
+			}
+		}
+
+		return true;
 	}
 
 	private static List<Field> copyFields(List<? extends Field> fields) {

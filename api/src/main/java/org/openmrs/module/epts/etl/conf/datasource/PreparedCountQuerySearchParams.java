@@ -13,6 +13,7 @@ import org.openmrs.module.epts.etl.model.base.VOLoaderHelper;
 import org.openmrs.module.epts.etl.utilities.db.SQLUtilities;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
 import org.openmrs.module.epts.etl.utilities.db.conn.OpenConnection;
+import org.openmrs.module.epts.etl.utilities.db.dialect.SqlIdentifiers;
 
 /**
  * This search params allow the count query in multi-thread in a
@@ -71,7 +72,8 @@ public class PreparedCountQuerySearchParams extends AbstractEtlSearchParams<EtlD
 
 		tabConf = this.getPreparedQuery().getCountFunctionInfo().getMainTable();
 
-		searchClauses.addToClauses(tabConf.getTableAlias() + "." + tabConf.getPrimaryKey().retrieveSimpleKeyColumnName()
+		searchClauses.addToClauses(tabConf.getTableAlias() + "."
+				+ SqlIdentifiers.quoteIfNeeded(tabConf.getPrimaryKey().retrieveSimpleKeyColumnName())
 				+ " between ? and ?");
 
 		searchClauses.addToParameters(pq.getParameters());

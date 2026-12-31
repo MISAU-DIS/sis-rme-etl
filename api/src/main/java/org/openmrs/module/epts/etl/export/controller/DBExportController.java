@@ -72,7 +72,7 @@ public class DBExportController extends OperationController<EtlDatabaseObject> {
 			obj = DatabaseObjectDAO.getFirstConsistentRecordInOrigin(engine.getJdbcPrimaryDataSource(), conn);
 
 			if (obj != null) {
-				return obj.getObjectId().getSimpleValueAsInt();
+				return obj.getObjectId().asSimpleNumericValue();
 			}
 
 			return 0;
@@ -102,7 +102,7 @@ public class DBExportController extends OperationController<EtlDatabaseObject> {
 			obj = DatabaseObjectDAO.getLastConsistentRecordOnOrigin(engine.getJdbcPrimaryDataSource(), conn);
 
 			if (obj != null) {
-				return obj.getObjectId().getSimpleValueAsInt();
+				return obj.getObjectId().asSimpleNumericValue();
 			}
 
 			return 0;
@@ -116,7 +116,7 @@ public class DBExportController extends OperationController<EtlDatabaseObject> {
 	}
 
 	public synchronized File generateJSONTempFile(SyncJSONInfo jsonInfo, AbstractTableConfiguration tableInfo,
-			Integer startRecord, Integer lastRecord) throws IOException {
+			Long startRecord, Long lastRecord) throws IOException {
 		String fileName = "";
 		File file;
 

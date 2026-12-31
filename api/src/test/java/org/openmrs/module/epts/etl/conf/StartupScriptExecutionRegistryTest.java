@@ -11,7 +11,9 @@ import java.nio.file.Files;
 import org.junit.Test;
 import org.openmrs.module.epts.etl.conf.StartupScriptExecutionRegistry.Decision;
 import org.openmrs.module.epts.etl.conf.StartupScriptExecutionRegistry.ExecutionRecord;
+import org.openmrs.module.epts.etl.conf.types.DbmsType;
 import org.openmrs.module.epts.etl.conf.types.StartupScriptRunPolicy;
+import org.openmrs.module.epts.etl.utilities.db.dialect.DatabaseDialects;
 
 public class StartupScriptExecutionRegistryTest {
 
@@ -48,10 +50,11 @@ public class StartupScriptExecutionRegistryTest {
 
 	@Test
 	public void tableIsCreatedOnTheSchemaOfTheConnection() {
-		String sql = StartupScriptExecutionRegistry.generateCreateTableSql("sis_rme");
+		String sql = StartupScriptExecutionRegistry.generateCreateTableSql("sis_rme",
+				DatabaseDialects.of(DbmsType.MYSQL));
 
-		assertTrue(sql.startsWith("CREATE TABLE IF NOT EXISTS `sis_rme`.etl_startup_script_execution"));
-		assertTrue(sql.contains("UNIQUE KEY etl_startup_script_execution_unq (script_path)"));
+		assertTrue(sql.startsWith("CREATE TABLE sis_rme.etl_startup_script_execution"));
+		assertTrue(sql.contains("UNIQUE KEY etl_startup_script_execution_unq(script_path)"));
 	}
 
 	@Test

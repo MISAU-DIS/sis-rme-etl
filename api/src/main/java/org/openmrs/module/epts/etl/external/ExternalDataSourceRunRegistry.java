@@ -1,7 +1,6 @@
 package org.openmrs.module.epts.etl.external;
 
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -27,7 +26,7 @@ public final class ExternalDataSourceRunRegistry {
 	}
 
 	static String generateKey(DBConnectionInfo connInfo, String targetTable) {
-		return connInfo.getConnectionURI() + "|" + targetTable;
+		return connInfo.getConnectionURI() + "|" + connInfo.getDataBaseUserName() + "|" + targetTable;
 	}
 
 	static boolean isMaterializedOnRun(DBConnectionInfo connInfo, String targetTable) {
@@ -65,10 +64,7 @@ public final class ExternalDataSourceRunRegistry {
 			try {
 				conn = entry.connInfo.openConnection(entry.openedFrom);
 
-				try (Statement st = conn.createStatement()) {
-					st.execute("DROP TABLE IF EXISTS "
-							+ ExternalDataSourceSqlNames.quoteQualified(entry.schema, entry.table));
-				}
+				PortableTableCopier.dropTable(conn, entry.schema, entry.table);
 
 				new ExternalDataSourceStateRegistry(entry.connInfo.determineSchema()).delete(conn, entry.targetTable);
 

@@ -3,13 +3,15 @@ package org.openmrs.module.epts.etl.utilities.db.conn;
 import java.sql.SQLException;
 
 import org.openmrs.module.epts.etl.conf.types.ActionOnEtlIssue;
+import org.openmrs.module.epts.etl.conf.types.DbmsType;
 import org.openmrs.module.epts.etl.etl.model.stage.EtlStageAreaObject;
 import org.openmrs.module.epts.etl.exceptions.EtlException;
-import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
 import org.openmrs.module.epts.etl.model.base.EtlObject;
 import org.openmrs.module.epts.etl.utilities.CommonUtilities;
 import org.openmrs.module.epts.etl.utilities.db.DBUtilities;
+import org.openmrs.module.epts.etl.utilities.db.dialect.DatabaseDialect;
+import org.openmrs.module.epts.etl.utilities.db.dialect.DatabaseDialects;
 
 /**
  * Exception is thrown when any DB error occurs.
@@ -19,26 +21,6 @@ public class DBException extends SQLException implements EtlException {
 	private static final long serialVersionUID = 1L;
 
 	public static final CommonUtilities utilities = CommonUtilities.getInstance();
-
-	public static final int ORACLE_UNIQUE_CONSTRAINTS_VIOLATED_COD = 1;
-
-	public static final int ORACLE_NAME_IS_ALREADY_USED_BY_AN_EXISTING_OBJECT = 17081;
-
-	public static final int ORACLE_TABLE_OR_VIEW_DOES_NOT_EXIST = 942;
-
-	public static final int ORACLE_INTEGRITY_CONSTRAINT_VIOLATION = 2291;
-
-	public static final int ORACLE_CHECK_CONSTRAINT_VIOLATION = 2290;
-
-	public static final int MYSQL_UNIQUE_CONSTRAINTS_VIOLATED_COD = 1062;
-
-	public static final int MYSQL_INTEGRITY_CONSTRAINT_VIOLATION = 1452;
-
-	public static final int SQLSERVER_UNIQUE_CONSTRAINTS_VIOLATED_COD = 2601;
-
-	public static final int SQLSERVER_PRIMARY_KEY_CONSTRAINTS_VIOLATED_COD = 2627;
-
-	public static final int MYSQL_CHECK_CONSTRAINT_VIOLATION = 3819;
 
 	/**
 	 * Os atributos abaixo só se aplicam no caso de
@@ -110,22 +92,6 @@ public class DBException extends SQLException implements EtlException {
 		this.SQLState = state;
 	}
 
-	public boolean isMysqlDatabase() {
-		return this.dataBaseName.equals(DBUtilities.MYSQL_DATABASE);
-	}
-
-	public boolean isOracleDatabase() {
-		return this.dataBaseName.equals(DBUtilities.ORACLE_DATABASE);
-	}
-
-	public boolean isPostgresSqlDatabase() {
-		return this.dataBaseName.equals(DBUtilities.POSTGRESQL_DATABASE);
-	}
-
-	public boolean isSqlServerDatabase() {
-		return this.dataBaseName.equals(DBUtilities.SQLSERVER_DATABASE);
-	}
-
 	public boolean isTemporaryDBErrr() throws DBException {
 		return this.isDeadLock() || this.isLockWaitTimeExceded();
 	}
@@ -144,180 +110,72 @@ public class DBException extends SQLException implements EtlException {
 		return this.getLocalizedMessage();
 	}
 
-	/**
-	 * Determina se o erro foi causado pela tentativa de duplicação de dados num
-	 * campo chave ATENCAO: Este método é limitado, apenas retorna resultados se a
-	 * base de dados for ORACLE, MYSQL, POSTGRES ou SQL Server
-	 * 
-	 * @author JPBOANE. 17/12/2012, Updated 10/08/2022
-	 * @return
-	 * @throws DBException
-	 */
+	private DatabaseDialect getDialect() {
+		return this.dataBaseName == null || this.dataBaseName.isEmpty() ? null
+				: DatabaseDialects.of(DbmsType.valueOf(this.dataBaseName));
+	}
+
 	public boolean isDuplicatePrimaryOrUniqueKeyException() throws DBException {
-
-		if (this.dataBaseName == null || this.dataBaseName.isEmpty()) {
-			throw new ForbiddenOperationException(
-					"Impossivel determinar o tipo de erro pois o nome da base de dados nao foi definido");
-		}
-
-		if (this.isOracleDatabase()) {
-			return this.SQLCodeError == ORACLE_UNIQUE_CONSTRAINTS_VIOLATED_COD;
-		}
-
-		if (this.isMysqlDatabase()) {
-			return this.SQLCodeError == MYSQL_UNIQUE_CONSTRAINTS_VIOLATED_COD;
-		}
-
-		if (this.isSqlServerDatabase()) {
-			return utilities.isStringIn("" + this.SQLCodeError, "" + SQLSERVER_PRIMARY_KEY_CONSTRAINTS_VIOLATED_COD,
-					"" + SQLSERVER_UNIQUE_CONSTRAINTS_VIOLATED_COD);
-		}
-
-		if (this.isPostgresSqlDatabase()) {
-			return this.getMessage().contains("duplicate");
-		}
-
-		return false;
-
+		return this.matches(DatabaseDialect::isDuplicateKey);
 	}
 
-	/**
-	 * @author JPBOANE. 10/08/2022
-	 * @return
-	 * @throws DBException
-	 */
 	public boolean isIntegrityConstraintViolationException() throws DBException {
-
-		if (this.dataBaseName == null || this.dataBaseName.isEmpty()) {
-			throw new ForbiddenOperationException(
-					"Impossivel determinar o tipo de erro pois o nome da base de dados nao foi definido");
-		}
-
-		if (this.dataBaseName.equals(DBUtilities.ORACLE_DATABASE)) {
-			return this.SQLCodeError == ORACLE_INTEGRITY_CONSTRAINT_VIOLATION;
-		}
-
-		if (this.dataBaseName.equals(DBUtilities.MYSQL_DATABASE)) {
-			return this.SQLCodeError == MYSQL_INTEGRITY_CONSTRAINT_VIOLATION;
-		}
-		// SQL Error [1062] [23000]: Duplicate entry '1' for key 'tmp_unq'
-		// SQL Error [1062] [23000]: Duplicate entry '1' for key 'PRIMARY'
-
-		DBConnectionInfo.logWarn("Nao foi possivel determinar a base de dados");
-		return false;
+		return this.matches(DatabaseDialect::isForeignKeyViolation);
 	}
 
-	/**
-	 * Determina se o erro foi causado pela tentativa de duplicação de dados num
-	 * campo chave ATENCAO: Este método é limitado, apenas retorna resultados se a
-	 * base de dados for ORACLE
-	 * 
-	 * @author JPBOANE. 17/12/2012
-	 * @return
-	 * @throws DBException
-	 */
 	public boolean isAlredyExistTableException() throws DBException {
+		return this.matches(DatabaseDialect::isObjectAlreadyExists);
+	}
 
-		if (this.dataBaseName == null || this.dataBaseName.isEmpty()) {
-			throw new ForbiddenOperationException(
-					"Impossivel determinar o tipo de erro pois o nome da base de dados nao foi definido");
-		}
+	public boolean isTableOrViewDoesNotExistException() throws DBException {
+		return this.matches(DatabaseDialect::isObjectNotFound);
+	}
 
-		if (this.dataBaseName.equals(DBUtilities.ORACLE_DATABASE)) {
-			return this.SQLCodeError == ORACLE_NAME_IS_ALREADY_USED_BY_AN_EXISTING_OBJECT;
-		}
-
-		return false;
+	public boolean isNotNullViolationException() {
+		return this.matches(DatabaseDialect::isNotNullViolation);
 	}
 
 	/**
-	 * Determina se o erro foi causado pela tentativa de duplicação de dados num
-	 * campo chave ATENCAO: Este método é limitado, apenas retorna resultados se a
-	 * base de dados for ORACLE
-	 * 
-	 * @author JPBOANE. 17/12/2012
-	 * @return
-	 * @throws DBException
+	 * @return true if the user is not allowed to execute the command
 	 */
-	public boolean isTableOrViewDoesNotExistException() throws DBException {
+	public boolean isAccessDeniedException() {
+		return this.matches(DatabaseDialect::isAccessDenied);
+	}
 
-		if (this.dataBaseName == null || this.dataBaseName.isEmpty()) {
-			throw new ForbiddenOperationException(
-					"Impossivel determinar o tipo de erro pois o nome da base de dados nao foi definido");
-		}
-
-		if (this.dataBaseName.equals(DBUtilities.ORACLE_DATABASE)) {
-			return this.SQLCodeError == ORACLE_TABLE_OR_VIEW_DOES_NOT_EXIST;
-		}
-
-		if (this.dataBaseName.equals(DBUtilities.MYSQL_DATABASE)) {
-			boolean containsTable = this.getMessage().toUpperCase().contains("TABLE");
-			boolean containsDoesNotExists = this.getMessage().toUpperCase().contains("DOESN'T EXIST");
-
-			return containsTable && containsDoesNotExists;
-		}
-
-		return false;
+	public boolean isUnknownDatabaseException() {
+		return this.matches(DatabaseDialect::isUnknownDatabase);
 	}
 
 	public boolean isDeadLock() throws DBException {
-
-		if (!CommonUtilities.getInstance().stringHasValue(super.getMessage())) {
-			return false;
-		}
-
-		if (super.getMessage().contains("ORA-00060")) {
-			return true;
-		} else if (super.getMessage().toLowerCase().contains("deadlock")) {
-			return true;
-		} else {
-			return false;
-		}
+		return this.matches(DatabaseDialect::isDeadlock);
 	}
 
 	public boolean isLockWaitTimeExceded() throws DBException {
+		return this.matches(DatabaseDialect::isLockTimeout);
+	}
 
-		if (!CommonUtilities.getInstance().stringHasValue(super.getMessage())) {
-			return false;
-		}
+	public boolean isInconsistentDataException() {
+		return this.matches(DatabaseDialect::isForeignKeyViolation) || this.matches(DatabaseDialect::isCheckViolation);
+	}
 
-		if (super.getMessage().toLowerCase().contains("lock wait timeout exceeded")) {
-			return true;
-		}
+	/**
+	 * Classifies the original error with the rules of the database where it
+	 * happened. The errors not reported by a database have no classification.
+	 */
+	private boolean matches(ErrorRule rule) {
+		DatabaseDialect dialect = this.getDialect();
 
-		return false;
+		return dialect != null && rule.matches(dialect, this.SQLCodeError, this.SQLState);
 	}
 
 	public RuntimeException parseToRuntimeException() {
 		return new RuntimeException(this);
 	}
 
-	public boolean isInconsistentDataException() {
-
-		if (this.dataBaseName == null || this.dataBaseName.isEmpty()) {
-			throw new ForbiddenOperationException(
-					"Impossivel determinar o tipo de erro pois o nome da base de dados nao foi definido");
-		}
-
-		if (this.dataBaseName.equals(DBUtilities.ORACLE_DATABASE)) {
-			return this.SQLCodeError == ORACLE_CHECK_CONSTRAINT_VIOLATION
-					|| this.SQLCodeError == ORACLE_INTEGRITY_CONSTRAINT_VIOLATION;
-		}
-
-		if (this.dataBaseName.equals(DBUtilities.MYSQL_DATABASE)) {
-			return this.SQLCodeError == MYSQL_CHECK_CONSTRAINT_VIOLATION
-					|| this.SQLCodeError == MYSQL_INTEGRITY_CONSTRAINT_VIOLATION;
-		}
-
-		DBConnectionInfo.logWarn("Nao foi possivel determinar a base de dados");
-
-		return false;
-	}
-
 	public boolean isEtlStageAreaIssue(EtlDatabaseObject object) throws DBException {
 
 		if (object instanceof EtlStageAreaObject) {
-			return this.messageContains("stage_record_id", "cannot be null")
+			return this.isNotNullViolationException() && this.messageContains("stage_record_id")
 					|| this.messageContains("dst_stage_dst_unique_keys");
 		} else {
 			return false;
@@ -359,5 +217,11 @@ public class DBException extends SQLException implements EtlException {
 		}
 
 		return false;
+	}
+
+	@FunctionalInterface
+	private interface ErrorRule {
+
+		boolean matches(DatabaseDialect dialect, int errorCode, String sqlState);
 	}
 }

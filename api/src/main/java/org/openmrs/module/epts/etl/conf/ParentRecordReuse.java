@@ -3,6 +3,7 @@ package org.openmrs.module.epts.etl.conf;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Locale;
 import java.util.Set;
 
@@ -16,13 +17,14 @@ import org.openmrs.module.epts.etl.model.Field;
 import org.openmrs.module.epts.etl.utilities.CommonUtilities;
 
 /**
- * Decides when a child item may reuse the source record of its parent instead of reading it again,
- * and builds the child record from the parent record.
+ * Decides when a child item may reuse the source record of its parent instead
+ * of reading it again, and builds the child record from the parent record.
  * <p>
- * A JDBC child whose primary data source reads the same table, on the same endpoint, joined to the
- * parent by the complete primary key and without any extra condition or auxiliary table, always
- * selects exactly the parent record. In that case the record already loaded for the parent is
- * copied instead of being selected again.
+ * A JDBC child whose primary data source reads the same table, on the same
+ * endpoint, joined to the parent by the complete primary key and without any
+ * extra condition or auxiliary table, always selects exactly the parent record.
+ * In that case the record already loaded for the parent is copied instead of
+ * being selected again.
  */
 public final class ParentRecordReuse {
 
@@ -77,7 +79,8 @@ public final class ParentRecordReuse {
 	}
 
 	/**
-	 * Creates the record of the child primary data source from the source record of the parent.
+	 * Creates the record of the child primary data source from the source record of
+	 * the parent.
 	 *
 	 * @param childPrimary the primary data source of the child item
 	 * @param parentRecord the source record of the parent item
@@ -162,8 +165,8 @@ public final class ParentRecordReuse {
 
 		allowedPrefixes = new HashSet<>();
 
-		for (String prefix : new String[] { childTable.getTableName(), childTable.getTableAlias(),
-				childTable.getName(), parentTable.getTableName(), parentTable.getTableAlias(), parentTable.getName(),
+		for (String prefix : new String[] { childTable.getTableName(), childTable.getTableAlias(), childTable.getName(),
+				parentTable.getTableName(), parentTable.getTableAlias(), parentTable.getName(),
 				parentTable.getAlias() }) {
 
 			if (utilities.stringHasValue(prefix)) {
@@ -203,9 +206,9 @@ public final class ParentRecordReuse {
 	}
 
 	/**
-	 * Returns the normalized field name, without the data source prefix, or null when the field is
-	 * not set. A prefix that does not name the child or the parent makes the field unusable: an
-	 * impossible name is returned.
+	 * Returns the normalized field name, without the data source prefix, or null
+	 * when the field is not set. A prefix that does not name the child or the
+	 * parent makes the field unusable: an impossible name is returned.
 	 */
 	private static String fieldName(String field, Set<String> allowedPrefixes) {
 		int separator;
@@ -263,7 +266,8 @@ public final class ParentRecordReuse {
 		}
 
 		return first.getEndpoint().getUri() != null
-				&& first.getEndpoint().getUri().equals(second.getEndpoint().getUri());
+				&& first.getEndpoint().getUri().equals(second.getEndpoint().getUri())
+				&& Objects.equals(first.getEndpoint().getUserName(), second.getEndpoint().getUserName());
 	}
 
 	private static String normalize(String value) {

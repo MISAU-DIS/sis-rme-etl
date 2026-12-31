@@ -68,8 +68,8 @@ public class InconsistenceInfo extends BaseVO {
 		return this.refInfo.getTableName();
 	}
 
-	public Integer getParentId() {
-		return this.refInfo.generateParentOidFromChild(this.obj).asSimpleNumericValue().intValue();
+	public Long getParentId() {
+		return this.refInfo.generateParentOidFromChild(this.obj).asSimpleNumericValue();
 	}
 
 	public Object getDefaultParentId() {
@@ -93,8 +93,8 @@ public class InconsistenceInfo extends BaseVO {
 		return str;
 	}
 
-	public Map<ParentTableImpl, Integer> parseToMissingInfo() {
-		Map<ParentTableImpl, Integer> missingParents = new HashMap<>();
+	public Map<ParentTableImpl, Long> parseToMissingInfo() {
+		Map<ParentTableImpl, Long> missingParents = new HashMap<>();
 
 		missingParents.put((ParentTableImpl) this.refInfo, this.getParentId());
 
@@ -108,8 +108,8 @@ public class InconsistenceInfo extends BaseVO {
 		return info;
 	}
 
-	public static Map<ParentTableImpl, Integer> parseToMissingInfo(List<InconsistenceInfo> inconsistences) {
-		Map<ParentTableImpl, Integer> missingParents = new HashMap<>();
+	public static Map<ParentTableImpl, Long> parseToMissingInfo(List<InconsistenceInfo> inconsistences) {
+		Map<ParentTableImpl, Long> missingParents = new HashMap<>();
 
 		for (InconsistenceInfo i : inconsistences) {
 			missingParents.put((ParentTableImpl) i.refInfo, i.getParentId());

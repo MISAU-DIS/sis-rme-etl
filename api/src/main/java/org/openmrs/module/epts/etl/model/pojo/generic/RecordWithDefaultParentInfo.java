@@ -1,6 +1,10 @@
 package org.openmrs.module.epts.etl.model.pojo.generic;
 
 import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.List;
 
 import org.openmrs.module.epts.etl.conf.EtlConfigurationTableConf;
@@ -250,7 +254,33 @@ public class RecordWithDefaultParentInfo extends GenericDatabaseObject {
 		Object[] params = { srcRecId, srcTable.getTableName(), "PENDING" };
 
 		return DatabaseObjectDAO.search(tabConf.getLoadHealper(), RecordWithDefaultParentInfo.class, sql, params,
-				srcConn);
+				tabConf.resolveConnection(srcConn));
+	}
+
+	/**
+	 * @return the ids of the records of a table which are waiting for their parents
+	 */
+	public static List<Long> getAllPendingIds(TableConfiguration srcTable, Connection conn) throws DBException {
+		EtlConfigurationTableConf tabConf = srcTable.getRelatedEtlConf().getRecordWithDefaultParentsInfoTabConf();
+		String sql = "select distinct src_rec_id from " + tabConf.getFullTableName()
+				+ " where src_table_name = ? and status = ? order by src_rec_id";
+		List<Long> ids = new ArrayList<>();
+
+		try (PreparedStatement statement = tabConf.resolveConnection(conn).prepareStatement(sql)) {
+			statement.setString(1, srcTable.getTableName());
+			statement.setString(2, "PENDING");
+
+			try (ResultSet result = statement.executeQuery()) {
+
+				while (result.next()) {
+					ids.add(result.getLong(1));
+				}
+			}
+		} catch (SQLException e) {
+			throw new DBException(e);
+		}
+
+		return ids;
 	}
 
 	public static void deleteAllSuccessifulyProcessed(PrimaryDataSourceConfiguration primarySource,

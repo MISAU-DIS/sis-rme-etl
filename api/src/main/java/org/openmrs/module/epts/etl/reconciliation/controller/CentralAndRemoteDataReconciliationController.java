@@ -86,7 +86,7 @@ public class CentralAndRemoteDataReconciliationController extends OperationContr
 	@Override
 	public long getMinRecordId(Engine<? extends EtlDatabaseObject> engine) {
 		OpenConnection conn = null;
-		int id = 0;
+		long id = 0;
 
 		if (engine.getJdbcPrimaryDataSource().getTableName().equalsIgnoreCase("users")) {
 			return 0;
@@ -106,7 +106,7 @@ public class CentralAndRemoteDataReconciliationController extends OperationContr
 				EtlDatabaseObject record = DatabaseObjectDAO
 						.getFirstPhantomRecordInDestination(engine.getJdbcPrimaryDataSource(), conn);
 
-				id = record != null ? record.getObjectId().getSimpleValueAsInt() : 0;
+				id = record != null ? record.getObjectId().asSimpleNumericValue() : 0;
 			}
 
 			return id;
@@ -122,7 +122,7 @@ public class CentralAndRemoteDataReconciliationController extends OperationContr
 	@Override
 	public long getMaxRecordId(Engine<? extends EtlDatabaseObject> engine) {
 		OpenConnection conn = null;
-		int id = 0;
+		long id = 0;
 
 		if (engine.getJdbcPrimaryDataSource().getTableName().equalsIgnoreCase("users")) {
 			return 0;
@@ -142,7 +142,7 @@ public class CentralAndRemoteDataReconciliationController extends OperationContr
 				EtlDatabaseObject record = DatabaseObjectDAO
 						.getLastPhantomRecordInDestination(engine.getJdbcPrimaryDataSource(), conn);
 
-				id = record != null ? record.getObjectId().getSimpleValueAsInt() : 0;
+				id = record != null ? record.getObjectId().asSimpleNumericValue() : 0;
 			}
 
 			return id;
@@ -186,7 +186,7 @@ public class CentralAndRemoteDataReconciliationController extends OperationContr
 
 		String sql = "";
 
-		sql += "CREATE TABLE " + super.getEtlConfiguration().getSyncStageSchema() + ".data_conciliation_info (\n";
+		sql += "CREATE TABLE " + super.getEtlConfiguration().generateStageTableName("data_conciliation_info") + " (\n";
 		sql += "id int(11) NOT NULL AUTO_INCREMENT,\n";
 		sql += "record_uuid varchar(100) NOT NULL,\n";
 		sql += "record_origin_location_code varchar(100) NOT NULL,\n";

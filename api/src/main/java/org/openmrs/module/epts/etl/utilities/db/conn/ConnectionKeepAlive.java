@@ -5,6 +5,7 @@ import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.Lock;
+import org.openmrs.module.epts.etl.utilities.db.dialect.DatabaseDialects;
 
 public final class ConnectionKeepAlive implements AutoCloseable {
 
@@ -45,7 +46,8 @@ public final class ConnectionKeepAlive implements AutoCloseable {
 				return;
 			}
 
-			try (PreparedStatement statement = this.connection.prepareStatement("SELECT 1")) {
+			try (PreparedStatement statement = this.connection
+					.prepareStatement(DatabaseDialects.of(this.connection).getValidationQuery())) {
 
 				statement.setQueryTimeout(this.queryTimeoutSeconds);
 

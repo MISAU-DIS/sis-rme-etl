@@ -19,7 +19,7 @@ public class DBUtilitiesAutoIncrementTest {
 	public void shouldSetTheNativeMySqlAutoIncrementValue() throws Exception {
 		List<String> statements = new ArrayList<>();
 
-		DBUtilities.setMySQLAutoIncrementValue("openmrs.person", 1000, this.mysqlConnection(statements));
+		DBUtilities.setAutoIncrementValue("openmrs", "person", "person_id", 1000, this.mysqlConnection(statements));
 
 		assertEquals(1, statements.size());
 		assertEquals("ALTER TABLE openmrs.person AUTO_INCREMENT = 1000", statements.get(0));
@@ -73,13 +73,9 @@ public class DBUtilitiesAutoIncrementTest {
 		Statement statement = (Statement) Proxy.newProxyInstance(this.getClass().getClassLoader(),
 				new Class<?>[] { Statement.class }, (proxy, method, args) -> {
 
-					if ("addBatch".equals(method.getName())) {
+					if ("execute".equals(method.getName())) {
 						statements.add((String) args[0]);
-						return null;
-					}
-
-					if ("executeBatch".equals(method.getName())) {
-						return new int[statements.size()];
+						return false;
 					}
 					return this.defaultValue(method.getReturnType());
 				});

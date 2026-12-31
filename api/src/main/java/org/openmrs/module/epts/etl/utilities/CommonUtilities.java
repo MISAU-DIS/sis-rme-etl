@@ -5,6 +5,7 @@ import java.io.Serializable;
 import java.lang.reflect.Array;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
+import java.math.BigDecimal;
 import java.sql.Clob;
 import java.sql.Connection;
 import java.sql.SQLException;
@@ -18,6 +19,7 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.NoSuchElementException;
 import java.util.Properties;
 import java.util.Set;
@@ -33,6 +35,7 @@ import org.openmrs.module.epts.etl.exceptions.MissingFieldException;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
 import org.openmrs.module.epts.etl.model.base.EtlObject;
 import org.openmrs.module.epts.etl.model.base.VO;
+import org.openmrs.module.epts.etl.utilities.db.ColumnValues;
 import org.openmrs.module.epts.etl.utilities.db.SQLUtilities;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -42,6 +45,12 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 public class CommonUtilities implements Serializable {
+
+	private static final int MAX_REMEMBERED_NAMES = 20000;
+
+	private static final Map<String, String> SNAKE_CASE_NAMES = new ConcurrentHashMap<>();
+
+	private static final Map<String, String> CAMEL_CASE_NAMES = new ConcurrentHashMap<>();
 
 	private static final long serialVersionUID = 1L;
 
@@ -1585,21 +1594,21 @@ public class CommonUtilities implements Serializable {
 
 		// 🔹 Integer
 		if (destinationType == Integer.class || destinationType == int.class) {
-			Double d = Double.parseDouble(str);
-
-			return d.intValue();
+			return ColumnValues.toInteger(parseNumber(str));
 		}
 
 		// 🔹 Long
 		if (destinationType == Long.class || destinationType == long.class) {
-			Double d = Double.parseDouble(str);
-
-			return d.longValue();
+			return ColumnValues.toLong(parseNumber(str));
 		}
 
 		// 🔹 Double
 		if (destinationType == Double.class || destinationType == double.class) {
-			return Double.parseDouble(str);
+			return ColumnValues.toDecimal(parseNumber(str));
+		}
+
+		if (destinationType == Number.class) {
+			return ColumnValues.toNumber(parseNumber(str));
 		}
 
 		// 🔹 Character
@@ -1705,23 +1714,50 @@ public class CommonUtilities implements Serializable {
 	 * @return nome da coluna correspondente ao atributo
 	 */
 	public String parsetoSnakeCase(String fieldName) {
+		String name;
 
 		if (fieldName == null || fieldName.isEmpty()) {
 			return fieldName;
 		}
 
+		name = SNAKE_CASE_NAMES.get(fieldName);
+
+		if (name == null) {
+			name = this.convertToSnakeCase(fieldName);
+
+			remember(SNAKE_CASE_NAMES, fieldName, name);
+		}
+
+		return name;
+	}
+
+	private String convertToSnakeCase(String fieldName) {
 		return fieldName.replace('.', '_').replaceAll("([a-z])([A-Z])", "$1_$2").toLowerCase(Locale.ROOT);
 	}
 
 	public String parseToCamelCase(String token) {
-
-		StringBuilder camelCase;
-		String[] parts;
-		boolean firstPart = true;
+		String name;
 
 		if (token == null || token.isBlank()) {
 			return token;
 		}
+
+		name = CAMEL_CASE_NAMES.get(token);
+
+		if (name == null) {
+			name = this.convertToCamelCase(token);
+
+			remember(CAMEL_CASE_NAMES, token, name);
+		}
+
+		return name;
+	}
+
+	private String convertToCamelCase(String token) {
+
+		StringBuilder camelCase;
+		String[] parts;
+		boolean firstPart = true;
 
 		// Already a single token: just ensure camelCase starts lowercase
 		if (!token.contains("_")) {
@@ -1917,10 +1953,36 @@ public class CommonUtilities implements Serializable {
 	}
 
 	public boolean equalsFieldsName(String fieldName1, String fieldName2) {
-		String camelFieldName = utilities.parseToCamelCase(fieldName1);
-		String snakeFieldName = utilities.parsetoSnakeCase(fieldName1);
+		String camelFieldName;
+		String snakeFieldName;
+
+		if (fieldName1.equals(fieldName2)) {
+			return true;
+		}
+
+		camelFieldName = utilities.parseToCamelCase(fieldName1);
+		snakeFieldName = utilities.parsetoSnakeCase(fieldName1);
 
 		return camelFieldName.equals(fieldName2) || snakeFieldName.equals(fieldName2);
+	}
+
+	private static Number parseNumber(String text) {
+
+		try {
+			return new BigDecimal(text);
+		} catch (NumberFormatException e) {
+			return Double.parseDouble(text);
+		}
+	}
+
+	/**
+	 * The same names of columns are converted for each record
+	 */
+	private static void remember(Map<String, String> names, String original, String converted) {
+
+		if (names.size() < MAX_REMEMBERED_NAMES) {
+			names.put(original, converted);
+		}
 	}
 
 	public static synchronized CommonUtilities getInstance() {

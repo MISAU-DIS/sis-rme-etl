@@ -36,7 +36,6 @@ import org.openmrs.module.epts.etl.model.EtlInfo;
 import org.openmrs.module.epts.etl.model.Field;
 import org.openmrs.module.epts.etl.model.base.BaseVO;
 import org.openmrs.module.epts.etl.utilities.concurrent.TimeCountDown;
-import org.openmrs.module.epts.etl.utilities.db.DBUtilities;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
 import org.openmrs.module.epts.etl.utilities.db.conn.InconsistentStateException;
 
@@ -496,6 +495,8 @@ public abstract class AbstractDatabaseObject extends BaseVO implements EtlDataba
 						String str = utilities.displayDoubleOnIntegerFormat((Double) value);
 
 						field.set(this, Integer.parseInt(str));
+					} else if (field.getType().equals(Integer.class) && value instanceof Number) {
+						field.set(this, Math.toIntExact(((Number) value).longValue()));
 					} else if (field.getType().isEnum()) {
 
 						@SuppressWarnings("rawtypes")
@@ -553,7 +554,6 @@ public abstract class AbstractDatabaseObject extends BaseVO implements EtlDataba
 			}
 
 			if (rootException != null) {
-				DBUtilities.handlePostgresExceptionIssue(conn);
 
 				if (rootException.isDuplicatePrimaryOrUniqueKeyException()) {
 
@@ -768,7 +768,7 @@ public abstract class AbstractDatabaseObject extends BaseVO implements EtlDataba
 	@Override
 	public void resolveInconsistence(TableConfiguration tableConfiguration, Connection conn)
 			throws InconsistentStateException, DBException {
-		Map<ParentTableImpl, Integer> missingParents;
+		Map<ParentTableImpl, Long> missingParents;
 		int qtyInconsistence;
 
 		if (!tableConfiguration.isFullLoaded()) {
@@ -787,7 +787,7 @@ public abstract class AbstractDatabaseObject extends BaseVO implements EtlDataba
 		} else {
 			boolean solvedCurrentInconsistency = true;
 
-			for (Entry<ParentTableImpl, Integer> entry : missingParents.entrySet()) {
+			for (Entry<ParentTableImpl, Long> entry : missingParents.entrySet()) {
 				// try to load the default parent
 
 				if (entry.getKey().getSimpleRefMapping().isSetNullDueInconsistency()) {
@@ -830,7 +830,7 @@ public abstract class AbstractDatabaseObject extends BaseVO implements EtlDataba
 	}
 
 	private void saveInconsistence(TableConfiguration tableConfiguration,
-			Entry<ParentTableImpl, Integer> inconsistenceInfoSource, boolean inconsistenceResoloved,
+			Entry<ParentTableImpl, Long> inconsistenceInfoSource, boolean inconsistenceResoloved,
 			String recordOriginLocationCode, Connection conn) throws DBException {
 
 		InconsistenceInfo info;
@@ -845,7 +845,7 @@ public abstract class AbstractDatabaseObject extends BaseVO implements EtlDataba
 	}
 
 	public void resolveChildrenInconsistences(TableConfiguration syncTableInfo,
-			Map<ParentTableImpl, Integer> missingParents, Connection conn) throws DBException {
+			Map<ParentTableImpl, Long> missingParents, Connection conn) throws DBException {
 
 		if (syncTableInfo.getPrimaryKey().isCompositeKey()) {
 			throw new ForbiddenOperationException("The related table (" + syncTableInfo.getTableName()
@@ -877,7 +877,7 @@ public abstract class AbstractDatabaseObject extends BaseVO implements EtlDataba
 		return SyncImportInfoDAO.retrieveFromOpenMRSObject(tableInfo, this, recordOriginLocationCode, conn);
 	}
 
-	public void removeDueInconsistency(TableConfiguration syncTableInfo, Map<ParentTableImpl, Integer> missingParents,
+	public void removeDueInconsistency(TableConfiguration syncTableInfo, Map<ParentTableImpl, Long> missingParents,
 			Connection conn) throws DBException {
 
 		utilities.throwReviewMethodException();
@@ -888,7 +888,7 @@ public abstract class AbstractDatabaseObject extends BaseVO implements EtlDataba
 		DatabaseObjectDAO.remove(this, conn);
 	}
 
-	public Map<ParentTableImpl, Integer> loadMissingParents(TableConfiguration tableInfo, Connection conn)
+	public Map<ParentTableImpl, Long> loadMissingParents(TableConfiguration tableInfo, Connection conn)
 			throws DBException {
 
 		utilities.throwReviewMethodException();
@@ -938,10 +938,10 @@ public abstract class AbstractDatabaseObject extends BaseVO implements EtlDataba
 		return super.equals(obj);
 	}
 
-	public String generateMissingInfo(Map<ParentTableImpl, Integer> missingParents) {
+	public String generateMissingInfo(Map<ParentTableImpl, Long> missingParents) {
 		String missingInfo = "";
 
-		for (Entry<ParentTableImpl, Integer> missing : missingParents.entrySet()) {
+		for (Entry<ParentTableImpl, Long> missing : missingParents.entrySet()) {
 			missingInfo = utilities.concatStringsWithSeparator(missingInfo,
 					"[" + missing.getKey().getTableName() + ": " + missing.getValue() + "]", ";");
 		}
@@ -950,10 +950,10 @@ public abstract class AbstractDatabaseObject extends BaseVO implements EtlDataba
 				+ "] is in inconsistent state. There are missing these parents: " + missingInfo;
 	}
 
-	public String generateMissingInfoForSolvedInconsistency(Map<ParentTableImpl, Integer> missingParents) {
+	public String generateMissingInfoForSolvedInconsistency(Map<ParentTableImpl, Long> missingParents) {
 		String missingInfo = "";
 
-		for (Entry<ParentTableImpl, Integer> missing : missingParents.entrySet()) {
+		for (Entry<ParentTableImpl, Long> missing : missingParents.entrySet()) {
 			missingInfo = utilities.concatStringsWithSeparator(missingInfo,
 					"[" + missing.getKey().getTableName() + ": " + missing.getValue() + "]", ";");
 		}
