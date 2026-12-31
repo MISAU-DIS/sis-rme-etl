@@ -1,10 +1,12 @@
 package org.openmrs.module.epts.etl.model.pojo.generic;
 
 import java.sql.Connection;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+import org.openmrs.module.epts.etl.conf.Key;
 import org.openmrs.module.epts.etl.conf.AbstractTableConfiguration;
 import org.openmrs.module.epts.etl.conf.JdbcTableDestinationConfiguration;
 import org.openmrs.module.epts.etl.conf.UniqueKeyInfo;
@@ -15,6 +17,7 @@ import org.openmrs.module.epts.etl.etl.model.EtlDatabaseObjectSearchParams;
 import org.openmrs.module.epts.etl.exceptions.EtlExceptionImpl;
 import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
+import org.openmrs.module.epts.etl.model.Field;
 import org.openmrs.module.epts.etl.model.SearchClauses;
 import org.openmrs.module.epts.etl.model.SimpleValue;
 import org.openmrs.module.epts.etl.model.base.BaseDAO;
@@ -24,10 +27,15 @@ import org.openmrs.module.epts.etl.utilities.concurrent.TimeCountDown;
 import org.openmrs.module.epts.etl.utilities.db.DBUtilities;
 import org.openmrs.module.epts.etl.utilities.db.SQLUtilities;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
+import org.openmrs.module.epts.etl.utilities.db.dialect.DatabaseDialect;
+import org.openmrs.module.epts.etl.utilities.db.dialect.DatabaseDialects;
+import org.openmrs.module.epts.etl.utilities.db.dialect.SqlIdentifiers;
 
 public class DatabaseObjectDAO extends BaseDAO {
 
 	private static final EtlLogger LOG = EtlLogger.getLogger(DatabaseObjectDAO.class);
+
+	private static final int MAX_INSERT_RETRIES = 25;
 
 	private static void refreshLastSyncDate(EtlDatabaseObject syncRecord, TableConfiguration tableConfiguration,
 			String recordOriginLocationCode, Connection conn) throws DBException {
@@ -92,9 +100,145 @@ public class DatabaseObjectDAO extends BaseDAO {
 		Object[] params = record.getUpdateParams();
 		String sql = record.getUpdateSQL();
 
+		conn = resolveConnection(record, conn);
+
+		adaptUpdateParams(params, record, conn);
+
+		if (!DatabaseDialects.of(conn).isGeneratedKeyUpdatable()) {
+			TableConfiguration tabConf = record.getRelatedConfiguration() == null ? null
+					: record.getRelatedConfiguration().retrieveRelatedTableConf();
+
+			if (tabConf != null && tabConf.getPrimaryKey() != null) {
+				updateWithoutKeyColumns(params, tabConf, conn);
+
+				return;
+			}
+		}
+
 		sql = SQLUtilities.tryToPutSchemaOnUpdateScript(sql, conn);
 
 		executeQueryWithRetryOnError(sql, params, conn);
+	}
+
+	private static Connection resolveConnection(EtlDatabaseObject record, Connection conn) throws DBException {
+		TableConfiguration tabConf = record.getRelatedConfiguration() == null ? null
+				: record.getRelatedConfiguration().retrieveRelatedTableConf();
+
+		return tabConf == null ? conn : tabConf.resolveConnection(conn);
+	}
+
+	/**
+	 * The record is found by its key, so the key keeps the same value. A generated
+	 * column cannot be updated, not even with its own value.
+	 */
+	private static void updateWithoutKeyColumns(Object[] params, TableConfiguration tabConf, Connection conn)
+			throws DBException {
+		List<Object> usedParams = new ArrayList<>();
+		String columns = "";
+		int qtyColumns = tabConf.getFields().size();
+
+		for (int i = 0; i < qtyColumns; i++) {
+			String name = tabConf.getFields().get(i).getName();
+
+			if (!tabConf.getPrimaryKey().containsKey(new Key(name))) {
+				columns = utilities.concatStringsWithSeparator(columns, SqlIdentifiers.quoteIfNeeded(name) + " = ?",
+						", ");
+				usedParams.add(params[i]);
+			}
+		}
+
+		if (usedParams.isEmpty()) {
+			return;
+		}
+
+		for (int i = qtyColumns; i < params.length; i++) {
+			usedParams.add(params[i]);
+		}
+
+		executeQueryWithRetryOnError(
+				SQLUtilities.tryToPutSchemaOnUpdateScript("UPDATE " + tabConf.generateSqlTableName() + " SET " + columns
+						+ " WHERE " + tabConf.getPrimaryKey().parseToParametrizedStringConditionWithoutAlias(), conn),
+				usedParams.toArray(), conn);
+	}
+
+	/**
+	 * The parameters of an update are the values of all the columns followed by the
+	 * values of the key
+	 */
+	private static void adaptUpdateParams(Object[] params, EtlDatabaseObject record, Connection conn)
+			throws DBException {
+		List<Field> columns;
+		TableConfiguration tabConf;
+		DatabaseDialect dialect = DatabaseDialects.of(conn);
+
+		if (record.getRelatedConfiguration() == null) {
+			return;
+		}
+
+		tabConf = record.getRelatedConfiguration().requireRelatedTableConf();
+		columns = new ArrayList<>();
+
+		if (tabConf.getFields() == null) {
+			return;
+		}
+
+		columns.addAll(tabConf.getFields());
+
+		if (tabConf.getPrimaryKey() != null) {
+			columns.addAll(tabConf.getPrimaryKey().getFields());
+		} else if (tabConf.getUniqueKeys() != null) {
+
+			for (UniqueKeyInfo key : tabConf.getUniqueKeys()) {
+				columns.addAll(key.getFields());
+			}
+		}
+
+		if (columns.size() == params.length) {
+			adaptParams(params, 0, columns, tabConf, dialect);
+		}
+	}
+
+	private static void adaptParams(Object[] params, int startAt, List<? extends Field> columns,
+			TableConfiguration tabConf, DatabaseDialect dialect) {
+
+		for (int i = 0; i < columns.size(); i++) {
+			Field column = columns.get(i);
+
+			if (!column.hasDataType()) {
+				column = findColumn(tabConf, column.getName());
+			}
+
+			if (column != null) {
+				params[startAt + i] = dialect.adaptValue(params[startAt + i], column);
+			}
+		}
+	}
+
+	private static Field findColumn(TableConfiguration tabConf, String name) {
+
+		if (tabConf.getFields() != null) {
+
+			for (Field field : tabConf.getFields()) {
+
+				if (field.getName().equals(name)) {
+					return field;
+				}
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * @return the values of the key, ready to be compared with its columns
+	 */
+	private static Object[] determineKeyParams(UniqueKeyInfo key, TableConfiguration tabConf, Connection conn)
+			throws DBException {
+		Object[] params = key.parseValuesToArray();
+
+		adaptParams(params, 0, key.getFields(), tabConf, DatabaseDialects.of(conn));
+
+		return params;
 	}
 
 	public static EtlDatabaseObject thinGetByRecordOrigin(Integer recordOriginId, String recordOriginLocationCode,
@@ -154,6 +298,8 @@ public class DatabaseObjectDAO extends BaseDAO {
 		String sql = "";
 		T recOnDb;
 
+		conn = tableConfiguration.resolveConnection(conn);
+
 		if (!tableConfiguration.isFullLoaded()) {
 			tableConfiguration.fullLoad();
 		}
@@ -163,7 +309,7 @@ public class DatabaseObjectDAO extends BaseDAO {
 		uniqueKey.setTabConf(tableConfiguration);
 
 		try {
-			params = utilities.setParam(params, uniqueKey.parseValuesToArray());
+			params = utilities.setParam(params, determineKeyParams(uniqueKey, tableConfiguration, conn));
 
 			conditionSQL = uniqueKey.parseToParametrizedStringConditionWithAlias();
 		} catch (ForbiddenOperationException e) {
@@ -201,6 +347,8 @@ public class DatabaseObjectDAO extends BaseDAO {
 			throw new ForbiddenOperationException("No valued uniqueKey found within object: " + record);
 		}
 
+		conn = tableConfiguration.resolveConnection(conn);
+
 		Object[] params = {};
 
 		for (UniqueKeyInfo uniqueKey : record.getUniqueKeysInfo()) {
@@ -212,7 +360,7 @@ public class DatabaseObjectDAO extends BaseDAO {
 				String tmpCodition = "";
 
 				try {
-					params = utilities.setParam(params, uniqueKey.parseValuesToArray());
+					params = utilities.setParam(params, determineKeyParams(uniqueKey, tableConfiguration, conn));
 
 					tmpCodition = uniqueKey.parseToParametrizedStringConditionWithAlias();
 				} catch (ForbiddenOperationException e) {
@@ -253,8 +401,8 @@ public class DatabaseObjectDAO extends BaseDAO {
 
 		sql += " SELECT " + tableConfiguration.generateFullAliasedSelectColumns() + "\n";
 		sql += " FROM     " + tableConfiguration.generateSelectFromClauseContent() + "\n";
-		sql += " WHERE 	" + fieldName + " = ?";
-		sql += " ORDER BY " + fieldName;
+		sql += " WHERE 	" + tableConfiguration.getTableAlias() + "." + SqlIdentifiers.quoteIfNeeded(fieldName) + " = ?";
+		sql += " ORDER BY " + tableConfiguration.getTableAlias() + "." + SqlIdentifiers.quoteIfNeeded(fieldName);
 
 		return search(tableConfiguration.getLoadHealper(), openMRSClass, sql, params, conn);
 	}
@@ -272,6 +420,8 @@ public class DatabaseObjectDAO extends BaseDAO {
 
 			oid.setTabConf(tabConf);
 
+			conn = tabConf.resolveConnection(conn);
+
 			if (!tabConf.isFullLoaded()) {
 				tabConf.fullLoad(conn);
 			}
@@ -282,7 +432,7 @@ public class DatabaseObjectDAO extends BaseDAO {
 
 			record.setRelatedConfiguration(tabConf);
 
-			params = oid.parseValuesToArray();
+			params = determineKeyParams(oid, tabConf, conn);
 
 			sql += " SELECT " + tabConf.generateFullAliasedSelectColumns() + "\n";
 			sql += " FROM  	" + tabConf.generateSelectFromClauseContent() + "\n";
@@ -326,7 +476,8 @@ public class DatabaseObjectDAO extends BaseDAO {
 
 		sql += " SELECT " + tableConfiguration.generateFullAliasedSelectColumns() + "\n";
 		sql += " FROM  	" + tableConfiguration.generateSelectFromClauseContent() + "\n";
-		sql += " LIMIT 0, 1";
+
+		sql = DatabaseDialects.of(conn).limitToFirstRecord(sql);
 
 		return find(tableConfiguration.getLoadHealper(),
 				tableConfiguration.generateEtlRecordClass(tableConfiguration.requireEtlSide()), sql, params, conn);
@@ -337,7 +488,7 @@ public class DatabaseObjectDAO extends BaseDAO {
 
 		String sql = "";
 
-		sql += " SELECT count(*) as value FROM " + tableConfiguration.getTableName();
+		sql += " SELECT count(*) value FROM " + tableConfiguration.generateSqlTableName();
 
 		return find(SimpleValue.class, sql, params, conn).longValue();
 	}
@@ -423,11 +574,12 @@ public class DatabaseObjectDAO extends BaseDAO {
 
 		record.loadObjectIdData(record.getRelatedConfiguration().requireRelatedTableConf());
 
-		params = record.getObjectId().parseValuesToArray();
-
 		conf = record.getRelatedConfiguration().requireRelatedTableConf();
+		conn = conf.resolveConnection(conn);
 
-		sql = " DELETE" + " FROM " + conf.getFullTableName() + " WHERE  "
+		params = determineKeyParams(record.getObjectId(), conf, conn);
+
+		sql = " DELETE" + " FROM " + conf.generateSqlTableName() + " WHERE  "
 				+ record.getObjectId().parseToParametrizedStringConditionWithoutAlias();
 
 		executeQueryWithRetryOnError(sql, params, conn);
@@ -435,9 +587,9 @@ public class DatabaseObjectDAO extends BaseDAO {
 
 	public static void removeAll(TableConfiguration tabConf, String condition, Connection conn) throws DBException {
 
-		String sql = " DELETE FROM " + tabConf.getFullTableName() + " WHERE  " + condition;
+		String sql = " DELETE FROM " + tabConf.generateSqlTableName() + " WHERE  " + condition;
 
-		executeQueryWithRetryOnError(sql, null, conn);
+		executeQueryWithRetryOnError(sql, null, tabConf.resolveConnection(conn));
 	}
 
 	public static int countAllOfOriginParentId(String parentField, Integer parentOriginId, String appOriginCode,
@@ -558,11 +710,12 @@ public class DatabaseObjectDAO extends BaseDAO {
 				new IntervalExtremeRecord());
 		List<EtlDatabaseObject> recordsToInsert;
 		String sql = null;
-		String values = "";
 
 		if (utilities.listHasNoElement(objects)) {
 			return result;
 		}
+
+		conn = tabConf.resolveConnection(conn);
 
 		recordsToInsert = collectRecordsEligibleForInsert(objects);
 
@@ -570,38 +723,13 @@ public class DatabaseObjectDAO extends BaseDAO {
 			return result;
 		}
 
-		if (tabConf.includePrimaryKeyOnInsert()) {
-			sql = recordsToInsert.get(0).getInsertSQLWithObjectId().split("VALUES")[0];
-		} else {
-			sql = recordsToInsert.get(0).getInsertSQLWithoutObjectId().split("VALUES")[0];
-		}
-
-		if (tabConf.useMysqlInsertIgnore()) {
-			sql = SQLUtilities.addInsertIgnoreOnInsertScript(sql, conn);
-		}
-
-		sql += " VALUES";
-
-		Object[] params = {};
-
-		sql = sql.toLowerCase();
+		sql = determineInsertFirstPart(recordsToInsert.get(0), tabConf, conn);
 
 		for (EtlDatabaseObject record : recordsToInsert) {
 			record.loadObjectIdData(tabConf);
-
-			if (tabConf.includePrimaryKeyOnInsert()) {
-				values += "(" + record.getInsertSQLQuestionMarksWithObjectId() + "),";
-
-				params = utilities.setParam(params, record.getInsertParamsWithObjectId());
-			} else {
-				values += "(" + record.getInsertSQLQuestionMarksWithoutObjectId() + "),";
-
-				params = utilities.setParam(params, record.getInsertParamsWithoutObjectId());
-			}
 		}
 
-		if (utilities.stringHasValue(values)) {
-			sql += utilities.removeLastChar(values);
+		{
 
 			try {
 				List<Long> ids;
@@ -609,7 +737,7 @@ public class DatabaseObjectDAO extends BaseDAO {
 				LOG.trace("Executing insertion of " + recordsToInsert.size() + " " + tabConf.getTableName()
 						+ " Using query\n\n" + utilities.garantirXCaracteres(sql, 250));
 
-				ids = executeQueryWithRetryOnError(sql, params, conn);
+				ids = insertWithRetryOnError(recordsToInsert, sql, tabConf, conn);
 
 				assignGeneratedIdsAfterBatchInsert(recordsToInsert, tabConf, ids);
 
@@ -695,6 +823,60 @@ public class DatabaseObjectDAO extends BaseDAO {
 		return result;
 	}
 
+	/**
+	 * @return the insert of the given record until the list of columns
+	 */
+	private static String determineInsertFirstPart(EtlDatabaseObject record, TableConfiguration tabConf,
+			Connection conn) throws DBException {
+		String sql = tabConf.includePrimaryKeyOnInsert() ? record.getInsertSQLWithObjectId()
+				: record.getInsertSQLWithoutObjectId();
+
+		sql = sql.substring(0, sql.toUpperCase().lastIndexOf("VALUES")).trim();
+
+		if (tabConf.useMysqlInsertIgnore()) {
+			sql = SQLUtilities.addInsertIgnoreOnInsertScript(sql, conn);
+		}
+
+		return sql;
+	}
+
+	/**
+	 * A temporary error is only retried here if each statement has its own
+	 * transaction. Otherwise the caller must repeat the complete transaction.
+	 */
+	private static List<Long> insertWithRetryOnError(List<EtlDatabaseObject> records, String insertFirstPart,
+			TableConfiguration tabConf, Connection conn) throws DBException {
+		RecordInserter inserter = new RecordInserter(insertFirstPart, tabConf, conn);
+		int attempts = 0;
+
+		while (true) {
+
+			try {
+				return inserter.insert(records);
+			} catch (DBException e) {
+				attempts++;
+
+				if (!e.isTemporaryDBErrr() || attempts > MAX_INSERT_RETRIES || !isAutoCommit(conn)) {
+					throw e;
+				}
+
+				LOG.warn("Temporary error while inserting on {}: {}. Retrying [{}] of [{}]", tabConf.getTableName(),
+						e.getMessage(), attempts, MAX_INSERT_RETRIES);
+
+				TimeCountDown.sleep(500);
+			}
+		}
+	}
+
+	private static boolean isAutoCommit(Connection conn) throws DBException {
+
+		try {
+			return conn.getAutoCommit();
+		} catch (SQLException e) {
+			throw new DBException(e);
+		}
+	}
+
 	private static List<EtlDatabaseObject> collectRecordsEligibleForInsert(List<EtlDatabaseObject> objects) {
 		List<EtlDatabaseObject> recordsToInsert = new ArrayList<>(objects.size());
 
@@ -741,7 +923,7 @@ public class DatabaseObjectDAO extends BaseDAO {
 			throws DBException {
 		String pkName;
 		String sql = "";
-		EtlDatabaseObject maxObj;
+		SimpleValue maxId;
 
 		if (maxAcceptableId <= 0) {
 			throw new ForbiddenOperationException("There was not find any avaliable id for " + tabConf.getTableName());
@@ -758,69 +940,61 @@ public class DatabaseObjectDAO extends BaseDAO {
 
 		pkName = tabConf.getPrimaryKey().retrieveSimpleKey().getName();
 
-		sql += " SELECT max(" + pkName + ") " + pkName + " \n";
-		sql += " FROM  	" + tabConf.getTableName() + ";\n";
+		sql += " SELECT max(" + SqlIdentifiers.quoteIfNeeded(pkName) + ") value\n";
+		sql += " FROM  	" + tabConf.generateSqlTableName();
 
-		maxObj = find(GenericDatabaseObject.class, sql, null, conn);
+		maxId = find(SimpleValue.class, sql, null, conn);
 
-		if (maxObj != null) {
-
-			if (maxObj.getObjectId().getSimpleValueAsInt() < maxAcceptableId) {
-				return maxAcceptableId;
-			} else {
-
-				Oid oid = Oid.fastCreate(pkName, maxAcceptableId - 1);
-
-				if (getByOid(tabConf, oid, conn) == null) {
-					return maxAcceptableId - 1;
-				} else {
-					return getAvaliableObjectId(tabConf, maxAcceptableId - 1, conn);
-				}
-			}
-		} else {
+		if (maxId == null || !maxId.hasValue() || maxId.longValue() < maxAcceptableId) {
 			return maxAcceptableId;
 		}
+
+		if (getByOid(tabConf, Oid.fastCreate(pkName, maxAcceptableId - 1), conn) == null) {
+			return maxAcceptableId - 1;
+		}
+
+		return getAvaliableObjectId(tabConf, maxAcceptableId - 1, conn);
 	}
 
-	public static Integer getFirstRecord(TableConfiguration tableConf, Connection conn)
+	public static Long getFirstRecord(TableConfiguration tableConf, Connection conn)
 			throws DBException, ForbiddenOperationException {
 		return getSpecificRecord(tableConf, "min", conn);
 	}
 
-	public static Integer getLastRecord(TableConfiguration tableConf, Connection conn)
+	public static Long getLastRecord(TableConfiguration tableConf, Connection conn)
 			throws DBException, ForbiddenOperationException {
 		return getSpecificRecord(tableConf, "max", conn);
 	}
 
-	public static Integer getSpecificRecord(TableConfiguration tableConf, String function, Connection conn)
+	public static Long getSpecificRecord(TableConfiguration tableConf, String function, Connection conn)
 			throws DBException, ForbiddenOperationException {
 
 		String sql = "";
 		SimpleValue v;
 
-		sql += " SELECT " + function + "(" + tableConf.getPrimaryKey().asSimpleKey().getName() + ") value\n";
-		sql += " FROM " + tableConf.getTableName() + "\n";
-		sql += " WHERE 1 = 1;";
+		sql += " SELECT " + function + "("
+				+ SqlIdentifiers.quoteIfNeeded(tableConf.getPrimaryKey().asSimpleKey().getName()) + ") value\n";
+		sql += " FROM " + tableConf.generateSqlTableName();
 
 		Object[] params = {};
 
 		v = find(SimpleValue.class, sql, params, conn);
 
-		return v != null && v.hasValue() ? v.IntegerValue() : 0;
+		return v != null && v.hasValue() ? v.longValue() : 0L;
 	}
 
-	public static Integer getFirstRecord(EtlDatabaseObjectSearchParams searchParams, Connection conn)
+	public static Long getFirstRecord(EtlDatabaseObjectSearchParams searchParams, Connection conn)
 			throws DBException, ForbiddenOperationException {
 		return getSpecificRecord(searchParams, "min", conn);
 	}
 
-	public static Integer getLastRecord(EtlDatabaseObjectSearchParams searchParams, Connection conn)
+	public static Long getLastRecord(EtlDatabaseObjectSearchParams searchParams, Connection conn)
 			throws DBException, ForbiddenOperationException {
 		return getSpecificRecord(searchParams, "max", conn);
 	}
 
-	public static Integer getSpecificRecord(EtlDatabaseObjectSearchParams searchParams, String function,
-			Connection conn) throws DBException, ForbiddenOperationException {
+	public static Long getSpecificRecord(EtlDatabaseObjectSearchParams searchParams, String function, Connection conn)
+			throws DBException, ForbiddenOperationException {
 
 		SearchClauses<EtlDatabaseObject> searchClauses = searchParams.generateSearchClauses(null, null, null, conn,
 				null);
@@ -833,7 +1007,7 @@ public class DatabaseObjectDAO extends BaseDAO {
 
 		v = find(SimpleValue.class, searchClauses.generateSQL(conn), params, conn);
 
-		return v != null && v.hasValue() ? v.IntegerValue() : 0;
+		return v != null && v.hasValue() ? v.longValue() : 0L;
 	}
 
 	public static EtlDatabaseObject getFirstOutDatedRecordInDestination(TableConfiguration tableConfiguration,
@@ -1026,26 +1200,35 @@ public class DatabaseObjectDAO extends BaseDAO {
 		return result;
 	}
 
+	private static Object adaptPatchValue(Object value, String patchField, TableConfiguration dstConf, Connection conn)
+			throws DBException {
+		Field column = findColumn(dstConf, patchField);
+
+		return column == null ? value : DatabaseDialects.of(conn).adaptValue(value, column);
+	}
+
 	private static void patch(EtlDatabaseObject record, JdbcTableDestinationConfiguration dstConf, Connection conn)
 			throws DBException {
 		List<Object> params = new java.util.ArrayList<>();
 		String setClause = "";
+		String sql;
 
 		if (!utilities.listHasElement(dstConf.getPatchFields())) {
 			return;
 		}
 
 		for (String patchField : dstConf.getPatchFields()) {
-			setClause = utilities.concatStringsWithSeparator(setClause, patchField + " = ?", ", ");
+			setClause = utilities.concatStringsWithSeparator(setClause,
+					SqlIdentifiers.quoteIfNeeded(patchField) + " = ?", ", ");
 
-			params.add(record.getFieldValue(patchField));
+			params.add(adaptPatchValue(record.getFieldValue(patchField), patchField, dstConf, conn));
 		}
 
-		for (Object keyValue : record.getObjectId().parseValuesToArray()) {
+		for (Object keyValue : determineKeyParams(record.getObjectId(), dstConf, conn)) {
 			params.add(keyValue);
 		}
 
-		String sql = "UPDATE " + dstConf.getFullTableName() + " SET " + setClause + " WHERE "
+		sql = "UPDATE " + dstConf.generateSqlTableName() + " SET " + setClause + " WHERE "
 				+ record.getObjectId().parseToParametrizedStringConditionWithoutAlias();
 
 		executeQueryWithRetryOnError(sql, params.toArray(), conn);

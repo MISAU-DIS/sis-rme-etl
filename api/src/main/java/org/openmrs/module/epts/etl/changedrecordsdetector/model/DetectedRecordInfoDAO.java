@@ -41,7 +41,7 @@ public class DetectedRecordInfoDAO extends BaseDAO {
 			sql += "		   ?,\n";
 			sql += "		   ?);";
 
-			ids = executeQueryWithRetryOnError(sql, params, conn);
+			ids = executeQueryWithRetryOnError(sql, params, "id", conn);
 
 			if (tableConfiguration.getPrimaryKey().isSimpleNumericKey()) {
 				record.setObjectId(new Oid());

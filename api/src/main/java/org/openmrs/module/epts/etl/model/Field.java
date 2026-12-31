@@ -16,6 +16,7 @@ import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
 import org.openmrs.module.epts.etl.utilities.AttDefinedElements;
 import org.openmrs.module.epts.etl.utilities.CommonUtilities;
 import org.openmrs.module.epts.etl.utilities.DateAndTimeUtilities;
+import org.openmrs.module.epts.etl.utilities.db.dialect.SqlIdentifiers;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
@@ -214,6 +215,14 @@ public class Field extends AbstractEtlDataConfiguration implements Serializable 
 		return AttDefinedElements.isClob(this.getDataType());
 	}
 
+	/**
+	 * @return true if the column accepts integers and decimals
+	 */
+	@JsonIgnore
+	public Boolean isNumberOfAnyScale() {
+		return AttDefinedElements.isNumberOfAnyScale(this.getDataType());
+	}
+
 	public Boolean isDecimalField() {
 		return AttDefinedElements.isDecimal(this.getDataType());
 	}
@@ -347,21 +356,20 @@ public class Field extends AbstractEtlDataConfiguration implements Serializable 
 	}
 
 	public String generateAliasedSelectColumn(TableConfiguration tabConf) {
-		return tabConf.getTableAlias() + "." + this.name + " " + tabConf.getTableAlias() + "_" + this.name;
+		return tabConf.getTableAlias() + "." + SqlIdentifiers.quoteIfNeeded(this.name) + " "
+				+ SqlIdentifiers.quoteIfNeeded(this.generateColumnLabel(tabConf));
 	}
 
+	/**
+	 * @return the name of this field on the result of the queries generated for the
+	 *         given table
+	 */
 	public String generateAliasedColumn(TableConfiguration tabConf) {
+		return tabConf.hasAlias() ? this.generateColumnLabel(tabConf) : this.getName();
+	}
 
-		if (tabConf.hasAlias()) {
-
-			if (this.getName().startsWith(tabConf.getAlias())) {
-				return this.getName();
-			}
-
-			return tabConf.getTableAlias() + "_" + this.getName();
-		}
-
-		return this.getName();
+	private String generateColumnLabel(TableConfiguration tabConf) {
+		return SqlIdentifiers.shorten(tabConf.getTableAlias() + "_" + this.getName());
 	}
 
 	@JsonIgnore
@@ -399,7 +407,13 @@ public class Field extends AbstractEtlDataConfiguration implements Serializable 
 
 		if (this.hasDataType()) {
 
-			if (this.isIntegerField()) {
+			if (this.isNumberOfAnyScale()) {
+				this.setTypeClass(Number.class);
+
+				if (this.getPrecision() == null) {
+					this.setPrecision(TypePrecision.init(20, 7));
+				}
+			} else if (this.isIntegerField()) {
 				this.setTypeClass(Integer.class);
 
 				if (this.getPrecision() == null) {

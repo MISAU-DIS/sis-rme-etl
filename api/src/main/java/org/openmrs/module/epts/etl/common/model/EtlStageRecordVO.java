@@ -561,7 +561,7 @@ public class EtlStageRecordVO extends BaseVO implements EtlDatabaseObject {
 	}
 
 	@Override
-	public String generateMissingInfo(Map<ParentTableImpl, Integer> missingParents) {
+	public String generateMissingInfo(Map<ParentTableImpl, Long> missingParents) {
 		return null;
 	}
 
@@ -570,13 +570,13 @@ public class EtlStageRecordVO extends BaseVO implements EtlDatabaseObject {
 	}
 
 	@Override
-	public Map<ParentTableImpl, Integer> loadMissingParents(TableConfiguration tableInfo, Connection conn)
+	public Map<ParentTableImpl, Long> loadMissingParents(TableConfiguration tableInfo, Connection conn)
 			throws DBException {
 		return null;
 	}
 
 	@Override
-	public void removeDueInconsistency(TableConfiguration syncTableInfo, Map<ParentTableImpl, Integer> missingParents,
+	public void removeDueInconsistency(TableConfiguration syncTableInfo, Map<ParentTableImpl, Long> missingParents,
 			Connection conn) throws DBException {
 	}
 

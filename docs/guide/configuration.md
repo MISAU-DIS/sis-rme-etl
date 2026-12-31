@@ -68,7 +68,8 @@ The file is usually organized in eight sections:
 - *params*: A map of configurable parameters that can be referenced throughout the ETL configuration, typically within queries and transformers.
 - *disabled*: Indicates whether the process is disabled.
 - *syncStageSchema*: An optional value defining the database schema used for staging ETL data. If not specified, the default schema "etl_stage_area" will be used.
-- *doNotTransformsPrimaryKeys*: Indicates whether primary keys should be transformed. If false, source primary keys are preserved in the destination; if true, new primary keys are generated.
+- *stageConnector*: The `id` of the JDBC connector whose database keeps the stage area. If not specified, it is kept in the source database or, when the user cannot create it there, in a file. See [ETL state connection](connectors.md#etl-state-connection).
+- *doNotTransformsPrimaryKeys*: Indicates whether primary keys should be transformed. If true, source primary keys are preserved in the destination; if false, new primary keys are generated.
 - *manualMapPrimaryKeyOnField*: If specified, this field will be used as the primary key for tables that do not explicitly define one but contain a matching field. This value can be overridden at the ETL item configuration level.
 - *relationshipResolutionStrategy*: Defines how the ETL engine handles relationship (foreign key) resolution. By default, the engine attempts to resolve and validate related records in the destination database.
   Supported values:
@@ -80,14 +81,14 @@ The file is usually organized in eight sections:
   - *IGNORE_SCHEMA_DEFINITION* – The ETL process ignores the schema definition and manually controls primary key generation.
   This value can be overridden at the ETL item configuration level.
 - *defaultFieldValues*: Global default values used when the ETL engine creates default records in the destination; see [Default field values](#default-field-values).
-- *primaryKeyInitialIncrementValue*: The initial value of the `AUTO_INCREMENT` of the destination tables. When the
-  ETL configuration is loaded, each destination table that is empty, belongs to a MySQL database and has an
-  auto-increment primary key gets `ALTER TABLE <table> AUTO_INCREMENT = <value>`; the records loaded afterwards
+- *primaryKeyInitialIncrementValue*: The initial value of the auto-increment (or identity) of the destination tables. When the
+  ETL configuration is loaded, the auto-increment of each destination table that is empty and has an
+  auto-increment primary key is restarted with this value; the records loaded afterwards
   receive their primary keys from the database, starting at that value. Tables that already have records keep their
   current sequence, and the value is ignored when it is not greater than zero. When the ETL generates the primary
   keys itself, the value is also used as the id of the default record created for a destination table. If
   *autoIncrementHandlingType* is not set and the value is greater than zero, it defaults to
-  *IGNORE_SCHEMA_DEFINITION* (used for the tables that cannot have their `AUTO_INCREMENT` changed). This setting can
+  *IGNORE_SCHEMA_DEFINITION* (used for the tables that cannot have their auto-increment changed). This setting can
   be overridden at the ETL item or destination level.
 - *dynamicSrcConf*: Expands the configuration once per record of a dynamic source (a table, JSON or CSV read through a connector). See [Dynamic configuration](../advanced/dynamic-src-conf.md).
 - *finalizer*: Defines additional tasks to be executed after the process has completed. See [Finalizer](../advanced/finalizer.md).
@@ -205,11 +206,11 @@ In this example, any default record created by the ETL process will be marked as
 
 Some tables reference each other, or themselves, through mandatory foreign keys (for example `person.creator` references `users`, `users.person_id` references `person` and `users.creator` references `users`). When the destination has no record in these tables, the ETL engine generates the default records of the whole cycle at once, on the destination connection:
 
-1. While the default record of a table is being generated, a reference to a table whose default record is still being generated (including the table itself) receives a provisional value (`0`), and the foreign key checks of the session are disabled (`SET FOREIGN_KEY_CHECKS = 0`).
+1. While the default record of a table is being generated, a reference to a table whose default record is still being generated (including the table itself) receives a provisional value (`0`), and the foreign key checks are disabled: those of the session on MySQL (`SET FOREIGN_KEY_CHECKS = 0`), and those of the tables of the cycle on the other engines, where the user needs permission to alter these tables.
 2. As soon as the referenced default record is saved, the provisional values are replaced by its key (`UPDATE`).
 3. When the outermost generation ends, the foreign key checks are restored to their previous value.
 
-The generation of default records is serialized across threads. This automatic resolution requires a MySQL destination and tables with a simple primary key; otherwise the ETL stops with an error asking for the default records to be created manually. A destination that already contains at least one record in these tables (e.g. the OpenMRS `admin` user and its person) never goes through this path, because any existing record is used as the default.
+The generation of default records is serialized across threads. This automatic resolution requires tables with a simple primary key; otherwise the ETL stops with an error asking for the default records to be created manually. A destination that already contains at least one record in these tables (e.g. the OpenMRS `admin` user and its person) never goes through this path, because any existing record is used as the default.
 
 ## Include fragments
 

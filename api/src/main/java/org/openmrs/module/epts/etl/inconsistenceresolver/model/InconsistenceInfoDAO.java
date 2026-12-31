@@ -11,7 +11,7 @@ public class InconsistenceInfoDAO extends BaseDAO {
 	//@// @formatter:off
 	public static void insert(InconsistenceInfo record, TableConfiguration tableConfiguration, Connection conn) throws DBException{
 		try {
-			String syncStageSchema = tableConfiguration.getRelatedEtlConf().getSyncStageSchema();
+		String stageTable = tableConfiguration.getRelatedEtlConf().generateStageTableName("inconsistence_info");
 			
 			Object[] params = {record.getTableName(),
 							   record.getRecordId().getSimpleValue(),
@@ -23,7 +23,7 @@ public class InconsistenceInfoDAO extends BaseDAO {
 			
 			String sql = "";
 			
-			sql += "INSERT INTO " + syncStageSchema + ".inconsistence_info(	table_name,\n";
+			sql += "INSERT INTO " + stageTable + "(	table_name,\n";
 			sql += "														record_id,\n";
 			sql += "														parent_table_name,\n";
 			sql += "														parent_id,\n";
@@ -36,7 +36,8 @@ public class InconsistenceInfoDAO extends BaseDAO {
 			sql += "		   ?,\n";
 			sql += "		   ?);";
 			
-			executeQueryWithRetryOnError(sql, params, conn);
+			executeQueryWithRetryOnError(sql, params,
+					tableConfiguration.getRelatedEtlConf().toStageConnection(conn));
 		} catch (DBException e) {
 			if (!e.isDuplicatePrimaryOrUniqueKeyException()) {
 				throw e;

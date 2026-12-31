@@ -12,9 +12,12 @@ import org.openmrs.module.epts.etl.engine.record_intervals_manager.IntervalExtre
 import org.openmrs.module.epts.etl.engine.record_intervals_manager.ThreadRecordIntervalsManager;
 import org.openmrs.module.epts.etl.etl.model.EtlDatabaseObjectSearchParams;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
+import org.openmrs.module.epts.etl.model.Field;
 import org.openmrs.module.epts.etl.model.SearchClauses;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
 import org.openmrs.module.epts.etl.utilities.db.conn.OpenConnection;
+import org.openmrs.module.epts.etl.utilities.db.dialect.DatabaseDialects;
+import org.openmrs.module.epts.etl.utilities.db.dialect.SqlIdentifiers;
 
 public class DetectMissingRecordsSearchParams extends EtlDatabaseObjectSearchParams {
 
@@ -54,7 +57,8 @@ public class DetectMissingRecordsSearchParams extends EtlDatabaseObjectSearchPar
 		SearchClauses<EtlDatabaseObject> searchClauses = new SearchClauses<EtlDatabaseObject>(this);
 		String clauseFrom;
 
-		searchClauses.addColumnToSelect("distinct " + srcConfig.generateFullAliasedSelectColumns() + "\n");
+		searchClauses.addColumnToSelect(
+				this.determineDistinctClause(srcConfig, srcConn) + srcConfig.generateFullAliasedSelectColumns() + "\n");
 
 		clauseFrom = srcConfig.generateSelectFromClauseContent();
 
@@ -73,7 +77,8 @@ public class DetectMissingRecordsSearchParams extends EtlDatabaseObjectSearchPar
 					extraCondition += " OR ";
 				}
 
-				extraCondition += this.relatedDstConf.getAlias() + "." + uk.getDstField() + " is null";
+				extraCondition += this.relatedDstConf.getAlias() + "." + SqlIdentifiers.quoteColumn(uk.getDstField())
+						+ " is null";
 			}
 
 			searchClauses.addToClauses(extraCondition);
@@ -93,5 +98,24 @@ public class DetectMissingRecordsSearchParams extends EtlDatabaseObjectSearchPar
 		}
 
 		return searchClauses;
+	}
+
+	/**
+	 * Oracle does not compare long texts and binary columns
+	 */
+	private String determineDistinctClause(JdbcTablePrimaryDataSourceConfiguration srcConfig, Connection srcConn)
+			throws DBException {
+
+		if (!DatabaseDialects.of(srcConn).supportsDistinctOnLargeObjects()) {
+
+			for (Field field : srcConfig.getFields()) {
+
+				if (field.isTextField() || field.isClob()) {
+					return "";
+				}
+			}
+		}
+
+		return "distinct ";
 	}
 }

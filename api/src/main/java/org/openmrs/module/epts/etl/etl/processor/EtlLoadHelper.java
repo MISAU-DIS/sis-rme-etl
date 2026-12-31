@@ -492,6 +492,14 @@ public class EtlLoadHelper {
 		this.logDebug("Preparing the load of " + toLoad.size());
 
 		if (dstConf.getRelatedEtlConf().getRelationshipResolutionStrategy().skip()) {
+
+			for (EtlDatabaseObject obj : toLoad) {
+
+				if (!obj.getEtlInfo().hasExceptionOnEtl()) {
+					obj.getEtlInfo().setStatus(EtlStatus.READY);
+				}
+			}
+
 			return;
 		}
 

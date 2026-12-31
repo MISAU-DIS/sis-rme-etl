@@ -62,7 +62,8 @@ public class EtlStageAreaObjectDAO extends DatabaseObjectDAO {
 
 		Object[] params = { compactedObjectUk, recordOriginLocationCode };
 
-		return (EtlStageAreaObject) BaseDAO.find(conf.getLoadHealper(), conf.getEtlRecordClass(), query, params, conn);
+		return (EtlStageAreaObject) BaseDAO.find(conf.getLoadHealper(), conf.getEtlRecordClass(), query, params,
+				conf.resolveConnection(conn));
 	}
 
 	public static EtlStageAreaObject get(EtlConfigurationTableConf conf, String condition, Object[] params,
@@ -70,7 +71,8 @@ public class EtlStageAreaObjectDAO extends DatabaseObjectDAO {
 
 		String query = conf.generateSelectFromQuery() + " WHERE " + condition;
 
-		return (EtlStageAreaObject) BaseDAO.find(conf.getLoadHealper(), conf.getEtlRecordClass(), query, params, conn);
+		return (EtlStageAreaObject) BaseDAO.find(conf.getLoadHealper(), conf.getEtlRecordClass(), query, params,
+				conf.resolveConnection(conn));
 
 	}
 
@@ -81,6 +83,6 @@ public class EtlStageAreaObjectDAO extends DatabaseObjectDAO {
 		String query = conf.generateSelectFromQuery() + " WHERE " + condition;
 
 		return (List<EtlDatabaseObject>) BaseDAO.search(conf.getLoadHealper(), conf.getEtlRecordClass(), query, params,
-				conn);
+				conf.resolveConnection(conn));
 	}
 }

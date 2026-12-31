@@ -22,7 +22,6 @@ import org.openmrs.module.epts.etl.conf.AbstractTableConfiguration;
 import org.openmrs.module.epts.etl.conf.EtlConfiguration;
 import org.openmrs.module.epts.etl.conf.Key;
 import org.openmrs.module.epts.etl.conf.RefMapping;
-import org.openmrs.module.epts.etl.conf.destination.EtlDestinationConfiguration;
 import org.openmrs.module.epts.etl.conf.interfaces.JoinableEntity;
 import org.openmrs.module.epts.etl.conf.interfaces.MainJoiningEntity;
 import org.openmrs.module.epts.etl.conf.interfaces.ParentTable;
@@ -34,6 +33,7 @@ import org.openmrs.module.epts.etl.exceptions.EtlExceptionImpl;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
 import org.openmrs.module.epts.etl.model.Field;
 import org.openmrs.module.epts.etl.model.pojo.generic.EtlObjectConfiguration;
+import org.openmrs.module.epts.etl.utilities.db.dialect.SqlIdentifiers;
 import org.openmrs.module.epts.etl.utilities.io.FileUtilities;
 
 public class DatabaseEntityPOJOGenerator {
@@ -122,7 +122,7 @@ public class DatabaseEntityPOJOGenerator {
 
 		generateCompileTimeDependencies(pojoble, context, fullClassName);
 
-		updateSQLDefinition = "UPDATE " + pojoble.getObjectName() + " SET ";
+		updateSQLDefinition = "UPDATE " + quoteTableName(pojoble) + " SET ";
 
 		pojoFields = resolvePojoFields(pojoble);
 
@@ -262,10 +262,10 @@ public class DatabaseEntityPOJOGenerator {
 
 		}
 
-		insertSQLDefinitionWithoutObjectId = "INSERT INTO " + pojoble.getObjectName() + "("
+		insertSQLDefinitionWithoutObjectId = "INSERT INTO " + quoteTableName(pojoble) + "("
 				+ insertSQLFieldsWithoutObjectId + ") VALUES( " + insertSQLQuestionMarksWithoutObjectId + ");";
 
-		insertSQLDefinitionWithObjectId = "INSERT INTO " + pojoble.getObjectName() + "(" + insertSQLFieldsWithObjectId
+		insertSQLDefinitionWithObjectId = "INSERT INTO " + quoteTableName(pojoble) + "(" + insertSQLFieldsWithObjectId
 				+ ") VALUES( " + insertSQLQuestionMarksWithObjectId + ");";
 
 		insertParamsWithoutObjectIdDefinition = "Object[] params = {" + insertParamsWithoutObjectId + "};";
@@ -960,4 +960,11 @@ public class DatabaseEntityPOJOGenerator {
 
 	}
 
+	/**
+	 * The name goes inside a Java text, where the quote used by the ETL needs no
+	 * escape
+	 */
+	private static String quoteTableName(EtlObjectConfiguration pojoble) {
+		return SqlIdentifiers.quoteIfNeeded(pojoble.getObjectName());
+	}
 }

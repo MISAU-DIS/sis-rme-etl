@@ -309,11 +309,11 @@ public class EtlProgressMeter implements TimeCountDownInitializer {
 	}
 
 	public int getTotalToAnalyze() {
-		return (int) (this.maxRecordId - this.minRecordId);
+		return (int) Math.min(Integer.MAX_VALUE, this.maxRecordId - this.minRecordId);
 	}
 
 	public int getTotalAnalyzed() {
-		return (int) (this.lastAnalyzedRecordId - this.minRecordId) + 1;
+		return (int) Math.min(Integer.MAX_VALUE, this.lastAnalyzedRecordId - this.minRecordId + 1);
 	}
 
 	public int getRemainToAnalyze() {

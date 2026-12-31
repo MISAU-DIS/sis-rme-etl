@@ -17,6 +17,7 @@ import org.openmrs.module.epts.etl.exceptions.MissingJoiningElementsException;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
 import org.openmrs.module.epts.etl.utilities.db.SQLUtilities;
+import org.openmrs.module.epts.etl.utilities.db.dialect.SqlIdentifiers;
 
 /**
  * Represents an database object which can be joined to other database object
@@ -138,13 +139,15 @@ public interface JoinableEntity extends TableConfiguration {
 			field = this.getJoinFields().get(i);
 
 			if (field.hasSrcField() && field.hasDstField()) {
-				conditionFields += this.getTableAlias() + "." + field.getSrcField() + " = "
-						+ this.getJoiningEntity().getTableAlias() + "." + field.getDstField();
+				conditionFields += this.getTableAlias() + "." + SqlIdentifiers.quoteColumn(field.getSrcField()) + " = "
+						+ this.getJoiningEntity().getTableAlias() + "."
+						+ SqlIdentifiers.quoteColumn(field.getDstField());
 			} else if (field.hasSrcField() && field.hasSrcValue()) {
-				conditionFields += this.getTableAlias() + "." + field.getSrcField() + " = " + field.getSrcValue();
+				conditionFields += this.getTableAlias() + "." + SqlIdentifiers.quoteColumn(field.getSrcField()) + " = "
+						+ field.getSrcValue();
 			} else if (field.hasDstField() && field.hasDstValue()) {
-				conditionFields += this.getJoiningEntity().getTableAlias() + "." + field.getDstField() + " = "
-						+ field.getDstValue();
+				conditionFields += this.getJoiningEntity().getTableAlias() + "."
+						+ SqlIdentifiers.quoteColumn(field.getDstField()) + " = " + field.getDstValue();
 			} else {
 				throw new ForbiddenOperationException(
 						"The join fields mapping must either have 'srcField and dstField', 'srcField and srcValue' or 'dstField and dstValue'");

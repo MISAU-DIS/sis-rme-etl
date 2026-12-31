@@ -14,7 +14,9 @@ public class DataReconciliationRecordDAO extends BaseDAO {
 
 			String sql = "";
 
-			sql += "INSERT INTO " + record.getConfig().getSyncStageSchema() + ".data_conciliation_info (record_uuid,\n";
+			sql += "INSERT INTO "
+					+ record.getConfig().getRelatedEtlConf().generateStageTableName("data_conciliation_info")
+					+ " (record_uuid,\n";
 			sql += "									record_origin_location_code,\n";
 			sql += "									reason_type,\n";
 			sql += "									table_name)\n";

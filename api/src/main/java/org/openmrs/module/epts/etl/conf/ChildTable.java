@@ -8,6 +8,7 @@ import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBConnectionInfo;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
+import org.openmrs.module.epts.etl.utilities.db.dialect.SqlIdentifiers;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
@@ -100,8 +101,9 @@ public class ChildTable extends AbstractRelatedTable {
 
 			field = this.getRefMapping().get(i);
 
-			conditionFields += this.getTableAlias() + "." + field.getChildFieldName() + " = "
-					+ this.getRelatedTabConf().getTableAlias() + "." + field.getParentFieldName();
+			conditionFields += this.getTableAlias() + "." + SqlIdentifiers.quoteIfNeeded(field.getChildFieldName())
+					+ " = " + this.getRelatedTabConf().getTableAlias() + "."
+					+ SqlIdentifiers.quoteIfNeeded(field.getParentFieldName());
 		}
 
 		return conditionFields;

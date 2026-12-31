@@ -15,7 +15,6 @@ import org.openmrs.module.epts.etl.conf.interfaces.EtlDataSource;
 import org.openmrs.module.epts.etl.conf.interfaces.JoinableEntity;
 import org.openmrs.module.epts.etl.conf.interfaces.MainJoiningEntity;
 import org.openmrs.module.epts.etl.conf.interfaces.ParentTable;
-import org.openmrs.module.epts.etl.conf.interfaces.TableConfiguration;
 import org.openmrs.module.epts.etl.conf.types.DbmsType;
 import org.openmrs.module.epts.etl.controller.OperationController;
 import org.openmrs.module.epts.etl.engine.AbstractEtlSearchParams;
@@ -23,11 +22,14 @@ import org.openmrs.module.epts.etl.engine.record_intervals_manager.IntervalExtre
 import org.openmrs.module.epts.etl.engine.record_intervals_manager.ThreadRecordIntervalsManager;
 import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
+import org.openmrs.module.epts.etl.model.Field;
 import org.openmrs.module.epts.etl.model.SearchClauses;
 import org.openmrs.module.epts.etl.model.pojo.generic.DatabaseObjectLoaderHelper;
 import org.openmrs.module.epts.etl.utilities.db.DBUtilities;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
 import org.openmrs.module.epts.etl.utilities.db.conn.OpenConnection;
+import org.openmrs.module.epts.etl.utilities.db.dialect.DatabaseDialect;
+import org.openmrs.module.epts.etl.utilities.db.dialect.DatabaseDialects;
 
 public class EtlDatabaseObjectSearchParams extends AbstractEtlSearchParams<EtlDatabaseObject> {
 
@@ -49,7 +51,8 @@ public class EtlDatabaseObjectSearchParams extends AbstractEtlSearchParams<EtlDa
 
 		AuxQueryInfo auxQueryInfo = new AuxQueryInfo(new SearchClauses<EtlDatabaseObject>(this));
 
-		auxQueryInfo.addColumnToSelect("distinct " + srcConfig.generateFullAliasedSelectColumns() + "\n");
+		auxQueryInfo.addColumnToSelect(
+				this.determineDistinctClause(srcConfig, srcConn) + srcConfig.generateFullAliasedSelectColumns() + "\n");
 
 		auxQueryInfo.setClauseFrom(srcConfig.generateSelectFromClauseContent());
 
@@ -80,18 +83,21 @@ public class EtlDatabaseObjectSearchParams extends AbstractEtlSearchParams<EtlDa
 			OpenConnection openedDstConn = null;
 
 			try {
+
 				if (dstConn == null) {
 					openedDstConn = super.getRelatedEtlConf().openDstConn(super.getConfig());
 					dstConn = openedDstConn;
 				}
 
-				if (DBUtilities.isSameDatabaseServer(srcConn, dstConn) && super.getConfig().hasDstWithJoinFieldsToSrc()) {
+				if (DBUtilities.isSameDatabaseServer(srcConn, dstConn)
+						&& super.getConfig().hasDstWithJoinFieldsToSrc()) {
 					this.setExtraCondition(this.generateDestinationExclusionClause(srcConn, dstConn));
 				} else {
 					throw new RuntimeException(
 							"The application cannot performe the final check as there is not join fields between the src and dst");
 				}
 			} finally {
+
 				if (openedDstConn != null) {
 					openedDstConn.markAsSuccessifullyTerminated();
 					openedDstConn.finalizeConnection(super.getConfig());
@@ -104,6 +110,35 @@ public class EtlDatabaseObjectSearchParams extends AbstractEtlSearchParams<EtlDa
 		}
 
 		return auxQueryInfo.getSearchClauses();
+	}
+
+	/**
+	 * The records of a single table are already different from each other, so they
+	 * do not need to be compared. Some engines cannot compare long texts and binary
+	 * columns.
+	 */
+	private String determineDistinctClause(JdbcTablePrimaryDataSourceConfiguration srcConfig, Connection srcConn)
+			throws DBException {
+		DatabaseDialect dialect = DatabaseDialects.of(srcConn);
+
+		if (!utilities.listHasElement(srcConfig.getAuxExtractTable()) && srcConfig.getPrimaryKey() != null) {
+			return "";
+		}
+
+		if (!dialect.supportsDistinctOnLargeObjects()) {
+
+			for (Field field : srcConfig.getFields()) {
+
+				if (field.isTextField() || field.isClob()) {
+					throw new ForbiddenOperationException("The table " + srcConfig.getTableName()
+							+ " cannot be joined with other tables (auxExtractTable), because " + dialect
+							+ " does not compare the content of the column " + field.getName()
+							+ ". Use a condition with EXISTS on extraConditionForExtract instead");
+				}
+			}
+		}
+
+		return "distinct ";
 	}
 
 	private void loadAllAuxExtractTable(AuxQueryInfo queryInfo, MainJoiningEntity aux, EtlDatabaseObject parentObject,
@@ -158,7 +193,7 @@ public class EtlDatabaseObjectSearchParams extends AbstractEtlSearchParams<EtlDa
 
 		newLine = clauseFrom.toUpperCase().contains("JOIN") ? "\n" : "";
 
-		clauseFrom = clauseFrom + " " + newLine + joinType + " join " + aux.getFullTableName() + " "
+		clauseFrom = clauseFrom + " " + newLine + joinType + " join " + aux.generateSqlTableName() + " "
 				+ aux.getTableAlias() + " on " + extraJoinQuery;
 
 		if (aux.useSharedPKKey()) {

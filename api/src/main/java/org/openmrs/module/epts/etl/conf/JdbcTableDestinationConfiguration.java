@@ -38,6 +38,7 @@ import org.openmrs.module.epts.etl.model.Field;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBConnectionInfo;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
 import org.openmrs.module.epts.etl.utilities.db.conn.OpenConnection;
+import org.openmrs.module.epts.etl.utilities.db.dialect.SqlIdentifiers;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
@@ -659,8 +660,10 @@ public class JdbcTableDestinationConfiguration extends AbstractTableConfiguratio
 					relatedTableAlias = this.getPrimaryDataSource().requireJdbc().getSharedKeyRefInfo(null).getAlias();
 				}
 
-				currJoinCondition += ownAlias + "." + joindFields.get(innerCounter).getDstField() + " = "
-						+ relatedTableAlias + "." + joindFields.get(innerCounter).getSrcField();
+				currJoinCondition += ownAlias + "."
+						+ SqlIdentifiers.quoteColumn(joindFields.get(innerCounter).getDstField()) + " = "
+						+ relatedTableAlias + "."
+						+ SqlIdentifiers.quoteColumn(joindFields.get(innerCounter).getSrcField());
 			}
 
 			if (outerConter > 0) {
@@ -672,9 +675,10 @@ public class JdbcTableDestinationConfiguration extends AbstractTableConfiguratio
 		}
 
 		if (!utilities.stringHasValue(fullCondition) && this.isMetadata()) {
-			fullCondition = super.getTableAlias() + "." + super.getPrimaryKey().retrieveSimpleKeyColumnName() + " = "
-					+ this.getPrimaryDataSource().requireJdbc().getTableAlias() + "."
-					+ super.getPrimaryKey().retrieveSimpleKeyColumnName();
+			String key = SqlIdentifiers.quoteIfNeeded(super.getPrimaryKey().retrieveSimpleKeyColumnName());
+
+			fullCondition = super.getTableAlias() + "." + key + " = "
+					+ this.getPrimaryDataSource().requireJdbc().getTableAlias() + "." + key;
 		}
 
 		return fullCondition;

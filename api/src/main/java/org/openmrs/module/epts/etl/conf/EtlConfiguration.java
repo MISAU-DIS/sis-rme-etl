@@ -3,6 +3,7 @@ package org.openmrs.module.epts.etl.conf;
 import java.io.File;
 import java.io.IOException;
 import java.sql.Connection;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.ConcurrentModificationException;
 import java.util.Date;
@@ -58,6 +59,8 @@ import org.openmrs.module.epts.etl.utilities.db.SQLUtilities;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBConnectionInfo;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
 import org.openmrs.module.epts.etl.utilities.db.conn.OpenConnection;
+import org.openmrs.module.epts.etl.utilities.db.dialect.DatabaseDialects;
+import org.openmrs.module.epts.etl.utilities.db.dialect.SqlIdentifiers;
 import org.openmrs.module.epts.etl.utilities.io.FileUtilities;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
@@ -156,6 +159,18 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 	private List<AbstractTableConfiguration> allTables;
 
 	private String syncStageSchema;
+
+	/**
+	 * Id of the JDBC connector of the database which keeps the stage area. When it
+	 * is not defined the stage area is kept on the default source database or, if
+	 * that one does not allow the creation of tables, on a file
+	 */
+	private String stageConnector;
+
+	/**
+	 * The database of the stage area, when it is not the default source database
+	 */
+	private DBConnectionInfo stageConnInfo;
 
 	private final String stringLock = new String("LOCK_STRING");
 
@@ -573,6 +588,22 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 
 	public void setSyncStageSchema(String syncStageSchema) {
 		this.syncStageSchema = syncStageSchema;
+	}
+
+	public String getStageConnector() {
+		return this.stageConnector;
+	}
+
+	public void setStageConnector(String stageConnector) {
+		this.stageConnector = stageConnector;
+	}
+
+	/**
+	 * @return the database which keeps the stage area
+	 */
+	@JsonIgnore
+	public DBConnectionInfo getStageConnInfo() {
+		return this.stageConnInfo != null ? this.stageConnInfo : this.getDefaultSrcConnInfo();
 	}
 
 	public ProcessFinalizerConf getFinalizer() {
@@ -1018,6 +1049,15 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		return null;
 	}
 
+	/**
+	 * @return true if the stage area is not on the default source database, so its
+	 *         tables cannot be joined with the source tables
+	 */
+	@JsonIgnore
+	public boolean isStageOnAnotherDatabase() {
+		return this.stageConnInfo != null;
+	}
+
 	public String getSrcPojoPackageName() {
 
 		if (utilities.stringHasValue(this.getDataModel().getSrcPojoPackageName())) {
@@ -1429,6 +1469,8 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 					this.getDefaultDstConnInfo().init(this);
 				}
 
+				this.checkIfEnginesSupportOperations();
+
 				if (this.getAutoIncrementHandlingType() == null) {
 
 					if (this.getPrimaryKeyInitialIncrementValue() != null
@@ -1456,7 +1498,7 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 
 				srcConn = this.openSrcConn(this);
 
-				this.ensureEtlBaseSchemaTablesExists(srcConn);
+				this.prepareStageArea(srcConn);
 
 				this.materializeExternalDataSources();
 
@@ -1592,6 +1634,152 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 
 	}
 
+	/**
+	 * Determines the database of the stage area and creates its base tables
+	 */
+	private void prepareStageArea(OpenConnection srcConn) throws DBException {
+
+		if (utilities.stringHasValue(this.stageConnector)) {
+			this.useStageDatabase(this.resolveStageConnector());
+			this.ensureEtlBaseSchemaTablesExists(this.toStageConnection(srcConn));
+
+			return;
+		}
+
+		// The progress saved on previous executions must be found again
+		if (this.generateStageDatabaseFile(".mv.db").exists()) {
+			this.useStageFile(srcConn);
+
+			return;
+		}
+
+		try {
+			this.ensureEtlBaseSchemaTablesExists(srcConn);
+		} catch (DBException e) {
+
+			if (!e.isAccessDeniedException()) {
+				throw e;
+			}
+
+			this.warn("The stage area cannot be created on the default source database: " + e.getLocalizedMessage());
+
+			try {
+				srcConn.rollback();
+			} catch (SQLException rollbackError) {
+				throw new DBException(rollbackError);
+			}
+
+			this.useStageFile(srcConn);
+		}
+	}
+
+	private DBConnectionInfo resolveStageConnector() {
+		ConnectorEndpoint endpoint = this.getInitializedConnectorRegistry().get(this.stageConnector);
+
+		if (endpoint.getType() != ConnectorType.JDBC) {
+			throw new EtlConfException("The stageConnector '" + this.stageConnector + "' is " + endpoint.getType()
+					+ ". Only JDBC connectors can keep the stage area");
+		}
+
+		return endpoint.unwrap(DBConnectionInfo.class);
+	}
+
+	private void useStageFile(OpenConnection srcConn) throws DBException {
+		String file = this.generateStageDatabaseFile("").getAbsolutePath().replace('\\', '/');
+
+		this.warn("The stage area is kept on the file " + file + ".mv.db");
+
+		this.useStageDatabase(DBConnectionInfo.forFile(file));
+
+		try {
+			this.ensureEtlBaseSchemaTablesExists(this.toStageConnection(srcConn));
+		} catch (DBException e) {
+			throw new DBException("The stage area could not be opened on the file " + file
+					+ ".mv.db. If another ETL process is using it, define a different syncStageSchema or a stageConnector: "
+					+ e.getLocalizedMessage(), e);
+		}
+	}
+
+	private File generateStageDatabaseFile(String extension) {
+		return new File(new File(this.getEtlRootDirectory(), "stage"), this.getSyncStageSchema() + extension);
+	}
+
+	private void useStageDatabase(DBConnectionInfo connInfo) {
+		connInfo.init(this);
+
+		if (connInfo.equals(this.getDefaultSrcConnInfo())) {
+			return;
+		}
+
+		this.stageConnInfo = connInfo;
+
+		this.checkIfOperationsAreSupported("the stage area is on another database",
+				"Give the user of the default source database permission to create the schema '"
+						+ this.getSyncStageSchema() + "' and remove the stageConnector, if defined");
+	}
+
+	/**
+	 * Refuses, before any change is done, the operations which only work on MySQL
+	 */
+	void checkIfEnginesSupportOperations() {
+
+		for (DBConnectionInfo connInfo : new DBConnectionInfo[] { this.getDefaultSrcConnInfo(),
+				this.getDefaultDstConnInfo() }) {
+
+			if (connInfo != null && !connInfo.isMySQLConnection()) {
+				this.checkIfOperationsAreSupported(
+						"the default " + (connInfo == this.getDefaultDstConnInfo() ? "destination" : "source")
+								+ " connector uses " + connInfo.getDialect(),
+						"This operation is only available between MySQL databases");
+			}
+		}
+	}
+
+	private void checkIfOperationsAreSupported(String reason, String solution) {
+
+		if (!this.hasOperation()) {
+			return;
+		}
+
+		for (EtlOperationConfig operation : this.getOperations()) {
+			EtlOperationConfig current = operation;
+
+			while (current != null) {
+
+				if (!current.isDisabled() && !current.getOperationType().isSupportedOnAllEngines()) {
+					throw new EtlConfException("The operation " + current.getOperationType()
+							+ " cannot be executed because " + reason + ". " + solution);
+				}
+
+				current = current.getChild();
+			}
+		}
+	}
+
+	/**
+	 * Every access to the tables of the stage area must use the connection returned
+	 * by this method. It is committed and closed with the given connection.
+	 */
+	public OpenConnection toStageConnection(OpenConnection conn) throws DBException {
+		return this.stageConnInfo == null ? conn : conn.getStageConnection(this.stageConnInfo);
+	}
+
+	/**
+	 * @see #toStageConnection(OpenConnection)
+	 */
+	public Connection toStageConnection(Connection conn) throws DBException {
+
+		if (this.stageConnInfo == null) {
+			return conn;
+		}
+
+		if (!(conn instanceof OpenConnection)) {
+			throw new ForbiddenOperationException("The stage area is on another database and needs an ETL connection");
+		}
+
+		return this.toStageConnection((OpenConnection) conn);
+	}
+
 	private void ensureEtlBaseSchemaTablesExists(OpenConnection conn) throws DBException {
 
 		if (!this.isImportStageSchemaExists(conn)) {
@@ -1636,20 +1824,12 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 				dstConn = this.getDefaultDstConnInfo().openConnection(this);
 
 				dstDbExists = true;
-			} catch (DBException e) {
+			} catch (DBException | RuntimeException e) {
 
-				if (DBUtilities.determineDataBaseFromException(e).equals(DBUtilities.MYSQL_DATABASE)) {
-
-					if (!DBException.checkIfExceptionContainsMessage(e, "Unknown database")) {
-						throw e;
-					}
-				} else {
+				// Only a database which does not exist can be created from its schema file
+				if (!EtlConfiguration.isUnknownDatabase(e)) {
 					throw e;
 				}
-			} catch (Exception e) {
-				e.printStackTrace();
-
-				super.err("Error happened while handling dstConn", e);
 			}
 
 			finally {
@@ -2368,6 +2548,10 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		if (this.hasDefaultDstConnInfo()) {
 			this.getDefaultDstConnInfo().finalize();
 		}
+
+		if (this.isStageOnAnotherDatabase()) {
+			this.stageConnInfo.finalize();
+		}
 	}
 
 	@SuppressWarnings("rawtypes")
@@ -2734,7 +2918,7 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 	}
 
 	public String generateFullRecursiveInfoTableName() {
-		return this.getSyncStageSchema() + "." + this.getRecordWithDefaultParentInfoTableName();
+		return this.generateStageTableName(this.getRecordWithDefaultParentInfoTableName());
 	}
 
 	@Override
@@ -2781,12 +2965,23 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		return this.getSqlScriptsDirectory() + FileUtilities.getPathSeparator() + dbConnConf.getDatabaseSchemaPath();
 	}
 
+	/**
+	 * @return the name of a table of the stage area, preceded by its schema
+	 */
+	public String generateStageTableName(String tableName) {
+		return SqlIdentifiers.qualify(this.getSyncStageSchema(), tableName);
+	}
+
 	private void createStageSchema(Connection conn) throws DBException {
 
-		if (DBUtilities.isMySQLDB(conn)) {
-			DBUtilities.createDb(this.getDefaultSrcConnInfo(), this.getSyncStageSchema());
-		} else {
-			BaseDAO.executeBatch(conn, "CREATE SCHEMA " + this.getSyncStageSchema());
+		try {
+			DatabaseDialects.of(conn).createSchema(this.getSyncStageSchema(), conn);
+
+			if (!conn.getAutoCommit()) {
+				conn.commit();
+			}
+		} catch (SQLException e) {
+			throw e instanceof DBException ? (DBException) e : new DBException(e);
 		}
 	}
 
@@ -2852,7 +3047,7 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 
 		String sql = "";
 
-		sql += "CREATE TABLE " + config.getSyncStageSchema() + ".table_operation_progress_info (\n";
+		sql += "CREATE TABLE " + this.generateStageTableName("table_operation_progress_info") + " (\n";
 		sql += DBUtilities.generateTableAutoIncrementField("id", conn) + ",\n";
 		sql += DBUtilities.generateTableVarcharField("operation_id", 250, "NOT NULL", conn) + ",\n";
 		sql += DBUtilities.generateTableVarcharField("operation_name", 250, "NOT NULL", conn) + ",\n";
@@ -2862,10 +3057,10 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		sql += DBUtilities.generateTableDateTimeField("last_refresh_at", "NOT NULL", conn) + ",\n";
 		sql += DBUtilities.generateTableDecimalField("processing_time", 20, 0, "NOT NULL", conn) + ",\n";
 		sql += DBUtilities.generateTableDecimalField("pause_time", 20, 0, "NOT NULL", conn) + ",\n";
-		sql += DBUtilities.generateTableIntegerField("min_record_id", 11, "NOT NULL", conn) + ",\n";
-		sql += DBUtilities.generateTableIntegerField("max_record_id", 11, "NOT NULL", conn) + ",\n";
-		sql += DBUtilities.generateTableIntegerField("total_records", 11, "NOT NULL", conn) + ",\n";
-		sql += DBUtilities.generateTableIntegerField("total_processed_records", 11, "NOT NULL", conn) + ",\n";
+		sql += DBUtilities.generateTableBigIntField("min_record_id", "NOT NULL", conn) + ",\n";
+		sql += DBUtilities.generateTableBigIntField("max_record_id", "NOT NULL", conn) + ",\n";
+		sql += DBUtilities.generateTableBigIntField("total_records", "NOT NULL", conn) + ",\n";
+		sql += DBUtilities.generateTableBigIntField("total_processed_records", "NOT NULL", conn) + ",\n";
 		sql += DBUtilities.generateTableVarcharField("status", 50, "NOT NULL", conn) + ",\n";
 		sql += DBUtilities.generateTableTimeStampField("creation_date", conn) + ",\n";
 		sql += DBUtilities.generateTableUniqueKeyDefinition(
@@ -2882,13 +3077,11 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		String notNullConstraint = "NOT NULL";
 		String endLineMarker = ",\n";
 
-		String schema = this.getSyncStageSchema();
-
 		String tableName = EtlConfiguration.SKIPPED_RECORD_TABLE_NAME;
 
-		sql += "CREATE TABLE " + schema + "." + tableName + "(\n";
+		sql += "CREATE TABLE " + this.generateStageTableName(tableName) + "(\n";
 		sql += DBUtilities.generateTableAutoIncrementField("id", conn) + endLineMarker;
-		sql += DBUtilities.generateTableVarcharField("table_name", 30, notNullConstraint, conn) + endLineMarker;
+		sql += DBUtilities.generateTableVarcharField("table_name", 100, notNullConstraint, conn) + endLineMarker;
 		sql += DBUtilities.generateTableVarcharField("object_id", 100, notNullConstraint, conn) + endLineMarker;
 		sql += DBUtilities.generateTableDateTimeFieldWithDefaultValue("creation_date", conn) + endLineMarker;
 		sql += DBUtilities.generateTableUniqueKeyDefinition(tableName + "_unq_key".toLowerCase(),
@@ -2951,14 +3144,12 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		String notNullConstraint = "NOT NULL";
 		String endLineMarker = ",\n";
 
-		String schema = this.getSyncStageSchema();
-
 		String tableName = EtlConfiguration.DEFAULT_GENERATED_OBJECT_KEY_TABLE_NAME;
 
-		sql += "CREATE TABLE " + schema + "." + tableName + "(\n";
+		sql += "CREATE TABLE " + this.generateStageTableName(tableName) + "(\n";
 		sql += DBUtilities.generateTableAutoIncrementField("id", conn) + endLineMarker;
-		sql += DBUtilities.generateTableVarcharField("table_name", 30, notNullConstraint, conn) + endLineMarker;
-		sql += DBUtilities.generateTableVarcharField("column_name", 30, notNullConstraint, conn) + endLineMarker;
+		sql += DBUtilities.generateTableVarcharField("table_name", 100, notNullConstraint, conn) + endLineMarker;
+		sql += DBUtilities.generateTableVarcharField("column_name", 100, notNullConstraint, conn) + endLineMarker;
 		sql += DBUtilities.generateTableVarcharField("key_value", 100, notNullConstraint, conn) + endLineMarker;
 		sql += DBUtilities.generateTableDateTimeFieldWithDefaultValue("creation_date", conn) + endLineMarker;
 		sql += DBUtilities.generateTableUniqueKeyDefinition(tableName + "_unq_key".toLowerCase(),
@@ -2974,15 +3165,13 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		String notNullConstraint = "NOT NULL";
 		String endLineMarker = ",\n";
 
-		String schema = this.getSyncStageSchema();
-
 		String tableName = EtlConfiguration.ETL_RECORD_ERROR_TABLE_NAME;
 		String idxDefinition;
 
-		sql += "CREATE TABLE " + schema + "." + tableName + "(\n";
+		sql += "CREATE TABLE " + this.generateStageTableName(tableName) + "(\n";
 		sql += DBUtilities.generateTableAutoIncrementField("id", conn) + endLineMarker;
 		sql += DBUtilities.generateTableBigIntField("record_id", notNullConstraint, conn) + endLineMarker;
-		sql += DBUtilities.generateTableVarcharField("table_name", 50, notNullConstraint, conn) + endLineMarker;
+		sql += DBUtilities.generateTableVarcharField("table_name", 100, notNullConstraint, conn) + endLineMarker;
 		sql += DBUtilities.generateTableVarcharField("origin_location_code", 50, notNullConstraint, conn)
 				+ endLineMarker;
 		sql += DBUtilities.generateTableVarcharField("exception", 200, notNullConstraint, conn) + endLineMarker;
@@ -2992,8 +3181,8 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 		sql += DBUtilities.generateTablePrimaryKeyDefinition("id", tableName + "_pk", conn) + "\n";
 		sql += ")";
 
-		idxDefinition = DBUtilities.generateIndexDefinition(schema + "." + tableName, tableName + "_idx".toLowerCase(),
-				"table_name, origin_location_code", conn) + ";";
+		idxDefinition = DBUtilities.generateIndexDefinition(this.generateStageTableName(tableName),
+				tableName + "_idx".toLowerCase(), "table_name, origin_location_code", conn) + ";";
 
 		BaseDAO.executeBatch(conn, sql, idxDefinition);
 	}
@@ -3004,10 +3193,10 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 
 		String sql = "";
 
-		sql += "CREATE TABLE " + this.getSyncStageSchema() + ".inconsistence_info (\n";
+		sql += "CREATE TABLE " + this.generateStageTableName("inconsistence_info") + " (\n";
 		sql += DBUtilities.generateTableAutoIncrementField("id", conn) + endLineMarker;
 		sql += DBUtilities.generateTableVarcharField("table_name", 100, notNullConstraint, conn) + endLineMarker;
-		sql += DBUtilities.generateTableIntegerField("record_id", 11, notNullConstraint, conn) + endLineMarker;
+		sql += DBUtilities.generateTableBigIntField("record_id", notNullConstraint, conn) + endLineMarker;
 		sql += DBUtilities.generateTableVarcharField("parent_table_name", 100, notNullConstraint, conn) + endLineMarker;
 		sql += DBUtilities.generateTableBigIntField("parent_id", notNullConstraint, conn) + endLineMarker;
 		sql += DBUtilities.generateTableBigIntField("default_parent_id", "NULL", conn) + endLineMarker;
@@ -3098,6 +3287,18 @@ public class EtlConfiguration extends AbstractBaseConfiguration implements Table
 
 	public boolean autoGenerateDataModelForParents() {
 		return this.getDataModel().autoGenerateDataModelForParents();
+	}
+
+	private static boolean isUnknownDatabase(Throwable error) {
+
+		for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+
+			if (cause instanceof SQLException && new DBException((SQLException) cause).isUnknownDatabaseException()) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	public static <T extends EtlDatabaseObject> EtlConfiguration loadFromFile(File file)

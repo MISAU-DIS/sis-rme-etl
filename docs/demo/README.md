@@ -1,8 +1,8 @@
 ## ETL demos
 
 The demos are small, self-contained ETL configurations that show the main features of the
-application. They all run against a MySQL/MariaDB server, but the configurations can be adapted to
-any of the supported databases (PostgreSQL, Oracle, SQL Server).
+application. They read from a MySQL/MariaDB server, and most of them also write to it; the
+[database engines](#database-engines) demos write to PostgreSQL, SQL Server and Oracle.
 
 ### Setting up the demo home
 
@@ -24,6 +24,7 @@ etl-demo/
 │  ├─ src/etl_demo_db.sql  source data shared by all demos
 │  └─ dst/                 destination schema of each demo
 ├─ templates/              configuration templates (connectors demos)
+├─ databases/              demos that write to PostgreSQL, SQL Server and Oracle
 ├─ quick-demo/ ...         one directory per demo, with its conf.json
 └─ connectors/             connectors demos (conf/, CSV and JSON files, precompiled data model)
 ```
@@ -31,7 +32,8 @@ etl-demo/
 **2. Add the application.** Build the ETL API module and copy `sisrme-etl-api-1.0.jar` to the
 `app/` directory of the demo home. The Kafka demo also needs the Kafka connector module: copy
 `etl-connector-kafka.jar` to `app/connectors/` (see
-[Connector modules](../guide/connectors.md#connector-modules)).
+[Connector modules](../guide/connectors.md#connector-modules)). The database engines demos need the
+module of the driver of the engine in the same directory.
 
 **3. Create the environment.** Copy `env.template.properties` to `env.properties` and edit it:
 
@@ -88,6 +90,9 @@ script again. When running from an IDE, pass the same values as JVM options:
 | [CSV connector](#connectors) | `connectors/conf/csv_connector.json` | `testing_csv_connector` | `etl_demo_csv_connector_dst` |
 | [JSON connector](#connectors) | `connectors/conf/json_connector.json` | `testing_json_connector` | `etl_demo_json_connector_dst` |
 | [Kafka connector](#connectors) | `connectors/conf/kafka_connector.json` | `testing_kafka_connector` | `etl_demo_kafka_connector_dst` |
+| [PostgreSQL](#database-engines) | `databases/postgresql.json` | `testing_database_postgresql` | `engineDbUri` |
+| [SQL Server](#database-engines) | `databases/sqlserver.json` | `testing_database_sqlserver` | `engineDbUri` |
+| [Oracle](#database-engines) | `databases/oracle.json` | `testing_database_oracle` | `engineDbUri` |
 
 The progress of each run is kept in the stage database and in `process_status/` in the demo home.
 A demo that has finished is not processed again. To run the demos again from the beginning, drop
@@ -260,3 +265,21 @@ The configurations in [connectors/conf](connectors/conf) show reading from and w
 
 **To run one of these demos** set `startupFile` to its file (for example
 `startupFile="connectors/conf/csv_connector.json"`) and run `sh/run.sh`.
+
+#### Database engines
+The configurations in [databases](databases) copy the tables of the [simple demo](#simple-etl-process)
+from MySQL to another [database engine](../guide/connectors.md#database-engines):
+[postgresql.json](databases/postgresql.json), [sqlserver.json](databases/sqlserver.json) and
+[oracle.json](databases/oracle.json). Only the destination connector and its startup script change:
+the items and the operations are the same as when both databases are MySQL.
+
+**To run one of these demos**:
+
+1. copy the driver module of the engine to `app/connectors/` (for example
+   `etl-driver-postgresql.jar`);
+2. create an empty database on the server or, on Oracle, a user that can create tables. The user of
+   the connection must own the schema, because the startup script creates the tables;
+3. in `env.properties`, uncomment the `engineDbUri` of the engine and fill in `engineDbName`,
+   `engineDbUserName` and `engineDbUserPassword`;
+4. set `startupFile` to the file of the engine (for example `startupFile="databases/postgresql.json"`)
+   and run `sh/run.sh`.

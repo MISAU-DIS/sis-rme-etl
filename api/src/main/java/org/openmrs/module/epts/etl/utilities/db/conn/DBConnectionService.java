@@ -14,7 +14,6 @@ import org.apache.tomcat.jdbc.pool.DataSource;
 import org.openmrs.module.epts.etl.conf.interfaces.BaseConfiguration;
 import org.openmrs.module.epts.etl.exceptions.EtlConfException;
 import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
-import org.openmrs.module.epts.etl.utilities.db.DBUtilities;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
@@ -67,6 +66,8 @@ public class DBConnectionService {
 			this.setBinaryLogWriting(dbConnInfo.getBinaryLogWriting());
 		}
 
+		dbConnInfo.loadDriver();
+
 		this.dataSource = new DataSource();
 
 		this.dataSource.setDriverClassName(dbConnInfo.getDriveClassName());
@@ -87,7 +88,8 @@ public class DBConnectionService {
 		this.dataSource.setMaxWait(30_000);
 
 		this.dataSource.setDefaultAutoCommit(dbConnInfo.isAutoCommit());
-		this.dataSource.setDefaultTransactionIsolation(dbConnInfo.getIsolationLevel().level);
+		this.dataSource.setDefaultTransactionIsolation(dbConnInfo.determineIsolationLevel().level);
+		this.dataSource.setDbProperties(dbConnInfo.determineConnectionProperties());
 
 		/*
 		 * Validação.
@@ -96,7 +98,7 @@ public class DBConnectionService {
 		this.dataSource.setTestOnBorrow(true);
 		this.dataSource.setTestWhileIdle(true);
 
-		this.dataSource.setValidationQuery("/* ping */ SELECT 1");
+		this.dataSource.setValidationQuery(dbConnInfo.getDialect().getValidationQuery());
 		// this.dataSource.setValidationQueryTimeout(5);
 		this.dataSource.setValidationInterval(30_000);
 		this.dataSource.setLogValidationErrors(true);
@@ -237,9 +239,7 @@ public class DBConnectionService {
 	}
 
 	public boolean supportsBinaryLogWritingControl() {
-		String uri = this.dbConnInfo.getConnectionURI();
-
-		return uri != null && uri.toUpperCase().contains("MYSQL");
+		return this.dbConnInfo.isMySQLConnection();
 	}
 
 	/**
@@ -382,8 +382,7 @@ public class DBConnectionService {
 	}
 
 	private boolean isUnknownDatabase(SQLException e) {
-		return DBUtilities.MYSQL_DATABASE.equals(DBUtilities.determineDataBaseFromException(e))
-				&& DBException.checkIfExceptionContainsMessage(e, "Unknown database");
+		return this.dbConnInfo.getDialect().isUnknownDatabase(e.getErrorCode(), e.getSQLState());
 	}
 
 	private boolean isTransientConnectionFailure(SQLException e) {

@@ -7,7 +7,9 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.openmrs.module.epts.etl.conf.RefMapping;
 import org.openmrs.module.epts.etl.conf.interfaces.ParentTable;
@@ -16,23 +18,29 @@ import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
 import org.openmrs.module.epts.etl.model.base.BaseDAO;
 import org.openmrs.module.epts.etl.utilities.db.DBUtilities;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
+import org.openmrs.module.epts.etl.utilities.db.dialect.DatabaseDialect;
+import org.openmrs.module.epts.etl.utilities.db.dialect.DatabaseDialects;
+import org.openmrs.module.epts.etl.utilities.db.dialect.SqlIdentifiers;
 
 /**
- * Tracks the default objects being generated on the destination by the current thread, so that
- * recursive relationships (e.g. person.creator -> users and users.person_id -> person, or the
- * self reference users.creator -> users) can be resolved automatically.
+ * Tracks the default objects being generated on the destination by the current
+ * thread, so that recursive relationships (e.g. person.creator -> users and
+ * users.person_id -> person, or the self reference users.creator -> users) can
+ * be resolved automatically.
  * <p>
- * While a default object of a table is being generated, any other default object that needs a
- * reference to that same table receives a provisional value and the reference is recorded. Once
- * the referenced default object is saved, the provisional values are replaced by the real key.
- * The foreign key checks of the destination session are disabled only while provisional values
- * exist (MySQL only) and restored when the outermost generation ends.
+ * While a default object of a table is being generated, any other default
+ * object that needs a reference to that same table receives a provisional value
+ * and the reference is recorded. Once the referenced default object is saved,
+ * the provisional values are replaced by the real key. The foreign key checks
+ * of the destination session are disabled only while provisional values exist
+ * (MySQL only) and restored when the outermost generation ends.
  */
 public class DefaultObjectGenerationContext {
 
 	/**
-	 * Serializes the generation of default objects; avoids deadlocks between threads that start
-	 * generating the defaults of the same cycle from different tables.
+	 * Serializes the generation of default objects; avoids deadlocks between
+	 * threads that start generating the defaults of the same cycle from different
+	 * tables.
 	 */
 	public static final Object LOCK = new Object();
 
@@ -48,10 +56,16 @@ public class DefaultObjectGenerationContext {
 
 	private boolean foreignKeyChecksDisabled;
 
+	/**
+	 * The command which enables again the foreign keys of each table
+	 */
+	private Map<String, String> foreignKeysToRestore;
+
 	private DefaultObjectGenerationContext(Connection connection) {
 		this.connection = connection;
 		this.frames = new ArrayDeque<>();
 		this.pendingReferences = new ArrayList<>();
+		this.foreignKeysToRestore = new LinkedHashMap<>();
 	}
 
 	public Connection getConnection() {
@@ -68,8 +82,9 @@ public class DefaultObjectGenerationContext {
 	}
 
 	/**
-	 * Must be called once the default object of the current generation is saved. The references
-	 * to this table that were postponed are updated with the saved key.
+	 * Must be called once the default object of the current generation is saved.
+	 * The references to this table that were postponed are updated with the saved
+	 * key.
 	 *
 	 * @param savedRecord the default object as it is on the database
 	 * @throws DBException
@@ -117,9 +132,9 @@ public class DefaultObjectGenerationContext {
 		try {
 
 			if (!this.pendingReferences.isEmpty()) {
-				throw new ForbiddenOperationException("The default objects of the tables "
-						+ this.describePendingReferences() + " were saved with provisional references which could"
-						+ " not be resolved");
+				throw new ForbiddenOperationException(
+						"The default objects of the tables " + this.describePendingReferences()
+								+ " were saved with provisional references which could" + " not be resolved");
 			}
 		} finally {
 			this.restoreForeignKeyChecks();
@@ -139,6 +154,7 @@ public class DefaultObjectGenerationContext {
 	}
 
 	private boolean defer(EtlDatabaseObject record, ParentTable parent) throws DBException {
+		Object provisionalValue = PROVISIONAL_VALUE;
 		Frame frame;
 
 		frame = this.frames.peek();
@@ -148,17 +164,21 @@ public class DefaultObjectGenerationContext {
 		}
 
 		if (!frame.tableConfiguration.getPrimaryKey().isSimpleKey()) {
-			throw new ForbiddenOperationException("There are recursive relationships between "
-					+ frame.tableConfiguration.getTableName() + " and " + parent.getTableName()
-					+ " which cannot be automatically resolved because the table "
-					+ frame.tableConfiguration.getTableName() + " has a composite primary key. "
-					+ "Please manually create the default records on the destination.");
+			throw new ForbiddenOperationException(
+					"There are recursive relationships between " + frame.tableConfiguration.getTableName() + " and "
+							+ parent.getTableName() + " which cannot be automatically resolved because the table "
+							+ frame.tableConfiguration.getTableName() + " has a composite primary key. "
+							+ "Please manually create the default records on the destination.");
 		}
 
-		this.disableForeignKeyChecks(frame, parent);
+		if (!DBUtilities.isMySQLDB(this.connection) && this.acceptsNull(frame, parent)) {
+			provisionalValue = null;
+		} else {
+			this.disableForeignKeyChecks(frame, parent);
+		}
 
 		for (RefMapping map : parent.getRefMapping()) {
-			record.setFieldValue(map.getChildFieldNameAsAttClass(), PROVISIONAL_VALUE);
+			record.setFieldValue(map.getChildFieldNameAsAttClass(), provisionalValue);
 		}
 
 		frame.deferredParents.add(parent);
@@ -180,15 +200,17 @@ public class DefaultObjectGenerationContext {
 				setClause += ", ";
 			}
 
-			setClause += map.getChildFieldName() + " = ?";
+			setClause += SqlIdentifiers.quoteIfNeeded(map.getChildFieldName()) + " = ?";
 
 			params.add(referencedRecord.getFieldValue(map.getParentFieldNameAsAttClass()));
 		}
 
 		params.add(reference.record.getObjectId().getSimpleValue());
 
-		sql = "UPDATE " + reference.tableConfiguration.getFullTableName() + " SET " + setClause + " WHERE "
-				+ reference.tableConfiguration.getPrimaryKey().retrieveSimpleKeyColumnName() + " = ?";
+		sql = "UPDATE "
+				+ reference.tableConfiguration.generateSqlTableName() + " SET " + setClause + " WHERE " + SqlIdentifiers
+						.quoteIfNeeded(reference.tableConfiguration.getPrimaryKey().retrieveSimpleKeyColumnName())
+				+ " = ?";
 
 		BaseDAO.executeQueryWithRetryOnError(sql, params.toArray(), this.connection);
 
@@ -198,26 +220,59 @@ public class DefaultObjectGenerationContext {
 		}
 	}
 
+	private boolean acceptsNull(Frame frame, ParentTable parent) {
+
+		for (RefMapping map : parent.getRefMapping()) {
+
+			if (!this.acceptsNull(frame.tableConfiguration, map.getChildFieldName())) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	private boolean acceptsNull(TableConfiguration tableConfiguration, String fieldName) {
+
+		if (tableConfiguration.getFields() == null) {
+			return false;
+		}
+
+		for (Field field : tableConfiguration.getFields()) {
+
+			if (field.getName().equals(fieldName)) {
+				return field.isAllowNull();
+			}
+		}
+
+		return false;
+	}
+
 	private void disableForeignKeyChecks(Frame frame, ParentTable parent) throws DBException {
+
+		if (!DBUtilities.isMySQLDB(this.connection)) {
+			this.disableForeignKeysOfTable(frame, parent);
+
+			return;
+		}
 
 		if (this.foreignKeyChecksDisabled) {
 			return;
 		}
 
-		if (!DBUtilities.isMySQLDB(this.connection)) {
-			throw new ForbiddenOperationException("There are recursive relationships between "
-					+ frame.tableConfiguration.getTableName() + " and " + parent.getTableName()
-					+ " which can only be automatically resolved on MySQL databases. "
-					+ "Please manually create the default records on the destination.");
-		}
-
-		this.executeStatement("SET @etl_saved_foreign_key_checks = @@FOREIGN_KEY_CHECKS",
-				"SET FOREIGN_KEY_CHECKS = 0");
+		this.executeStatement("SET @etl_saved_foreign_key_checks = @@FOREIGN_KEY_CHECKS", "SET FOREIGN_KEY_CHECKS = 0");
 
 		this.foreignKeyChecksDisabled = true;
 	}
 
 	private void restoreForeignKeyChecks() throws DBException {
+		List<String> commands = new ArrayList<>(this.foreignKeysToRestore.values());
+
+		this.foreignKeysToRestore.clear();
+
+		if (!commands.isEmpty()) {
+			DBUtilities.executeBatch(this.connection, commands.toArray(new String[0]));
+		}
 
 		if (!this.foreignKeyChecksDisabled) {
 			return;
@@ -226,6 +281,27 @@ public class DefaultObjectGenerationContext {
 		this.foreignKeyChecksDisabled = false;
 
 		this.executeStatement("SET FOREIGN_KEY_CHECKS = IFNULL(@etl_saved_foreign_key_checks, 1)");
+	}
+
+	private void disableForeignKeysOfTable(Frame frame, ParentTable parent) throws DBException {
+		TableConfiguration table = frame.tableConfiguration;
+		DatabaseDialect dialect = DatabaseDialects.of(this.connection);
+
+		if (this.foreignKeysToRestore.containsKey(table.generateSqlTableName())) {
+			return;
+		}
+
+		try {
+			String restoreCommands = dialect.disableForeignKeys(table.getSchema(), table.getTableName(),
+					this.connection);
+
+			this.foreignKeysToRestore.put(table.generateSqlTableName(), restoreCommands);
+		} catch (SQLException e) {
+			throw new ForbiddenOperationException("There are recursive relationships between " + table.getTableName()
+					+ " and " + parent.getTableName() + ", and the foreign keys could not be temporarily disabled on "
+					+ dialect + " (" + e.getMessage()
+					+ "). Please manually create the default records on the destination.");
+		}
 	}
 
 	private void executeStatement(String... sqls) throws DBException {
@@ -259,8 +335,7 @@ public class DefaultObjectGenerationContext {
 	 * @param connection         the destination connection
 	 * @return the context; {@link #end()} must be called when the generation ends
 	 */
-	public static DefaultObjectGenerationContext begin(TableConfiguration tableConfiguration,
-			Connection connection) {
+	public static DefaultObjectGenerationContext begin(TableConfiguration tableConfiguration, Connection connection) {
 		DefaultObjectGenerationContext context;
 
 		context = CURRENT.get();
@@ -270,8 +345,8 @@ public class DefaultObjectGenerationContext {
 
 			CURRENT.set(context);
 		} else if (context.isInProgress(tableConfiguration.getTableName())) {
-			throw new ForbiddenOperationException("The default object of the table "
-					+ tableConfiguration.getTableName() + " is already being generated");
+			throw new ForbiddenOperationException("The default object of the table " + tableConfiguration.getTableName()
+					+ " is already being generated");
 		}
 
 		context.frames.push(new Frame(tableConfiguration));
@@ -280,17 +355,18 @@ public class DefaultObjectGenerationContext {
 	}
 
 	/**
-	 * Tries to postpone the reference from the given record to a parent whose default object is
-	 * still being generated (recursive relationship). On success, the reference receives a
-	 * provisional value which is replaced once the parent default object is saved.
+	 * Tries to postpone the reference from the given record to a parent whose
+	 * default object is still being generated (recursive relationship). On success,
+	 * the reference receives a provisional value which is replaced once the parent
+	 * default object is saved.
 	 *
 	 * @param record the default object being built
 	 * @param parent the parent whose default object is missing
-	 * @return true if the reference was postponed; false if there is no recursive relationship
+	 * @return true if the reference was postponed; false if there is no recursive
+	 *         relationship
 	 * @throws DBException
 	 */
-	public static boolean tryToDeferRecursiveParent(EtlDatabaseObject record, ParentTable parent)
-			throws DBException {
+	public static boolean tryToDeferRecursiveParent(EtlDatabaseObject record, ParentTable parent) throws DBException {
 		DefaultObjectGenerationContext context;
 
 		context = CURRENT.get();
@@ -324,8 +400,7 @@ public class DefaultObjectGenerationContext {
 
 		private ParentTable parent;
 
-		private PendingReference(TableConfiguration tableConfiguration, EtlDatabaseObject record,
-				ParentTable parent) {
+		private PendingReference(TableConfiguration tableConfiguration, EtlDatabaseObject record, ParentTable parent) {
 			this.tableConfiguration = tableConfiguration;
 			this.record = record;
 			this.parent = parent;

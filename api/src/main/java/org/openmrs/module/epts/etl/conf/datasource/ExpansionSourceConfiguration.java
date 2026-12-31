@@ -17,18 +17,23 @@ import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
 import org.openmrs.module.epts.etl.utilities.CommonUtilities;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
 import org.openmrs.module.epts.etl.utilities.db.conn.OpenConnection;
+import org.openmrs.module.epts.etl.utilities.db.dialect.SqlIdentifiers;
 
 /**
- * Expands each record of the source of an ETL item into several transformation contexts: one for each related record
- * of this expansion.
+ * Expands each record of the source of an ETL item into several transformation
+ * contexts: one for each related record of this expansion.
  * <p>
- * It is configured exactly like the source itself (JDBC table, JSON or CSV, read through a connector) and relates its
- * records to the record being expanded through {@link #getJoinFields() joinFields}, using the same convention as the
- * join fields of an {@code auxExtractTable}: {@code srcField} is a field of the expansion and {@code dstField} a field of
- * the source record; {@code srcValue}/{@code dstValue} define static conditions on either side. A JDBC expansion is queried for
- * each source record: the join fields become conditions of the query and its {@code extraConditionForExtract} may use
- * {@code @field} placeholders resolved from the source record. A file expansion (JSON/CSV) is read once and its
- * records are indexed by the join fields.
+ * It is configured exactly like the source itself (JDBC table, JSON or CSV,
+ * read through a connector) and relates its records to the record being
+ * expanded through {@link #getJoinFields() joinFields}, using the same
+ * convention as the join fields of an {@code auxExtractTable}: {@code srcField}
+ * is a field of the expansion and {@code dstField} a field of the source
+ * record; {@code srcValue}/{@code dstValue} define static conditions on either
+ * side. A JDBC expansion is queried for each source record: the join fields
+ * become conditions of the query and its {@code extraConditionForExtract} may
+ * use {@code @field} placeholders resolved from the source record. A file
+ * expansion (JSON/CSV) is read once and its records are indexed by the join
+ * fields.
  */
 public class ExpansionSourceConfiguration extends EtlSourceConfiguration {
 
@@ -54,10 +59,6 @@ public class ExpansionSourceConfiguration extends EtlSourceConfiguration {
 		this.joinFields = joinFields;
 	}
 
-	public boolean hasJoinFields() {
-		return ExpansionSourceConfiguration.UTILITIES.listHasElement(this.joinFields);
-	}
-
 	public boolean isPrepared() {
 		return this.internalItem != null;
 	}
@@ -67,10 +68,16 @@ public class ExpansionSourceConfiguration extends EtlSourceConfiguration {
 				&& this.getResolvedResource().getEndpoint().getType() == ConnectorType.JDBC;
 	}
 
+	public boolean hasJoinFields() {
+		return ExpansionSourceConfiguration.UTILITIES.listHasElement(this.joinFields);
+	}
+
 	/**
-	 * Checks the parts of the definition that do not depend on the connector catalog.
+	 * Checks the parts of the definition that do not depend on the connector
+	 * catalog.
 	 *
-	 * @param owner describes where the expansion is declared, used in the error messages
+	 * @param owner describes where the expansion is declared, used in the error
+	 *              messages
 	 */
 	public void validateDefinition(String owner) {
 
@@ -105,15 +112,14 @@ public class ExpansionSourceConfiguration extends EtlSourceConfiguration {
 	}
 
 	/**
-	 * Resolves the connector resource and loads the structure of this expansion. The expansion uses the connector of
-	 * the source when it does not name one.
+	 * Resolves the connector resource and loads the structure of this expansion.
+	 * The expansion uses the connector of the source when it does not name one.
 	 *
 	 * @param owner     the source that declares this expansion
 	 * @param ownerItem the item of that source
 	 * @throws DBException
 	 */
-	public synchronized void prepare(EtlSourceConfiguration owner, EtlItemConfiguration ownerItem)
-			throws DBException {
+	public synchronized void prepare(EtlSourceConfiguration owner, EtlItemConfiguration ownerItem) throws DBException {
 		String description;
 		EtlItemConfiguration item;
 
@@ -153,16 +159,18 @@ public class ExpansionSourceConfiguration extends EtlSourceConfiguration {
 	/**
 	 * Returns the records of this expansion related to the given source record.
 	 *
-	 * @param sourceRecord            the record being expanded
-	 * @param availableSourceObjects  other source objects available in the transformation context; they may also
-	 *                                provide the values of {@code @field} placeholders and join fields
-	 * @param readerScope             the reader the item scope registered for this expansion; it supplies the JDBC
-	 *                                connection
+	 * @param sourceRecord           the record being expanded
+	 * @param availableSourceObjects other source objects available in the
+	 *                               transformation context; they may also provide
+	 *                               the values of {@code @field} placeholders and
+	 *                               join fields
+	 * @param readerScope            the reader the item scope registered for this
+	 *                               expansion; it supplies the JDBC connection
 	 * @return the related records; empty if there is none
 	 * @throws DBException
 	 */
-	public List<EtlDatabaseObject> expand(EtlDatabaseObject sourceRecord, List<EtlDatabaseObject> availableSourceObjects,
-			ConnectorRecordReader<?> readerScope) throws DBException {
+	public List<EtlDatabaseObject> expand(EtlDatabaseObject sourceRecord,
+			List<EtlDatabaseObject> availableSourceObjects, ConnectorRecordReader<?> readerScope) throws DBException {
 		List<EtlDatabaseObject> related;
 
 		if (!this.isPrepared()) {
@@ -199,7 +207,7 @@ public class ExpansionSourceConfiguration extends EtlSourceConfiguration {
 				condition += " AND ";
 			}
 
-			condition += table.getTableAlias() + "." + joinField.getSrcField() + " = ";
+			condition += table.getTableAlias() + "." + SqlIdentifiers.quoteColumn(joinField.getSrcField()) + " = ";
 
 			if (joinField.hasDstField()) {
 				condition += "@" + joinField.getDstField();
@@ -343,9 +351,10 @@ public class ExpansionSourceConfiguration extends EtlSourceConfiguration {
 
 		for (FieldsMapping joinField : this.joinFields) {
 
-			if (joinField.hasSrcField() && joinField.hasSrcValue() && !ExpansionSourceConfiguration.sameValue(
-					ExpansionSourceConfiguration.tryGetFieldValue(record, joinField.getSrcField()),
-					joinField.getSrcValue())) {
+			if (joinField.hasSrcField() && joinField.hasSrcValue()
+					&& !ExpansionSourceConfiguration.sameValue(
+							ExpansionSourceConfiguration.tryGetFieldValue(record, joinField.getSrcField()),
+							joinField.getSrcValue())) {
 				return false;
 			}
 		}
@@ -362,10 +371,9 @@ public class ExpansionSourceConfiguration extends EtlSourceConfiguration {
 
 		for (FieldsMapping joinField : this.joinFields) {
 
-			if (!joinField.hasSrcField() && joinField.hasDstValue() && !ExpansionSourceConfiguration.sameValue(
-					ExpansionSourceConfiguration.findValue(joinField.getDstField(), sourceRecord,
-							availableSourceObjects),
-					joinField.getDstValue())) {
+			if (!joinField.hasSrcField() && joinField.hasDstValue()
+					&& !ExpansionSourceConfiguration.sameValue(ExpansionSourceConfiguration.findValue(
+							joinField.getDstField(), sourceRecord, availableSourceObjects), joinField.getDstValue())) {
 				return false;
 			}
 		}

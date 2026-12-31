@@ -371,7 +371,8 @@ public class AttDefinedElements {
 
 	public static boolean isNumeric(String attType) {
 		return utilities.isStringIn(attType.toLowerCase(), "int", "integer", "long", "byte", "short", "double", "float",
-				"tinyint", "bigint", "bigint unsigned", "int unsigned");
+				"tinyint", "smallint", "mediumint", "bigint", "bigint unsigned", "int unsigned", "decimal", "numeric",
+				"real", "number");
 	}
 
 	public static boolean isString(String attType) {
@@ -487,6 +488,10 @@ public class AttDefinedElements {
 			return "Double";
 		}
 
+		if (isNumberOfAnyScale(databaseType)) {
+			return "Number";
+		}
+
 		if (utilities.isStringIn(databaseType, "FLOAT", "NUMERIC")) {
 			return "Float";
 		}
@@ -545,6 +550,14 @@ public class AttDefinedElements {
 
 	public static boolean isLong(String type) {
 		return utilities.isStringIn(type.toLowerCase(), "long", "java.lang.long");
+	}
+
+	/**
+	 * @return true if the column accepts integers and decimals, as the NUMBER of
+	 *         Oracle without precision
+	 */
+	public static boolean isNumberOfAnyScale(String type) {
+		return "NUMBER".equalsIgnoreCase(type);
 	}
 
 	public static boolean isDecimal(String type) {

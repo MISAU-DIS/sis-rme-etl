@@ -31,6 +31,7 @@ public class RangePartitioningProcessingStrategy implements EngineProcessingStra
 		boolean sharedConnections = engine.getRelatedEtlOperationConfig().isUseSharedConnectionPerThread();
 
 		engine.resetCurrentTaskProcessor(intervals.size());
+		engine.resetRecordsWithDefaultParents();
 
 		threadFactory = new EtlThreadFactory<>(engine);
 		executor = Executors.newFixedThreadPool(intervals.size(), threadFactory);
@@ -45,6 +46,7 @@ public class RangePartitioningProcessingStrategy implements EngineProcessingStra
 		try {
 
 			List<EtlOperationResultHeader<T>> results;
+			boolean hasRecordsWithDefaultParents;
 
 			for (int i = 0; i < intervals.size(); i++) {
 				TaskProcessor<T> processor = engine.initConcurrentTaskProcessor(intervals.get(i), i);
@@ -65,9 +67,15 @@ public class RangePartitioningProcessingStrategy implements EngineProcessingStra
 				return;
 			}
 
+			// They must be reloaded before the engine moves to the next interval
+			hasRecordsWithDefaultParents = engine.mustReloadRecordsWithDefaultParents();
+
 			this.persistPendingData(engine, sharedConnections, sharedReaders, sharedWriters);
 
-			if (!engine.getRelatedEtlConf().hasTestingItem() && sharedConnections) {
+			// The pending data was written with these connections even when each worker
+			// uses
+			// its own
+			if (!engine.getRelatedEtlConf().hasTestingItem()) {
 				engine.markConnectionsAsSuccessfullyTerminated(sharedReaders, sharedWriters);
 			}
 
@@ -79,7 +87,7 @@ public class RangePartitioningProcessingStrategy implements EngineProcessingStra
 				interval.markAsProcessed();
 			}
 
-			if (!EtlOperationResultHeader.hasAtLeastOneRecordsWithRecursiveRelashionships(results)) {
+			if (!hasRecordsWithDefaultParents) {
 				engine.getThreadRecordIntervalsManager().getCurrentLimits().markSkippedRecordsAsProcessed();
 			}
 

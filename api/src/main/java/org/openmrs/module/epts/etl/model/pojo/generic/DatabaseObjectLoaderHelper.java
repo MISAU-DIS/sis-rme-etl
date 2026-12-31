@@ -3,14 +3,16 @@ package org.openmrs.module.epts.etl.model.pojo.generic;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Set;
 
 import org.openmrs.module.epts.etl.conf.interfaces.JoinableEntity;
 import org.openmrs.module.epts.etl.conf.interfaces.MainJoiningEntity;
 import org.openmrs.module.epts.etl.conf.interfaces.ParentTable;
 import org.openmrs.module.epts.etl.conf.interfaces.TableConfiguration;
-import org.openmrs.module.epts.etl.conf.destination.EtlDestinationConfiguration;
 import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
+import org.openmrs.module.epts.etl.model.Field;
+import org.openmrs.module.epts.etl.model.base.BaseVO;
 import org.openmrs.module.epts.etl.model.base.VO;
 import org.openmrs.module.epts.etl.model.base.VOLoaderHelper;
 
@@ -28,6 +30,32 @@ public class DatabaseObjectLoaderHelper implements VOLoaderHelper {
 
 	public void setTableConf(EtlObjectConfiguration objectConfiguration) {
 		this.objectConfiguration = objectConfiguration;
+	}
+
+	/**
+	 * The generated classes do not complain about the columns which are not on the
+	 * result, so all the columns of the configuration are verified here
+	 */
+	@Override
+	public void verifyColumns(ResultSet rs, Class<? extends VO> voClass) throws SQLException {
+		TableConfiguration tableConfiguration = this.physicalTableConfiguration();
+		Set<String> columns;
+
+		if (tableConfiguration == null || tableConfiguration.getFields() == null
+				|| GenericDatabaseObject.class.isAssignableFrom(voClass)) {
+			return;
+		}
+
+		columns = BaseVO.getColumnLabels(rs);
+
+		for (Field field : tableConfiguration.getFields()) {
+			String column = field.generateAliasedColumn(tableConfiguration);
+
+			if (!columns.contains(column.toLowerCase())) {
+				throw new SQLException("The column '" + column + "' of the table " + tableConfiguration.getTableName()
+						+ " is not on the result of the query");
+			}
+		}
 	}
 
 	@Override

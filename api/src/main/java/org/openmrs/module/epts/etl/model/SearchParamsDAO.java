@@ -13,6 +13,7 @@ import org.openmrs.module.epts.etl.model.base.BaseDAO;
 import org.openmrs.module.epts.etl.model.base.VO;
 import org.openmrs.module.epts.etl.utilities.CommonUtilities;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
+import org.openmrs.module.epts.etl.utilities.db.dialect.SqlIdentifiers;
 
 public class SearchParamsDAO extends BaseDAO {
 
@@ -49,7 +50,7 @@ public class SearchParamsDAO extends BaseDAO {
 		parametros.setQueryOrderingInfo(null);
 
 		selectClause = sqlFunctionType.toString() + "(" + tabConf.getTableAlias() + "."
-				+ tabConf.getPrimaryKey().retrieveSimpleKeyColumnName() + ") as value";
+				+ SqlIdentifiers.quoteIfNeeded(tabConf.getPrimaryKey().retrieveSimpleKeyColumnName()) + ") as value";
 
 		searchClauses.setColumnsToSelect(selectClause);
 

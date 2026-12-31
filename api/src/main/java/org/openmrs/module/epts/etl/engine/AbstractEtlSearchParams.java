@@ -40,6 +40,8 @@ import org.openmrs.module.epts.etl.model.base.VOLoaderHelper;
 import org.openmrs.module.epts.etl.utilities.CommonUtilities;
 import org.openmrs.module.epts.etl.utilities.db.SQLUtilities;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
+import org.openmrs.module.epts.etl.utilities.db.dialect.DatabaseDialects;
+import org.openmrs.module.epts.etl.utilities.db.dialect.SqlIdentifiers;
 
 public abstract class AbstractEtlSearchParams<T extends EtlDatabaseObject> extends AbstractSearchParams<T> {
 
@@ -263,7 +265,8 @@ public abstract class AbstractEtlSearchParams<T extends EtlDatabaseObject> exten
 
 			if (!this.getPrimaryDataSource().getPrimaryKey().isCompositeKey()) {
 				searchClauses.addToClauses(this.getPrimaryDataSource().getAlias() + "."
-						+ this.getPrimaryDataSource().getPrimaryKey().retrieveSimpleKeyColumnName()
+						+ SqlIdentifiers.quoteIfNeeded(
+								this.getPrimaryDataSource().getPrimaryKey().retrieveSimpleKeyColumnName())
 						+ " between ? and ?");
 				searchClauses.addToParameters(intervalExtremeRecord.getMinRecordId());
 				searchClauses.addToParameters(intervalExtremeRecord.getMaxRecordId());
@@ -393,7 +396,7 @@ public abstract class AbstractEtlSearchParams<T extends EtlDatabaseObject> exten
 		Object[] params;
 
 		if (this.getJdbcPrimaryDataSource().limitToOneResult()) {
-			sql = sql + "\n limit 1";
+			sql = DatabaseDialects.of(srcConn).limitToFirstRecord(sql);
 		}
 
 		if (this.getRelatedEtlConf() != null) {

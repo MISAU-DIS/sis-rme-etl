@@ -230,7 +230,8 @@
 	</build>
 
 	<profiles>
-		<!-- Optional connector modules, packaged into lib/ of the OMOD: -Pconnector-kafka,connector-jms -->
+		<!-- Optional connector and driver modules, packaged into lib/ of the OMOD:
+		-Pconnector-kafka,driver-postgresql -->
 		<profile>
 			<id>connector-kafka</id>
 			<dependencies>
@@ -255,6 +256,33 @@
 					<groupId>${project.parent.groupId}</groupId>
 					<artifactId>etl-connector-jms</artifactId>
 					<version>${project.parent.version}</version>
+				</dependency>
+			</dependencies>
+		</profile>
+		<profile>
+			<id>driver-postgresql</id>
+			<dependencies>
+				<dependency>
+					<groupId>org.postgresql</groupId>
+					<artifactId>postgresql</artifactId>
+				</dependency>
+			</dependencies>
+		</profile>
+		<profile>
+			<id>driver-sqlserver</id>
+			<dependencies>
+				<dependency>
+					<groupId>com.microsoft.sqlserver</groupId>
+					<artifactId>mssql-jdbc</artifactId>
+				</dependency>
+			</dependencies>
+		</profile>
+		<profile>
+			<id>driver-oracle</id>
+			<dependencies>
+				<dependency>
+					<groupId>com.oracle.database.jdbc</groupId>
+					<artifactId>ojdbc8</artifactId>
 				</dependency>
 			</dependencies>
 		</profile>

@@ -113,6 +113,10 @@ class ParentTableCloneConnectorContextTest {
 			if (method.getName().equals("next")) {
 				return true;
 			}
+
+			if (method.getName().equals("close")) {
+				return null;
+			}
 			throw new AssertionError("Unexpected result call: " + method.getName());
 		});
 		PreparedStatement statement = this.proxy(PreparedStatement.class, (p, method, args) -> {
@@ -120,9 +124,17 @@ class ParentTableCloneConnectorContextTest {
 			if (method.getName().equals("executeQuery")) {
 				return result;
 			}
+
+			if (method.getName().equals("setObject") || method.getName().equals("close")) {
+				return null;
+			}
 			throw new AssertionError("Unexpected statement call: " + method.getName());
 		});
 		DatabaseMetaData metadata = this.proxy(DatabaseMetaData.class, (p, method, args) -> {
+
+			if (method.getName().equals("getURL")) {
+				return null;
+			}
 
 			if (method.getName().equals("getDriverName")) {
 				return "MySQL";

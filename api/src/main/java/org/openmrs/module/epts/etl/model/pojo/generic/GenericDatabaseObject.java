@@ -117,36 +117,49 @@ public class GenericDatabaseObject extends AbstractDatabaseObject {
 
 	@Override
 	public Object getFieldValue(String fieldName) {
-		String fieldNameInSnakeCase = utilities.parsetoSnakeCase(fieldName);
-		String fieldNameInCameCase = utilities.parseToCamelCase(fieldName);
+		Field field = this.findField(fieldName);
+		TableConfiguration tableConfiguration;
 
-		try {
-			return utilities.getFieldValueOnFieldList(utilities.parseList(this.fields, Field.class),
-					fieldNameInSnakeCase);
-		} catch (ForbiddenOperationException e) {
+		if (field == null) {
+			field = this.findField(utilities.parsetoSnakeCase(fieldName));
+		}
 
-			try {
-				return utilities.getFieldValueOnFieldList(utilities.parseList(this.fields, Field.class),
-						fieldNameInCameCase);
-			} catch (ForbiddenOperationException e1) {
-				TableConfiguration tableConfiguration = this.physicalTableConfiguration();
+		if (field == null) {
+			field = this.findField(utilities.parseToCamelCase(fieldName));
+		}
 
-				if (tableConfiguration != null) {
+		if (field != null) {
+			return field.getValue();
+		}
 
-					if (tableConfiguration.useSharedPKKey()) {
+		tableConfiguration = this.physicalTableConfiguration();
 
-						if (this.getSharedPkObj() == null) {
-							throw new ForbiddenOperationException("The sharedPkObj pk is not loaded");
-						}
+		if (tableConfiguration != null && tableConfiguration.useSharedPKKey()) {
 
-						return this.getSharedPkObj().getFieldValue(fieldName);
-					}
-				}
-				return super.getFieldValue(fieldName);
+			if (this.getSharedPkObj() == null) {
+				throw new ForbiddenOperationException("The sharedPkObj pk is not loaded");
+			}
 
+			return this.getSharedPkObj().getFieldValue(fieldName);
+		}
+
+		return super.getFieldValue(fieldName);
+	}
+
+	private Field findField(String fieldName) {
+
+		if (this.fields == null) {
+			return null;
+		}
+
+		for (Field field : this.fields) {
+
+			if (field.getName().equals(fieldName)) {
+				return field;
 			}
 		}
 
+		return null;
 	}
 
 	private boolean applyKnownDefaultValue(Field field) {
@@ -269,16 +282,13 @@ public class GenericDatabaseObject extends AbstractDatabaseObject {
 
 		for (Field field : this.fields) {
 
-			try {
-				TableConfiguration tableConfiguration = this.physicalTableConfiguration();
+			TableConfiguration tableConfiguration = this.physicalTableConfiguration();
 
-				if (tableConfiguration != null) {
-					field.setValue(retrieveFieldValue(field.generateAliasedColumn(tableConfiguration),
-							field.getDataType(), rs));
-				} else {
-					field.setValue(retrieveFieldValue(field.getName(), field.getDataType(), rs));
-				}
-			} catch (SQLException e) {
+			if (tableConfiguration != null) {
+				field.setValue(retrieveRequiredFieldValue(field.generateAliasedColumn(tableConfiguration),
+						field.getDataType(), rs));
+			} else {
+				field.setValue(retrieveRequiredFieldValue(field.getName(), field.getDataType(), rs));
 			}
 
 			try {

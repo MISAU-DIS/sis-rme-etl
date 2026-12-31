@@ -816,10 +816,9 @@ public class EtlInfo extends AbstractEtlDataConfiguration {
 			oParentId = dstRecord.getParentValue(refInfo.getChildFieldName());
 
 			if (oParentId != null) {
-				Integer parentId = (Integer) oParentId;
+				Oid parentId = Oid.fastCreate(refInfo.getParentColumnOnSimpleMapping(), oParentId);
 
-				EtlDatabaseObject parent = DatabaseObjectDAO.getByOid(refInfo,
-						Oid.fastCreate(refInfo.getParentColumnOnSimpleMapping(), parentId), destConn);
+				EtlDatabaseObject parent = DatabaseObjectDAO.getByOid(refInfo, parentId, destConn);
 
 				if (parent == null) {
 					throw new MissingParentException(dstRecord, parentId, refInfo.getTableName(),

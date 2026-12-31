@@ -52,8 +52,8 @@ public class DBQuickExportProcessor extends org.openmrs.module.epts.etl.processo
 
 			// Generates the File to store the tmp json file
 			jsonFIle = this.generateJSONTempFile(jsonInfo,
-					syncRecordsAsOpenMRSObjects.get(0).getObjectId().getSimpleValueAsInt(),
-					syncRecordsAsOpenMRSObjects.get(records.size() - 1).getObjectId().getSimpleValueAsInt());
+					syncRecordsAsOpenMRSObjects.get(0).getObjectId().asSimpleNumericValue(),
+					syncRecordsAsOpenMRSObjects.get(records.size() - 1).getObjectId().asSimpleNumericValue());
 
 			this.getEngine().logInfo("WRITING '" + records.size() + "' " + super.getMainSrcTableName()
 					+ " TO JSON FILE [" + jsonFIle.getAbsolutePath() + ".json]");
@@ -98,8 +98,7 @@ public class DBQuickExportProcessor extends org.openmrs.module.epts.etl.processo
 		}
 	}
 
-	private File generateJSONTempFile(SyncJSONInfo jsonInfo, Integer startRecord, Integer lastRecord)
-			throws IOException {
+	private File generateJSONTempFile(SyncJSONInfo jsonInfo, Long startRecord, Long lastRecord) throws IOException {
 		return this.getRelatedOperationController().generateJSONTempFile(jsonInfo, super.getJdbcPrimaryDataSource(),
 				startRecord, lastRecord);
 	}

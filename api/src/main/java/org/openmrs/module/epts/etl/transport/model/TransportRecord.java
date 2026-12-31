@@ -431,7 +431,7 @@ public class TransportRecord extends BaseVO implements EtlDatabaseObject {
 	}
 
 	@Override
-	public String generateMissingInfo(Map<ParentTableImpl, Integer> missingParents) {
+	public String generateMissingInfo(Map<ParentTableImpl, Long> missingParents) {
 		// TODO Auto-generated method stub
 		return null;
 	}
@@ -443,14 +443,14 @@ public class TransportRecord extends BaseVO implements EtlDatabaseObject {
 	}
 
 	@Override
-	public Map<ParentTableImpl, Integer> loadMissingParents(TableConfiguration tableInfo, Connection conn)
+	public Map<ParentTableImpl, Long> loadMissingParents(TableConfiguration tableInfo, Connection conn)
 			throws DBException {
 		// TODO Auto-generated method stub
 		return null;
 	}
 
 	@Override
-	public void removeDueInconsistency(TableConfiguration syncTableInfo, Map<ParentTableImpl, Integer> missingParents,
+	public void removeDueInconsistency(TableConfiguration syncTableInfo, Map<ParentTableImpl, Long> missingParents,
 			Connection conn) throws DBException {
 		// TODO Auto-generated method stub
 

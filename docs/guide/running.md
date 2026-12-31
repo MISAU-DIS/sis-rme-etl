@@ -8,12 +8,21 @@ cd sis-rme-etl
 mvn clean install -DskipTests
 ```
 
+The build and the execution need Java 11 or later.
+
 The build produces the API JAR (`api/target/sisrme-etl-api-<version>.jar`), the OpenMRS module and
 the optional [connector modules](connectors.md#connector-modules), each one as a single JAR with
 its client libraries:
 
 - `connector-kafka/target/connectors/etl-connector-kafka.jar`;
 - `connector-jms/target/connectors/etl-connector-jms.jar`.
+
+The JDBC drivers of PostgreSQL, SQL Server and Oracle are also
+[optional modules](connectors.md#database-engines); the driver of MySQL is in the API JAR:
+
+- `driver-postgresql/target/connectors/etl-driver-postgresql.jar`;
+- `driver-sqlserver/target/connectors/etl-driver-sqlserver.jar`;
+- `driver-oracle/target/connectors/etl-driver-oracle.jar`.
 
 ## Standalone
 
@@ -30,7 +39,7 @@ java -Dlog.level=INFO -jar sisrme-etl-api-1.0.jar "path/to/configuration/file.js
 
 ### Installing connector modules
 
-A connector module is installed by adding its JAR to the classpath. Keep the module JARs in a
+A connector or driver module is installed by adding its JAR to the classpath. Keep the module JARs in a
 folder of their own and start the ETL with its main class:
 
 ```bash
@@ -53,11 +62,11 @@ The module starts the configuration named by the global property `eptsetl.startu
 `eptsetl.enabled` is true. Every global property whose name starts with `eptsetl.` is available to the
 configuration as a placeholder, without the prefix (`eptsetl.migrDstDb` resolves `${migrDstDb}`).
 
-The connector modules are packaged into the OpenMRS module with the Maven profiles of the same
-name:
+The connector and driver modules are packaged into the OpenMRS module with the Maven profiles of the
+same name:
 
 ```bash
-mvn clean install -DskipTests -Pconnector-kafka,connector-jms
+mvn clean install -DskipTests -Pconnector-kafka,connector-jms,driver-postgresql
 ```
 
 The `connector-jms` profile does not include the JMS client of a broker: add the client library
@@ -166,6 +175,8 @@ them are placeholders used by the SIS-RME migration and synchronization configur
   creating `process_status/stop_requested.info` asks the running process to stop;
 - `database-model/schema-metadata/` – the precompiled schema metadata (see
   [Data model](../advanced/data-model.md));
+- `stage/` – the file of the stage area, when it is not kept in a database (see
+  [ETL state connection](connectors.md#etl-state-connection));
 - `data/<originAppLocationCode>/` – the files written by file-based destinations.
 
 ## Process templates

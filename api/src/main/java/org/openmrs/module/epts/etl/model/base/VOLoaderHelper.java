@@ -10,6 +10,13 @@ import java.sql.SQLException;
 public interface VOLoaderHelper {
 
 	/**
+	 * Verifies, before the first record is loaded, if the result has the columns
+	 * needed by the records
+	 */
+	default void verifyColumns(ResultSet rs, Class<? extends VO> voClass) throws SQLException {
+	}
+
+	/**
 	 * Load the additional data to the vo object passed by parameter before the load
 	 * of object from database
 	 * 

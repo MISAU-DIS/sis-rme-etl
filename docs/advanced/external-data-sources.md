@@ -89,13 +89,18 @@ a chain (`childConfigFilePath`) declare the same data source, so the first confi
 chain is usually the best place for it; the following ones can declare it too (with `IF_MISSING` or
 `MAX_AGE`) to keep working when executed alone.
 
-The refresh is atomic: the data is loaded on `<table>_ext_tmp` and then replaces the local table
-with `RENAME TABLE`, so the items never see a half loaded table. If the refresh fails the process
+The refresh is atomic: the data is loaded on `<table>_ext_tmp`, which then replaces the local table
+by changing its name, so the items never see a half loaded table. If the refresh fails the process
 fails and the previous copy is kept. Each refresh is recorded on the table `etl_external_ds_state`
 (on the schema of the materialization connector) with the definition hash, the number of rows,
 the process id and the refresh dates.
 
-When the source result is MySQL, it is streamed, so large data sources are not kept in memory.
+The source result is streamed, so large data sources are not kept in memory.
+
+The external data and the local table can be on different
+[database engines](../guide/connectors.md#database-engines). When one of them is not MySQL, the
+columns are created with the equivalent types of the local engine: the length, the precision and the
+primary key are kept, `ENUM` and similar types become texts and the default values are not copied.
 
 ## Crossing the external data with local data
 

@@ -4,9 +4,11 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.sql.Blob;
 import java.sql.ResultSet;
+import java.util.Set;
+import java.util.HashSet;
+import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.sql.Timestamp;
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -14,6 +16,7 @@ import java.util.List;
 import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
 import org.openmrs.module.epts.etl.model.Field;
 import org.openmrs.module.epts.etl.utilities.CommonUtilities;
+import org.openmrs.module.epts.etl.utilities.db.ColumnValues;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
@@ -145,9 +148,15 @@ public abstract class BaseVO implements VO {
 	 * @param resultSet contendo os valores a copiar
 	 */
 	public void load(ResultSet resultSet) throws SQLException {
+		Set<String> columns = BaseVO.getColumnLabels(resultSet);
 
 		for (java.lang.reflect.Field field : this.getInstanceFields()) {
 			String name = toColumnName(field.getName());
+
+			// An attribute can have no column on the query
+			if (!columns.contains(name.toLowerCase())) {
+				continue;
+			}
 
 			try {
 				Object value = resultSet.getObject(name);
@@ -175,7 +184,7 @@ public abstract class BaseVO implements VO {
 						 */
 
 						value = resultSet.getString(name).trim();
-					} else if (value instanceof Timestamp || value instanceof Date) {
+					} else if (value instanceof Timestamp || value instanceof Date || c.equals("java.util.Date")) {
 						value = new java.util.Date(resultSet.getTimestamp(name).getTime());
 
 					} else if (c.equals("java.io.InputStream")) {
@@ -190,7 +199,7 @@ public abstract class BaseVO implements VO {
 
 					field.set(this, value);
 				}
-			} catch (java.sql.SQLException | java.lang.IllegalArgumentException e) {
+			} catch (java.lang.IllegalArgumentException e) {
 			} catch (IllegalAccessException e) {
 				throw new RuntimeException(e);
 			}
@@ -221,6 +230,20 @@ public abstract class BaseVO implements VO {
 		}
 
 		return false;
+	}
+
+	/**
+	 * @return the names of the columns of the result, in lower case
+	 */
+	public static Set<String> getColumnLabels(ResultSet resultSet) throws SQLException {
+		ResultSetMetaData metadata = resultSet.getMetaData();
+		Set<String> labels = new HashSet<>();
+
+		for (int i = 1; i <= metadata.getColumnCount(); i++) {
+			labels.add(metadata.getColumnLabel(i).toLowerCase());
+		}
+
+		return labels;
 	}
 
 	/**
@@ -260,112 +283,37 @@ public abstract class BaseVO implements VO {
 		return classeNameWithout_VO.replaceAll("([a-z])([A-Z])", "$1_$2").toLowerCase();
 	}
 
+	/**
+	 * Reads a column for the generated classes, which have all the columns of the
+	 * table. The columns ignored on the configuration are not on the result and
+	 * remain empty; the other ones are verified by {@link VOLoaderHelper}.
+	 */
 	public static Object retrieveFieldValue(String fieldName, String type, ResultSet resultSet) throws SQLException {
 
-		Object value = null;
+		try {
+			return ColumnValues.read(resultSet, fieldName, type);
+		} catch (SQLException e) {
 
-		if (utilities.isStringIn(type.toUpperCase(), "INT", "MEDIUMINT", "INT8", "BIGINT", "SERIAL", "SERIAL4")) {
-			type = "java.lang.Integer";
-		} else if (utilities.isStringIn(type.toUpperCase(), "TINYINT")) {
-			type = "java.lang.Byte";
-		} else if (utilities.isStringIn(type.toUpperCase(), "BIT", "BOOLEAN")) {
-			type = "java.lang.Boolean";
-		} else if (utilities.isStringIn(type.toUpperCase(), "YEAR", "SMALLINT")) {
-			type = "java.lang.Short";
-		} else if (utilities.isStringIn(type.toUpperCase(), "BIGINT", "INT8", "SERIAL")) {
-			type = "java.lang.Long";
-		} else if (utilities.isStringIn(type.toUpperCase(), "DECIMAL", "NUMERIC", "SMALLINT", "REAL", "DOUBLE")) {
-			type = "java.lang.Double";
-		} else if (utilities.isStringIn(type.toUpperCase(), "FLOAT", "NUMERIC", "SMALLINT")) {
-			type = "java.lang.Float";
-		} else if (utilities.isStringIn(type.toUpperCase(), "VARCHAR", "CHAR", "TEXT", "MEDIUMTEXT")) {
-			type = "java.lang.String";
-		} else if (utilities.isStringIn(type.toUpperCase(), "VARBINARY", "BLOB", "LONGBLOB")) {
-			type = "[B";
-		} else if (utilities.isStringIn(type.toUpperCase(), "DATE", "DATETIME", "TIME", "TIMESTAMP")) {
-			type = "java.util.Date";
+			if (!BaseVO.getColumnLabels(resultSet).contains(fieldName.toLowerCase())) {
+				return null;
+			}
+
+			throw new DBException("Could not read the column '" + fieldName + "': " + e.getMessage(), e);
 		}
+	}
+
+	/**
+	 * Reads a column with the type used by the ETL. A column which is not on the
+	 * result is an error, so a wrong query is never confused with an empty value.
+	 */
+	protected static Object retrieveRequiredFieldValue(String fieldName, String type, ResultSet resultSet)
+			throws SQLException {
 
 		try {
-			value = resultSet.getObject(fieldName);
+			return ColumnValues.read(resultSet, fieldName, type);
 		} catch (SQLException e) {
-			DBException bdE = new DBException(e);
-
-			if (!bdE.messageContains("Column", "not found")) {
-				throw e;
-			}
-
+			throw new DBException("Could not read the column '" + fieldName + "': " + e.getMessage(), e);
 		}
-
-		if (value == null) {
-			return null;
-		}
-
-		if (type.equals("java.lang.Boolean")) {
-
-			if (value instanceof Boolean) {
-				return value;
-			}
-
-			if (value instanceof Number) {
-				return ((Number) value).intValue() > 0;
-			}
-			return Boolean.valueOf(value.toString());
-		}
-
-		if (value instanceof Number) {
-			Number number = (Number) value;
-
-			if (type.equals("java.lang.Byte")) {
-				return number.byteValue();
-			}
-
-			if (type.equals("java.lang.Short")) {
-				return number.shortValue();
-			}
-
-			if (type.equals("java.lang.Integer")) {
-				return number.intValue();
-			}
-
-			if (type.equals("java.lang.Long")) {
-				return number.longValue();
-			}
-
-			if (type.equals("java.lang.Float")) {
-				return number.floatValue();
-			}
-
-			if (type.equals("java.lang.Double")) {
-				return number.doubleValue();
-			}
-		}
-
-		if (type.equals("java.lang.String")) {
-			return value.toString().trim();
-		}
-
-		if (type.equals("java.util.Date")) {
-
-			if (value instanceof java.util.Date) {
-				return new java.util.Date(((java.util.Date) value).getTime());
-			}
-
-			if (value instanceof LocalDateTime) {
-				return Timestamp.valueOf((LocalDateTime) value);
-			}
-		}
-
-		if (type.equals("java.io.InputStream") && value instanceof Blob) {
-			return ((Blob) value).getBinaryStream();
-		}
-
-		if (type.equals("[B") && value instanceof Blob) {
-			return ((Blob) value).getBytes(1, (int) ((Blob) value).length());
-		}
-
-		return value;
-
 	}
 
 	/**

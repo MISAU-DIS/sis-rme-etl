@@ -219,7 +219,7 @@ public class SyncImportInfoDAO extends BaseDAO {
 			sql += "		   ?,\n";
 			sql += "		   ?);";
 
-			ids = executeQueryWithRetryOnError(sql, params, conn);
+			ids = executeQueryWithRetryOnError(sql, params, "id", conn);
 
 			record.setId(ids.get(0).intValue());
 

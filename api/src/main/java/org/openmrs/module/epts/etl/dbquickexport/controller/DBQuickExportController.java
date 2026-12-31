@@ -99,8 +99,8 @@ public class DBQuickExportController extends OperationController<EtlDatabaseObje
 		return searchParams;
 	}
 
-	public File generateJSONTempFile(SyncJSONInfo jsonInfo, AbstractTableConfiguration tableInfo, Integer startRecord,
-			Integer lastRecord) throws IOException {
+	public File generateJSONTempFile(SyncJSONInfo jsonInfo, AbstractTableConfiguration tableInfo, Long startRecord,
+			Long lastRecord) throws IOException {
 
 		synchronized (this.stringLock) {
 

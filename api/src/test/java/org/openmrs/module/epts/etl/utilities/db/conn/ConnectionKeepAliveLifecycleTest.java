@@ -5,6 +5,7 @@ import static org.junit.Assert.*;
 import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
 import java.sql.Connection;
+import java.sql.DatabaseMetaData;
 import java.sql.PreparedStatement;
 import java.util.ArrayList;
 import java.util.List;
@@ -141,12 +142,17 @@ public class ConnectionKeepAliveLifecycleTest {
 						throw new AssertionError("Unexpected statement call: " + method.getName());
 					}
 				});
+		DatabaseMetaData metadata = (DatabaseMetaData) Proxy.newProxyInstance(this.getClass().getClassLoader(),
+				new Class<?>[] { DatabaseMetaData.class }, (proxy, method, args) -> "jdbc:mysql://localhost/openmrs");
 		Connection connection = (Connection) Proxy.newProxyInstance(this.getClass().getClassLoader(),
 				new Class<?>[] { Connection.class }, (proxy, method, args) -> {
 
 					switch (method.getName()) {
 					case "isClosed":
 						return false;
+
+					case "getMetaData":
+						return metadata;
 
 					case "prepareStatement":
 						return statement;

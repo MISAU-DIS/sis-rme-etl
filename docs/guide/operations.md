@@ -26,7 +26,8 @@ The supported `operationType` values are: `ETL`, `DB_EXTRACT`, `DB_MERGE_FROM_SO
 `CHANGED_RECORDS_DETECTOR`, `NEW_RECORDS_DETECTOR`, `OUTDATED_RECORDS_DETECTOR`,
 `PHANTOM_RECORDS_DETECTOR`, `DETECT_GAPES`, `EXPORT`, `QUICK_EXPORT`, `LOAD`, `QUICK_LOAD`,
 `TRANSPORT`, `PREPARATION`, `CONSOLIDATION` and `GENERIC_OPERATION`. `ETL` is the general
-extraction, transformation and loading operation used by most configurations.
+extraction, transformation and loading operation used by most configurations. Some operations are
+[only available on MySQL](connectors.md#features-available-only-on-mysql).
 
 ## Item selection
 

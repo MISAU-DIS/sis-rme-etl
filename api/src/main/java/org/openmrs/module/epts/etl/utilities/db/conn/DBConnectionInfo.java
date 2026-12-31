@@ -1,21 +1,31 @@
 package org.openmrs.module.epts.etl.utilities.db.conn;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.sql.Connection;
+import java.sql.Driver;
+import java.sql.SQLException;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Properties;
 
 import org.openmrs.module.epts.etl.conf.AbstractEtlDataConfiguration;
 import org.openmrs.module.epts.etl.conf.EtlConfiguration;
 import org.openmrs.module.epts.etl.conf.interfaces.BaseConfiguration;
 import org.openmrs.module.epts.etl.conf.interfaces.EtlDataConfiguration;
 import org.openmrs.module.epts.etl.conf.types.EtlSide;
+import org.openmrs.module.epts.etl.exceptions.EtlConfException;
 import org.openmrs.module.epts.etl.exceptions.EtlExceptionImpl;
-import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
 import org.openmrs.module.epts.etl.utilities.CommonUtilities;
 import org.openmrs.module.epts.etl.utilities.EtlLogger;
 import org.openmrs.module.epts.etl.utilities.db.DBUtilities;
 import org.openmrs.module.epts.etl.utilities.db.SQLUtilities;
+import org.openmrs.module.epts.etl.utilities.db.dialect.DatabaseDialect;
+import org.openmrs.module.epts.etl.utilities.db.dialect.DatabaseDialects;
 
 public class DBConnectionInfo extends AbstractEtlDataConfiguration {
 
@@ -63,8 +73,9 @@ public class DBConnectionInfo extends AbstractEtlDataConfiguration {
 	 */
 	private Boolean binaryLogWriting;
 
+	private DatabaseDialect dialect;
+
 	public DBConnectionInfo() {
-		this.isolationLevel = DBConnectionIsolationLevel.TRANSACTION_REPEATABLE_READ;
 	}
 
 	public DBConnectionInfo(String dataBaseUserName, String dataBaseUserPassword, String connectionURI,
@@ -104,6 +115,7 @@ public class DBConnectionInfo extends AbstractEtlDataConfiguration {
 
 	public void setConnectionURI(String connectionURI) {
 		this.connectionURI = connectionURI;
+		this.dialect = null;
 	}
 
 	public String getDriveClassName() {
@@ -210,6 +222,19 @@ public class DBConnectionInfo extends AbstractEtlDataConfiguration {
 		this.binaryLogWriting = binaryLogWriting;
 	}
 
+	/**
+	 * @return the rules of the database engine of this connection
+	 */
+	@JsonIgnore
+	public DatabaseDialect getDialect() {
+
+		if (this.dialect == null) {
+			this.dialect = DatabaseDialects.ofUri(this.getConnectionURI());
+		}
+
+		return this.dialect;
+	}
+
 	public boolean isSrcConn() {
 		return this.getConnType() != null && this.getConnType().isSrc();
 	}
@@ -223,12 +248,97 @@ public class DBConnectionInfo extends AbstractEtlDataConfiguration {
 	}
 
 	public boolean isMySQLConnection() {
-		return this.connectionURI.toUpperCase().contains("MYSQL");
+		return this.getDialect().isMysql();
 	}
 
 	@Override
 	public EtlDataConfiguration getParentConf() {
 		return this.relatedEtlConf;
+	}
+
+	/**
+	 * @return the configured isolation level or the most suitable one for the
+	 *         database engine
+	 */
+	public DBConnectionIsolationLevel determineIsolationLevel() {
+
+		if (this.getIsolationLevel() == null) {
+			return this.getDialect().getDefaultIsolationLevel();
+		}
+
+		if (!this.getDialect().supportsIsolationLevel(this.getIsolationLevel())) {
+			throw new EtlConfException("The isolation level " + this.getIsolationLevel() + " is not supported by "
+					+ this.getDialect() + ". Remove it from the connector or use TRANSACTION_READ_COMMITTED");
+		}
+
+		return this.getIsolationLevel();
+	}
+
+	/**
+	 * @return the properties for the driver, without those defined on the address
+	 */
+	public Properties determineConnectionProperties() {
+		Properties properties = new Properties();
+		String uri = this.getConnectionURI().toLowerCase();
+
+		for (Map.Entry<String, String> property : this.getDialect().getConnectionProperties().entrySet()) {
+
+			if (!uri.contains(property.getKey().toLowerCase() + "=")) {
+				properties.setProperty(property.getKey(), property.getValue());
+			}
+		}
+
+		return properties;
+	}
+
+	/**
+	 * Opens a connection which does not belong to the pool. The commands executed
+	 * on it are committed immediately.
+	 */
+	public Connection openDirectConnection() throws SQLException {
+		return this.openDirectConnection(this.getConnectionURI());
+	}
+
+	/**
+	 * Opens a connection to the server, without selecting the database of this
+	 * connector, which may not exist
+	 */
+	public Connection openServerConnection() throws SQLException {
+		return this.openDirectConnection(this.getDialect().getServerUri(this.getConnectionURI()));
+	}
+
+	private Connection openDirectConnection(String uri) throws SQLException {
+		Properties properties = this.determineConnectionProperties();
+		Connection connection;
+
+		properties.setProperty("user", this.getDataBaseUserName());
+		properties.setProperty("password", this.getDataBaseUserPassword());
+
+		connection = this.loadDriver().connect(uri, properties);
+
+		if (connection == null) {
+			throw new SQLException(
+					"The driver " + this.getDriveClassName() + " does not accept the address '" + uri + "'");
+		}
+
+		return connection;
+	}
+
+	/**
+	 * Loads the driver of the database
+	 */
+	Driver loadDriver() {
+		String driver = this.getDriveClassName();
+
+		try {
+			return (Driver) Class.forName(driver).getDeclaredConstructor().newInstance();
+		} catch (ClassNotFoundException e) {
+			throw new EtlConfException("The driver '" + driver + "' of " + this.getDialect()
+					+ " is not available. Add its module (" + this.getDialect().getDriverModule()
+					+ ") to the application or check the property driveClassName of the connector");
+		} catch (ReflectiveOperationException | ClassCastException e) {
+			throw new EtlConfException("The class '" + driver + "' is not a valid JDBC driver: " + e);
+		}
 	}
 
 	public void init(EtlConfiguration relatedEtlConf) {
@@ -245,7 +355,9 @@ public class DBConnectionInfo extends AbstractEtlDataConfiguration {
 			this.schema = this.determineSchema();
 		}
 
-		if (this.dbHostPort == null || !utilities.stringHasValue(this.dbHost)) {
+		this.determineIsolationLevel();
+
+		if (this.isMySQLConnection() && (this.dbHostPort == null || !utilities.stringHasValue(this.dbHost))) {
 			this.tryToExtractHostInfoFromMysqlUri();
 		}
 
@@ -289,7 +401,15 @@ public class DBConnectionInfo extends AbstractEtlDataConfiguration {
 
 		dbConn = (DBConnectionInfo) obj;
 
-		return this.connectionURI.equals(dbConn.connectionURI);
+		// On Oracle each user has its own tables, under the same address
+		return this.connectionURI.equals(dbConn.connectionURI)
+				&& Objects.equals(this.dataBaseUserName, dbConn.dataBaseUserName)
+				&& Objects.equals(this.schema, dbConn.schema);
+	}
+
+	@Override
+	public int hashCode() {
+		return Objects.hashCode(this.connectionURI);
 	}
 
 	public DBConnectionInfo clone(String connURI) {
@@ -297,6 +417,7 @@ public class DBConnectionInfo extends AbstractEtlDataConfiguration {
 				this.driveClassName);
 
 		db.setBinaryLogWriting(this.binaryLogWriting);
+		db.setIsolationLevel(this.isolationLevel);
 
 		return db;
 	}
@@ -307,13 +428,7 @@ public class DBConnectionInfo extends AbstractEtlDataConfiguration {
 			return this.schema;
 		}
 
-		if (this.isMySQLConnection()) {
-			String[] urlParts = this.getConnectionURI().split("/");
-
-			return urlParts[urlParts.length - 1].split("\\?")[0];
-		}
-
-		throw new ForbiddenOperationException("Unrecognized dbms");
+		return this.getDialect().determineDefaultSchema(this.getConnectionURI(), this.getDataBaseUserName());
 	}
 
 	public void copyFromOther(DBConnectionInfo toCopyFrom) {
@@ -327,6 +442,7 @@ public class DBConnectionInfo extends AbstractEtlDataConfiguration {
 		this.setMinIdleConnections(toCopyFrom.getMinIdleConnections());
 		this.setDatabaseSchemaPath(toCopyFrom.getDatabaseSchemaPath());
 		this.setBinaryLogWriting(toCopyFrom.getBinaryLogWriting());
+		this.setIsolationLevel(toCopyFrom.getIsolationLevel());
 	}
 
 	public void tryToLoadPlaceHolders(EtlDatabaseObject schemaInfoSrc) {
@@ -363,11 +479,11 @@ public class DBConnectionInfo extends AbstractEtlDataConfiguration {
 		String host;
 		int port = 3306;
 
-		if (jdbcUrl == null || !jdbcUrl.startsWith("jdbc:mysql://")) {
+		if (jdbcUrl == null || !jdbcUrl.matches("jdbc:(mysql|mariadb)://.*")) {
 			throw new IllegalArgumentException("Invalid MySQL JDBC URL: " + jdbcUrl);
 		}
 
-		withoutPrefix = jdbcUrl.substring("jdbc:mysql://".length());
+		withoutPrefix = jdbcUrl.substring(jdbcUrl.indexOf("//") + 2);
 
 		slashIndex = withoutPrefix.indexOf("/");
 		hostPortPart = (slashIndex != -1) ? withoutPrefix.substring(0, slashIndex) : withoutPrefix;
@@ -391,7 +507,7 @@ public class DBConnectionInfo extends AbstractEtlDataConfiguration {
 
 	public void restoreDump(EtlConfiguration etlConf) throws EtlExceptionImpl, DBException {
 
-		String databaseName = this.determineSchema();
+		String databaseName = this.getDialect().getDatabaseName(this.getConnectionURI());
 		String databaseSchemaFullPath = etlConf.generateDatabaseSchemaFullPath(this);
 
 		logWarn("Database '{}' does not exist but its schema file is available", databaseName);
@@ -399,14 +515,14 @@ public class DBConnectionInfo extends AbstractEtlDataConfiguration {
 		logDebug("Creating database '{}' from its schema file", databaseName);
 
 		try {
-			DBUtilities.createDb(this, this.determineSchema());
+			DBUtilities.createDb(this, databaseName);
 
 			DBUtilities.runScriptOnDbServer(this, databaseSchemaFullPath);
 		} catch (Exception e) {
 			logError("An error occurred restoring dump: {}", e, databaseSchemaFullPath);
 
 			try {
-				DBUtilities.dropDB(this, this.determineSchema());
+				DBUtilities.dropDB(this, databaseName);
 			} catch (Exception e1) {
 				logError("Error dropping database '{}' after a failed dump restoration", e1, databaseName);
 			}
@@ -417,6 +533,16 @@ public class DBConnectionInfo extends AbstractEtlDataConfiguration {
 
 	@Override
 	public void tryToReplacePlaceholders(EtlDatabaseObject schemaInfoSrc) {
+	}
+
+	/**
+	 * @param file the path of the database file, without extension
+	 * @return the connection to a database kept on a file, created on the first use
+	 */
+	public static DBConnectionInfo forFile(String file) {
+		return new DBConnectionInfo("etl", "", "jdbc:h2:file:" + file
+				+ ";DATABASE_TO_LOWER=TRUE;NON_KEYWORDS=VALUE;WRITE_DELAY=0;TRACE_LEVEL_FILE=0;LOCK_TIMEOUT=60000;DB_CLOSE_DELAY=60",
+				"org.h2.Driver");
 	}
 
 	public static DBConnectionInfo loadFromFile(File file) throws IOException {

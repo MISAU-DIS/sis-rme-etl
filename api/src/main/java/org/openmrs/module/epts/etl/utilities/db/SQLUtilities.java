@@ -47,6 +47,8 @@ import org.openmrs.module.epts.etl.utilities.CommonUtilities;
 import org.openmrs.module.epts.etl.utilities.DateAndTimeUtilities;
 import org.openmrs.module.epts.etl.utilities.FuncoesGenericas;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
+import org.openmrs.module.epts.etl.utilities.db.dialect.DatabaseDialect;
+import org.openmrs.module.epts.etl.utilities.db.dialect.DatabaseDialects;
 
 /**
  * Esta classe possui funções utilitárias para operações na base de dados
@@ -596,136 +598,15 @@ public class SQLUtilities {
 	}
 
 	/**
-	 * Dado um SQL do tipo SELECT, cria um novo select (select faseado) que permite
-	 * seleccionar apenas registos a partir de um ponto ate outro
-	 * 
-	 * @param originalSelect
-	 * @param start
-	 * @param qtdRecordSuported
-	 * @param currParams
-	 * @throws RuntimeException se o select original (originalSelect) não tiver a
-	 *                          coluna ROWNUM
-	 * @return
-	 * @throws DBException
+	 * Creates a query which only selects the records of the given range
+	 *
+	 * @param originalSelect the query with all the records
+	 * @param start          the position of the first record, starting from 1
+	 * @param qtyRecords     the quantity of records to select
 	 */
-	public static String createPhasedSelectOracle(String originalSelect, int start, int qtdRecordSuported,
-			Connection conn) throws DBException {
-		String sqlPlusRowNum = " SELECT TAB_TEMP.*, ROWNUM ROW_NUM ";
-		String phasedSQL = " SELECT * ";
-
-		originalSelect = originalSelect.toUpperCase();
-
-		if (originalSelect.contains("ROW_NUM")) {
-			throw new IllegalArgumentException("Rever a dump. Remova a coluna ROW_NUM");
-		}
-
-		sqlPlusRowNum += " FROM (";
-		sqlPlusRowNum += originalSelect;
-		sqlPlusRowNum += ") TAB_TEMP ";
-
-		phasedSQL += " FROM (";
-		phasedSQL += sqlPlusRowNum;
-		phasedSQL += ")";
-		phasedSQL += " WHERE ROW_NUM BETWEEN " + start + " AND " + (start + qtdRecordSuported - 1);
-
-		return phasedSQL;
-	}
-
-	/**
-	 * Dado um SQL do tipo SELECT, cria um novo select (select faseado) que permite
-	 * seleccionar apenas registos a partir de um ponto ate outro
-	 * 
-	 * @param originalSelect
-	 * @param start
-	 * @param qtdRecordSuported
-	 * @throws RuntimeException se o select original (originalSelect) não tiver a
-	 *                          coluna ROWNUM
-	 * @return
-	 * @throws DBException
-	 */
-	public static String createPhasedSelectPostgres(String originalSelect, int start, int qtdRecordSuported,
-			Connection conn) throws DBException {
-
-		try {
-			String fasedCondition = "";
-
-			originalSelect = originalSelect.toUpperCase();
-
-			originalSelect = originalSelect.replace("ROW_NUM", "9");
-			originalSelect = originalSelect.replace("ROWNUM", "");
-
-			if (DBUtilities.determineDataBaseFromConnection(conn).equals(DBUtilities.ORACLE_DATABASE)) {
-				fasedCondition = " WHERE ROWNUM >= " + start + " AND ROWNUM <= " + (start + qtdRecordSuported - 1);
-			} else if (DBUtilities.determineDataBaseFromConnection(conn).equals(DBUtilities.POSTGRESQL_DATABASE)) {
-				fasedCondition = " OFFSET " + (start - 1) + " LIMIT  " + qtdRecordSuported;
-			}
-
-			originalSelect = " SELECT * " + " FROM (" + originalSelect + ") MYSUBQUERY " + fasedCondition;
-
-			return originalSelect;
-		} catch (SQLException e) {
-			throw new DBException(e);
-		}
-	}
-
-	/**
-	 * Dado um SQL do tipo SELECT, cria um novo select (select faseado) que permite
-	 * seleccionar apenas registos a partir de um ponto ate outro
-	 * 
-	 * @param originalSelect
-	 * @param start
-	 * @param qtdRecordSuported
-	 * @throws RuntimeException se o select original (originalSelect) não tiver a
-	 *                          coluna ROWNUM
-	 * @return
-	 * @throws DBException
-	 */
-	public static String createPhasedSelectMySQL(String originalSelect, int start, int qtdRecordSuported,
-			Connection conn) throws DBException {
-		boolean isDistinct = originalSelect.contains("DISTINCT");
-
-		String fasedCondition = "";
-
-		fasedCondition = " LIMIT " + (start - 1) + "," + qtdRecordSuported;
-
-		if (isDistinct) {
-			originalSelect = " SELECT * " + " FROM (" + originalSelect + ") MYSUBQUERY ";
-		}
-
-		originalSelect += fasedCondition;
-
-		return originalSelect;
-	}
-
-	/**
-	 * /** Dado um SQL do tipo SELECT, cria um novo select (select faseado) que
-	 * permite seleccionar apenas registos a partir de um ponto ate outro
-	 * 
-	 * @param originalSelect
-	 * @param start
-	 * @param qtdRecordSuported
-	 * @throws RuntimeException se o select original (originalSelect) não tiver a
-	 *                          coluna ROWNUM
-	 * @return
-	 * @throws DBException
-	 */
-	public static String createPhasedSelect(String originalSelect, int start, int qtdRecordSuported, Connection conn)
+	public static String createPhasedSelect(String originalSelect, int start, int qtyRecords, Connection conn)
 			throws DBException {
-
-		try {
-
-			if (DBUtilities.determineDataBaseFromConnection(conn).equals(DBUtilities.ORACLE_DATABASE)) {
-				return createPhasedSelectOracle(originalSelect, start, qtdRecordSuported, conn);
-			} else if (DBUtilities.determineDataBaseFromConnection(conn).equals(DBUtilities.POSTGRESQL_DATABASE)) {
-				return createPhasedSelectPostgres(originalSelect, start, qtdRecordSuported, conn);
-			} else if (DBUtilities.determineDataBaseFromConnection(conn).equals(DBUtilities.MYSQL_DATABASE)) {
-				return createPhasedSelectMySQL(originalSelect, start, qtdRecordSuported, conn);
-			}
-
-			throw new ForbiddenOperationException("SGBD nao suportado!");
-		} catch (SQLException e) {
-			throw new DBException(e);
-		}
+		return DatabaseDialects.of(conn).paginate(originalSelect, start, qtyRecords);
 	}
 
 	/**
@@ -1348,8 +1229,8 @@ public class SQLUtilities {
 		hasFrom = containsKeyword(normalized, "from");
 
 		if (!hasFrom) {
-			// MySQL permite SELECT 1
-			return dbType.isMysql() && normalized.matches("(?is)^select\\s+.+$");
+			// Oracle is the only engine which always requires the FROM
+			return (dbType == null || !dbType.isOracle()) && normalized.matches("(?is)^select\\s+.+$");
 		}
 
 		// 🔹 3. Estrutura básica
@@ -1920,48 +1801,37 @@ public class SQLUtilities {
 	public static List<Field> determineFieldsFromQuery(String query, Object[] params, Connection conn)
 			throws DBException {
 		List<Field> fields = new ArrayList<Field>();
+		DatabaseDialect dialect = DatabaseDialects.of(conn);
+		int qtyQuestionMarksOnQuery;
 
-		PreparedStatement st;
-		ResultSet rs;
-		ResultSetMetaData rsMetaData;
+		query = normalizeQuery(query);
 
-		try {
+		qtyQuestionMarksOnQuery = getQtyQuestionMarksOnQuery(query);
 
-			int qtyQuestionMarksOnQuery;
-			int qtyAttrs;
+		if (qtyQuestionMarksOnQuery > 0 && params == null) {
+			params = new Object[qtyQuestionMarksOnQuery];
+		}
 
-			query = normalizeQuery(query);
-
-			st = conn.prepareStatement(query);
-
-			qtyQuestionMarksOnQuery = getQtyQuestionMarksOnQuery(query);
+		try (PreparedStatement st = conn.prepareStatement(query)) {
 
 			if (qtyQuestionMarksOnQuery > 0) {
-
-				if (params == null) {
-					params = new Object[qtyQuestionMarksOnQuery];
-
-					for (int i = 0; i < qtyQuestionMarksOnQuery; i++) {
-						params[i] = null;
-					}
-				}
-
 				BaseDAO.loadParamsToStatment(st, params, conn);
 			}
 
-			rs = st.executeQuery();
-			rsMetaData = rs.getMetaData();
+			// Only the description of the columns is needed
+			st.setMaxRows(1);
 
-			qtyAttrs = rsMetaData.getColumnCount();
+			try (ResultSet rs = st.executeQuery()) {
+				ResultSetMetaData rsMetaData = rs.getMetaData();
 
-			for (int i = 1; i <= qtyAttrs; i++) {
-				Field field = new Field(rsMetaData.getColumnLabel(i));
+				for (int i = 1; i <= rsMetaData.getColumnCount(); i++) {
+					Field field = new Field(dialect.toEtlName(rsMetaData.getColumnLabel(i)));
 
-				field.setDataType(rsMetaData.getColumnTypeName(i));
+					field.setDataType(dialect.getCanonicalType(rsMetaData, i));
 
-				fields.add(field);
+					fields.add(field);
+				}
 			}
-
 		} catch (SQLException e) {
 			throw new DBException(e);
 		} catch (IOException e) {
@@ -2263,25 +2133,28 @@ public class SQLUtilities {
 	public static String addInsertIgnoreOnInsertScript(String sql, Connection conn) throws DBException {
 
 		if (!DBUtilities.isMySQLDB(conn)) {
-			return sql;
+			throw DatabaseDialects.of(conn).unsupported("useMysqlInsertIgnore. Remove it from the operation");
 		}
 
-		return sql.toLowerCase().replaceFirst("insert", "insert ignore");
+		return sql.replaceFirst("(?i)insert", "INSERT IGNORE");
 	}
 
 	public static String tryToPutSchemaOnUpdateScript(String sql, Connection conn) throws DBException {
-		String tableName = (sql.toLowerCase().split("update ")[1]).split(" ")[0];
+		Matcher matcher = Pattern.compile("(?i)^\\s*update\\s+(\\S+)").matcher(sql);
+		String tableName;
 
-		String[] tableNameComposition = tableName.split("\\.");
-		String fullTableName;
-
-		if (tableNameComposition != null && tableNameComposition.length > 1) {
+		if (!matcher.find()) {
 			return sql;
 		}
 
-		fullTableName = tryToPutSchemaOnDatabaseObject(utilities.removeAllEmptySpace(tableName), conn);
+		tableName = matcher.group(1);
 
-		return sql.toLowerCase().replaceFirst(tableName, " " + fullTableName);
+		if (tableName.contains(".")) {
+			return sql;
+		}
+
+		return sql.substring(0, matcher.start(1)) + tryToPutSchemaOnDatabaseObject(tableName, conn)
+				+ sql.substring(matcher.end(1));
 	}
 
 	public static String determineSchemaFromFullTableName(String fullTableName) {

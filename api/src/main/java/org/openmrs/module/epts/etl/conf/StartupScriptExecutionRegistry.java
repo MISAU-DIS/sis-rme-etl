@@ -3,13 +3,18 @@ package org.openmrs.module.epts.etl.conf;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.util.Date;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
+import java.sql.Timestamp;
 
+import org.openmrs.module.epts.etl.utilities.db.dialect.DatabaseDialect;
+import org.openmrs.module.epts.etl.utilities.db.dialect.SqlIdentifiers;
+import org.openmrs.module.epts.etl.utilities.DateAndTimeUtilities;
+import org.openmrs.module.epts.etl.model.base.BaseDAO;
 import org.openmrs.module.epts.etl.conf.interfaces.BaseConfiguration;
 import org.openmrs.module.epts.etl.conf.types.StartupScriptRunPolicy;
 import org.openmrs.module.epts.etl.utilities.db.DBUtilities;
@@ -57,12 +62,15 @@ public class StartupScriptExecutionRegistry {
 	private OpenConnection open() throws DBException {
 		OpenConnection conn = this.connInfo.openConnection(this.openedFrom);
 
-		try (Statement st = conn.createStatement()) {
-			st.execute(generateCreateTableSql(this.schema()));
-		} catch (SQLException e) {
+		try {
+
+			if (!DBUtilities.isTableExists(this.schema(), TABLE_NAME, conn)) {
+				BaseDAO.executeBatch(conn, generateCreateTableSql(this.schema(), conn.getDialect()));
+			}
+		} catch (DBException | RuntimeException e) {
 			conn.finalizeConnection(this.openedFrom);
 
-			throw e instanceof DBException ? (DBException) e : new DBException(e);
+			throw e;
 		}
 
 		return conn;
@@ -112,7 +120,8 @@ public class StartupScriptExecutionRegistry {
 
 			name = new File(scriptPath).getName();
 
-			sql = "SELECT 1 FROM `" + this.schema() + "`." + LEGACY_TABLE_NAME + " WHERE script_name = ?";
+			sql = "SELECT 1 FROM " + SqlIdentifiers.qualify(this.schema(), LEGACY_TABLE_NAME)
+					+ " WHERE script_name = ?";
 
 			try (PreparedStatement st = conn.prepareStatement(sql)) {
 				st.setString(1, name);
@@ -140,10 +149,14 @@ public class StartupScriptExecutionRegistry {
 		try {
 			String sql = "INSERT INTO " + generateTableName(this.schema())
 					+ " (script_path, script_list, script_checksum, status, error_message, process_id, registered_from_legacy_record, date_executed)"
-					+ " VALUES (?, ?, ?, ?, ?, ?, ?, NOW())"
-					+ " ON DUPLICATE KEY UPDATE script_list = VALUES(script_list), script_checksum = VALUES(script_checksum),"
-					+ " status = VALUES(status), error_message = VALUES(error_message), process_id = VALUES(process_id),"
-					+ " registered_from_legacy_record = VALUES(registered_from_legacy_record), date_executed = NOW()";
+					+ " VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+			Date now = DateAndTimeUtilities.getCurrentSystemDate(conn);
+
+			try (PreparedStatement st = conn
+					.prepareStatement("DELETE FROM " + generateTableName(this.schema()) + " WHERE script_path = ?")) {
+				st.setString(1, scriptPath);
+				st.executeUpdate();
+			}
 
 			try (PreparedStatement st = conn.prepareStatement(sql)) {
 				st.setString(1, scriptPath);
@@ -153,6 +166,7 @@ public class StartupScriptExecutionRegistry {
 				st.setString(5, truncate(errorMessage));
 				st.setString(6, processId);
 				st.setInt(7, fromLegacyRecord ? 1 : 0);
+				st.setTimestamp(8, new Timestamp(now.getTime()));
 
 				st.executeUpdate();
 			}
@@ -198,18 +212,22 @@ public class StartupScriptExecutionRegistry {
 	}
 
 	public static String generateTableName(String schema) {
-		return "`" + schema + "`." + TABLE_NAME;
+		return SqlIdentifiers.qualify(schema, TABLE_NAME);
 	}
 
-	public static String generateCreateTableSql(String schema) {
-		return "CREATE TABLE IF NOT EXISTS " + generateTableName(schema) + " (\n"
-				+ "  id INT NOT NULL AUTO_INCREMENT,\n" + "  script_path VARCHAR(500) NOT NULL,\n"
-				+ "  script_list VARCHAR(255) NULL,\n" + "  script_checksum VARCHAR(64) NULL,\n"
-				+ "  status VARCHAR(20) NOT NULL,\n" + "  error_message TEXT NULL,\n"
-				+ "  process_id VARCHAR(255) NULL,\n"
-				+ "  registered_from_legacy_record TINYINT(1) NOT NULL DEFAULT 0,\n"
-				+ "  date_executed DATETIME NOT NULL,\n" + "  PRIMARY KEY (id),\n"
-				+ "  UNIQUE KEY etl_startup_script_execution_unq (script_path)\n" + ")";
+	public static String generateCreateTableSql(String schema, DatabaseDialect dialect) {
+		return "CREATE TABLE " + generateTableName(schema) + " (\n"
+				+ dialect.defineColumn("id", dialect.getAutoIncrementColumnType(), null, null) + ",\n"
+				+ dialect.defineColumn("script_path", dialect.getVarcharType(500), "NOT NULL", null) + ",\n"
+				+ dialect.defineColumn("script_list", dialect.getVarcharType(255), "NULL", null) + ",\n"
+				+ dialect.defineColumn("script_checksum", dialect.getVarcharType(64), "NULL", null) + ",\n"
+				+ dialect.defineColumn("status", dialect.getVarcharType(20), "NOT NULL", null) + ",\n"
+				+ dialect.defineColumn("error_message", dialect.getTextType(), "NULL", null) + ",\n"
+				+ dialect.defineColumn("process_id", dialect.getVarcharType(255), "NULL", null) + ",\n"
+				+ dialect.defineColumn("registered_from_legacy_record", dialect.getIntegerType(1), "NOT NULL", "0")
+				+ ",\n" + dialect.defineColumn("date_executed", dialect.getDateTimeType(), "NOT NULL", null) + ",\n"
+				+ "PRIMARY KEY (id),\n" + dialect.defineUniqueKey("etl_startup_script_execution_unq", "script_path")
+				+ "\n)";
 	}
 
 	static String truncate(String msg) {

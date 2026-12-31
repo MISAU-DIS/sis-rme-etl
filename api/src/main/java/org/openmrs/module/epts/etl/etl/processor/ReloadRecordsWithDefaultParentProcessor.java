@@ -1,6 +1,7 @@
 package org.openmrs.module.epts.etl.etl.processor;
 
 import java.sql.Connection;
+import java.sql.SQLException;
 import java.util.List;
 
 import org.openmrs.module.epts.etl.conf.EtlItemConfiguration;
@@ -115,6 +116,7 @@ public class ReloadRecordsWithDefaultParentProcessor extends EtlProcessor {
 			ParentTable parentRefInfo;
 			List<PrimaryDataSourceConfiguration> availableSourcesForCurrentParent;
 			EtlDestinationConfiguration destination;
+			Connection dstConn;
 
 			try {
 				recWithDefaultParentInfo.loadChildRecords(this.getRelatedEtlItemConfiguration(),
@@ -176,11 +178,28 @@ public class ReloadRecordsWithDefaultParentProcessor extends EtlProcessor {
 			destination = dstObject.getRelatedConfiguration() instanceof JdbcTableDestinationConfiguration
 					? ((JdbcTableDestinationConfiguration) dstObject.getRelatedConfiguration()).getMainDestination()
 					: (EtlDestinationConfiguration) dstObject.getRelatedConfiguration();
-			dstObject.update(dstObject.getRelatedConfiguration().requireRelatedTableConf(),
-					writers.get(destination).unwrap(Connection.class));
+			dstConn = writers.get(destination).unwrap(Connection.class);
+
+			dstObject.update(dstObject.getRelatedConfiguration().requireRelatedTableConf(), dstConn);
+
+			// The parents are loaded by another connection, which would wait for this
+			// record
+			this.commit(dstConn);
 		}
 
 		return dstObject;
+	}
+
+	private void commit(Connection conn) throws DBException {
+
+		try {
+
+			if (!conn.getAutoCommit()) {
+				conn.commit();
+			}
+		} catch (SQLException e) {
+			throw new DBException(e);
+		}
 	}
 
 	private EtlDatabaseObject reloadParent(PrimaryDataSourceConfiguration source, RecordWithDefaultParentInfo record,

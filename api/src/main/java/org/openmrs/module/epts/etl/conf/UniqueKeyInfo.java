@@ -1,16 +1,17 @@
 package org.openmrs.module.epts.etl.conf;
 
 import java.sql.Connection;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import org.openmrs.module.epts.etl.conf.interfaces.ParentTable;
 import org.openmrs.module.epts.etl.conf.interfaces.TableConfiguration;
-import org.openmrs.module.epts.etl.exceptions.EtlConfException;
 import org.openmrs.module.epts.etl.exceptions.ForbiddenOperationException;
 import org.openmrs.module.epts.etl.exceptions.MissingFieldException;
 import org.openmrs.module.epts.etl.model.EtlDatabaseObject;
@@ -18,9 +19,10 @@ import org.openmrs.module.epts.etl.model.Field;
 import org.openmrs.module.epts.etl.model.pojo.generic.EtlObjectConfiguration;
 import org.openmrs.module.epts.etl.utilities.AttDefinedElements;
 import org.openmrs.module.epts.etl.utilities.CommonUtilities;
-import org.openmrs.module.epts.etl.utilities.db.DBUtilities;
 import org.openmrs.module.epts.etl.utilities.db.SQLUtilities;
 import org.openmrs.module.epts.etl.utilities.db.conn.DBException;
+import org.openmrs.module.epts.etl.utilities.db.dialect.DatabaseMetadataReader;
+import org.openmrs.module.epts.etl.utilities.db.dialect.SqlIdentifiers;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
@@ -372,7 +374,7 @@ public class UniqueKeyInfo implements Comparable<UniqueKeyInfo> {
 				fields += ", ";
 			}
 
-			fields += key.getName();
+			fields += SqlIdentifiers.quoteIfNeeded(key.getName());
 		}
 
 		return fields;
@@ -466,7 +468,7 @@ public class UniqueKeyInfo implements Comparable<UniqueKeyInfo> {
 				fullAlias += ".";
 			}
 
-			fields += fullAlias + key.getName() + " = " + key.getValueAsSqlPart();
+			fields += fullAlias + SqlIdentifiers.quoteIfNeeded(key.getName()) + " = " + key.getValueAsSqlPart();
 		}
 
 		return fields;
@@ -491,7 +493,7 @@ public class UniqueKeyInfo implements Comparable<UniqueKeyInfo> {
 				fullAlias += ".";
 			}
 
-			fields += fullAlias + key.getName() + " = ? ";
+			fields += fullAlias + SqlIdentifiers.quoteIfNeeded(key.getName()) + " = ? ";
 		}
 
 		return fields;
@@ -541,7 +543,7 @@ public class UniqueKeyInfo implements Comparable<UniqueKeyInfo> {
 				fields += " OR ";
 			}
 
-			fields += this.objectConf.getAlias() + "." + key.getName() + " is null ";
+			fields += this.objectConf.getAlias() + "." + SqlIdentifiers.quoteIfNeeded(key.getName()) + " is null ";
 		}
 
 		return fields;
@@ -563,7 +565,7 @@ public class UniqueKeyInfo implements Comparable<UniqueKeyInfo> {
 				fields += " OR ";
 			}
 
-			fields += this.objectConf.getAlias() + "." + key.getName() + " is not null ";
+			fields += this.objectConf.getAlias() + "." + SqlIdentifiers.quoteIfNeeded(key.getName()) + " is not null ";
 		}
 
 		return fields;
@@ -580,7 +582,7 @@ public class UniqueKeyInfo implements Comparable<UniqueKeyInfo> {
 				fields += " AND ";
 			}
 
-			fields += this.objectConf.getAlias() + "." + key.getName() + " is not null ";
+			fields += this.objectConf.getAlias() + "." + SqlIdentifiers.quoteIfNeeded(key.getName()) + " is not null ";
 		}
 
 		return fields;
@@ -677,45 +679,35 @@ public class UniqueKeyInfo implements Comparable<UniqueKeyInfo> {
 
 		List<UniqueKeyInfo> uniqueKeysInfo = new ArrayList<UniqueKeyInfo>();
 
-		ResultSet rs = null;
-
 		try {
-
 			String tableName = SQLUtilities.extractTableNameFromFullTableName(tabConf.getTableName());
+			Set<String> columns = new HashSet<>();
+			Map<String, List<String>> indexes;
 
-			String catalog = conn.getCatalog();
-			String prevIndexName = null;
-			List<Key> keyElements = null;
-			String indexName = "";
-
-			if (DBUtilities.isMySQLDB(conn)) {
-				catalog = tabConf.getSchema();
+			for (Field field : tabConf.getFields()) {
+				columns.add(field.getName());
 			}
 
-			rs = conn.getMetaData().getIndexInfo(catalog, tabConf.getSchema(), tableName, true, true);
+			if (tabConf.getIgnorableFields() != null) {
+				columns.addAll(tabConf.getIgnorableFields());
+			}
 
-			while (rs.next()) {
-				indexName = rs.getString("INDEX_NAME");
+			indexes = new DatabaseMetadataReader(conn).readUniqueIndexes(tabConf.getSchema(), tableName, columns);
 
-				if (!indexName.equals(prevIndexName)) {
-					addUniqueKey(prevIndexName, keyElements, uniqueKeysInfo, tabConf, conn);
+			for (Map.Entry<String, List<String>> index : indexes.entrySet()) {
+				List<Key> keyElements = new ArrayList<>();
 
-					prevIndexName = indexName;
-					keyElements = new ArrayList<>();
-				}
+				for (String column : index.getValue()) {
 
-				if (!tabConf.isIgnorableField(Field.fastCreateField(rs.getString("COLUMN_NAME")))) {
-					Field f = tabConf.getField(rs.getString("COLUMN_NAME"));
+					if (!tabConf.isIgnorableField(Field.fastCreateField(column))) {
+						Field f = tabConf.getField(column);
 
-					if (keyElements != null) {
 						keyElements.add(Key.fastCreateTyped(f.getName(), f.getDataType()));
-					} else {
-						throw new EtlConfException("keyElements cannot be null!");
 					}
 				}
-			}
 
-			addUniqueKey(prevIndexName, keyElements, uniqueKeysInfo, tabConf, conn);
+				addUniqueKey(index.getKey(), keyElements, uniqueKeysInfo, tabConf, conn);
+			}
 
 			if (tabConf.useSharedPKKey()) {
 				ParentTable p = tabConf.getSharedKeyRefInfo(conn);
@@ -733,15 +725,6 @@ public class UniqueKeyInfo implements Comparable<UniqueKeyInfo> {
 
 			return uniqueKeysInfo;
 		} catch (SQLException e) {
-
-			if (rs != null) {
-
-				try {
-					rs.close();
-				} catch (SQLException e1) {
-				}
-			}
-
 			throw new DBException(e);
 		}
 

@@ -126,6 +126,15 @@ public enum EtlOperationType {
 		return CommonUtilities.getInstance().getPosOnArray(EtlOperationType.values(), this) >= 0;
 	}
 
+	/**
+	 * @return false if the operation only works on MySQL, with the stage area on
+	 *         the source database
+	 */
+	public boolean isSupportedOnAllEngines() {
+		return this.isEtl() || this.isDatabaseModelGeneration() || this.isDatabasePreparation() || this == PREPARATION
+				|| this.isGenericOperation();
+	}
+
 	public boolean isDbExtract() {
 		return this.equals(DB_EXTRACT);
 	}

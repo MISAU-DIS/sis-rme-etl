@@ -174,16 +174,23 @@ public class ExternalDataSourceMaterializer {
 			boolean tableExists) throws SQLException {
 
 		ExternalDataSourceMaterialization m = ds.getMaterialization();
-
-		String tmpTable = ExternalDataSourceSqlNames.auxiliaryTableName(table, TMP_SUFFIX);
-		String oldTable = ExternalDataSourceSqlNames.auxiliaryTableName(table, OLD_SUFFIX);
-
-		String qualifiedTarget = ExternalDataSourceSqlNames.quoteQualified(schema, table);
-		String qualifiedTmp = ExternalDataSourceSqlNames.quoteQualified(schema, tmpTable);
-		String qualifiedOld = ExternalDataSourceSqlNames.quoteQualified(schema, oldTable);
-		OpenConnection sourceConn;
+		String tmpTable;
+		String oldTable;
+		String qualifiedTarget;
+		String qualifiedOld;
 		long rows;
 
+		if (!sourceConnInfo.isMySQLConnection() || !targetConn.getDialect().isMysql()) {
+			return this.loadPortable(ds, sourceConnInfo, localKeysConnInfo, targetConn, schema, table);
+		}
+
+		tmpTable = ExternalDataSourceSqlNames.auxiliaryTableName(table, TMP_SUFFIX);
+		oldTable = ExternalDataSourceSqlNames.auxiliaryTableName(table, OLD_SUFFIX);
+
+		qualifiedTarget = ExternalDataSourceSqlNames.quoteQualified(schema, table);
+		String qualifiedTmp = ExternalDataSourceSqlNames.quoteQualified(schema, tmpTable);
+		qualifiedOld = ExternalDataSourceSqlNames.quoteQualified(schema, oldTable);
+		OpenConnection sourceConn;
 		execute(targetConn, "DROP TABLE IF EXISTS " + qualifiedTmp);
 		execute(targetConn, "DROP TABLE IF EXISTS " + qualifiedOld);
 
@@ -198,7 +205,10 @@ public class ExternalDataSourceMaterializer {
 			}
 
 			if (ds.hasLocalKeys()) {
-				rows = this.loadByLocalKeys(ds, sourceConn, localKeysConnInfo, targetConn, qualifiedTmp);
+				boolean[] created = { false };
+
+				rows = this.loadByLocalKeys(ds, localKeysConnInfo,
+						batch -> this.runExternalBatch(ds, sourceConn, targetConn, qualifiedTmp, batch, created));
 			} else {
 
 				try (Statement st = sourceConn.createStatement(ResultSet.TYPE_FORWARD_ONLY,
@@ -281,18 +291,118 @@ public class ExternalDataSourceMaterializer {
 	}
 
 	/**
+	 * Loads the local table when the two databases are not both MySQL
+	 */
+	private long loadPortable(ExternalDataSourceConfiguration ds, DBConnectionInfo sourceConnInfo,
+			DBConnectionInfo localKeysConnInfo, OpenConnection targetConn, String schema, String table)
+			throws SQLException {
+
+		ExternalDataSourceMaterialization m = ds.getMaterialization();
+		String tmpTable = ExternalDataSourceSqlNames.auxiliaryTableName(table, TMP_SUFFIX);
+		String oldTable = ExternalDataSourceSqlNames.auxiliaryTableName(table, OLD_SUFFIX);
+		String qualifiedTmp = ExternalDataSourceSqlNames.quoteQualified(schema, tmpTable);
+		OpenConnection sourceConn = sourceConnInfo.openConnection(this.etlConf);
+		long rows;
+
+		try {
+			List<String> primaryKey = m.getPrimaryKey();
+			List<String> indexes = new ArrayList<>();
+			PortableTableCopier copier;
+
+			PortableTableCopier.dropTable(targetConn, schema, tmpTable);
+			PortableTableCopier.dropTable(targetConn, schema, oldTable);
+
+			if (ds.resolveStructure().isCopySourceTable()) {
+				String[] parts = ExternalDataSourceSqlNames.splitQualified(ds.getTable());
+				String sourceSchema = parts[0] != null ? parts[0] : sourceConnInfo.determineSchema();
+
+				primaryKey = PortableTableCopier.findPrimaryKey(sourceConn, sourceSchema, parts[1]);
+				indexes.addAll(PortableTableCopier.findIndexes(sourceConn, sourceSchema, parts[1], primaryKey));
+			}
+
+			if (utilities.listHasElement(m.getIndexes())) {
+				indexes.addAll(m.getIndexes());
+			}
+
+			copier = new PortableTableCopier(sourceConn.getDialect(), targetConn, qualifiedTmp, primaryKey);
+
+			if (ds.hasLocalKeys()) {
+				rows = this.loadByLocalKeys(ds, localKeysConnInfo,
+						batch -> this.copyExternalBatch(ds, sourceConn, copier, batch));
+			} else {
+
+				try (PreparedStatement st = sourceConn.prepareStatement(ds.generateSelectQuery())) {
+					st.setFetchSize(sourceConnInfo.isMySQLConnection() ? Integer.MIN_VALUE : m.resolveBatchSize());
+
+					try (ResultSet rs = st.executeQuery()) {
+						copier.createTable(rs.getMetaData());
+
+						rows = copier.copyRows(rs, m.resolveBatchSize(), false);
+					}
+				}
+			}
+
+			if (ds.hasLocalFilter()) {
+				long removed = copier.applyFilter(ds.getLocalFilter());
+
+				rows -= removed;
+
+				this.etlConf.warn("External data source '" + ds.getName() + "': " + removed
+						+ " records removed by the localFilter");
+			}
+
+			copier.createIndexes(table, indexes);
+
+			PortableTableCopier.replaceTable(targetConn, schema, table, tmpTable, oldTable);
+
+			sourceConn.markAsSuccessifullyTerminated();
+
+			return rows;
+		} catch (SQLException | RuntimeException e) {
+			this.dropPortableQuietly(targetConn, schema, tmpTable);
+
+			throw new EtlExceptionImpl("Error materializing the external data source '" + ds.getName() + "' on "
+					+ schema + "." + table + ": " + e.getMessage(), e);
+		} finally {
+			sourceConn.finalizeConnection(this.etlConf);
+		}
+	}
+
+	private void dropPortableQuietly(OpenConnection conn, String schema, String table) {
+
+		try {
+
+			if (!conn.getAutoCommit()) {
+				conn.rollback();
+			}
+
+			PortableTableCopier.dropTable(conn, schema, table);
+		} catch (SQLException e) {
+			this.etlConf.warn("Could not drop the temporary table " + schema + "." + table + ": " + e.getMessage());
+		}
+	}
+
+	private long copyExternalBatch(ExternalDataSourceConfiguration ds, OpenConnection sourceConn,
+			PortableTableCopier copier, Map<String, Set<Object>> batch) throws SQLException {
+
+		return this.runExternalQuery(ds, sourceConn, batch, rs -> {
+			copier.createTable(rs.getMetaData());
+
+			return copier.copyRows(rs, ds.getMaterialization().resolveBatchSize(), true);
+		});
+	}
+
+	/**
 	 * Reads the local keys in batches and, for each batch, executes the external
 	 * query with the "@column" parameters replaced by the values of the batch.
 	 */
-	private long loadByLocalKeys(ExternalDataSourceConfiguration ds, OpenConnection sourceConn,
-			DBConnectionInfo localKeysConnInfo, OpenConnection targetConn, String qualifiedTmp) throws SQLException {
+	private long loadByLocalKeys(ExternalDataSourceConfiguration ds, DBConnectionInfo localKeysConnInfo,
+			KeysBatchLoader loader) throws SQLException {
 
 		List<String> params = new ArrayList<>(
 				new LinkedHashSet<>(ExternalDataSourceQueryParams.extractParams(ds.getQuery())));
 
 		int keysBatchSize = ds.getLocalKeys().resolveBatchSize();
-
-		boolean[] created = { false };
 
 		long rows = 0;
 
@@ -345,7 +455,7 @@ public class ExternalDataSourceMaterializer {
 					inBatch++;
 
 					if (inBatch >= keysBatchSize) {
-						rows += this.runExternalBatch(ds, sourceConn, targetConn, qualifiedTmp, batch, created);
+						rows += loader.load(batch);
 						batches++;
 
 						batch = newBatch(params);
@@ -355,8 +465,8 @@ public class ExternalDataSourceMaterializer {
 
 				// With no keys the query is still executed once (matching nothing) to create
 				// the table
-				if (inBatch > 0 || !created[0]) {
-					rows += this.runExternalBatch(ds, sourceConn, targetConn, qualifiedTmp, batch, created);
+				if (inBatch > 0 || batches == 0) {
+					rows += loader.load(batch);
 					batches++;
 				}
 			}
@@ -374,6 +484,25 @@ public class ExternalDataSourceMaterializer {
 	private long runExternalBatch(ExternalDataSourceConfiguration ds, OpenConnection sourceConn,
 			OpenConnection targetConn, String qualifiedTmp, Map<String, Set<Object>> batch, boolean[] created)
 			throws SQLException {
+
+		return this.runExternalQuery(ds, sourceConn, batch, rs -> {
+			ResultSetMetaData md = rs.getMetaData();
+			List<String> pk = ds.getMaterialization().getPrimaryKey();
+
+			if (!created[0]) {
+				execute(targetConn,
+						ExternalDataSourceSqlNames.generateCreateTable(qualifiedTmp, extractColumns(md), pk));
+
+				created[0] = true;
+			}
+
+			return copyRows(rs, md, targetConn, qualifiedTmp, ds.getMaterialization().resolveBatchSize(),
+					utilities.listHasElement(pk) ? pk.get(0) : null);
+		});
+	}
+
+	private long runExternalQuery(ExternalDataSourceConfiguration ds, OpenConnection sourceConn,
+			Map<String, Set<Object>> batch, ResultCopier copier) throws SQLException {
 
 		Map<String, List<Object>> values = new HashMap<>();
 		String sql;
@@ -394,20 +523,7 @@ public class ExternalDataSourceMaterializer {
 			}
 
 			try (ResultSet rs = st.executeQuery()) {
-				ResultSetMetaData md = rs.getMetaData();
-				List<String> pk;
-
-				if (!created[0]) {
-					execute(targetConn, ExternalDataSourceSqlNames.generateCreateTable(qualifiedTmp, extractColumns(md),
-							ds.getMaterialization().getPrimaryKey()));
-
-					created[0] = true;
-				}
-
-				pk = ds.getMaterialization().getPrimaryKey();
-
-				return copyRows(rs, md, targetConn, qualifiedTmp, ds.getMaterialization().resolveBatchSize(),
-						utilities.listHasElement(pk) ? pk.get(0) : null);
+				return copier.copy(rs);
 			}
 		}
 	}
@@ -632,5 +748,18 @@ public class ExternalDataSourceMaterializer {
 		try (Statement st = conn.createStatement()) {
 			st.execute(sql);
 		}
+	}
+
+	/**
+	 * Copies the external rows of a batch of local keys
+	 */
+	private interface KeysBatchLoader {
+
+		long load(Map<String, Set<Object>> batch) throws SQLException;
+	}
+
+	private interface ResultCopier {
+
+		long copy(ResultSet rows) throws SQLException;
 	}
 }

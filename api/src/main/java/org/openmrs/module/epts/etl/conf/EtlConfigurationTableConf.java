@@ -64,7 +64,7 @@ public class EtlConfigurationTableConf extends AbstractTableConfiguration {
 
 	@Override
 	public DBConnectionInfo getRelatedConnInfo() {
-		return this.getDefaultSrcConnInfo();
+		return this.relatedEtlConf.getStageConnInfo();
 	}
 
 	@Override
@@ -87,10 +87,15 @@ public class EtlConfigurationTableConf extends AbstractTableConfiguration {
 	}
 
 	@Override
+	public Connection resolveConnection(Connection conn) throws DBException {
+		return this.relatedEtlConf.toStageConnection(conn);
+	}
+
+	@Override
 	public void fullLoad(Connection conn) throws DBException {
 		super.setIgnorableFields(utilities.parseToList("creation_date"));
 
-		super.fullLoad(conn);
+		super.fullLoad(this.resolveConnection(conn));
 	}
 
 	@Override
